@@ -80,13 +80,19 @@ def cleanup_expired_sessions(db: Session) -> None:
 
 def is_login_blocked(db: Session, username: str, ip: str) -> bool:
     window_start = datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES)
-    count = db.scalar(
-        select(func.count(LoginFailure.id)).where(
-            LoginFailure.key.in_([f"u:{username.lower()}", f"ip:{ip}"]),
-            LoginFailure.at >= window_start,
-        )
+
+    def count_for(key: str) -> int:
+        return db.scalar(
+            select(func.count(LoginFailure.id)).where(
+                LoginFailure.key == key, LoginFailure.at >= window_start
+            )
+        ) or 0
+
+    # Sperre je Benutzername; je IP großzügiger (mehrere Nutzer hinter einem NAT)
+    return (
+        count_for(f"u:{username.lower()}") >= config.LOGIN_MAX_FAILURES
+        or count_for(f"ip:{ip}") >= config.LOGIN_MAX_FAILURES * 3
     )
-    return (count or 0) >= config.LOGIN_MAX_FAILURES
 
 
 def record_login_failure(db: Session, username: str, ip: str) -> None:

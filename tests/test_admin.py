@@ -1,0 +1,154 @@
+"""Tests: Benutzer-, Rollen-, Mapping-, Parameter- und Einstellungs-Verwaltung."""
+from conftest import Client
+
+
+def test_admin_requires_permission(normal_user):
+    client = normal_user["client"]
+    for path in ("/api/admin/users", "/api/admin/roles", "/api/admin/rooms",
+                 "/api/admin/parameters", "/api/admin/settings", "/api/admin/ad-mappings"):
+        assert client.get(path).status_code == 403, path
+
+
+def test_user_crud(admin, suffix):
+    # Anlegen
+    created = admin.post("/api/admin/users", json={
+        "username": f"crud-{suffix}", "display_name": "CRUD Test",
+        "password": "Passwort-123!", "role_ids": [],
+    })
+    assert created.status_code == 201
+    user = created.json()
+    # Doppelter Benutzername
+    assert admin.post("/api/admin/users", json={
+        "username": f"crud-{suffix}", "display_name": "X", "password": "Passwort-123!",
+    }).status_code == 409
+    # Zu kurzes Passwort
+    assert admin.post("/api/admin/users", json={
+        "username": f"crud2-{suffix}", "display_name": "X", "password": "kurz",
+    }).status_code == 422
+    # Bearbeiten: deaktivieren
+    updated = admin.put(f"/api/admin/users/{user['id']}", json={"is_active": False}).json()
+    assert updated["is_active"] is False
+    assert Client().login(f"crud-{suffix}", "Passwort-123!").status_code == 401
+    # Löschen
+    assert admin.delete(f"/api/admin/users/{user['id']}").status_code == 200
+    assert admin.delete(f"/api/admin/users/{user['id']}").status_code == 404
+
+
+def test_admin_cannot_delete_or_deactivate_self(admin):
+    me = admin.get("/api/me").json()["user"]
+    assert admin.delete(f"/api/admin/users/{me['id']}").status_code == 400
+    assert admin.put(f"/api/admin/users/{me['id']}", json={"is_active": False}).status_code == 400
+
+
+def test_role_crud_and_permission_enforcement(admin, suffix):
+    data = admin.get("/api/admin/roles").json()
+    assert "booking.create" in data["catalog"]
+
+    created = admin.post("/api/admin/roles", json={
+        "name": f"Testrolle-{suffix}", "description": "Nur buchen",
+        "permissions": ["booking.create"],
+    })
+    assert created.status_code == 201
+    role = created.json()
+
+    # Unbekannte Berechtigung wird abgelehnt
+    assert admin.post("/api/admin/roles", json={
+        "name": f"Kaputt-{suffix}", "permissions": ["gibtes.nicht"],
+    }).status_code == 422
+
+    # Benutzer mit dieser Rolle darf buchen, aber nicht administrieren
+    user = admin.post("/api/admin/users", json={
+        "username": f"rolle-{suffix}", "display_name": "Rollentest",
+        "password": "Passwort-123!", "role_ids": [role["id"]],
+    }).json()
+    client = Client()
+    assert client.login(user["username"], "Passwort-123!").status_code == 200
+    assert client.get("/api/rooms").status_code == 200
+    assert client.get("/api/admin/users").status_code == 403
+
+    # Rolle ändern: Berechtigung entziehen
+    assert admin.put(f"/api/admin/roles/{role['id']}", json={
+        "name": role["name"], "description": "", "permissions": [],
+    }).status_code == 200
+    client2 = Client()
+    client2.login(user["username"], "Passwort-123!")
+    me = client2.get("/api/me").json()["user"]
+    assert me["permissions"] == []
+
+    admin.delete(f"/api/admin/users/{user['id']}")
+    assert admin.delete(f"/api/admin/roles/{role['id']}").status_code == 200
+
+
+def test_system_roles_protected(admin):
+    roles = admin.get("/api/admin/roles").json()["roles"]
+    system_role = next(r for r in roles if r["is_system"])
+    assert admin.delete(f"/api/admin/roles/{system_role['id']}").status_code == 400
+
+
+def test_ad_mapping_crud(admin, suffix):
+    roles = admin.get("/api/admin/roles").json()["roles"]
+    role_id = next(r["id"] for r in roles if r["name"] == "Benutzer")
+    dn = f"CN=Gruppe-{suffix},OU=Test,DC=example,DC=de"
+    created = admin.post("/api/admin/ad-mappings", json={"group_dn": dn, "role_id": role_id})
+    assert created.status_code == 201
+    mapping_id = created.json()["id"]
+    assert any(m["group_dn"] == dn for m in admin.get("/api/admin/ad-mappings").json())
+    # Ungültige Rolle
+    assert admin.post("/api/admin/ad-mappings", json={"group_dn": dn, "role_id": 999999}).status_code == 404
+    assert admin.delete(f"/api/admin/ad-mappings/{mapping_id}").status_code == 200
+
+
+def test_parameter_crud(admin, suffix):
+    created = admin.post("/api/admin/parameters", json={
+        "name": f"Testparam-{suffix}", "applies_to": "desk", "value_type": "int",
+    })
+    assert created.status_code == 201
+    param_id = created.json()["id"]
+    # Duplikat
+    assert admin.post("/api/admin/parameters", json={
+        "name": f"Testparam-{suffix}", "applies_to": "desk", "value_type": "int",
+    }).status_code == 409
+    # Ungültiger Typ
+    assert admin.post("/api/admin/parameters", json={
+        "name": f"Anders-{suffix}", "applies_to": "desk", "value_type": "float",
+    }).status_code == 422
+    assert admin.delete(f"/api/admin/parameters/{param_id}").status_code == 200
+
+
+def test_settings_roundtrip_and_masking(admin):
+    settings = admin.get("/api/admin/settings").json()
+    assert settings["booking.horizon_days"] == 30
+    # Geheimnisse werden maskiert ausgeliefert
+    assert settings["ldap.bind_password"] == ""
+    assert "ldap.bind_password.is_set" in settings
+
+    assert admin.put("/api/admin/settings", json={"booking.horizon_days": 45}).status_code == 200
+    assert admin.get("/api/admin/settings").json()["booking.horizon_days"] == 45
+    admin.put("/api/admin/settings", json={"booking.horizon_days": 30})
+
+    # Unbekannter Schlüssel wird abgelehnt
+    assert admin.put("/api/admin/settings", json={"boese.einstellung": 1}).status_code == 422
+
+
+def test_secret_setting_keep_on_empty(admin):
+    assert admin.put("/api/admin/settings", json={"ldap.bind_password": "geheim123"}).status_code == 200
+    assert admin.get("/api/admin/settings").json()["ldap.bind_password.is_set"] is True
+    # Leerer Wert = unverändert lassen
+    assert admin.put("/api/admin/settings", json={"ldap.bind_password": ""}).status_code == 200
+    assert admin.get("/api/admin/settings").json()["ldap.bind_password.is_set"] is True
+
+
+def test_ldap_and_mail_test_endpoints(admin):
+    result = admin.post("/api/admin/ldap/test", json={}).json()
+    assert result["ok"] is False  # kein LDAP-Server konfiguriert
+    result = admin.post("/api/admin/mail/test", json={"to": "test@example.com"}).json()
+    assert result["ok"] is False  # kein Mailserver konfiguriert
+    assert admin.post("/api/admin/mail/test", json={"to": "keine-mail"}).status_code == 422
+
+
+def test_stats(admin):
+    stats = admin.get("/api/admin/stats").json()
+    assert stats["users"] >= 1
+    assert stats["rooms"] >= 2
+    assert stats["desks"] >= 16
+    assert "permissions_catalog" in stats
