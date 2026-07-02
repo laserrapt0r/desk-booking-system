@@ -1,6 +1,9 @@
 # Geheimnisse: echte Umgebungsdatei nicht versionieren (Vorlage: .env.example)
 .env
 
+# GitHub-Zugangsdaten (Repository-URL + Access Token) – niemals hochladen!
+github-daten.txt
+
 # Python
 __pycache__/
 *.pyc
