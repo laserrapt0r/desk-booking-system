@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profil – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Mein Profil</h1>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card" id="profile-card">
+      <h2>Kontodaten</h2>
+      <dl id="profile-data"></dl>
+    </div>
+
+    <div class="card" id="password-card" hidden>
+      <h2>Passwort ändern</h2>
+      <form id="password-form">
+        <div class="field">
+          <label for="current-password">Aktuelles Passwort</label>
+          <input type="password" id="current-password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="new-password">Neues Passwort <span class="hint">(mindestens 10 Zeichen)</span></label>
+          <input type="password" id="new-password" autocomplete="new-password" minlength="10" required>
+        </div>
+        <div class="field">
+          <label for="new-password2">Neues Passwort wiederholen</label>
+          <input type="password" id="new-password2" autocomplete="new-password" minlength="10" required>
+        </div>
+        <button type="submit">Passwort ändern</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/profil.js"></script>
+</body>
+</html>

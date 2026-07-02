@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benutzer – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Benutzerverwaltung</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <h2>Neuen lokalen Benutzer anlegen</h2>
+      <form id="create-form" class="grid cols-2">
+        <div>
+          <div class="field">
+            <label for="new-username">Benutzername</label>
+            <input type="text" id="new-username" required pattern="[a-zA-Z0-9._\-]+" minlength="2">
+          </div>
+          <div class="field">
+            <label for="new-display">Anzeigename</label>
+            <input type="text" id="new-display" required>
+          </div>
+          <div class="field">
+            <label for="new-email">E-Mail <span class="hint">(für Erinnerungen)</span></label>
+            <input type="email" id="new-email">
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="new-password">Passwort <span class="hint">(mind. 10 Zeichen, wird gehasht gespeichert)</span></label>
+            <input type="password" id="new-password" minlength="10" required autocomplete="new-password">
+          </div>
+          <fieldset>
+            <legend>Rollen</legend>
+            <div id="new-roles"></div>
+          </fieldset>
+          <button type="submit">Benutzer anlegen</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Bestehende Benutzer</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Benutzername</th>
+              <th scope="col">Anzeigename</th>
+              <th scope="col">Quelle</th>
+              <th scope="col">Rollen</th>
+              <th scope="col">Status</th>
+              <th scope="col">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <h2 id="edit-title">Benutzer bearbeiten</h2>
+    <form id="edit-form">
+      <div class="field">
+        <label for="edit-display">Anzeigename</label>
+        <input type="text" id="edit-display" required>
+      </div>
+      <div class="field">
+        <label for="edit-email">E-Mail</label>
+        <input type="email" id="edit-email">
+      </div>
+      <div class="field" id="edit-password-field">
+        <label for="edit-password">Neues Passwort <span class="hint">(leer lassen = unverändert)</span></label>
+        <input type="password" id="edit-password" minlength="10" autocomplete="new-password">
+      </div>
+      <fieldset>
+        <legend>Rollen</legend>
+        <div id="edit-roles"></div>
+      </fieldset>
+      <div class="checkbox-row">
+        <input type="checkbox" id="edit-active">
+        <label for="edit-active">Konto aktiv</label>
+      </div>
+      <p id="edit-status" class="alert" role="alert" aria-live="assertive"></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="edit-cancel">Abbrechen</button>
+        <button type="submit">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-users.js"></script>
+</body>
+</html>

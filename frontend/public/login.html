@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anmelden – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="login-page">
+  <main class="login-card card">
+    <p class="brand-mark" aria-hidden="true">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none">
+        <rect x="2" y="6" width="20" height="3" rx="1" fill="currentColor"/>
+        <rect x="4" y="9" width="2.6" height="9" rx="1" fill="currentColor"/>
+        <rect x="17.4" y="9" width="2.6" height="9" rx="1" fill="currentColor"/>
+        <rect x="8" y="12" width="8" height="2.2" rx="1" fill="currentColor" opacity="0.55"/>
+      </svg>
+    </p>
+    <h1 id="app-title">Shared-Desk-Buchung</h1>
+    <p id="login-status" class="alert" role="alert" aria-live="assertive"></p>
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="username">Benutzername</label>
+        <input type="text" id="username" name="username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Passwort</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" style="width:100%">Anmelden</button>
+    </form>
+    <p id="sso-box" hidden style="text-align:center; margin-bottom:0">
+      <a class="btn secondary" href="/auth/sso" id="sso-link" style="width:100%">Windows-Anmeldung (SSO)</a>
+    </p>
+  </main>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

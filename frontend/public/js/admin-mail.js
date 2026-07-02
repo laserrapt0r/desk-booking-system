@@ -1,0 +1,71 @@
+/* Admin: Mailserver, Client-Zertifikat und Erinnerungs-Einstellungen. */
+import { api } from "./api.js";
+import { initAdmin } from "./admin-common.js";
+import { showStatus } from "./common.js";
+import { bindSettingsForm } from "./settings-form.js";
+
+const status = document.getElementById("page-status");
+
+function updateCertState(settings) {
+  document.getElementById("cert-state").textContent = settings["mail.cert_present"]
+    ? "(Zertifikat ist hinterlegt)"
+    : "(kein Zertifikat hinterlegt)";
+}
+
+async function init() {
+  await initAdmin("mail", "admin.settings");
+  const settings = await api("/api/admin/settings");
+  bindSettingsForm(document.getElementById("settings-form"), settings, status);
+  updateCertState(settings);
+  document.getElementById("mail-pw-hint").textContent = settings["mail.password.is_set"]
+    ? "(gesetzt – leer lassen für unverändert)"
+    : "(noch nicht gesetzt)";
+
+  document.getElementById("cert-upload").addEventListener("click", async () => {
+    const cert = document.getElementById("cert-file");
+    const key = document.getElementById("key-file");
+    if (!cert.files.length || !key.files.length) {
+      showStatus(status, "Bitte Zertifikat und privaten Schlüssel auswählen.", "error");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("cert", cert.files[0]);
+    formData.append("key", key.files[0]);
+    try {
+      await api("/api/admin/mail/cert", { method: "POST", formData });
+      showStatus(status, "Zertifikat wurde hochgeladen.", "success");
+      updateCertState(await api("/api/admin/settings"));
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+
+  document.getElementById("cert-delete").addEventListener("click", async () => {
+    if (!confirm("Hinterlegtes Client-Zertifikat wirklich entfernen?")) return;
+    try {
+      await api("/api/admin/mail/cert", { method: "DELETE" });
+      showStatus(status, "Zertifikat entfernt.", "success");
+      updateCertState(await api("/api/admin/settings"));
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+
+  document.getElementById("mail-test").addEventListener("click", async () => {
+    const result = document.getElementById("mail-test-result");
+    const to = document.getElementById("test-to").value.trim();
+    if (!to) {
+      showStatus(result, "Bitte eine Empfängeradresse eingeben.", "error");
+      return;
+    }
+    showStatus(result, "Sende Testmail…", "info");
+    try {
+      const data = await api("/api/admin/mail/test", { method: "POST", body: { to } });
+      showStatus(result, data.message, data.ok ? "success" : "error");
+    } catch (err) {
+      showStatus(result, err.message, "error");
+    }
+  });
+}
+
+init().catch((err) => showStatus(status, err.message, "error"));

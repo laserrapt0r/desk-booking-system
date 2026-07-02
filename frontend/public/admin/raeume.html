@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Räume – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Raumverwaltung</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <h2>Räume</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Raumnummer</th>
+              <th scope="col">Name</th>
+              <th scope="col">Schreibtische</th>
+              <th scope="col">Status</th>
+              <th scope="col">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody id="rooms-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2 id="room-form-title">Neuen Raum anlegen</h2>
+        <form id="room-form">
+          <input type="hidden" id="room-id">
+          <div class="field">
+            <label for="room-number">Raumnummer</label>
+            <input type="text" id="room-number" required maxlength="64">
+          </div>
+          <div class="field">
+            <label for="room-name">Name</label>
+            <input type="text" id="room-name" required>
+          </div>
+          <div class="field">
+            <label for="room-desc">Beschreibung</label>
+            <input type="text" id="room-desc">
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="room-active" checked>
+            <label for="room-active">Raum aktiv (buchbar)</label>
+          </div>
+          <button type="submit" id="room-submit">Raum anlegen</button>
+          <button type="button" class="secondary" id="room-reset" hidden>Abbrechen</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Export / Import (JSON)</h2>
+        <p>Der Export enthält alle Räume mit Layout, Schreibtischen und Parametern.</p>
+        <p><a class="btn secondary" href="/api/admin/export" download>Konfiguration exportieren</a></p>
+        <form id="import-form">
+          <div class="field">
+            <label for="import-file">JSON-Datei importieren</label>
+            <input type="file" id="import-file" accept="application/json,.json" required>
+          </div>
+          <button type="submit">Importieren</button>
+        </form>
+        <p id="import-result" class="alert" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-rooms.js"></script>
+</body>
+</html>

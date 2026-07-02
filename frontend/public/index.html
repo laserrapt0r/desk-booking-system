@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buchen – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Schreibtisch buchen</h1>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <div class="plan-toolbar">
+        <div class="field">
+          <label for="booking-date">Datum</label>
+          <input type="date" id="booking-date">
+        </div>
+        <div class="field">
+          <label for="booking-mode">Buchungsart</label>
+          <select id="booking-mode">
+            <option value="day">Ganzer Tag</option>
+            <option value="hours">Stundenweise</option>
+          </select>
+        </div>
+        <div class="field" id="hour-from-field" hidden>
+          <label for="hour-from">Von</label>
+          <select id="hour-from"></select>
+        </div>
+        <div class="field" id="hour-to-field" hidden>
+          <label for="hour-to">Bis</label>
+          <select id="hour-to"></select>
+        </div>
+        <div class="field">
+          <span id="view-label" style="display:block;font-weight:600">Ansicht</span>
+          <div role="group" aria-labelledby="view-label">
+            <button type="button" id="view-plan" class="secondary" aria-pressed="true">Raumplan</button>
+            <button type="button" id="view-list" class="secondary" aria-pressed="false">Liste</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-tabs" id="room-tabs" role="tablist" aria-label="Räume"></div>
+
+      <div id="plan-view">
+        <p id="room-info" class="hint"></p>
+        <div class="plan-wrap">
+          <svg id="plan-svg" class="plan-svg" role="img" aria-labelledby="plan-title">
+            <title id="plan-title">Raumplan</title>
+          </svg>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><span class="chip" style="background:#bbf7d0"></span>frei</span>
+          <span><span class="chip" style="background:#fde68a"></span>im Tagesverlauf teilweise belegt</span>
+          <span><span class="chip" style="background:#fecaca"></span>belegt</span>
+        </div>
+      </div>
+
+      <div id="list-view" hidden>
+        <div class="table-wrap">
+          <table id="desk-table">
+            <caption class="visually-hidden">Schreibtische im gewählten Raum</caption>
+            <thead>
+              <tr>
+                <th scope="col">Schreibtisch</th>
+                <th scope="col">Ausstattung</th>
+                <th scope="col">Status</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="desk-dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Schreibtisch</h2>
+    <div id="dialog-body"></div>
+    <form id="booking-form">
+      <fieldset id="for-whom-box" hidden>
+        <legend>Buchen für</legend>
+        <div class="checkbox-row">
+          <input type="radio" name="for-whom" id="for-self" value="self" checked>
+          <label for="for-self">Mich selbst</label>
+        </div>
+        <div class="checkbox-row">
+          <input type="radio" name="for-whom" id="for-user" value="user">
+          <label for="for-user">Anderen Benutzer (AD/lokal)</label>
+        </div>
+        <div class="field" id="user-search-box" hidden>
+          <label for="user-search">Benutzer suchen</label>
+          <input type="search" id="user-search" autocomplete="off"
+                 aria-describedby="user-search-hint">
+          <span class="hint" id="user-search-hint">Mindestens 2 Zeichen eingeben</span>
+          <div id="user-results" role="listbox" aria-label="Suchergebnisse"></div>
+          <p id="user-selected" class="hint"></p>
+        </div>
+        <div class="checkbox-row">
+          <input type="radio" name="for-whom" id="for-extern" value="extern">
+          <label for="for-extern">Externe Person (Name frei eingeben)</label>
+        </div>
+        <div class="field" id="extern-box" hidden>
+          <label for="extern-name">Name der externen Person</label>
+          <input type="text" id="extern-name" maxlength="255">
+        </div>
+      </fieldset>
+      <p id="dialog-status" class="alert" role="alert" aria-live="assertive"></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="dialog-close">Schließen</button>
+        <button type="submit" id="dialog-book">Buchen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/booking.js"></script>
+</body>
+</html>

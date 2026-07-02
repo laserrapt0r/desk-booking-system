@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meine Buchungen – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Meine Buchungen</h1>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <div class="checkbox-row" id="past-toggle-box" hidden>
+        <input type="checkbox" id="include-past">
+        <label for="include-past">Vergangene Buchungen anzeigen</label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption>Buchungen, die für mich oder von mir angelegt wurden</caption>
+          <thead>
+            <tr>
+              <th scope="col">Datum / Zeit</th>
+              <th scope="col">Schreibtisch</th>
+              <th scope="col">Raum</th>
+              <th scope="col">Gebucht für</th>
+              <th scope="col">Gebucht von</th>
+              <th scope="col">Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="bookings-body"></tbody>
+        </table>
+      </div>
+      <p id="empty-hint" class="hint" hidden>Keine Buchungen vorhanden. <a href="/">Jetzt einen Schreibtisch buchen</a>.</p>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/mybookings.js"></script>
+</body>
+</html>

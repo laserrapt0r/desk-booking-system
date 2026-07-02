@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parameter – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Parameterkatalog</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <p>Parameter beschreiben die Ausstattung von Schreibtischen und Räumen
+        (z.&nbsp;B. Anzahl Bildschirme, Dockingstation). Die Werte werden je Schreibtisch/Raum
+        im grafischen Editor gepflegt.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Gilt für</th>
+              <th scope="col">Datentyp</th>
+              <th scope="col">Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="params-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Neuen Parameter anlegen</h2>
+      <form id="param-form">
+        <div class="field">
+          <label for="param-name">Name</label>
+          <input type="text" id="param-name" required maxlength="255">
+        </div>
+        <div class="field">
+          <label for="param-applies">Gilt für</label>
+          <select id="param-applies">
+            <option value="desk">Schreibtisch</option>
+            <option value="room">Raum</option>
+            <option value="both">Beides</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="param-type">Datentyp</label>
+          <select id="param-type">
+            <option value="int">Zahl</option>
+            <option value="bool">Ja/Nein</option>
+            <option value="text">Text</option>
+          </select>
+        </div>
+        <button type="submit">Parameter anlegen</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-params.js"></script>
+</body>
+</html>

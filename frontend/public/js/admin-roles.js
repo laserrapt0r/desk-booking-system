@@ -1,0 +1,159 @@
+/* Admin: Rollen mit Berechtigungen sowie AD-Gruppen-Zuordnungen. */
+import { api } from "./api.js";
+import { initAdmin } from "./admin-common.js";
+import { showStatus, escapeHtml } from "./common.js";
+
+const status = document.getElementById("page-status");
+let catalog = {};
+let roles = [];
+
+function renderPermCheckboxes(selected = []) {
+  document.getElementById("role-perms").innerHTML = Object.entries(catalog)
+    .map(
+      ([perm, label]) => `
+      <div class="checkbox-row">
+        <input type="checkbox" id="perm-${perm}" value="${perm}" ${selected.includes(perm) ? "checked" : ""}>
+        <label for="perm-${perm}">${escapeHtml(label)} <span class="hint">(${perm})</span></label>
+      </div>`
+    )
+    .join("");
+}
+
+function resetRoleForm() {
+  document.getElementById("role-id").value = "";
+  document.getElementById("role-form").reset();
+  renderPermCheckboxes();
+  document.getElementById("role-form-title").textContent = "Neue Rolle anlegen";
+  document.getElementById("role-submit").textContent = "Rolle anlegen";
+  document.getElementById("role-reset").hidden = true;
+}
+
+async function loadRoles() {
+  const data = await api("/api/admin/roles");
+  catalog = data.catalog;
+  roles = data.roles;
+  const tbody = document.getElementById("roles-body");
+  tbody.innerHTML = "";
+  for (const role of roles) {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <th scope="row">${escapeHtml(role.name)}${role.is_system ? ' <span class="badge gray">System</span>' : ""}
+        <div class="hint">${escapeHtml(role.description)}</div></th>
+      <td>${role.permissions.map((p) => escapeHtml(catalog[p] || p)).join("<br>") || "–"}</td>
+      <td></td>`;
+    const actions = row.lastElementChild;
+    const editButton = document.createElement("button");
+    editButton.className = "small secondary";
+    editButton.textContent = "Bearbeiten";
+    editButton.addEventListener("click", () => {
+      document.getElementById("role-id").value = role.id;
+      document.getElementById("role-name").value = role.name;
+      document.getElementById("role-desc").value = role.description;
+      renderPermCheckboxes(role.permissions);
+      document.getElementById("role-form-title").textContent = `Rolle '${role.name}' bearbeiten`;
+      document.getElementById("role-submit").textContent = "Speichern";
+      document.getElementById("role-reset").hidden = false;
+      document.getElementById("role-name").focus();
+    });
+    actions.appendChild(editButton);
+    if (!role.is_system) {
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "small danger";
+      deleteButton.style.marginLeft = "0.4rem";
+      deleteButton.textContent = "Löschen";
+      deleteButton.addEventListener("click", async () => {
+        if (!confirm(`Rolle '${role.name}' wirklich löschen?`)) return;
+        try {
+          await api(`/api/admin/roles/${role.id}`, { method: "DELETE" });
+          showStatus(status, "Rolle gelöscht.", "success");
+          await loadRoles();
+          await loadMappings();
+        } catch (err) {
+          showStatus(status, err.message, "error");
+        }
+      });
+      actions.appendChild(deleteButton);
+    }
+    tbody.appendChild(row);
+  }
+  const select = document.getElementById("mapping-role");
+  select.innerHTML = roles.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+}
+
+async function loadMappings() {
+  const mappings = await api("/api/admin/ad-mappings");
+  const tbody = document.getElementById("mappings-body");
+  tbody.innerHTML = "";
+  for (const mapping of mappings) {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${escapeHtml(mapping.group_dn)}</td>
+      <td>${escapeHtml(mapping.role?.name || "–")}</td>
+      <td></td>`;
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "small danger";
+    deleteButton.textContent = "Löschen";
+    deleteButton.addEventListener("click", async () => {
+      try {
+        await api(`/api/admin/ad-mappings/${mapping.id}`, { method: "DELETE" });
+        await loadMappings();
+      } catch (err) {
+        showStatus(status, err.message, "error");
+      }
+    });
+    row.lastElementChild.appendChild(deleteButton);
+    tbody.appendChild(row);
+  }
+}
+
+async function init() {
+  await initAdmin("rollen", "admin.users");
+  await loadRoles();
+  renderPermCheckboxes();
+  await loadMappings();
+
+  document.getElementById("role-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const roleId = document.getElementById("role-id").value;
+    const body = {
+      name: document.getElementById("role-name").value.trim(),
+      description: document.getElementById("role-desc").value.trim(),
+      permissions: [...document.getElementById("role-perms").querySelectorAll("input:checked")]
+        .map((input) => input.value),
+    };
+    try {
+      if (roleId) {
+        await api(`/api/admin/roles/${roleId}`, { method: "PUT", body });
+      } else {
+        await api("/api/admin/roles", { method: "POST", body });
+      }
+      showStatus(status, "Rolle gespeichert.", "success");
+      resetRoleForm();
+      await loadRoles();
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+
+  document.getElementById("role-reset").addEventListener("click", resetRoleForm);
+
+  document.getElementById("mapping-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await api("/api/admin/ad-mappings", {
+        method: "POST",
+        body: {
+          group_dn: document.getElementById("mapping-dn").value.trim(),
+          role_id: Number(document.getElementById("mapping-role").value),
+        },
+      });
+      document.getElementById("mapping-dn").value = "";
+      showStatus(status, "Zuordnung angelegt.", "success");
+      await loadMappings();
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+}
+
+init().catch((err) => showStatus(status, err.message, "error"));

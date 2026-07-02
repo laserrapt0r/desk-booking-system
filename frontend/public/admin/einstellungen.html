@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buchung &amp; System – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Buchungs- &amp; Systemeinstellungen</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <form id="settings-form">
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>Buchung</h2>
+          <div class="field">
+            <label for="horizon">Buchungshorizont (Tage im Voraus)</label>
+            <input type="number" id="horizon" min="1" max="365" data-key="booking.horizon_days">
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="allow-daily" data-key="booking.allow_daily">
+            <label for="allow-daily">Tageweise Buchung erlauben</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="allow-hourly" data-key="booking.allow_hourly">
+            <label for="allow-hourly">Stundenweise Buchung erlauben</label>
+          </div>
+          <div class="field">
+            <label for="day-start">Buchbar ab (Stunde)</label>
+            <input type="number" id="day-start" min="0" max="23" data-key="booking.day_start">
+          </div>
+          <div class="field">
+            <label for="day-end">Buchbar bis (Stunde)</label>
+            <input type="number" id="day-end" min="1" max="24" data-key="booking.day_end">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Anzeige &amp; Datenschutz</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="show-booker" data-key="booking.show_booker">
+            <label for="show-booker">Anzeigen, wer einen Schreibtisch gebucht hat</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="history-enabled" data-key="booking.history_enabled">
+            <label for="history-enabled">Vergangenheitsansicht aktivieren (wer hatte wann gebucht)</label>
+          </div>
+          <h2>Sicherheit</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="cookie-secure" data-key="security.cookie_secure">
+            <label for="cookie-secure">Session-Cookie nur über HTTPS senden (Secure-Flag)
+              <span class="hint">Nur aktivieren, wenn das System über HTTPS betrieben wird.</span></label>
+          </div>
+        </div>
+      </div>
+      <button type="submit">Einstellungen speichern</button>
+    </form>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-settings.js"></script>
+</body>
+</html>

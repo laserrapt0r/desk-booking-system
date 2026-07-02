@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rollen &amp; AD-Gruppen – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Rollen, Rechte &amp; AD-Gruppen</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Rollen</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Rolle</th><th scope="col">Berechtigungen</th><th scope="col">Aktionen</th></tr>
+            </thead>
+            <tbody id="roles-body"></tbody>
+          </table>
+        </div>
+        <h3 id="role-form-title">Neue Rolle anlegen</h3>
+        <form id="role-form">
+          <input type="hidden" id="role-id">
+          <div class="field">
+            <label for="role-name">Name</label>
+            <input type="text" id="role-name" required>
+          </div>
+          <div class="field">
+            <label for="role-desc">Beschreibung</label>
+            <input type="text" id="role-desc">
+          </div>
+          <fieldset>
+            <legend>Berechtigungen</legend>
+            <div id="role-perms"></div>
+          </fieldset>
+          <button type="submit" id="role-submit">Rolle anlegen</button>
+          <button type="button" class="secondary" id="role-reset" hidden>Abbrechen</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>AD-Gruppen → Rollen</h2>
+        <p class="hint">AD-Benutzer erhalten ihre Rollen automatisch anhand ihrer Gruppenmitgliedschaften.
+        Es kann der vollständige Gruppen-DN oder nur der Gruppenname (CN) angegeben werden.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">AD-Gruppe (DN oder CN)</th><th scope="col">Rolle</th><th scope="col">Aktion</th></tr>
+            </thead>
+            <tbody id="mappings-body"></tbody>
+          </table>
+        </div>
+        <h3>Neue Zuordnung</h3>
+        <form id="mapping-form">
+          <div class="field">
+            <label for="mapping-dn">AD-Gruppe</label>
+            <input type="text" id="mapping-dn" required
+                   placeholder="CN=Desk-Booking-Admins,OU=Gruppen,DC=firma,DC=de">
+          </div>
+          <div class="field">
+            <label for="mapping-role">Rolle</label>
+            <select id="mapping-role" required></select>
+          </div>
+          <button type="submit">Zuordnung anlegen</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-roles.js"></script>
+</body>
+</html>

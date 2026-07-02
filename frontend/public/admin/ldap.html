@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LDAP &amp; SSO – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Active Directory (LDAP) &amp; Kerberos-SSO</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <form id="settings-form">
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>LDAP-Verbindung</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="ldap-enabled" data-key="ldap.enabled">
+            <label for="ldap-enabled">LDAP-Anmeldung aktivieren</label>
+          </div>
+          <div class="field">
+            <label for="ldap-host">Server (Hostname oder IP)</label>
+            <input type="text" id="ldap-host" data-key="ldap.host" placeholder="dc01.firma.de">
+          </div>
+          <div class="field">
+            <label for="ldap-port">Port</label>
+            <input type="number" id="ldap-port" data-key="ldap.port" min="1" max="65535">
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="ldap-ssl" data-key="ldap.use_ssl">
+            <label for="ldap-ssl">LDAPS (SSL, üblicherweise Port 636)</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="ldap-starttls" data-key="ldap.use_starttls">
+            <label for="ldap-starttls">StartTLS verwenden</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="ldap-verify" data-key="ldap.verify_cert">
+            <label for="ldap-verify">Serverzertifikat prüfen</label>
+          </div>
+          <div class="field">
+            <label for="ldap-bind-dn">Bind-DN (Dienstkonto)</label>
+            <input type="text" id="ldap-bind-dn" data-key="ldap.bind_dn"
+                   placeholder="CN=svc-deskbooking,OU=Service,DC=firma,DC=de">
+          </div>
+          <div class="field">
+            <label for="ldap-bind-pw">Bind-Passwort <span class="hint" id="bind-pw-hint">(leer lassen = unverändert)</span></label>
+            <input type="password" id="ldap-bind-pw" data-key="ldap.bind_password" autocomplete="new-password" aria-describedby="bind-pw-hint">
+          </div>
+          <button type="button" class="secondary" id="ldap-test">Verbindung testen</button>
+          <p id="ldap-test-result" class="alert" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="card">
+          <h2>Verzeichnis &amp; Attribute</h2>
+          <div class="field">
+            <label for="ldap-base">Basis-DN</label>
+            <input type="text" id="ldap-base" data-key="ldap.base_dn" placeholder="DC=firma,DC=de">
+          </div>
+          <div class="field">
+            <label for="ldap-filter">Benutzerfilter <span class="hint">({username} wird ersetzt)</span></label>
+            <input type="text" id="ldap-filter" data-key="ldap.user_filter">
+          </div>
+          <div class="field">
+            <label for="attr-username">Attribut: Benutzername</label>
+            <input type="text" id="attr-username" data-key="ldap.attr_username">
+          </div>
+          <div class="field">
+            <label for="attr-display">Attribut: Anzeigename</label>
+            <input type="text" id="attr-display" data-key="ldap.attr_display_name">
+          </div>
+          <div class="field">
+            <label for="attr-email">Attribut: E-Mail</label>
+            <input type="text" id="attr-email" data-key="ldap.attr_email">
+          </div>
+          <div class="field">
+            <label for="attr-groups">Attribut: Gruppen</label>
+            <input type="text" id="attr-groups" data-key="ldap.attr_groups">
+          </div>
+          <div class="field">
+            <label for="default-role">Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung</label>
+            <input type="text" id="default-role" data-key="ldap.default_role">
+          </div>
+
+          <h2>Kerberos-SSO (Windows)</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="krb-enabled" data-key="kerberos.enabled">
+            <label for="krb-enabled">SSO über Kerberos (HTTP Negotiate) aktivieren</label>
+          </div>
+          <div class="field">
+            <label for="krb-spn">Service-Principal <span class="hint">(z. B. HTTP/buchung.firma.de@FIRMA.DE)</span></label>
+            <input type="text" id="krb-spn" data-key="kerberos.service_principal">
+          </div>
+          <div class="field">
+            <label for="keytab-file">Keytab-Datei <span id="keytab-state" class="hint"></span></label>
+            <input type="file" id="keytab-file">
+          </div>
+          <button type="button" class="secondary" id="keytab-upload">Keytab hochladen</button>
+          <button type="button" class="danger" id="keytab-delete">Keytab entfernen</button>
+        </div>
+      </div>
+      <button type="submit">Einstellungen speichern</button>
+    </form>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-ldap.js"></script>
+</body>
+</html>

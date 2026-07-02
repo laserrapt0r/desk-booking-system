@@ -1,0 +1,12 @@
+# Geheimnisse: echte Umgebungsdatei nicht versionieren (Vorlage: .env.example)
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Laufzeitdaten / Werkzeuge
+*.log
+.claude/

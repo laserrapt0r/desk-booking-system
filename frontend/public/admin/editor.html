@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raumeditor – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1 id="editor-title">Grafischer Raumeditor</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <div class="editor-toolbar" role="toolbar" aria-label="Objekte hinzufügen">
+        <button type="button" data-add="desk">+ Schreibtisch</button>
+        <button type="button" class="secondary" data-add="wall">+ Wand</button>
+        <button type="button" class="secondary" data-add="corridor">+ Gang</button>
+        <button type="button" class="secondary" data-add="door">+ Tür</button>
+        <button type="button" class="secondary" data-add="window">+ Fenster</button>
+        <button type="button" class="secondary" data-add="cabinet">+ Schrank</button>
+        <button type="button" class="secondary" data-add="label">+ Beschriftung</button>
+        <span style="flex:1"></span>
+        <button type="button" id="save-btn">Speichern</button>
+        <a class="btn secondary" href="/admin/raeume.html">Zurück zur Raumliste</a>
+      </div>
+
+      <div class="plan-toolbar">
+        <div class="field">
+          <label for="room-length">Länge (m)</label>
+          <input type="number" id="room-length" min="2" max="50" step="0.5" style="width:6rem">
+        </div>
+        <div class="field">
+          <label for="room-width">Breite (m)</label>
+          <input type="number" id="room-width" min="2" max="50" step="0.5" style="width:6rem">
+        </div>
+        <p class="hint" style="align-self:center">Maßstab: 1&nbsp;m = 100&nbsp;px.
+          Objekte lassen sich mit der Maus verschieben und rechts exakt über Zahlenwerte (in Metern) einstellen.</p>
+      </div>
+
+      <div class="editor-layout">
+        <div class="editor-canvas-wrap">
+          <svg id="editor-svg" class="editor-svg" role="application"
+               aria-label="Raumplan-Bearbeitungsfläche"></svg>
+        </div>
+        <div class="editor-props card" id="props-panel" aria-live="polite">
+          <h2>Eigenschaften</h2>
+          <p class="hint" id="props-empty">Kein Objekt ausgewählt. Klicken Sie ein Objekt im Plan an
+            oder fügen Sie über die Werkzeugleiste ein neues hinzu.</p>
+          <div id="props-form"></div>
+          <h2>Raum-Parameter</h2>
+          <div id="room-params"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/editor.js"></script>
+</body>
+</html>

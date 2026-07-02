@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-Mail – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Mailserver &amp; Erinnerungen</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <form id="settings-form">
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>Mailserver (SMTP)</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="mail-enabled" data-key="mail.enabled">
+            <label for="mail-enabled">Mailversand aktivieren</label>
+          </div>
+          <div class="field">
+            <label for="mail-host">Server</label>
+            <input type="text" id="mail-host" data-key="mail.host" placeholder="smtp.firma.de">
+          </div>
+          <div class="field">
+            <label for="mail-port">Port</label>
+            <input type="number" id="mail-port" data-key="mail.port" min="1" max="65535">
+          </div>
+          <div class="field">
+            <label for="mail-security">Verschlüsselung</label>
+            <select id="mail-security" data-key="mail.security">
+              <option value="starttls">STARTTLS</option>
+              <option value="ssl">SSL/TLS</option>
+              <option value="none">Keine</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mail-user">Benutzername</label>
+            <input type="text" id="mail-user" data-key="mail.username">
+          </div>
+          <div class="field">
+            <label for="mail-pw">Passwort <span class="hint" id="mail-pw-hint">(leer lassen = unverändert)</span></label>
+            <input type="password" id="mail-pw" data-key="mail.password" autocomplete="new-password" aria-describedby="mail-pw-hint">
+          </div>
+          <div class="field">
+            <label for="mail-from">Absenderadresse</label>
+            <input type="email" id="mail-from" data-key="mail.from" placeholder="buchung@firma.de">
+          </div>
+
+          <h2>Client-Zertifikat <span class="hint" id="cert-state"></span></h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="mail-cert-enabled" data-key="mail.use_client_cert">
+            <label for="mail-cert-enabled">Client-Zertifikat zur Authentifizierung verwenden</label>
+          </div>
+          <div class="field">
+            <label for="cert-file">Zertifikat (PEM)</label>
+            <input type="file" id="cert-file" accept=".pem,.crt,.cer">
+          </div>
+          <div class="field">
+            <label for="key-file">Privater Schlüssel (PEM)</label>
+            <input type="file" id="key-file" accept=".pem,.key">
+          </div>
+          <button type="button" class="secondary" id="cert-upload">Zertifikat hochladen</button>
+          <button type="button" class="danger" id="cert-delete">Zertifikat entfernen</button>
+        </div>
+
+        <div class="card">
+          <h2>Erinnerungsmails</h2>
+          <div class="checkbox-row">
+            <input type="checkbox" id="reminder-enabled" data-key="reminder.enabled">
+            <label for="reminder-enabled">Erinnerungsmails vor Buchungsbeginn versenden</label>
+          </div>
+          <div class="field">
+            <label for="reminder-lead">Vorlauf (Stunden vor Buchungsbeginn)</label>
+            <input type="number" id="reminder-lead" data-key="reminder.lead_hours" min="1" max="168">
+          </div>
+          <p class="hint">Erinnerungen werden an die E-Mail-Adresse des Benutzers gesendet,
+            für den gebucht wurde. Jede Buchung wird höchstens einmal erinnert.</p>
+
+          <h2>Testmail</h2>
+          <div class="field">
+            <label for="test-to">Empfängeradresse</label>
+            <input type="email" id="test-to" placeholder="ich@firma.de">
+          </div>
+          <button type="button" class="secondary" id="mail-test">Testmail senden</button>
+          <p id="mail-test-result" class="alert" role="status" aria-live="polite"></p>
+          <p class="hint">Hinweis: Vor dem Test bitte die Einstellungen speichern.</p>
+        </div>
+      </div>
+      <button type="submit">Einstellungen speichern</button>
+    </form>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-mail.js"></script>
+</body>
+</html>
