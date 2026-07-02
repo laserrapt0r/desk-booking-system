@@ -40,6 +40,7 @@
           <div role="group" aria-labelledby="view-label">
             <button type="button" id="view-plan" class="secondary" aria-pressed="true">Raumplan</button>
             <button type="button" id="view-list" class="secondary" aria-pressed="false">Liste</button>
+            <button type="button" id="view-free" class="secondary" aria-pressed="false">Freie Zimmer</button>
           </div>
         </div>
       </div>
@@ -48,6 +49,17 @@
 
       <div id="plan-view">
         <p id="room-info" class="hint"></p>
+        <div class="plan-toolbar">
+          <div class="field">
+            <span style="display:block;font-weight:600">Zoom</span>
+            <div role="group" aria-label="Zoom">
+              <button type="button" class="secondary small" id="zoom-out" aria-label="Verkleinern">−</button>
+              <span id="zoom-level" aria-live="polite">100 %</span>
+              <button type="button" class="secondary small" id="zoom-in" aria-label="Vergrößern">+</button>
+              <button type="button" class="secondary small" id="zoom-reset">100 %</button>
+            </div>
+          </div>
+        </div>
         <div class="plan-wrap">
           <svg id="plan-svg" class="plan-svg" role="img" aria-labelledby="plan-title">
             <title id="plan-title">Raumplan</title>
@@ -75,6 +87,30 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+
+      <div id="free-view" hidden>
+        <h2>Freie Zimmer am gewählten Tag</h2>
+        <fieldset>
+          <legend>Nach Ausstattung filtern</legend>
+          <div id="free-filters" class="plan-toolbar"></div>
+        </fieldset>
+        <div class="table-wrap">
+          <table id="free-rooms-table">
+            <caption class="visually-hidden">Freie Zimmer mit verfügbaren Schreibtischen</caption>
+            <thead>
+              <tr>
+                <th scope="col">Zimmer</th>
+                <th scope="col">Bereich</th>
+                <th scope="col">Freie Schreibtische</th>
+                <th scope="col">Verfügbar</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="free-rooms-empty" class="hint" hidden>Keine freien Zimmer mit den gewählten Kriterien gefunden.</p>
       </div>
     </div>
   </main>

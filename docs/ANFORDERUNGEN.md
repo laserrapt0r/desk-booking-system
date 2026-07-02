@@ -1,6 +1,6 @@
 # Anforderungsspezifikation – „Shared-Desk-Buchung"
 
-**Version:** 1.0 · **Datum:** 2026-07-02 · **Status:** Abgestimmt
+**Version:** 2.0 · **Datum:** 2026-07-03 · **Status:** Abgestimmt (inkl. Nachträge)
 
 ## 1. Zielsetzung
 
@@ -38,13 +38,19 @@ Anforderungen.
 
 | Nr. | Anforderung |
 |-----|-------------|
-| RM-01 | Räume anlegen/bearbeiten/löschen; Räume besitzen **Name und Raumnummer** |
-| RM-02 | Räume enthalten **Schreibtische**, die gebucht werden können |
-| RM-03 | **Grafischer Raumeditor** in der Administration: Raumform/-elemente (Wände, Gänge, Türen, Fenster, Beschriftungen) und Schreibtische frei platzieren, drehen, skalieren |
-| RM-04 | Raumkonfiguration **exportierbar und importierbar**; Austauschformat **JSON** |
+| RM-01 | **Gänge/Bereiche** anlegen/bearbeiten/löschen; sie besitzen **Name und Raumnummer** |
+| RM-02 | Bereiche enthalten **Zimmer (Räume)** mit **Schreibtischen**, die gebucht werden können |
+| RM-03 | **Grafischer Raumeditor** in der Administration: ein Gang zeigt in der Mitte einen **Flur**, an den Seiten liegen **Zimmer** (nicht überall müssen Zimmer sein); alle Objekte frei platzieren, drehen, skalieren |
+| RM-04 | Raumkonfiguration **exportierbar und importierbar**; Austauschformat **JSON** (Formatversion 2, Version 1 wird beim Import automatisch migriert) |
 | RM-05 | **Parameter/Ausstattungsmerkmale** für Räume und Schreibtische (z. B. Anzahl Bildschirme, Dockingstation, höhenverstellbar); Parameterkatalog in der Administration **verwaltbar (hinzufügen, löschen)** |
-| RM-06 | **Default-Konfiguration:** Bei Erstinbetriebnahme sind **zwei Gänge vorkonfiguriert** („Gang 1", „Gang 2") mit Beispiel-Schreibtischen; sie lassen sich über den grafischen Editor bearbeiten |
-| RM-07 | Im Editor lassen sich **Objekte erstellen und platzieren** (u. a. Schränke, Schreibtische, Wände, Gänge, Türen, Fenster, Beschriftungen); für Objekte lassen sich **Farben festlegen** |
+| RM-06 | **Default-Konfiguration:** zwei vorkonfigurierte Gänge („Gang 1", „Gang 2") mit je **14 Zimmern (7 gegenüber 7)** entlang des Flurs; **jedes Zimmer enthält 2 gegenüberliegend platzierte Schreibtische**; alles über den grafischen Editor bearbeitbar |
+| RM-07 | Im Editor lassen sich **Objekte erstellen und platzieren** (Zimmer, Schreibtische, Schränke, Wände, Flure/Gänge, Türen, Fenster, **Treppenhäuser**, Beschriftungen); für Objekte lassen sich **Farben festlegen** |
+| RM-08 | **Maßbasierte Gestaltung:** Grundfläche und Zimmer-**Wandlängen (Länge/Breite)** sind in Metern einstellbar – numerisch und **durch Ziehen der Wandlinien** mit **Snap-in** (Raster 10 cm und Kanten benachbarter Zimmer) |
+| RM-09 | **Flure (Gänge) können ums Eck gehen** (Polylinie mit verschiebbaren Eckpunkten, einstellbarer Gangbreite) |
+| RM-10 | **Maus-Bedienung im Editor:** Verschieben per **Drag & Drop**, **Rotationsgriff** (15°-Raster), **Größen-Ziehgriff** an der Objektecke; Ansicht ist **zoombar** (Schaltflächen und Strg+Mausrad; auch im Buchungsplan) |
+| RM-11 | **Platzierungsregeln:** Schreibtische (und Schränke) dürfen **nur innerhalb von Zimmern** platziert/verschoben werden und dürfen sich **nicht überlappen**; Prüfung client- und serverseitig |
+| RM-12 | Auf Schreibtischen werden die **Monitore dargestellt**; ein **Icon (↕)** zeigt, ob der Tisch **höhenverstellbar** ist oder nicht |
+| RM-13 | **Default-Maße (Länge/Breite)** neuer Objekte (Schreibtisch, Schrank, Zimmer) sind in der Administration konfigurierbar |
 
 ## 5. Buchung
 
@@ -57,6 +63,7 @@ Anforderungen.
 | B-05 | **„Meine Buchungen"**: Übersicht eigener Buchungen inkl. **Stornierung** |
 | B-06 | **Buchung für Dritte**: für AD-Benutzer (Suche im AD) und für **externe Personen mit frei eingebbarem Namen** (berechtigungsgesteuert) |
 | B-07 | Keine Doppelbuchungen: Konfliktprüfung bei Überschneidung (serverseitig) |
+| B-08 | **Liste freier Zimmer** für einen bestimmten Tag (optional Stundenfenster), **filterbar nach Eigenschaften** der Räume bzw. Schreibtische (z. B. höhenverstellbar, mindestens zwei Monitore) |
 
 ## 6. Benachrichtigungen / E-Mail
 
@@ -85,7 +92,7 @@ Anforderungen.
 | U-01 | **Modernes, intuitives** Design; Systemname **„Shared-Desk-Buchung"** |
 | U-02 | Buchungsoberfläche **responsive** (Desktop-Browser und Smartphone/iOS); Administration ohne spezielle Mobil-Optimierung |
 | U-03 | **Barrierefreiheit gemäß deutschen Anforderungen** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantisches HTML, Tastaturbedienbarkeit, ausreichende Kontraste, ARIA, Fokus-Sichtbarkeit, `lang="de"`, Alternativen zur rein grafischen Buchung (Listenansicht) |
-| U-04 | **Anleitung im Markdown-Format**, abrufbar **im System über einen integrierten md-Viewer** |
+| U-04 | **Anleitung im Markdown-Format**, abrufbar **im System über einen integrierten md-Viewer**; **rollenbasiert**: Nicht-Administratoren sehen nur das Benutzerhandbuch (normale Benutzung), Administratoren zusätzlich das Adminhandbuch (nur Funktionen innerhalb der Anwendung). **Technische Betriebsinhalte** (Docker, initiales Adminpasswort) erscheinen nicht in der Anwendung, sondern nur in der Betriebsdokumentation des Repositories |
 
 ## 9. Administration (Gesamtübersicht)
 

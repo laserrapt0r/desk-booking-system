@@ -4,14 +4,26 @@ import requests
 from conftest import BASE, Client
 
 
-def test_help_docs_list_and_content(admin):
-    docs = admin.get("/api/help/docs").json()
-    keys = {d["key"] for d in docs}
-    assert "anleitung" in keys
-    anleitung = admin.get("/api/help/docs/anleitung").json()
-    assert anleitung["title"] == "Anleitung"
-    assert "<h1" in anleitung["html"]
-    assert "Shared-Desk-Buchung" in anleitung["html"]
+def test_help_docs_role_based(admin, normal_user):
+    """Rollenbasierte Hilfe: Benutzer sehen nur das Benutzerhandbuch,
+    Administratoren zusätzlich Adminhandbuch und Projektdokumente."""
+    admin_keys = {d["key"] for d in admin.get("/api/help/docs").json()}
+    assert {"benutzerhandbuch", "adminhandbuch"} <= admin_keys
+
+    user_keys = {d["key"] for d in normal_user["client"].get("/api/help/docs").json()}
+    assert user_keys == {"benutzerhandbuch"}
+    # Admin-Dokumente sind für normale Benutzer nicht abrufbar
+    assert normal_user["client"].get("/api/help/docs/adminhandbuch").status_code == 404
+    assert normal_user["client"].get("/api/help/docs/quellcode").status_code == 404
+
+    handbook = normal_user["client"].get("/api/help/docs/benutzerhandbuch").json()
+    assert handbook["title"] == "Benutzerhandbuch"
+    assert "<h1" in handbook["html"]
+    # Keine technischen Betriebsinhalte in der In-App-Hilfe
+    assert "docker" not in handbook["html"].lower()
+    admin_handbook = admin.get("/api/help/docs/adminhandbuch").json()
+    assert "docker" not in admin_handbook["html"].lower()
+    assert "Bitte-aendern" not in handbook["html"] and "Bitte-aendern" not in admin_handbook["html"]
 
 
 def test_help_requires_login():

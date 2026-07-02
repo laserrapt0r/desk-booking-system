@@ -1,14 +1,14 @@
-"""Räume und Verfügbarkeiten für die Buchungsoberfläche."""
+"""Räume, Verfügbarkeiten und Freie-Zimmer-Liste für die Buchungsoberfläche."""
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import settings_service
+from .. import roomio, settings_service
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import Booking, Desk, ParameterValue, Room, User
+from ..models import Booking, Desk, ParameterDefinition, ParameterValue, Room, User
 
 router = APIRouter(prefix="/api")
 
@@ -113,3 +113,115 @@ def availability(
             }
         )
     return {"date": day.isoformat(), "bookings": result}
+
+
+@router.get("/parameters")
+def list_parameters(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Parameterkatalog für Filter-UI und Anzeige (alle angemeldeten Benutzer)."""
+    return [
+        {"id": p.id, "name": p.name, "applies_to": p.applies_to, "value_type": p.value_type}
+        for p in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
+    ]
+
+
+def _parse_filters(db: Session, raw_filters: list[str]) -> tuple[list, list]:
+    """Zerlegt Filter der Form "Name" oder "Name=Wert" in Desk- und Raum-Filter."""
+    defs = {p.name: p for p in db.scalars(select(ParameterDefinition))}
+    desk_filters, area_filters = [], []
+    for raw in raw_filters:
+        name, _, value = raw.partition("=")
+        definition = defs.get(name.strip())
+        if definition is None:
+            raise HTTPException(status_code=422, detail=f"Unbekannter Filter-Parameter: '{name}'")
+        value = value.strip()
+        if not value:
+            value = "true" if definition.value_type == "bool" else "1"
+        target = desk_filters if definition.applies_to in ("desk", "both") else area_filters
+        target.append((definition, value))
+        if definition.applies_to == "both":
+            area_filters.append((definition, value))
+    return desk_filters, area_filters
+
+
+def _matches(params: dict[str, str], filters: list) -> bool:
+    for definition, value in filters:
+        actual = params.get(definition.name, "")
+        if definition.value_type == "int":
+            try:
+                if int(actual or 0) < int(value):
+                    return False
+            except ValueError:
+                return False
+        elif definition.value_type == "bool":
+            wanted = value.lower() in ("true", "1", "ja")
+            if (actual == "true") != wanted:
+                return False
+        else:
+            if actual != value:
+                return False
+    return True
+
+
+@router.get("/free-rooms")
+def free_rooms(
+    day: date = Query(alias="date"),
+    start_hour: int | None = Query(default=None, ge=0, le=23),
+    end_hour: int | None = Query(default=None, ge=1, le=24),
+    filters: list[str] = Query(default=[], alias="filter"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Liste freier Zimmer für einen Tag (optional Stundenfenster), filterbar nach
+    Ausstattungsparametern von Schreibtischen und Bereichen (z. B. "Höhenverstellbar",
+    "Anzahl Bildschirme=2")."""
+    validate_date_in_range(db, day, for_booking=False)
+    desk_filters, area_filters = _parse_filters(db, filters)
+
+    if start_hour is not None and end_hour is not None and end_hour > start_hour:
+        interval_start = datetime.combine(day, time(hour=start_hour))
+        interval_end = datetime.combine(day, time.min) + timedelta(hours=end_hour)
+    else:
+        interval_start = datetime.combine(day, time.min)
+        interval_end = interval_start + timedelta(days=1)
+
+    booked_desk_ids = set(
+        db.scalars(
+            select(Booking.desk_id).where(
+                Booking.status == "active",
+                Booking.start_at < interval_end,
+                Booking.end_at > interval_start,
+            )
+        )
+    )
+
+    results = []
+    for area in db.scalars(select(Room).where(Room.is_active.is_(True)).order_by(Room.room_number)):
+        if area_filters and not _matches(room_params(db, area.id), area_filters):
+            continue
+        active_desks = [d for d in area.desks if d.is_active]
+        for zimmer in roomio.room_rects(area.layout or {}):
+            desks_in_zimmer = [
+                d for d in active_desks
+                if roomio.center_in_any_room({"elements": [zimmer]}, d.x, d.y, d.w, d.h)
+            ]
+            if not desks_in_zimmer:
+                continue
+            matching = [d for d in desks_in_zimmer if _matches(desk_params(db, d.id), desk_filters)]
+            free = [d for d in matching if d.id not in booked_desk_ids]
+            if not free:
+                continue
+            results.append(
+                {
+                    "area_id": area.id,
+                    "area_name": area.name,
+                    "area_number": area.room_number,
+                    "zimmer": zimmer.get("text") or "Zimmer",
+                    "desks_total": len(desks_in_zimmer),
+                    "desks_free": len(free),
+                    "free_desks": [
+                        {"id": d.id, "name": d.name, "params": desk_params(db, d.id)}
+                        for d in sorted(free, key=lambda d: d.name)
+                    ],
+                }
+            )
+    return {"date": day.isoformat(), "rooms": results}

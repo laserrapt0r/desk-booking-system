@@ -399,7 +399,16 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
     room = db.get(Room, room_id)
     if room is None:
         raise HTTPException(status_code=404, detail="Raum nicht gefunden.")
-    room.layout = payload.layout.model_dump()
+
+    # Platzierungsregeln: Tische nur innerhalb von Zimmern, keine Überlappungen
+    new_layout = payload.layout.model_dump()
+    placement_errors = roomio.validate_furniture(
+        new_layout, [d.model_dump() for d in payload.desks]
+    )
+    if placement_errors:
+        raise HTTPException(status_code=422, detail=" ".join(placement_errors[:3]))
+
+    room.layout = new_layout
 
     sent_ids = {d.id for d in payload.desks if d.id}
     notices: list[str] = []

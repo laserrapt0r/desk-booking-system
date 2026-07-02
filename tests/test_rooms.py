@@ -43,11 +43,23 @@ def test_seeded_corridors_exist(admin):
     numbers = {r["room_number"]: r for r in rooms}
     assert "G1" in numbers and "G2" in numbers, "Vorkonfigurierte Gänge fehlen"
     for room in (numbers["G1"], numbers["G2"]):
-        assert len(room["desks"]) >= 8
-        types = {e["type"] for e in room["layout"]["elements"]}
-        assert "corridor" in types  # Gang-Zone
-        assert "cabinet" in types   # Schränke
-        assert "door" in types      # Tür
+        elements = room["layout"]["elements"]
+        zimmer = [e for e in elements if e["type"] == "room"]
+        corridors = [e for e in elements if e["type"] == "corridor"]
+        doors = [e for e in elements if e["type"] == "door"]
+        # 14 Zimmer (7 gegenüber 7), Flur als Polylinie, Türen je Zimmer
+        assert len(zimmer) == 14
+        assert len({z["y"] for z in zimmer}) == 2  # zwei gegenüberliegende Reihen
+        assert corridors and len(corridors[0]["points"]) >= 2
+        assert len(doors) >= 14
+        # Je Zimmer 2 gegenüber platzierte Schreibtische (28 gesamt)
+        assert len(room["desks"]) == 28
+        for z in zimmer:
+            inside = [d for d in room["desks"]
+                      if z["x"] <= d["x"] + d["w"] / 2 <= z["x"] + z["w"]
+                      and z["y"] <= d["y"] + d["h"] / 2 <= z["y"] + z["h"]]
+            assert len(inside) == 2, f"Zimmer {z['text']} hat {len(inside)} Tische"
+            assert {d["rotation"] for d in inside} == {0, 180}  # gegenüberliegend
 
 
 def test_editor_layout_save(admin, test_room, suffix):
@@ -59,7 +71,7 @@ def test_editor_layout_save(admin, test_room, suffix):
         "rotation": 0, "text": "Schrank", "color": "#123456",
     })
     desks = [dict(d) for d in test_room["desks"]]
-    desks[0].update({"x": 250, "rotation": 90, "color": "#ff8800"})
+    desks[0].update({"x": 80, "rotation": 90, "color": "#ff8800"})
     desks.append({"id": None, "name": f"T-{suffix}-03", "x": 500, "y": 100, "w": 120, "h": 70,
                   "rotation": 0, "color": "#00ff00", "is_active": True,
                   "params": {"Anzahl Bildschirme": "2"}})
@@ -80,6 +92,104 @@ def test_editor_layout_save(admin, test_room, suffix):
     assert admin.put(f"/api/admin/rooms/{room_id}/layout", json={
         "layout": layout, "desks": dup, "room_params": {},
     }).status_code == 422
+
+
+def test_desk_outside_room_rejected(admin, test_room):
+    """Platzierungsregel: Schreibtische müssen innerhalb eines Zimmers liegen."""
+    desks = [dict(d) for d in test_room["desks"]]
+    desks[0].update({"x": 760, "y": 450})  # außerhalb des Zimmers (40..740 / 40..440)
+    response = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": desks, "room_params": {},
+    })
+    assert response.status_code == 422
+    assert "außerhalb" in response.json()["detail"]
+
+
+def test_overlapping_furniture_rejected(admin, test_room):
+    """Platzierungsregel: Einrichtungsobjekte dürfen sich nicht überlappen."""
+    desks = [dict(d) for d in test_room["desks"]]
+    desks[1].update({"x": desks[0]["x"] + 20, "y": desks[0]["y"] + 10})  # überlappt Tisch 1
+    response = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": desks, "room_params": {},
+    })
+    assert response.status_code == 422
+    assert "überlappt" in response.json()["detail"]
+
+    # Auch Schrank-über-Tisch wird abgelehnt
+    layout = dict(test_room["layout"])
+    layout["elements"] = layout["elements"] + [{
+        "id": "s1", "type": "cabinet", "x": test_room["desks"][0]["x"], "y": test_room["desks"][0]["y"],
+        "w": 120, "h": 45, "rotation": 0, "text": "Schrank", "color": "#a16207",
+    }]
+    response = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert response.status_code == 422
+
+
+def test_desk_without_any_room_rejected(admin, suffix):
+    """Ohne Zimmer-Element können keine aktiven Schreibtische gespeichert werden."""
+    room = admin.post("/api/admin/rooms", json={
+        "name": f"Leer {suffix}", "room_number": f"L-{suffix}",
+    }).json()
+    response = admin.put(f"/api/admin/rooms/{room['id']}/layout", json={
+        "layout": {"width": 600, "height": 400, "elements": []},
+        "desks": [{"id": None, "name": "X-01", "x": 100, "y": 100, "w": 140, "h": 80,
+                   "rotation": 0, "color": "#d9c8a9", "is_active": True, "params": {}}],
+        "room_params": {},
+    })
+    assert response.status_code == 422
+    assert "Zimmer" in response.json()["detail"]
+    admin.delete(f"/api/admin/rooms/{room['id']}")
+
+
+def test_corridor_polyline_roundtrip(admin, test_room):
+    """Flure als Polylinie (ums Eck) werden gespeichert und exportiert."""
+    layout = dict(test_room["layout"])
+    layout["elements"] = layout["elements"] + [{
+        "id": "flur1", "type": "corridor", "x": 0, "y": 0, "w": 0, "h": 150,
+        "rotation": 0, "text": "Gang", "color": "#e5e7eb",
+        "points": [{"x": 50, "y": 470}, {"x": 400, "y": 470}, {"x": 400, "y": 250}],
+    }]
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    corridor = next(e for e in saved.json()["layout"]["elements"] if e["type"] == "corridor")
+    assert len(corridor["points"]) == 3  # Polylinie mit Ecke
+
+    export = admin.get("/api/admin/export").json()
+    assert export["version"] == 2
+    exported_room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
+    exported_corridor = next(e for e in exported_room["layout"]["elements"] if e["type"] == "corridor")
+    assert len(exported_corridor["points"]) == 3
+
+
+def test_import_v1_auto_creates_room(admin, suffix):
+    """Alte Exporte (Version 1, ohne Zimmer) erhalten beim Import automatisch ein Zimmer."""
+    import io
+    import json as jsonlib
+
+    data = {
+        "format": "shared-desk-buchung/rooms", "version": 1,
+        "parameters": [],
+        "rooms": [{
+            "name": f"Altbestand {suffix}", "room_number": f"V1-{suffix}",
+            "description": "", "is_active": True,
+            "layout": {"width": 800, "height": 500, "elements": []},
+            "desks": [{"name": f"V1-{suffix}-01", "x": 100, "y": 100, "w": 140, "h": 80,
+                       "rotation": 0, "color": "#d9c8a9", "is_active": True, "params": {}}],
+            "params": {},
+        }],
+    }
+    upload = io.BytesIO(jsonlib.dumps(data).encode())
+    result = admin.post("/api/admin/import", files={"file": ("v1.json", upload, "application/json")})
+    assert result.status_code == 200, result.text
+    imported = next(r for r in admin.get("/api/admin/rooms").json()
+                    if r["room_number"] == f"V1-{suffix}")
+    detail = admin.get(f"/api/admin/rooms/{imported['id']}").json()
+    assert any(e["type"] == "room" for e in detail["layout"]["elements"]), "Auto-Zimmer fehlt"
+    admin.delete(f"/api/admin/rooms/{imported['id']}")
 
 
 def test_desk_with_bookings_deactivated_not_deleted(admin, test_room):
@@ -113,7 +223,7 @@ def test_export_import_roundtrip(admin, suffix):
     assert "attachment" in response.headers.get("content-disposition", "")
     data = response.json()
     assert data["format"] == "shared-desk-buchung/rooms"
-    assert data["version"] == 1
+    assert data["version"] == 2
     assert len(data["rooms"]) >= 2
 
     # Neuen Raum über Import anlegen

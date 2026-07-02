@@ -136,6 +136,9 @@ def test_room(admin, suffix):
         "elements": [
             {"id": "w1", "type": "wall", "x": 0, "y": 0, "w": 800, "h": 10, "rotation": 0, "text": "", "color": "#4b5563"},
             {"id": "t1", "type": "door", "x": 10, "y": 200, "w": 12, "h": 80, "rotation": 0, "text": "", "color": "#b45309"},
+            # Zimmer, in dem alle Test-Schreibtische liegen (Platzierungsregel)
+            {"id": "z1", "type": "room", "x": 40, "y": 40, "w": 700, "h": 400,
+             "rotation": 0, "text": f"Zimmer T-{suffix}", "color": "#f8fafc"},
         ],
     }
     desks = [

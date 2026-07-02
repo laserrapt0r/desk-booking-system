@@ -1,0 +1,220 @@
+/* Gemeinsames SVG-Rendering für Buchungsplan und Editor:
+   Zimmer, Wände, Gänge (Polylinien, auch ums Eck), Türen, Fenster, Schränke,
+   Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
+
+export const SVG_NS = "http://www.w3.org/2000/svg";
+
+export const ELEMENT_COLORS = {
+  room: "#f8fafc", wall: "#4b5563", corridor: "#e5e7eb", door: "#b45309",
+  window: "#7dd3fc", cabinet: "#a16207", stairs: "#cbd5e1", label: "#374151", zone: "#f1f5f9",
+};
+
+export const TYPE_LABELS = {
+  room: "Zimmer", wall: "Wand", corridor: "Flur (Gang)", door: "Tür",
+  window: "Fenster", cabinet: "Schrank", stairs: "Treppenhaus", label: "Beschriftung", zone: "Zone",
+};
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+export function corridorPoints(element) {
+  // Legacy-Rechteck-Gänge in eine Polylinie umrechnen
+  if (element.points?.length >= 2) return element.points;
+  return [
+    { x: element.x, y: element.y + element.h / 2 },
+    { x: element.x + element.w, y: element.y + element.h / 2 },
+  ];
+}
+
+/** Visuelle Darstellung eines Layout-Elements (ohne Interaktion). */
+export function elementShape(element) {
+  const group = svgEl("g");
+  const color = element.color || ELEMENT_COLORS[element.type] || "#e5e7eb";
+  const cx = element.x + element.w / 2;
+  const cy = element.y + element.h / 2;
+  if (element.rotation && element.type !== "corridor" && element.type !== "room") {
+    group.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+  }
+
+  if (element.type === "corridor") {
+    const pts = corridorPoints(element);
+    group.appendChild(svgEl("polyline", {
+      points: pts.map((p) => `${p.x},${p.y}`).join(" "),
+      fill: "none", stroke: color, "stroke-width": element.h || 100,
+      "stroke-linejoin": "round", "stroke-linecap": "butt", opacity: "0.9",
+    }));
+    if (element.text) {
+      const mid = pts[Math.floor((pts.length - 1) / 2)];
+      const text = svgEl("text", {
+        x: (mid.x + pts[Math.min(pts.length - 1, Math.floor(pts.length / 2))].x) / 2,
+        y: (mid.y + pts[Math.min(pts.length - 1, Math.floor(pts.length / 2))].y) / 2 + 5,
+        "text-anchor": "middle", "font-size": "15", fill: "#6b7280", "pointer-events": "none",
+      });
+      text.textContent = element.text;
+      group.appendChild(text);
+    }
+    return group;
+  }
+
+  if (element.type === "room") {
+    // Zimmer: Boden + Wände (dicker Rahmen)
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#334155", "stroke-width": "8",
+    }));
+    if (element.text) {
+      const text = svgEl("text", {
+        x: element.x + element.w / 2, y: element.y + 24,
+        "text-anchor": "middle", "font-size": "15", "font-weight": "600",
+        fill: "#334155", "pointer-events": "none",
+      });
+      text.textContent = element.text;
+      group.appendChild(text);
+    }
+    return group;
+  }
+
+  if (element.type === "stairs") {
+    // Treppenhaus: Rahmen mit Stufenlinien
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#334155", "stroke-width": "4",
+    }));
+    const steps = Math.max(3, Math.floor(element.h / 22));
+    for (let i = 1; i < steps; i += 1) {
+      const sy = element.y + (element.h / steps) * i;
+      group.appendChild(svgEl("line", {
+        x1: element.x + 4, y1: sy, x2: element.x + element.w - 4, y2: sy,
+        stroke: "#64748b", "stroke-width": "2", "pointer-events": "none",
+      }));
+    }
+    const text = svgEl("text", {
+      x: cx, y: element.y - 6, "text-anchor": "middle", "font-size": "13",
+      fill: "#334155", "pointer-events": "none",
+    });
+    text.textContent = element.text || "Treppenhaus";
+    group.appendChild(text);
+    return group;
+  }
+
+  if (element.type !== "label") {
+    const rect = svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h, fill: color,
+    });
+    if (element.type === "zone") {
+      rect.setAttribute("stroke", "#9ca3af");
+      rect.setAttribute("stroke-dasharray", "6 4");
+      rect.setAttribute("rx", "6");
+    }
+    if (element.type === "cabinet") {
+      rect.setAttribute("stroke", "#374151");
+      rect.setAttribute("rx", "3");
+    }
+    group.appendChild(rect);
+  }
+  if (element.text) {
+    const text = svgEl("text", {
+      x: cx, y: cy + 5, "text-anchor": "middle", "font-size": "14",
+      fill: element.type === "label" ? color : "#1f2937", "pointer-events": "none",
+    });
+    text.textContent = element.text;
+    group.appendChild(text);
+  }
+  return group;
+}
+
+/** Beschreibung der Ausstattung eines Schreibtischs (für aria-Labels). */
+export function deskFeatureText(desk) {
+  const parts = [];
+  const monitors = parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10);
+  if (monitors > 0) parts.push(`${monitors} Bildschirm${monitors > 1 ? "e" : ""}`);
+  const hv = desk.params?.["Höhenverstellbar"];
+  if (hv === "true") parts.push("höhenverstellbar");
+  else if (hv === "false") parts.push("nicht höhenverstellbar");
+  return parts.join(", ");
+}
+
+/** Visuelle Darstellung eines Schreibtischs (Platte, Stuhl, Monitore, ↕-Icon). */
+export function deskVisual(desk, { fill } = {}) {
+  const group = svgEl("g");
+  const cx = desk.x + desk.w / 2;
+  const cy = desk.y + desk.h / 2;
+  if (desk.rotation) group.setAttribute("transform", `rotate(${desk.rotation} ${cx} ${cy})`);
+
+  const rect = svgEl("rect", {
+    x: desk.x, y: desk.y, width: desk.w, height: desk.h, rx: "8",
+    fill: fill || desk.color || "#d9c8a9", stroke: "#374151", "stroke-width": "1.5",
+  });
+  rect.classList.add("desk-rect");
+  group.appendChild(rect);
+
+  // Stuhl
+  group.appendChild(svgEl("circle", {
+    cx, cy: desk.y + desk.h + 12, r: "8", fill: "#94a3b8", "pointer-events": "none",
+  }));
+
+  // Monitore an der Tischoberkante
+  const monitors = Math.min(4, parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10));
+  if (monitors > 0) {
+    const monitorW = 26;
+    const total = monitors * monitorW + (monitors - 1) * 6;
+    let mx = cx - total / 2;
+    for (let i = 0; i < monitors; i += 1) {
+      group.appendChild(svgEl("rect", {
+        x: mx, y: desk.y + 5, width: monitorW, height: 9, rx: "2",
+        fill: "#1f2937", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("rect", {
+        x: mx + monitorW / 2 - 2, y: desk.y + 14, width: 4, height: 3,
+        fill: "#1f2937", "pointer-events": "none",
+      }));
+      mx += monitorW + 6;
+    }
+  }
+
+  // Icon: höhenverstellbar (↕ grün) bzw. nicht höhenverstellbar (↕ grau, durchgestrichen)
+  const hv = desk.params?.["Höhenverstellbar"];
+  if (hv === "true" || hv === "false") {
+    const ix = desk.x + 13;
+    const iy = desk.y + desk.h - 13;
+    group.appendChild(svgEl("circle", {
+      cx: ix, cy: iy, r: "9", fill: "#ffffff", "pointer-events": "none",
+      stroke: hv === "true" ? "#166534" : "#9ca3af", "stroke-width": "1.5",
+    }));
+    const arrow = svgEl("text", {
+      x: ix, y: iy + 4.5, "text-anchor": "middle", "font-size": "12", "font-weight": "700",
+      fill: hv === "true" ? "#166534" : "#9ca3af", "pointer-events": "none",
+    });
+    arrow.textContent = "↕";
+    group.appendChild(arrow);
+    if (hv === "false") {
+      group.appendChild(svgEl("line", {
+        x1: ix - 6, y1: iy + 6, x2: ix + 6, y2: iy - 6,
+        stroke: "#9ca3af", "stroke-width": "1.5", "pointer-events": "none",
+      }));
+    }
+  }
+  return group;
+}
+
+/** Zoom-Steuerung: verdrahtet +/−/Reset-Buttons und Strg+Mausrad. */
+export function setupZoom({ plusBtn, minusBtn, resetBtn, wheelTarget, apply }) {
+  let zoom = 1;
+  const clamp = (value) => Math.min(4, Math.max(0.25, value));
+  const set = (value) => {
+    zoom = clamp(value);
+    apply(zoom);
+  };
+  plusBtn?.addEventListener("click", () => set(zoom * 1.25));
+  minusBtn?.addEventListener("click", () => set(zoom / 1.25));
+  resetBtn?.addEventListener("click", () => set(1));
+  wheelTarget?.addEventListener("wheel", (event) => {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    set(zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
+  }, { passive: false });
+  return { get: () => zoom, set };
+}

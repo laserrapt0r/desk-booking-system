@@ -49,6 +49,13 @@ DEFAULTS: dict[str, Any] = {
     # Erinnerungen
     "reminder.enabled": False,
     "reminder.lead_hours": 24,
+    # Editor: Default-Maße neuer Objekte in Zentimetern (Länge × Breite/Tiefe)
+    "editor.desk_default_w": 140,
+    "editor.desk_default_h": 80,
+    "editor.cabinet_default_w": 120,
+    "editor.cabinet_default_h": 45,
+    "editor.room_default_w": 300,
+    "editor.room_default_h": 400,
 }
 
 SECRET_KEYS = {"ldap.bind_password", "mail.password"}

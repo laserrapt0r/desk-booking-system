@@ -346,6 +346,20 @@ dialog h2 { margin-top: 0; }
 .editor-toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
 .el-selected { outline: 2px dashed var(--primary); outline-offset: 2px; }
 
+/* Editor-Griffe: Drehen, Größe, Wände, Gang-Eckpunkte */
+.handle { fill: #ffffff; stroke: var(--primary); stroke-width: 2; cursor: grab; }
+.handle.rotate { fill: var(--primary-light); cursor: crosshair; }
+.handle.resize { cursor: nwse-resize; }
+.handle.vertex { fill: #fef3c7; stroke: var(--warning); }
+.handle-line { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.invalid-marker {
+  fill: rgba(185, 28, 28, 0.15);
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
 /* Hilfe / Markdown */
 .md-body { max-width: 60rem; }
 .md-body h1, .md-body h2, .md-body h3 { line-height: 1.25; }

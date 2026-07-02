@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from .models import Desk, ParameterDefinition, ParameterValue, Room
 
 FORMAT_ID = "shared-desk-buchung/rooms"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # v2: Zimmer-Elemente ("room"), Gänge als Polylinie (points)
+SUPPORTED_VERSIONS = (1, 2)
 
 
 class ExportParameter(BaseModel):
@@ -17,9 +18,14 @@ class ExportParameter(BaseModel):
     value_type: Literal["int", "bool", "text"] = "text"
 
 
+class Point(BaseModel):
+    x: float = 0
+    y: float = 0
+
+
 class ExportElement(BaseModel):
     id: str = ""
-    type: Literal["wall", "corridor", "door", "window", "label", "cabinet", "zone"] = "zone"
+    type: Literal["room", "wall", "corridor", "door", "window", "label", "cabinet", "stairs", "zone"] = "zone"
     x: float = 0
     y: float = 0
     w: float = 10
@@ -27,6 +33,8 @@ class ExportElement(BaseModel):
     rotation: float = 0
     text: str = ""
     color: str = Field(default="", max_length=16)
+    # Gänge: Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
+    points: list[Point] = []
 
 
 class ExportLayout(BaseModel):
@@ -105,6 +113,74 @@ class ImportError_(Exception):
     pass
 
 
+# --- Geometrie-Validierung ----------------------------------------------------
+# Zimmer sind Layout-Elemente vom Typ "room"; Schreibtische müssen mit ihrem
+# Mittelpunkt in einem Zimmer liegen. Einrichtungsobjekte (Tische, Schränke)
+# dürfen sich nicht überlappen (Prüfung über achsenparallele Hüllrechtecke
+# der ggf. rotierten Objekte).
+
+def room_rects(layout: dict) -> list[dict]:
+    return [e for e in (layout or {}).get("elements", []) if e.get("type") == "room"]
+
+
+def center_in_any_room(layout: dict, x: float, y: float, w: float, h: float) -> bool:
+    cx, cy = x + w / 2, y + h / 2
+    for room in room_rects(layout):
+        if room["x"] <= cx <= room["x"] + room["w"] and room["y"] <= cy <= room["y"] + room["h"]:
+            return True
+    return False
+
+
+def _rotated_aabb(x: float, y: float, w: float, h: float, rotation: float) -> tuple[float, float, float, float]:
+    """Achsenparalleles Hüllrechteck eines um den Mittelpunkt rotierten Rechtecks."""
+    import math
+
+    cx, cy = x + w / 2, y + h / 2
+    rad = math.radians(rotation or 0)
+    half_w = (abs(w * math.cos(rad)) + abs(h * math.sin(rad))) / 2
+    half_h = (abs(w * math.sin(rad)) + abs(h * math.cos(rad))) / 2
+    return cx - half_w, cy - half_h, cx + half_w, cy + half_h
+
+
+def _overlaps(a: tuple, b: tuple, tolerance: float = 1.0) -> bool:
+    return (
+        a[0] < b[2] - tolerance and a[2] > b[0] + tolerance
+        and a[1] < b[3] - tolerance and a[3] > b[1] + tolerance
+    )
+
+
+def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
+    """Prüft Platzierungsregeln; liefert Liste verständlicher Fehlermeldungen.
+
+    - Aktive Schreibtische müssen in einem Zimmer liegen.
+    - Einrichtungsobjekte (aktive Tische + Schränke) dürfen sich nicht überlappen.
+    """
+    errors: list[str] = []
+    if not room_rects(layout):
+        if any(d.get("is_active", True) for d in desks):
+            errors.append("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
+        return errors
+
+    furniture: list[tuple[str, tuple]] = []
+    for desk in desks:
+        if not desk.get("is_active", True):
+            continue
+        if not center_in_any_room(layout, desk["x"], desk["y"], desk["w"], desk["h"]):
+            errors.append(f"Schreibtisch '{desk['name']}' liegt außerhalb eines Zimmers.")
+        furniture.append((f"Schreibtisch '{desk['name']}'",
+                          _rotated_aabb(desk["x"], desk["y"], desk["w"], desk["h"], desk.get("rotation", 0))))
+    for element in (layout or {}).get("elements", []):
+        if element.get("type") == "cabinet":
+            label = f"Schrank '{element.get('text') or element.get('id')}'"
+            furniture.append((label, _rotated_aabb(element["x"], element["y"],
+                                                   element["w"], element["h"], element.get("rotation", 0))))
+    for i, (name_a, box_a) in enumerate(furniture):
+        for name_b, box_b in furniture[i + 1:]:
+            if _overlaps(box_a, box_b):
+                errors.append(f"{name_a} überlappt mit {name_b}.")
+    return errors
+
+
 def _set_param(db: Session, defs: dict[str, ParameterDefinition], name: str, value: str,
                *, desk_id: int | None = None, room_id: int | None = None) -> None:
     definition = defs.get(name)
@@ -132,8 +208,22 @@ def import_rooms(db: Session, data: dict) -> dict:
         raise ImportError_(f"Ungültiges JSON-Format: {exc.errors()[0].get('msg', exc)}") from exc
     if parsed.format != FORMAT_ID:
         raise ImportError_(f"Unbekanntes Format '{parsed.format}' (erwartet: '{FORMAT_ID}')")
-    if parsed.version != FORMAT_VERSION:
+    if parsed.version not in SUPPORTED_VERSIONS:
         raise ImportError_(f"Nicht unterstützte Version {parsed.version}")
+
+    # Kompatibilität Version 1: Layouts ohne Zimmer-Elemente erhalten automatisch
+    # ein Zimmer um alle Schreibtische, damit die Platzierungsregeln erfüllt sind.
+    for r in parsed.rooms:
+        has_room = any(e.type == "room" for e in r.layout.elements)
+        if not has_room and r.desks:
+            x0 = max(0.0, min(d.x for d in r.desks) - 40)
+            y0 = max(0.0, min(d.y for d in r.desks) - 40)
+            x1 = max(d.x + d.w for d in r.desks) + 40
+            y1 = max(d.y + d.h for d in r.desks) + 40
+            r.layout.elements.append(ExportElement(
+                id="auto-zimmer", type="room", x=x0, y=y0, w=x1 - x0, h=y1 - y0,
+                text="Zimmer", color="#f8fafc",
+            ))
 
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}

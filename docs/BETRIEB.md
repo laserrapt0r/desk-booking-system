@@ -1,0 +1,95 @@
+# Betriebshandbuch (technisch) – Shared-Desk-Buchung
+
+Dieses Dokument richtet sich an den **technischen Betrieb** (Installation, Server,
+Datensicherung). Es wird bewusst **nicht** im integrierten Hilfe-Viewer der Anwendung
+angezeigt.
+
+---
+
+## 1. Installation & Start
+
+Voraussetzungen: Docker mit Compose-Plugin.
+
+```bash
+cp .env.example .env       # Werte anpassen (siehe unten)!
+docker compose up -d --build
+```
+
+Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
+
+### 1.1 Umgebungsvariablen (.env)
+
+| Variable | Bedeutung |
+|----------|-----------|
+| `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) |
+| `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`) |
+| `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` (nur bei Erstbefüllung wirksam) |
+
+### 1.2 Erstanmeldung
+
+Bei der Erstinbetriebnahme wird das Konto **`admin`** mit dem Passwort aus
+`INITIAL_ADMIN_PASSWORD` angelegt (Auslieferungswert: `Bitte-aendern!1`).
+
+> **Wichtig:** Dieses Passwort nach der ersten Anmeldung sofort ändern
+> (in der Anwendung: Profil → Passwort ändern). Passwörter werden ausschließlich
+> als Argon2-Hash gespeichert.
+
+Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 28 Schreibtischen
+angelegt.
+
+## 2. Architektur / Container
+
+| Container | Aufgabe | Persistenz |
+|-----------|---------|-----------|
+| `frontend` | nginx: statische Web-App + Reverse-Proxy `/api`, `/auth` → Backend | – |
+| `backend` | FastAPI (Python 3.12): REST-API, Auth, Erinnerungs-Job | Volume `appdata` (`/data`: Keytab, Mail-Zertifikat) |
+| `db` | PostgreSQL 16 | Volume `dbdata` |
+
+Nur der Frontend-Port (8080) ist nach außen exponiert.
+
+## 3. Betrieb
+
+```bash
+docker compose logs -f backend      # Logs
+docker compose exec db psql -U deskbooking deskbooking   # DB-Shell
+docker compose up -d --build backend                     # Backend aktualisieren
+```
+
+### 3.1 Datensicherung
+
+```bash
+docker compose exec db pg_dump -U deskbooking deskbooking > backup.sql
+```
+
+Zusätzlich das Volume `appdata` sichern (hochgeladene Keytab-/Zertifikatsdateien).
+
+### 3.2 HTTPS / Produktion
+
+Für den Produktivbetrieb einen HTTPS-Reverse-Proxy (z. B. nginx/Traefik mit TLS) vor
+den Frontend-Container schalten und anschließend in der Administration unter
+*Buchung & System* das **Secure-Flag** für Session-Cookies aktivieren.
+
+### 3.3 Kerberos-SSO (Serverseite)
+
+- Im AD einen Service-Principal registrieren, z. B. `HTTP/buchung.firma.de`
+  (`setspn`/`ktpass`), und die Keytab exportieren.
+- Keytab in der Administration (*LDAP & SSO*) hochladen; Service-Principal eintragen.
+- Clients benötigen Integrated Windows Authentication für die Site
+  (Intranet-Zone bzw. Browser-Richtlinie).
+
+## 4. Automatische Tests
+
+End-to-End-Testsuite gegen das laufende System (Details: `tests/README.md`):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install pytest requests
+.venv/bin/pytest tests/ -v
+```
+
+## 5. Zurücksetzen auf Auslieferungszustand
+
+**Achtung, löscht alle Daten:**
+
+```bash
+docker compose down -v && docker compose up -d --build
+```

@@ -129,8 +129,10 @@ Erstbefüllung bei leerer Datenbank:
 - Admin-Konto `admin` mit `INITIAL_ADMIN_PASSWORD` (Argon2-gehasht).
 - Parameter: *Anzahl Bildschirme* (int), *Dockingstation* (bool),
   *Höhenverstellbar* (bool, Desk), *Beamer* (bool, Raum).
-- Zwei vorkonfigurierte Gänge **G1/G2** (`_corridor_layout()`): Außenwände, Gang-Zone,
-  Tür, 2 Fenster, 2 Schränke, je 8 Schreibtische mit Parameterwerten.
+- Zwei vorkonfigurierte Gänge **G1/G2** (`_corridor_layout()`): Außenwände, **Flur als
+  Polylinie** in der Mitte, **14 Zimmer (7 oben, 7 unten, je 3 m × 4 m)** mit Tür zur
+  Flurseite; **je Zimmer 2 gegenüberliegende Schreibtische** (A rotiert 180°, B 0°) mit
+  Parameterwerten. Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
 
 ### 3.8 `ldap_auth.py`
 - `_server()` / `_service_connection()` – ldap3-Verbindung (LDAPS/StartTLS, Zertifikatsprüfung).
@@ -160,13 +162,21 @@ Erstbefüllung bei leerer Datenbank:
   mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` (max. 1 Mail je Buchung).
 
-### 3.12 `roomio.py` (JSON-Export/-Import)
-- Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`/`ExportDesk`,
-  `ExportParameter`. Formatkennung `shared-desk-buchung/rooms`, Version `1`.
-- `export_rooms(db)` – vollständiger Export (Räume, Layouts, Tische, Parameterwerte).
-- `import_rooms(db, data)` – validiert, **upsertet** Räume per Raumnummer und Tische per
-  Name; nicht mehr enthaltene Tische werden deaktiviert (Buchungshistorie bleibt);
-  unbekannte Parameter werden angelegt. Liefert Statistik-Dict.
+### 3.12 `roomio.py` (JSON-Export/-Import & Geometrie)
+- Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
+  (inkl. `points` für Flur-Polylinien)/`ExportDesk`, `ExportParameter`, `Point`.
+  Formatkennung `shared-desk-buchung/rooms`, **Version 2**
+  (`SUPPORTED_VERSIONS = (1, 2)`).
+- `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).
+- `import_rooms(db, data)` – validiert, **upsertet** Bereiche per Raumnummer und Tische
+  per Name; nicht mehr enthaltene Tische werden deaktiviert; unbekannte Parameter werden
+  angelegt. **V1-Kompatibilität:** Layouts ohne Zimmer-Elemente erhalten automatisch ein
+  Zimmer um alle Schreibtische. Liefert Statistik-Dict.
+- **Geometrie-Validierung** (auch vom Admin-Router genutzt):
+  `room_rects(layout)`, `center_in_any_room(layout, x, y, w, h)`,
+  `validate_furniture(layout, desks)` – prüft „aktive Tische nur in Zimmern" und
+  „keine Überlappung von Einrichtung" (achsenparallele Hüllrechtecke rotierter Objekte,
+  `_rotated_aabb`/`_overlaps`).
 
 ### 3.13 `main.py`
 - `lifespan` – `create_all`, `seed()`, Keytab-Umgebung, Scheduler-Start/-Stop.
@@ -198,8 +208,10 @@ erfordern den Header `X-CSRF-Token`.
 
 | Methode & Pfad | Berechtigung | Beschreibung |
 |---|---|---|
-| `GET /api/rooms` | Session | aktive Räume inkl. Layout, aktiver Tische und Parameter |
+| `GET /api/rooms` | Session | aktive Bereiche inkl. Layout, aktiver Tische und Parameter |
 | `GET /api/availability?date=&room_id=` | Session | Buchungen je Tisch für einen Tag; respektiert Horizont, `history_enabled` (Vergangenheit) und `show_booker` (Namen); markiert `mine`/`can_cancel` |
+| `GET /api/parameters` | Session | Parameterkatalog (für Filter-UI der Freie-Zimmer-Liste) |
+| `GET /api/free-rooms?date=[&start_hour=&end_hour=][&filter=Name%3DWert]*` | Session | **Liste freier Zimmer** eines Tages (optional Stundenfenster): je Zimmer Bereich, Gesamt-/Frei-Anzahl und freie Tische. Filter typabhängig: `int` = Mindestwert, `bool` = Merkmal ja/nein, `text` = exakter Wert; Raum-Parameter filtern den ganzen Bereich (`_parse_filters`, `_matches`) |
 
 ### 4.3 Buchungen (`routers/bookings.py`)
 
@@ -214,8 +226,11 @@ erfordern den Header `X-CSRF-Token`.
 
 | Methode & Pfad | Beschreibung |
 |---|---|
-| `GET /api/help/docs` | verfügbare Dokumente (Whitelist: anleitung, anforderungen, userstories, quellcode) |
-| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (Extensions: tables, fenced_code, toc) |
+| `GET /api/help/docs` | verfügbare Dokumente, **rollenbasiert**: `benutzerhandbuch` für alle; `adminhandbuch`, `anforderungen`, `userstories`, `quellcode` nur für Administratoren (Whitelist verhindert Path Traversal) |
+| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (Extensions: tables, fenced_code, toc); Admin-Dokumente liefern für Nicht-Admins 404 |
+
+Die technische Betriebsdokumentation (`docs/BETRIEB.md`, u. a. Docker und initiales
+Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 
 ### 4.5 Administration (`routers/admin.py`, Präfix `/api/admin`)
 
@@ -225,7 +240,7 @@ erfordern den Header `X-CSRF-Token`.
 | Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert) | `admin.users` |
 | Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; Systemrollen unlöschbar) | `admin.users` |
 | AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` | `admin.users` |
-| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (Editor-Speichern: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren, Parameterwerte, Raumparameter) | `admin.rooms` |
+| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (Editor-Speichern: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `roomio.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen) | `admin.rooms` |
 | Parameter | `GET/POST /parameters`, `DELETE /parameters/{id}` | `admin.settings` |
 | Einstellungen | `GET /settings` (Geheimnisse maskiert + `.is_set`-Flags, Keytab-/Zertifikatsstatus), `PUT /settings` (partiell; leeres Passwort = unverändert) | `admin.settings` |
 | LDAP | `POST /ldap/test` (mit ungespeicherten Formularwerten testbar) | `admin.settings` |
@@ -250,7 +265,7 @@ erfordern den Header `X-CSRF-Token`.
 | `api.js` | `api(path, opts)` – fetch-Wrapper: JSON, automatischer `X-CSRF-Token`, `ApiError`; `fetchMe()`, `requireSession()` (Redirect zur Login-Seite mit `next`-Parameter, nur relative Ziele), `clearMe()` |
 | `common.js` | `initShell(activeKey)` – Kopfzeile/Navigation/Logout aus `/api/me`; `escapeHtml()`, `showStatus()`/`clearStatus()` (aria-live), Datums-Helfer `fmtDate`, `fmtDateTime`, `todayIso`, `addDaysIso` |
 | `login.js` | Login-Formular, neutrale Fehleranzeige, SSO-Button falls Kerberos aktiv, Open-Redirect-Schutz |
-| `booking.js` | Buchungsseite: Raum-Tabs, Datums-/Moduswahl (Tag/Stunden), SVG-Raumplan (`renderPlan`, fokussierbare Tische mit `role="button"`/aria-label, Zustandsfarben **und** Textstatus), Listenansicht, Buchungsdialog (`openDialog`) mit Ausstattung, Tagesbuchungen, Storno, „Buchen für" (selbst/AD-Suche/extern) |
+| `booking.js` | Buchungsseite: Bereichs-Tabs, Datums-/Moduswahl (Tag/Stunden), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; fokussierbare Tische mit aria-Label inkl. Ausstattung, Zustandsfarben **und** Textstatus), Listenansicht, **Liste freier Zimmer** (`loadFreeRooms` mit dynamischen Filtern aus `/api/parameters`, Sprung zum Raumplan), Buchungsdialog (`openDialog`) mit Ausstattung, Tagesbuchungen, Storno, „Buchen für" (selbst/AD-Suche/extern) |
 | `mybookings.js` | „Meine Buchungen": Tabelle, Storno mit Bestätigung, Vergangenheits-Toggle (nur bei aktivierter Historie) |
 | `help.js` | Markdown-Viewer: Dokument-Tabs, gerendertes HTML vom Backend |
 | `profil.js` | Kontodaten, Passwortänderung (nur lokale Konten) |
@@ -261,28 +276,36 @@ erfordern den Header `X-CSRF-Token`.
 | `admin-rooms.js` | Raum-CRUD, Link zum Editor, JSON-Export (Download) und -Import (Upload) |
 | `admin-params.js` | Parameterkatalog (anlegen/löschen) |
 | `settings-form.js` | generischer Mechanismus: Felder mit `data-key` ↔ `/api/admin/settings` (`fillSettings`, `collectSettings`, `bindSettingsForm`) |
-| `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen |
+| `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen + **Default-Maße** neuer Editor-Objekte |
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
 | `admin-mail.js` | SMTP-Formular, Client-Zertifikat-Upload, Erinnerungen, Testmail |
-| `editor.js` | **Grafischer Raumeditor**: Maßstab 1 m = 100 px (`toM`/`toPx`, Raster 10 cm); Objektpalette (Schreibtisch, Wand, Gang, Tür, Fenster, Schrank, Beschriftung) mit Typ-Defaults `TYPE_DEFAULTS`; Drag & Drop (`enableDrag`, Pointer-Events, Begrenzung auf Raumfläche), Tastatursteuerung (Pfeiltasten, Shift = 50 cm); Eigenschaften-Panel (`renderProps`): Position/Größe in Metern, Drehung, **Farbe**, Tischname, Buchbarkeit, Ausstattungsparameter; Raummaße (Länge/Breite in m); Raumparameter; `save()` → `PUT /rooms/{id}/layout`; Warnung bei ungespeicherten Änderungen |
+| `plan-render.js` | **Gemeinsames SVG-Rendering** für Buchungsplan und Editor: `elementShape()` (Zimmer mit Wänden, Flur-Polylinie via `corridorPoints()`, Wand, Tür, Fenster, Schrank, **Treppenhaus** mit Stufen, Beschriftung, Zone), `deskVisual()` (Tischplatte, Stuhl, **Monitore** je „Anzahl Bildschirme", **↕-Icon** für Höhenverstellbar ja/nein), `deskFeatureText()` (aria-Texte), `setupZoom()` (+/−/Reset + Strg+Mausrad, 25–400 %) |
+| `editor.js` | **Grafischer Raumeditor**: Maßstab 1 m = 100 px (`toM`/`toPx`, Raster 10 cm); Objektpalette (Zimmer, Schreibtisch, Flur, Wand, Tür, Fenster, Schrank, Treppenhaus, Beschriftung) mit **Default-Maßen aus der Administration** (`typeDefaults`); **Drag & Drop** (`enableMoveDrag` – ungültige Position rot markiert und beim Loslassen zurückgesetzt), **Rotationsgriff** (15°-Raster) und **Größen-Ziehgriff** (rotationsbewusst) an der Auswahl (`renderHandles`), **Zimmer-Wandgriffe** mit Snap-in an Raster und Nachbarkanten (`dragRoomEdge`), **Flur-Eckpunktgriffe** (+ Eckpunkt hinzufügen/entfernen); **Platzierungsregeln** clientseitig gespiegelt (`centerInAnyRoom`, `overlapsOther`, `placementValid`); Zoom; Tastatursteuerung; Eigenschaften-Panel in Metern inkl. Farbe und Ausstattungsparametern; `save()` → `PUT /rooms/{id}/layout` |
 
 ## 7. Layout-JSON (Raumdarstellung)
 
-In `rooms.layout` (und im Export) gespeichert:
+In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 
 ```json
 {
-  "width": 1000,
-  "height": 600,
+  "width": 2130,
+  "height": 1030,
   "elements": [
-    { "id": "g1-gang", "type": "corridor", "x": 12, "y": 250, "w": 976, "h": 100,
-      "rotation": 0, "text": "Gang", "color": "#e5e7eb" }
+    { "id": "g1-z01", "type": "room", "x": 15, "y": 15, "w": 300, "h": 400,
+      "rotation": 0, "text": "Zimmer G1.01", "color": "#f8fafc", "points": [] },
+    { "id": "g1-gang", "type": "corridor", "x": 0, "y": 0, "w": 0, "h": 200,
+      "rotation": 0, "text": "Gang", "color": "#e5e7eb",
+      "points": [{ "x": 15, "y": 515 }, { "x": 2115, "y": 515 }] }
   ]
 }
 ```
 
 - Einheiten: Pixel; 100 px ≙ 1 m.
-- `type` ∈ `wall | corridor | door | window | label | cabinet | zone`.
+- `type` ∈ `room | wall | corridor | door | window | label | cabinet | stairs | zone`.
+- **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
+  ihrem Mittelpunkt in einem Zimmer liegen.
+- **`corridor`** = Flur als **Polylinie** (`points`, Dicke = `h`) – kann ums Eck gehen.
+  Alte Rechteck-Gänge (ohne `points`) werden beim Rendern automatisch umgerechnet.
 - Schreibtische liegen **nicht** im Layout, sondern als eigene Datensätze (`desks`),
   da Buchungen auf sie verweisen.
 
@@ -300,6 +323,7 @@ In `rooms.layout` (und im Export) gespeichert:
 | `kerberos.enabled`, `kerberos.service_principal` | false, "" | SSO (Keytab als Datei-Upload) |
 | `mail.enabled`, `mail.host`, `mail.port`, `mail.security`, `mail.username`, `mail.password`*, `mail.from`, `mail.use_client_cert` | – | SMTP (* = maskiert) |
 | `reminder.enabled`, `reminder.lead_hours` | false, 24 | Erinnerungsmails |
+| `editor.desk_default_w/h`, `editor.cabinet_default_w/h`, `editor.room_default_w/h` | 140/80, 120/45, 300/400 | Default-Maße neuer Editor-Objekte in cm |
 
 ## 9. Sicherheitsmechanismen (Implementierungsorte)
 
@@ -319,7 +343,7 @@ In `rooms.layout` (und im Export) gespeichert:
 
 ## 10. Testsuite (`tests/`)
 
-50 End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
+End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 `tests/README.md`:
 
 - `conftest.py` – `Client` (Session + auto-CSRF), Fixtures `admin`, `normal_user`
@@ -335,9 +359,14 @@ In `rooms.layout` (und im Export) gespeichert:
 - `test_admin.py` – Zugriffsschutz aller Admin-Endpunkte, Benutzer-/Rollen-/Mapping-/
   Parameter-CRUD inkl. Fehlerfällen, Wirksamkeit von Rollenänderungen,
   Einstellungs-Roundtrip, Maskierung von Geheimnissen, LDAP-/Mail-Testendpunkte, Statistik.
-- `test_rooms.py` – Raum-CRUD, vorkonfigurierte Gänge (Zonen/Schränke/Türen),
-  Editor-Speichern (Farben, Drehung, neue Tische, Parameterwerte, doppelte Namen),
-  Deaktivieren statt Löschen bei Buchungen, Löschblockade, Export/Import-Roundtrip,
-  Import-Validierung.
-- `test_misc.py` – Markdown-Viewer, statische Seiten, Security-Header,
+- `test_rooms.py` – Bereichs-CRUD, vorkonfigurierte Gänge (14 Zimmer, Flur-Polylinie,
+  Türen, 28 Tische, gegenüberliegende Platzierung), Editor-Speichern (Farben, Drehung,
+  neue Tische, Parameterwerte, doppelte Namen), **Platzierungsregeln** (Tisch außerhalb
+  eines Zimmers und Überlappungen → 422), Deaktivieren statt Löschen bei Buchungen,
+  Löschblockade, Export/Import-Roundtrip (v2 inkl. Flur-`points`), **V1-Import-
+  Kompatibilität**, Import-Validierung.
+- `test_free_rooms.py` – Liste freier Zimmer: Grundfunktion, Stundenfenster,
+  Bool-/Zahlen-Filter, unbekannter Filter → 422.
+- `test_misc.py` – Markdown-Viewer (**rollenbasiert**: Benutzerhandbuch für alle,
+  Adminhandbuch nur für Admins), statische Seiten, Security-Header,
   SQL-Injection-/XSS-Versuche, deaktivierte OpenAPI-Doku.

@@ -1,16 +1,21 @@
-/* Buchungsseite: Raumplan (SVG) + Listenansicht, Buchungsdialog inkl. Buchung für Dritte. */
+/* Buchungsseite: Raumplan (SVG, zoombar) mit Zimmern, Gängen, Monitoren und
+   Höhenverstellbar-Icons, Listenansicht, Liste freier Zimmer (filterbar) sowie
+   Buchungsdialog inkl. Buchung für Dritte. */
 import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, fmtDateTime, todayIso, addDaysIso } from "./common.js";
+import { elementShape, deskVisual, deskFeatureText, setupZoom } from "./plan-render.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca" };
 const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "belegt" };
-const ELEMENT_COLORS = {
-  wall: "#4b5563", corridor: "#e5e7eb", door: "#b45309",
-  window: "#7dd3fc", cabinet: "#a16207", label: "none", zone: "#f1f5f9",
-};
 
-let me, rooms = [], currentRoom = null, availability = {}, selectedDesk = null, selectedUser = null;
+let me;
+let rooms = [];
+let currentRoom = null;
+let availability = {};
+let selectedDesk = null;
+let selectedUser = null;
+let paramDefs = [];
+let zoomCtl = null;
 
 const el = (id) => document.getElementById(id);
 const status = () => el("page-status");
@@ -41,119 +46,75 @@ function deskState(deskId) {
   return bookings.length ? "partial" : "free";
 }
 
-/* ---------- Rendering: Raumplan ---------- */
-
-function renderElement(svg, element) {
-  const color = element.color || ELEMENT_COLORS[element.type] || "#e5e7eb";
-  const group = document.createElementNS(SVG_NS, "g");
-  const cx = element.x + element.w / 2;
-  const cy = element.y + element.h / 2;
-  if (element.rotation) group.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
-
-  if (element.type !== "label") {
-    const rect = document.createElementNS(SVG_NS, "rect");
-    rect.setAttribute("x", element.x);
-    rect.setAttribute("y", element.y);
-    rect.setAttribute("width", element.w);
-    rect.setAttribute("height", element.h);
-    rect.setAttribute("fill", color);
-    if (element.type === "corridor" || element.type === "zone") {
-      rect.setAttribute("stroke", "#9ca3af");
-      rect.setAttribute("stroke-dasharray", "6 4");
-      rect.setAttribute("rx", "6");
-    }
-    group.appendChild(rect);
-  }
-  if (element.text) {
-    const text = document.createElementNS(SVG_NS, "text");
-    text.setAttribute("x", cx);
-    text.setAttribute("y", cy + 5);
-    text.setAttribute("text-anchor", "middle");
-    text.setAttribute("font-size", "15");
-    text.setAttribute("fill", element.type === "label" ? (element.color || "#374151") : "#374151");
-    text.textContent = element.text;
-    group.appendChild(text);
-  }
-  svg.appendChild(group);
-}
-
-function renderDesk(svg, desk) {
-  const state = deskState(desk.id);
-  const group = document.createElementNS(SVG_NS, "g");
-  group.classList.add("desk-shape");
-  group.setAttribute("tabindex", "0");
-  group.setAttribute("role", "button");
-  group.setAttribute("aria-label", `Schreibtisch ${desk.name}, ${STATE_LABELS[state]}`);
-  const cx = desk.x + desk.w / 2;
-  const cy = desk.y + desk.h / 2;
-  if (desk.rotation) group.setAttribute("transform", `rotate(${desk.rotation} ${cx} ${cy})`);
-
-  const rect = document.createElementNS(SVG_NS, "rect");
-  rect.classList.add("desk-rect");
-  rect.setAttribute("x", desk.x);
-  rect.setAttribute("y", desk.y);
-  rect.setAttribute("width", desk.w);
-  rect.setAttribute("height", desk.h);
-  rect.setAttribute("rx", "8");
-  rect.setAttribute("fill", STATE_COLORS[state]);
-  group.appendChild(rect);
-
-  // Stuhl-Andeutung
-  const chair = document.createElementNS(SVG_NS, "circle");
-  chair.setAttribute("cx", cx);
-  chair.setAttribute("cy", desk.y + desk.h + 12);
-  chair.setAttribute("r", "8");
-  chair.setAttribute("fill", "#94a3b8");
-  group.appendChild(chair);
-
-  const name = document.createElementNS(SVG_NS, "text");
-  name.classList.add("desk-label");
-  name.setAttribute("x", cx);
-  name.setAttribute("y", cy);
-  name.setAttribute("text-anchor", "middle");
-  name.textContent = desk.name;
-  group.appendChild(name);
-
-  const stateText = document.createElementNS(SVG_NS, "text");
-  stateText.classList.add("desk-state");
-  stateText.setAttribute("x", cx);
-  stateText.setAttribute("y", cy + 16);
-  stateText.setAttribute("text-anchor", "middle");
-  stateText.textContent = STATE_LABELS[state];
-  group.appendChild(stateText);
-
-  const open = () => openDialog(desk);
-  group.addEventListener("click", open);
-  group.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      open();
-    }
-  });
-  svg.appendChild(group);
-}
+/* ---------- Raumplan ---------- */
 
 function renderPlan() {
   const svg = el("plan-svg");
-  svg.querySelectorAll("g").forEach((g) => g.remove());
+  svg.querySelectorAll("g, rect").forEach((node) => node.remove());
   if (!currentRoom) return;
   const layout = currentRoom.layout || { width: 1000, height: 600, elements: [] };
   svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
   el("plan-title").textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
 
-  const bg = document.createElementNS(SVG_NS, "g");
-  const floor = document.createElementNS(SVG_NS, "rect");
-  floor.setAttribute("x", 0); floor.setAttribute("y", 0);
-  floor.setAttribute("width", layout.width); floor.setAttribute("height", layout.height);
+  const floor = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  floor.setAttribute("width", layout.width);
+  floor.setAttribute("height", layout.height);
   floor.setAttribute("fill", "#fafaf9");
-  bg.appendChild(floor);
-  svg.appendChild(bg);
+  svg.appendChild(floor);
 
-  (layout.elements || []).forEach((element) => renderElement(svg, element));
-  currentRoom.desks.forEach((desk) => renderDesk(svg, desk));
+  const order = { room: 0, corridor: 1 };
+  const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
+  for (const element of sorted) svg.appendChild(elementShape(element));
+
+  for (const desk of currentRoom.desks) {
+    const state = deskState(desk.id);
+    const shape = deskVisual(desk, { fill: STATE_COLORS[state] });
+    shape.classList.add("desk-shape");
+    shape.setAttribute("tabindex", "0");
+    shape.setAttribute("role", "button");
+    const features = deskFeatureText(desk);
+    shape.setAttribute(
+      "aria-label",
+      `Schreibtisch ${desk.name}, ${STATE_LABELS[state]}${features ? ", " + features : ""}`
+    );
+
+    const cx = desk.x + desk.w / 2;
+    const cy = desk.y + desk.h / 2;
+    const name = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    name.classList.add("desk-label");
+    name.setAttribute("x", cx);
+    name.setAttribute("y", cy + 2);
+    name.setAttribute("text-anchor", "middle");
+    name.textContent = desk.name;
+    const stateText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    stateText.classList.add("desk-state");
+    stateText.setAttribute("x", cx);
+    stateText.setAttribute("y", cy + 18);
+    stateText.setAttribute("text-anchor", "middle");
+    stateText.textContent = STATE_LABELS[state];
+    // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen
+    shape.appendChild(name);
+    shape.appendChild(stateText);
+
+    const open = () => openDialog(desk);
+    shape.addEventListener("click", open);
+    shape.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        open();
+      }
+    });
+    svg.appendChild(shape);
+  }
 }
 
-/* ---------- Rendering: Liste ---------- */
+/* ---------- Listenansicht ---------- */
+
+function paramsText(params) {
+  return Object.entries(params || {})
+    .map(([k, v]) => `${k}: ${v === "true" ? "ja" : v === "false" ? "nein" : v}`)
+    .join(", ") || "–";
+}
 
 function renderList() {
   const tbody = el("desk-table").querySelector("tbody");
@@ -161,13 +122,10 @@ function renderList() {
   if (!currentRoom) return;
   for (const desk of currentRoom.desks) {
     const state = deskState(desk.id);
-    const params = Object.entries(desk.params || {})
-      .map(([k, v]) => `${k}: ${v === "true" ? "ja" : v === "false" ? "nein" : v}`)
-      .join(", ") || "–";
     const row = document.createElement("tr");
     row.innerHTML = `
       <th scope="row">${escapeHtml(desk.name)}</th>
-      <td>${escapeHtml(params)}</td>
+      <td>${escapeHtml(paramsText(desk.params))}</td>
       <td><span class="badge ${state === "free" ? "green" : state === "partial" ? "gray" : "red"}">${STATE_LABELS[state]}</span></td>
       <td></td>`;
     const button = document.createElement("button");
@@ -180,15 +138,103 @@ function renderList() {
   }
 }
 
+/* ---------- Liste freier Zimmer (filterbar) ---------- */
+
+function renderFilterControls() {
+  const box = el("free-filters");
+  box.innerHTML = "";
+  for (const def of paramDefs) {
+    const fieldId = `filter-${def.id}`;
+    const wrap = document.createElement("div");
+    if (def.value_type === "bool") {
+      wrap.className = "checkbox-row";
+      wrap.innerHTML = `
+        <input type="checkbox" id="${fieldId}" data-filter-name="${escapeHtml(def.name)}" data-filter-type="bool">
+        <label for="${fieldId}">${escapeHtml(def.name)}</label>`;
+    } else if (def.value_type === "int") {
+      wrap.className = "field";
+      wrap.innerHTML = `
+        <label for="${fieldId}">${escapeHtml(def.name)} (mind.)</label>
+        <input type="number" id="${fieldId}" min="0" style="width:6rem"
+               data-filter-name="${escapeHtml(def.name)}" data-filter-type="int">`;
+    } else {
+      wrap.className = "field";
+      wrap.innerHTML = `
+        <label for="${fieldId}">${escapeHtml(def.name)}</label>
+        <input type="text" id="${fieldId}" style="width:10rem"
+               data-filter-name="${escapeHtml(def.name)}" data-filter-type="text">`;
+    }
+    box.appendChild(wrap);
+  }
+  box.querySelectorAll("[data-filter-name]").forEach((input) =>
+    input.addEventListener("change", loadFreeRooms));
+}
+
+function activeFilters() {
+  const filters = [];
+  for (const input of el("free-filters").querySelectorAll("[data-filter-name]")) {
+    const name = input.dataset.filterName;
+    if (input.dataset.filterType === "bool") {
+      if (input.checked) filters.push(`${name}=true`);
+    } else if (input.value.trim() !== "" && input.value !== "0") {
+      filters.push(`${name}=${input.value.trim()}`);
+    }
+  }
+  return filters;
+}
+
+async function loadFreeRooms() {
+  const interval = selectedInterval();
+  const params = new URLSearchParams({ date: el("booking-date").value });
+  if (!interval.fullDay) {
+    params.set("start_hour", interval.from);
+    params.set("end_hour", interval.to);
+  }
+  for (const filter of activeFilters()) params.append("filter", filter);
+  const tbody = el("free-rooms-table").querySelector("tbody");
+  try {
+    const data = await api(`/api/free-rooms?${params}`);
+    tbody.innerHTML = "";
+    el("free-rooms-empty").hidden = data.rooms.length > 0;
+    for (const entry of data.rooms) {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <th scope="row">${escapeHtml(entry.zimmer)}</th>
+        <td>${escapeHtml(entry.area_name)} (${escapeHtml(entry.area_number)})</td>
+        <td>${entry.desks_free} von ${entry.desks_total}</td>
+        <td>${entry.free_desks.map((d) => `${escapeHtml(d.name)}${deskFeatureText(d) ? ` <span class="hint">(${escapeHtml(deskFeatureText(d))})</span>` : ""}`).join("<br>")}</td>
+        <td></td>`;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "small";
+      button.textContent = "Zum Raumplan";
+      button.addEventListener("click", () => {
+        const area = rooms.find((r) => r.id === entry.area_id);
+        if (area) {
+          currentRoom = area;
+          renderRoomTabs();
+          setView("plan");
+          loadAvailability();
+        }
+      });
+      row.lastElementChild.appendChild(button);
+      tbody.appendChild(row);
+    }
+  } catch (err) {
+    showStatus(status(), err.message, "error");
+  }
+}
+
+/* ---------- Daten laden / Navigation ---------- */
+
 function renderAll() {
   renderPlan();
   renderList();
   el("room-info").textContent = currentRoom
     ? `${currentRoom.name} (Raumnummer ${currentRoom.room_number})${currentRoom.description ? " – " + currentRoom.description : ""}`
     : "";
+  if (!el("free-view").hidden) loadFreeRooms();
 }
-
-/* ---------- Daten laden ---------- */
 
 async function loadAvailability() {
   if (!currentRoom) return;
@@ -384,6 +430,16 @@ function fillHourSelects() {
   to.value = String(Math.min(cfg.day_end, 17));
 }
 
+function setView(which) {
+  el("plan-view").hidden = which !== "plan";
+  el("list-view").hidden = which !== "list";
+  el("free-view").hidden = which !== "free";
+  el("view-plan").setAttribute("aria-pressed", String(which === "plan"));
+  el("view-list").setAttribute("aria-pressed", String(which === "list"));
+  el("view-free").setAttribute("aria-pressed", String(which === "free"));
+  if (which === "free") loadFreeRooms();
+}
+
 function setupControls() {
   const cfg = settings();
   const dateInput = el("booking-date");
@@ -413,23 +469,29 @@ function setupControls() {
   el("hour-to").addEventListener("change", renderAll);
   syncHourFields();
 
-  const planButton = el("view-plan");
-  const listButton = el("view-list");
-  const setView = (plan) => {
-    el("plan-view").hidden = !plan;
-    el("list-view").hidden = plan;
-    planButton.setAttribute("aria-pressed", String(plan));
-    listButton.setAttribute("aria-pressed", String(!plan));
-  };
-  planButton.addEventListener("click", () => setView(true));
-  listButton.addEventListener("click", () => setView(false));
+  el("view-plan").addEventListener("click", () => setView("plan"));
+  el("view-list").addEventListener("click", () => setView("list"));
+  el("view-free").addEventListener("click", () => setView("free"));
+
+  zoomCtl = setupZoom({
+    plusBtn: el("zoom-in"),
+    minusBtn: el("zoom-out"),
+    resetBtn: el("zoom-reset"),
+    wheelTarget: el("plan-svg").parentElement,
+    apply: (zoom) => {
+      el("plan-svg").style.width = `${zoom * 100}%`;
+      el("plan-svg").style.maxHeight = zoom > 1 ? "none" : "70vh";
+      el("zoom-level").textContent = `${Math.round(zoom * 100)} %`;
+    },
+  });
 }
 
 async function init() {
   me = await initShell("buchen");
   setupControls();
   setupDialog();
-  rooms = await api("/api/rooms");
+  [rooms, paramDefs] = await Promise.all([api("/api/rooms"), api("/api/parameters")]);
+  renderFilterControls();
   if (!rooms.length) {
     showStatus(status(), "Es sind noch keine Räume angelegt.", "info");
     return;

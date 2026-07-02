@@ -18,29 +18,53 @@ from .models import (
 log = logging.getLogger(__name__)
 
 
-def _corridor_layout(prefix: str) -> dict:
-    """Layout eines Gangs: Wände außen, Gang-Zone in der Mitte, Fenster und Tür."""
+# Geometrie des Default-Gangs: 14 Zimmer (7 oben, 7 unten) à 3 m × 4 m,
+# dazwischen ein 2 m breiter Gang. Maßstab: 1 m = 100 px.
+ZIMMER_W, ZIMMER_H = 300, 400
+GANG_BREITE = 200
+MARGIN = 15
+ZIMMER_JE_REIHE = 7
+
+
+def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
+    """Erzeugt Layout (Zimmer, Gang, Türen, Wände) und Zimmer-Rechtecke eines Gangs."""
     wall = "#4b5563"
-    return {
-        "width": 1000,
-        "height": 600,
-        "elements": [
-            # Außenwände
-            {"id": f"{prefix}-w1", "type": "wall", "x": 0, "y": 0, "w": 1000, "h": 12, "rotation": 0, "text": "", "color": wall},
-            {"id": f"{prefix}-w2", "type": "wall", "x": 0, "y": 588, "w": 1000, "h": 12, "rotation": 0, "text": "", "color": wall},
-            {"id": f"{prefix}-w3", "type": "wall", "x": 0, "y": 0, "w": 12, "h": 600, "rotation": 0, "text": "", "color": wall},
-            {"id": f"{prefix}-w4", "type": "wall", "x": 988, "y": 0, "w": 12, "h": 600, "rotation": 0, "text": "", "color": wall},
-            # Gang-Zone in der Mitte
-            {"id": f"{prefix}-gang", "type": "corridor", "x": 12, "y": 250, "w": 976, "h": 100, "rotation": 0, "text": "Gang", "color": "#e5e7eb"},
-            # Tür und Fenster
-            {"id": f"{prefix}-tuer", "type": "door", "x": 12, "y": 260, "w": 14, "h": 80, "rotation": 0, "text": "", "color": "#b45309"},
-            {"id": f"{prefix}-f1", "type": "window", "x": 200, "y": 0, "w": 180, "h": 12, "rotation": 0, "text": "", "color": "#7dd3fc"},
-            {"id": f"{prefix}-f2", "type": "window", "x": 620, "y": 0, "w": 180, "h": 12, "rotation": 0, "text": "", "color": "#7dd3fc"},
-            # Schränke
-            {"id": f"{prefix}-s1", "type": "cabinet", "x": 850, "y": 480, "w": 120, "h": 45, "rotation": 0, "text": "Schrank", "color": "#a16207"},
-            {"id": f"{prefix}-s2", "type": "cabinet", "x": 30, "y": 480, "w": 120, "h": 45, "rotation": 0, "text": "Schrank", "color": "#a16207"},
-        ],
-    }
+    width = ZIMMER_JE_REIHE * ZIMMER_W + 2 * MARGIN
+    height = 2 * ZIMMER_H + GANG_BREITE + 2 * MARGIN
+    corridor_y = MARGIN + ZIMMER_H + GANG_BREITE / 2
+
+    elements = [
+        # Außenwände
+        {"id": f"{prefix}-w-oben", "type": "wall", "x": 0, "y": 0, "w": width, "h": 12, "rotation": 0, "text": "", "color": wall},
+        {"id": f"{prefix}-w-unten", "type": "wall", "x": 0, "y": height - 12, "w": width, "h": 12, "rotation": 0, "text": "", "color": wall},
+        {"id": f"{prefix}-w-links", "type": "wall", "x": 0, "y": 0, "w": 12, "h": height, "rotation": 0, "text": "", "color": wall},
+        {"id": f"{prefix}-w-rechts", "type": "wall", "x": width - 12, "y": 0, "w": 12, "h": height, "rotation": 0, "text": "", "color": wall},
+        # Gang als Polylinie (kann im Editor um Ecken erweitert werden)
+        {"id": f"{prefix}-gang", "type": "corridor", "x": 0, "y": 0, "w": 0, "h": GANG_BREITE,
+         "rotation": 0, "text": "Gang", "color": "#e5e7eb",
+         "points": [{"x": MARGIN, "y": corridor_y}, {"x": width - MARGIN, "y": corridor_y}]},
+    ]
+
+    zimmer_rects = []
+    for i in range(2 * ZIMMER_JE_REIHE):
+        col = i % ZIMMER_JE_REIHE
+        top = i < ZIMMER_JE_REIHE
+        zx = MARGIN + col * ZIMMER_W
+        zy = MARGIN if top else MARGIN + ZIMMER_H + GANG_BREITE
+        name = f"Zimmer {room_number}.{i + 1:02d}"
+        elements.append({
+            "id": f"{prefix}-z{i + 1:02d}", "type": "room", "x": zx, "y": zy,
+            "w": ZIMMER_W, "h": ZIMMER_H, "rotation": 0, "text": name, "color": "#f8fafc",
+        })
+        # Tür zur Gangseite
+        door_y = zy + ZIMMER_H - 6 if top else zy - 6
+        elements.append({
+            "id": f"{prefix}-t{i + 1:02d}", "type": "door", "x": zx + 110, "y": door_y,
+            "w": 80, "h": 12, "rotation": 0, "text": "", "color": "#b45309",
+        })
+        zimmer_rects.append({"x": zx, "y": zy, "top": top, "name": name})
+
+    return {"width": width, "height": height, "elements": elements}, zimmer_rects
 
 
 def _seed_roles(db: Session) -> dict[str, Role]:
@@ -63,33 +87,36 @@ def _seed_roles(db: Session) -> dict[str, Role]:
 
 def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None:
     for idx, (name, number) in enumerate([("Gang 1", "G1"), ("Gang 2", "G2")], start=1):
+        layout, zimmer_rects = _corridor_layout(f"g{idx}", number)
         room = Room(
             name=name,
             room_number=number,
-            description=f"Vorkonfigurierter {name} mit 8 Schreibtischen",
-            layout=_corridor_layout(f"g{idx}"),
+            description=f"Vorkonfigurierter {name} mit 14 Zimmern (je 2 Schreibtische)",
+            layout=layout,
         )
         db.add(room)
         db.flush()
-        # 4 Tische oben, 4 Tische unten entlang des Gangs
-        for i in range(8):
-            col = i % 4
-            top = i < 4
-            desk = Desk(
-                room_id=room.id,
-                name=f"{number}-{i + 1:02d}",
-                x=80 + col * 230,
-                y=90 if top else 420,
-                w=140,
-                h=80,
-                rotation=0,
-                color="#d9c8a9",
-            )
-            db.add(desk)
-            db.flush()
-            db.add(ParameterValue(definition_id=param_defs["Anzahl Bildschirme"].id, desk_id=desk.id, value=str(2 if i % 2 == 0 else 1)))
-            db.add(ParameterValue(definition_id=param_defs["Dockingstation"].id, desk_id=desk.id, value="true"))
-            db.add(ParameterValue(definition_id=param_defs["Höhenverstellbar"].id, desk_id=desk.id, value="true" if i % 3 == 0 else "false"))
+        # Je Zimmer zwei gegenüberliegende Schreibtische (A oben, B unten)
+        desk_no = 0
+        for z_idx, zimmer in enumerate(zimmer_rects, start=1):
+            desk_x = zimmer["x"] + (ZIMMER_W - 140) / 2
+            for pos, (dy, rotation) in enumerate([(60, 180), (ZIMMER_H - 140, 0)]):
+                desk = Desk(
+                    room_id=room.id,
+                    name=f"{number}.{z_idx:02d}-{'A' if pos == 0 else 'B'}",
+                    x=desk_x,
+                    y=zimmer["y"] + dy,
+                    w=140,
+                    h=80,
+                    rotation=rotation,
+                    color="#d9c8a9",
+                )
+                db.add(desk)
+                db.flush()
+                db.add(ParameterValue(definition_id=param_defs["Anzahl Bildschirme"].id, desk_id=desk.id, value=str(2 if desk_no % 2 == 0 else 1)))
+                db.add(ParameterValue(definition_id=param_defs["Dockingstation"].id, desk_id=desk.id, value="true"))
+                db.add(ParameterValue(definition_id=param_defs["Höhenverstellbar"].id, desk_id=desk.id, value="true" if desk_no % 3 == 0 else "false"))
+                desk_no += 1
         db.add(ParameterValue(definition_id=param_defs["Beamer"].id, room_id=room.id, value="false"))
 
 

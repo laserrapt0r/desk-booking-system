@@ -54,17 +54,38 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 ## Epic 4: Räume & grafischer Editor (Administration)
 
-**US-401 (M)** – Als *Administrator* möchte ich **Räume mit Name und Raumnummer** anlegen, bearbeiten und löschen.
+**US-401 (M)** – Als *Administrator* möchte ich **Gänge/Bereiche mit Name und Raumnummer** anlegen, bearbeiten und löschen.
 
-**US-402 (M)** – Als *Administrator* möchte ich das **Aussehen eines Raums im grafischen Editor** gestalten: Schreibtische, Wände, Gänge, Türen, Fenster und Beschriftungen platzieren, verschieben, drehen und löschen.
+**US-402 (M)** – Als *Administrator* möchte ich das **Aussehen eines Gangs im grafischen Editor** gestalten: Zimmer, Schreibtische, Wände, Flure, Türen, Fenster, Treppenhäuser und Beschriftungen platzieren, verschieben, drehen und löschen.
 - AK1: Änderungen werden erst durch „Speichern" wirksam.
 - AK2: Der Editor ist mit der Maus bedienbar; Positionen/Größen sind zusätzlich numerisch editierbar (Barrierefreiheit).
+- AK3: Ein Gang zeigt in der Mitte einen Flur; an den Seiten liegen Zimmer (nicht überall müssen Zimmer sein).
+
+**US-407 (M)** – Als *Administrator* möchte ich **Zimmer anhand von Maßen gestalten** (Wandlängen in Metern) und **Wände durch Ziehen der Linie** anpassen.
+- AK1: Beim Ziehen rasten Wände am Raster (10 cm) und an Kanten benachbarter Zimmer ein (Snap-in).
+- AK2: Die Maße sind zusätzlich exakt numerisch (in Metern) einstellbar.
+
+**US-408 (M)** – Als *Administrator* möchte ich **Flure (Gänge) ums Eck führen** können sowie **Treppenhäuser und Türen einzeichnen**.
+- AK1: Der Flur ist eine Polylinie mit per Maus verschiebbaren Eckpunkten und einstellbarer Breite.
+- AK2: Eckpunkte lassen sich hinzufügen und entfernen.
+
+**US-409 (M)** – Als *Administrator* möchte ich Objekte **per Drag & Drop verschieben**, über einen **Rotationsgriff mit der Maus drehen**, über einen **Ziehgriff in der Größe ändern** und die Ansicht **zoomen**.
+- AK1: Rotation rastet in 15°-Schritten ein; Verschieben rastet am 10-cm-Raster ein.
+- AK2: Zoom über Schaltflächen (+/−/100 %) und Strg+Mausrad.
+
+**US-410 (M)** – Als *Administrator* möchte ich, dass **Schreibtische nur innerhalb von Zimmern** platziert werden können und sich **Einrichtungsobjekte nicht überlappen**, damit die Pläne konsistent bleiben.
+- AK1: Ungültige Positionen werden im Editor rot markiert und beim Loslassen zurückgesetzt.
+- AK2: Der Server lehnt ungültige Layouts beim Speichern mit verständlicher Fehlermeldung ab.
+
+**US-411 (S)** – Als *Administrator* möchte ich **Default-Maße (Länge/Breite)** für neue Objekte (Schreibtisch, Schrank, Zimmer) in der Administration festlegen.
 
 **US-403 (M)** – Als *Administrator* möchte ich die **Raumkonfiguration als JSON exportieren und importieren**, um Layouts zu sichern oder zu übertragen.
 - AK1: Export enthält Räume, Elemente, Schreibtische und deren Parameter.
 - AK2: Import validiert das JSON und meldet Fehler verständlich.
 
 **US-404 (M)** – Als *Administrator* möchte ich, dass **bei Erstinbetriebnahme zwei Gänge („Gang 1", „Gang 2") vorkonfiguriert** sind, die ich im grafischen Editor weiterbearbeiten kann.
+- AK1: Jeder Gang enthält im Default **14 Zimmer** (je 7 gegenüberliegend entlang des Flurs).
+- AK2: Jedes Zimmer enthält **2 gegenüber voneinander platzierte Schreibtische**.
 
 **US-406 (M)** – Als *Administrator* möchte ich im Editor **Objekte wie Schränke und Schreibtische erstellen und platzieren** und für Objekte **Farben festlegen**, damit der Raumplan die reale Einrichtung widerspiegelt.
 
@@ -91,6 +112,15 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 - AK1: Die Buchung weist den abweichenden Nutzer und den Buchenden aus.
 
 **US-507 (M)** – Als *Benutzer* möchte ich die Buchungsoberfläche **am Smartphone (iOS-Safari) und Desktop** gleichermaßen nutzen können.
+
+**US-508 (M)** – Als *Benutzer* möchte ich eine **Liste freier Zimmer für einen bestimmten Tag** sehen und sie **nach Eigenschaften filtern** (z. B. höhenverstellbar, mindestens zwei Monitore), um schnell einen passenden Platz zu finden.
+- AK1: Filter werden dynamisch aus dem Parameterkatalog aufgebaut (Zahl = Mindestwert, Ja/Nein = Merkmal vorhanden, Text = exakter Wert).
+- AK2: Aus der Liste kann direkt zum Raumplan des Bereichs gewechselt werden.
+
+**US-509 (M)** – Als *Benutzer* möchte ich im Raumplan **die Monitore auf den Tischen sehen** und am **↕-Icon erkennen, ob ein Tisch höhenverstellbar** ist, um die Ausstattung auf einen Blick zu erfassen.
+- AK1: Die Informationen sind auch als Text verfügbar (Listenansicht, aria-Labels).
+
+**US-510 (M)** – Als *Benutzer* möchte ich den Raumplan **zoomen** können (Schaltflächen und Strg+Mausrad), um auch große Grundrisse bequem zu betrachten.
 
 ---
 
@@ -121,6 +151,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 ## Epic 8: Hilfe & Barrierefreiheit
 
 **US-801 (M)** – Als *Benutzer* möchte ich eine **Anleitung** direkt im System über einen **Markdown-Viewer** lesen können.
+- AK1: **Rollenbasiert:** Nicht-Administratoren sehen ausschließlich das **Benutzerhandbuch** (normale Benutzung); Administratoren zusätzlich das **Adminhandbuch**, das nur Funktionen innerhalb der Anwendung erklärt.
+- AK2: Technische Betriebsinhalte (z. B. Docker-Befehle, initiales Adminpasswort) erscheinen **nicht** in der Anwendung, sondern nur in der Betriebsdokumentation des Repositories (`docs/BETRIEB.md`).
 
 **US-802 (M)** – Als *Benutzer mit Einschränkungen* möchte ich das System **per Tastatur und Screenreader** bedienen können (BITV 2.0/WCAG 2.1 AA: Kontraste, Fokus, ARIA, semantisches HTML, Formular-Labels).
 
