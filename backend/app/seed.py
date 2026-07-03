@@ -66,14 +66,6 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
         })
         zimmer_rects.append({"x": zx, "y": zy, "top": top, "name": name})
 
-    # Spinde entlang des Flurs
-    for s_idx, sx in enumerate([MARGIN + 60, width - MARGIN - 180], start=1):
-        elements.append({
-            "id": f"{prefix}-spind{s_idx}", "type": "locker",
-            "x": sx, "y": MARGIN + ZIMMER_H + 8, "w": 120, "h": 50,
-            "rotation": 0, "text": "Spinde", "color": "#94a3b8",
-        })
-
     return {"width": width, "height": height, "elements": elements}, zimmer_rects
 
 

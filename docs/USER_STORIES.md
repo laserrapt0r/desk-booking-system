@@ -221,6 +221,12 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1406 (S)** – Als *Betreiber* möchte ich, dass beim **Image-Build** die Abhängigkeiten aktualisiert werden.
 
+**US-1407 (M)** – Als *Betreiber* möchte ich eine **versionierte Anwendung** (Startversion 0.1) mit **Changelog**; beim Start passt ein **automatischer Upgradepfad** die Datenbank von jeder älteren Version an, ohne dass Funktionen kaputt gehen.
+
+**US-1408 (M)** – Als *Administrator* möchte ich je Zimmer einstellen, ob die **Raumgröße in m²** im Plan angezeigt wird (Default: ja).
+
+**US-1409 (M)** – Als *Betreiber* möchte ich, dass **Entwicklungsdokumente** (Anforderungen, User Stories, Quellcode-Referenz) im md-Viewer **nur Volladministratoren** sehen – nicht normale Benutzer und nicht Fachadmins; das **Adminhandbuch** sehen nur Admins.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

@@ -48,12 +48,13 @@ def test_seeded_corridors_exist(admin):
         corridors = [e for e in elements if e["type"] == "corridor"]
         doors = [e for e in elements if e["type"] == "door"]
         lockers = [e for e in elements if e["type"] == "locker"]
-        # 14 Zimmer (7 gegenüber 7), Flur als Polylinie, Türen je Zimmer, Spinde am Flur
+        # 14 Zimmer (7 gegenüber 7), Flur als Polylinie, Türen je Zimmer,
+        # KEINE Spinde in der Voreinstellung
         assert len(zimmer) == 14
         assert len({z["y"] for z in zimmer}) == 2  # zwei gegenüberliegende Reihen
         assert corridors and len(corridors[0]["points"]) >= 2
         assert len(doors) >= 14
-        assert len(lockers) >= 2
+        assert len(lockers) == 0
         # Zimmer mit 2 oder 4 Tischen; Tische links und rechts gegenüber (90°/270°)
         assert len(room["desks"]) == 7 * 2 + 7 * 4  # 42 je Gang
         sizes = set()

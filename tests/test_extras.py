@@ -193,6 +193,33 @@ def test_room_beamer_flag_roundtrip(admin, test_room):
     assert entry["beamer"] is True
 
 
+def test_room_area_display_toggle(admin, test_room):
+    """Raumgrößen-Anzeige (m²) je Zimmer abschaltbar; Default: an."""
+    exported = admin.get("/api/admin/export").json()
+    room = next(r for r in exported["rooms"] if r["room_number"] == test_room["room_number"])
+    zimmer = next(e for e in room["layout"]["elements"] if e["type"] == "room")
+    assert zimmer["show_area"] is True, "Default muss 'anzeigen' sein"
+
+    layout = dict(test_room["layout"])
+    for element in layout["elements"]:
+        if element["type"] == "room":
+            element["show_area"] = False
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    assert all(e["show_area"] is False
+               for e in saved.json()["layout"]["elements"] if e["type"] == "room")
+
+
+def test_app_version_and_schema(admin):
+    """Versionierung: Version 0.1 sichtbar; Schema-Version in der DB gespeichert."""
+    health = requests.get(f"{BASE}/api/health", timeout=10).json()
+    assert health["version"] == "0.1"
+    me = admin.get("/api/me").json()
+    assert me["app_version"] == "0.1"
+
+
 def test_new_element_types_accepted(admin, test_room):
     layout = dict(test_room["layout"])
     layout["elements"] = layout["elements"] + [

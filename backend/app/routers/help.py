@@ -1,9 +1,15 @@
 """Integrierter Markdown-Viewer: liefert die Dokumentation als gerendertes HTML.
 
-Rollenbasiert: Alle Benutzer sehen das Benutzerhandbuch; Administratoren zusätzlich
-das Adminhandbuch und die Projektdokumente. Technische Betriebsdokumentation
-(Docker, Startpasswörter) ist bewusst NICHT über die Anwendung abrufbar –
-sie liegt nur im Repository (docs/BETRIEB.md).
+Rollenbasierte Sichtbarkeit in drei Stufen:
+- "user":      alle angemeldeten Benutzer (Benutzerhandbuch)
+- "admin":     Benutzer mit mindestens einer admin.*-Berechtigung, also auch
+               Fachadmins (Adminhandbuch, Featureübersicht, Changelog)
+- "fulladmin": nur Volladministratoren mit allen admin.*-Berechtigungen
+               (Entwicklungsdokumente: Anforderungen, User Stories,
+               Quellcode-Referenz – nicht für normale Benutzer und Fachadmins)
+
+Technische Betriebsdokumentation (Docker, Startpasswörter) ist bewusst NICHT über
+die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md).
 """
 import os
 
@@ -17,26 +23,31 @@ from ..models import User
 router = APIRouter(prefix="/api/help")
 
 # Whitelist der abrufbaren Dokumente (verhindert Path Traversal):
-# key -> (Dateiname, Titel, nur für Administratoren)
+# key -> (Dateiname, Titel, Sichtbarkeitsstufe)
 DOCUMENTS = {
-    "benutzerhandbuch": ("BENUTZERHANDBUCH.md", "Benutzerhandbuch", False),
-    "adminhandbuch": ("ADMINHANDBUCH.md", "Adminhandbuch", True),
-    "features": ("FEATUREUEBERSICHT.md", "Featureübersicht", True),
-    "anforderungen": ("ANFORDERUNGEN.md", "Anforderungen", True),
-    "userstories": ("USER_STORIES.md", "User Stories", True),
-    "quellcode": ("QUELLCODE_REFERENZ.md", "Quellcode-Referenz", True),
+    "benutzerhandbuch": ("BENUTZERHANDBUCH.md", "Benutzerhandbuch", "user"),
+    "adminhandbuch": ("ADMINHANDBUCH.md", "Adminhandbuch", "admin"),
+    "features": ("FEATUREUEBERSICHT.md", "Featureübersicht", "admin"),
+    "changelog": ("CHANGELOG.md", "Changelog", "admin"),
+    "anforderungen": ("ANFORDERUNGEN.md", "Anforderungen", "fulladmin"),
+    "userstories": ("USER_STORIES.md", "User Stories", "fulladmin"),
+    "quellcode": ("QUELLCODE_REFERENZ.md", "Quellcode-Referenz", "fulladmin"),
 }
 
 
-def _allowed(user: User, admin_only: bool) -> bool:
-    return not admin_only or user.has_any_admin_perm()
+def _allowed(user: User, level: str) -> bool:
+    if level == "user":
+        return True
+    if level == "admin":
+        return user.has_any_admin_perm()
+    return user.has_all_admin_perms()
 
 
 @router.get("/docs")
 def list_docs(user: User = Depends(get_current_user)):
     available = []
-    for key, (filename, title, admin_only) in DOCUMENTS.items():
-        if _allowed(user, admin_only) and os.path.isfile(os.path.join(config.DOCS_DIR, filename)):
+    for key, (filename, title, level) in DOCUMENTS.items():
+        if _allowed(user, level) and os.path.isfile(os.path.join(config.DOCS_DIR, filename)):
             available.append({"key": key, "title": title})
     return available
 
@@ -45,8 +56,8 @@ def list_docs(user: User = Depends(get_current_user)):
 def get_doc(key: str, user: User = Depends(get_current_user)):
     if key not in DOCUMENTS:
         raise HTTPException(status_code=404, detail="Dokument nicht gefunden.")
-    filename, title, admin_only = DOCUMENTS[key]
-    if not _allowed(user, admin_only):
+    filename, title, level = DOCUMENTS[key]
+    if not _allowed(user, level):
         raise HTTPException(status_code=404, detail="Dokument nicht gefunden.")
     path = os.path.join(config.DOCS_DIR, filename)
     if not os.path.isfile(path):

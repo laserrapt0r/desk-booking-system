@@ -51,6 +51,8 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
     });
   }
   document.title = `${document.querySelector("h1")?.textContent || "Seite"} – ${me.app_name}`;
+  const footer = document.querySelector("footer.site");
+  if (footer) footer.textContent = `${me.app_name} · Version ${me.app_version || ""}`;
   return me;
 }
 

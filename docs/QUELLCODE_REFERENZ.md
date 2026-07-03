@@ -227,8 +227,8 @@ erfordern den Header `X-CSRF-Token`.
 
 | Methode & Pfad | Beschreibung |
 |---|---|
-| `GET /api/help/docs` | verfügbare Dokumente, **rollenbasiert**: `benutzerhandbuch` für alle; `adminhandbuch`, `anforderungen`, `userstories`, `quellcode` nur für Administratoren (Whitelist verhindert Path Traversal) |
-| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (Extensions: tables, fenced_code, toc); Admin-Dokumente liefern für Nicht-Admins 404 |
+| `GET /api/help/docs` | verfügbare Dokumente, **dreistufig rollenbasiert** (Whitelist verhindert Path Traversal): Stufe `user` = `benutzerhandbuch` (alle); Stufe `admin` = `adminhandbuch`, `features`, `changelog` (jede admin.*-Berechtigung, auch Fachadmins); Stufe `fulladmin` = `anforderungen`, `userstories`, `quellcode` (nur Volladministratoren mit allen admin.*-Rechten, `User.has_all_admin_perms()`) |
+| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (Extensions: tables, fenced_code, toc); nicht sichtbare Dokumente liefern 404 |
 
 Die technische Betriebsdokumentation (`docs/BETRIEB.md`, u. a. Docker und initiales
 Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
@@ -307,7 +307,8 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
   Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet`
   (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
   sind wandmontiert und ausgenommen.
-- Zimmer-Elemente besitzen zusätzlich das Feld `beamer: bool`.
+- Zimmer-Elemente besitzen zusätzlich die Felder `beamer: bool` und
+  `show_area: bool` (Default true – zeigt die aus `w`×`h` berechnete Fläche in m² im Plan).
 - Schreibtische haben `desk_type` (`desk`/`meeting` = Besprechungstisch) und optional
   `assigned_username` (fester Arbeitsplatz).
 - **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
@@ -397,6 +398,13 @@ Anwesenheits-Karte; Feiertagshinweis + Vorauswahl nächster Arbeitstag (Mo–Fr)
 Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Feld
 „Fest zugewiesen an" mit Suchvorschlägen, Lösch-Warn-Dialog; `api.js` behandelt
 403 `PASSWORT_AENDERN`.
+
+**Versionierung** (`config.APP_VERSION` = 0.1, `migrations.py`): Schema-Version in
+Tabelle `schema_info`; `run_upgrades()` führt beim Start alle Migrationen aus, deren
+Version neuer als die gespeicherte ist (idempotente Statements, Bestands-DBs ohne
+Eintrag = Version „0" → kompletter Upgradepfad). Version sichtbar in Fußzeile
+(`/api/me → app_version`) und `/api/health`; Changelog: `docs/CHANGELOG.md`
+(im Hilfe-Viewer für Admins).
 
 **Build-Aktualität**: Backend-Dockerfile führt `apt-get upgrade` aus und installiert
 Python-Pakete mit `~=`-Bereichen (`pip install --upgrade`); Frontend nutzt den

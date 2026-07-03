@@ -69,6 +69,8 @@ class ExportElement(BaseModel):
     points: list[Point] = []
     # Zimmer: Beamer vorhanden
     beamer: bool = False
+    # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)
+    show_area: bool = True
 
 
 class ExportLayout(BaseModel):

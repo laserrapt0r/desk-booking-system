@@ -98,6 +98,23 @@ python3 -m venv .venv && .venv/bin/pip install pytest requests
 docker compose down && rm -rf ./data && docker compose up -d --build
 ```
 
+## 5a. Versionierung & Datenbank-Upgrades
+
+Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.1**)
+und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
+`docs/CHANGELOG.md` dokumentiert.
+
+Beim Start prüft das Backend die in der Tabelle `schema_info` gespeicherte
+Schema-Version und führt alle neueren Migrationen aus `backend/app/migrations.py`
+aus – **automatisch von jeder älteren Version**. Für ein Update genügt daher:
+
+```bash
+git pull && docker compose build --pull && docker compose up -d
+```
+
+Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
+anhängen (niemals bestehende ändern), Changelog pflegen.
+
 ## 6. Abhängigkeiten aktuell halten
 
 Bei jedem `docker compose build` werden automatisch aktualisiert: Basis-Images

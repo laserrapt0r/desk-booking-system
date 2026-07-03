@@ -55,6 +55,11 @@ class User(Base):
     def has_any_admin_perm(self) -> bool:
         return any(p.startswith("admin.") for p in self.permissions)
 
+    def has_all_admin_perms(self) -> bool:
+        """Volladministrator: besitzt sämtliche admin.*-Berechtigungen
+        (im Unterschied zum Fachadmin mit nur einzelnen Admin-Rechten)."""
+        return {"admin.rooms", "admin.users", "admin.settings"} <= self.permissions
+
 
 class Role(Base):
     __tablename__ = "roles"

@@ -631,6 +631,10 @@ function renderProps(rebuild = true) {
       <div class="checkbox-row">
         <input type="checkbox" id="prop-beamer" ${item.beamer ? "checked" : ""}>
         <label for="prop-beamer">Beamer vorhanden</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-show-area" ${item.show_area !== false ? "checked" : ""}>
+        <label for="prop-show-area">Raumgröße (m²) anzeigen</label>
       </div>`;
   }
 
@@ -694,6 +698,7 @@ function renderProps(rebuild = true) {
   bind("prop-color", (c, input) => { c.color = input.value; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
+  bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
   bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
   // Vorschläge für die feste Zuweisung (Benutzersuche)
   el("prop-assigned")?.addEventListener("input", async (event) => {

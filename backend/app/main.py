@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from . import config, kerberos_auth, scheduler, security
+from . import config, kerberos_auth, migrations, scheduler, security
 from .db import Base, SessionLocal, engine
 from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
@@ -29,36 +29,12 @@ except OSError as exc:  # pragma: no cover - z. B. read-only Mount
     log.warning("Datei-Logging nicht verfügbar: %s", exc)
 
 
-# Schema-Nachrüstungen für Bestandsdatenbanken (create_all legt nur neue Tabellen an)
-MIGRATIONS = [
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(255) DEFAULT ''",
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name VARCHAR(255) DEFAULT ''",
-    "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE",
-    "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS floor_id INTEGER",
-    "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0",
-    "ALTER TABLE desks ADD COLUMN IF NOT EXISTS desk_type VARCHAR(16) DEFAULT 'desk'",
-    "ALTER TABLE desks ADD COLUMN IF NOT EXISTS assigned_user_id INTEGER",
-    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence BOOLEAN DEFAULT FALSE",
-    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence_hour INTEGER DEFAULT 8",
-    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence_done BOOLEAN DEFAULT FALSE",
-]
-
-
-def run_migrations() -> None:
-    from sqlalchemy import text
-
-    with engine.begin() as conn:
-        for statement in MIGRATIONS:
-            try:
-                conn.execute(text(statement))
-            except Exception as exc:  # noqa: BLE001
-                log.warning("Migration übersprungen (%s): %s", statement, exc)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
-    run_migrations()
+    # Versionierter Upgradepfad: passt Bestandsdatenbanken jeder älteren Version
+    # automatisch an (siehe migrations.py und docs/CHANGELOG.md)
+    migrations.run_upgrades()
     with SessionLocal() as db:
         seed(db)
     kerberos_auth.apply_keytab_env()
@@ -139,4 +115,4 @@ def health():
         from . import settings_service
 
         app_name = settings_service.get(db, "app.name")
-    return {"status": "ok", "app": app_name}
+    return {"status": "ok", "app": app_name, "version": config.APP_VERSION}

@@ -4,17 +4,36 @@ import requests
 from conftest import BASE, Client
 
 
-def test_help_docs_role_based(admin, normal_user):
-    """Rollenbasierte Hilfe: Benutzer sehen nur das Benutzerhandbuch,
-    Administratoren zusätzlich Adminhandbuch und Projektdokumente."""
+def test_help_docs_role_based(admin, normal_user, suffix):
+    """Dreistufige Hilfe-Sichtbarkeit: Benutzer nur Benutzerhandbuch; Fachadmins
+    zusätzlich Adminhandbuch (aber KEINE Entwicklungsdokumente); Volladmins alles."""
     admin_keys = {d["key"] for d in admin.get("/api/help/docs").json()}
-    assert {"benutzerhandbuch", "adminhandbuch"} <= admin_keys
+    assert {"benutzerhandbuch", "adminhandbuch", "anforderungen", "userstories", "quellcode"} <= admin_keys
 
     user_keys = {d["key"] for d in normal_user["client"].get("/api/help/docs").json()}
     assert user_keys == {"benutzerhandbuch"}
     # Admin-Dokumente sind für normale Benutzer nicht abrufbar
     assert normal_user["client"].get("/api/help/docs/adminhandbuch").status_code == 404
     assert normal_user["client"].get("/api/help/docs/quellcode").status_code == 404
+
+    # Fachadmin (nur admin.rooms): Adminhandbuch ja, Entwicklungsdokumente nein
+    role = admin.post("/api/admin/roles", json={
+        "name": f"Fachadmin-{suffix}", "permissions": ["admin.rooms", "booking.create"],
+    }).json()
+    fachadmin_user = admin.post("/api/admin/users", json={
+        "username": f"fachadmin-{suffix}", "display_name": "Fachadmin",
+        "password": "Fachadmin-Pw1!", "role_ids": [role["id"]],
+    }).json()
+    fachadmin = Client()
+    assert fachadmin.login(fachadmin_user["username"], "Fachadmin-Pw1!").status_code == 200
+    fach_keys = {d["key"] for d in fachadmin.get("/api/help/docs").json()}
+    assert "adminhandbuch" in fach_keys
+    assert not ({"anforderungen", "userstories", "quellcode"} & fach_keys), \
+        "Entwicklungsdokumente dürfen für Fachadmins nicht sichtbar sein"
+    assert fachadmin.get("/api/help/docs/anforderungen").status_code == 404
+    assert fachadmin.get("/api/help/docs/quellcode").status_code == 404
+    admin.delete(f"/api/admin/users/{fachadmin_user['id']}")
+    admin.delete(f"/api/admin/roles/{role['id']}")
 
     handbook = normal_user["client"].get("/api/help/docs/benutzerhandbuch").json()
     assert handbook["title"] == "Benutzerhandbuch"

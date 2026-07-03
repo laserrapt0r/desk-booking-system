@@ -58,6 +58,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
         },
         "csrf": csrf,
         "app_name": cfg["app.name"],
+        "app_version": config.APP_VERSION,
         "settings": {
             "horizon_days": cfg["booking.horizon_days"],
             "allow_hourly": cfg["booking.allow_hourly"],

@@ -79,7 +79,8 @@ stellen Sie unter *Buchung & System* ein.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
 - **Zimmer**: Die Eigenschaft **„Beamer vorhanden"** wird im Plan (Projektor-Symbol) und
-  in der Liste „Freie Zimmer" angezeigt.
+  in der Liste „Freie Zimmer" angezeigt. Über **„Raumgröße (m²) anzeigen"** steuern Sie
+  je Zimmer, ob die aus den Wandmaßen berechnete Fläche im Plan erscheint (Default: an).
 - **Feste Arbeitsplätze**: Tragen Sie in den Tisch-Eigenschaften unter **„Fest zugewiesen
   an"** einen Benutzernamen ein (lokal oder AD, mit Suchvorschlägen). Der Platz ist dann
   dauerhaft vergeben und von der freien Buchung ausgenommen; leeres Feld = Shared Desk.
@@ -164,6 +165,16 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung.
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**
   hochladen. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".
+
+## 7a. Version, Changelog & Hilfe-Sichtbarkeit
+
+- Die installierte **Version** sehen Sie in der Fußzeile jeder Seite; das **Changelog**
+  ist für Admins unter *Hilfe* abrufbar. Datenbank-Upgrades laufen beim Start
+  automatisch – von jeder älteren Version.
+- Sichtbarkeit der Hilfe-Dokumente: **Benutzerhandbuch** für alle;
+  **Adminhandbuch, Featureübersicht, Changelog** für alle Admins (auch Fachadmins);
+  **Anforderungen, User Stories, Quellcode-Referenz** nur für **Volladministratoren**
+  (alle drei Admin-Berechtigungen).
 
 ## 8. Mailserver & Erinnerungen
 

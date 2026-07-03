@@ -107,6 +107,17 @@ export function elementShape(element) {
       text.textContent = element.text;
       group.appendChild(text);
     }
+    if (element.show_area !== false) {
+      // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer
+      const area = Math.round(((element.w / 100) * (element.h / 100)) * 10) / 10;
+      const areaText = svgEl("text", {
+        x: element.x + element.w / 2, y: element.y + 42,
+        "text-anchor": "middle", "font-size": "12",
+        fill: "#64748b", "pointer-events": "none",
+      });
+      areaText.textContent = `${String(area).replace(".", ",")} m²`;
+      group.appendChild(areaText);
+    }
     if (element.beamer) {
       // Beamer-Symbol oben rechts im Zimmer
       const bx = element.x + element.w - 26;

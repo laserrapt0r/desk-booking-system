@@ -43,7 +43,8 @@ Anforderungen.
 | RM-03 | **Grafischer Raumeditor** in der Administration: ein Gang zeigt in der Mitte einen **Flur**, an den Seiten liegen **Zimmer** (nicht überall müssen Zimmer sein); alle Objekte frei platzieren, drehen, skalieren |
 | RM-04 | Raumkonfiguration **exportierbar und importierbar**; Austauschformat **JSON** (Formatversion 2, Version 1 wird beim Import automatisch migriert) |
 | RM-05 | **Parameter/Ausstattungsmerkmale** für Räume und Schreibtische (z. B. Anzahl Bildschirme, Dockingstation, höhenverstellbar); Parameterkatalog in der Administration **verwaltbar (hinzufügen, löschen)** |
-| RM-06 | **Default-Konfiguration:** zwei vorkonfigurierte Gänge („Gang 1", „Gang 2") mit je **14 Zimmern (7 gegenüber 7)** entlang des Flurs; die Zimmer enthalten **2 oder 4 Schreibtische**, die **links und rechts gegenüber voneinander** angeordnet sind; Spinde am Flur; alles über den grafischen Editor bearbeitbar |
+| RM-06 | **Default-Konfiguration:** zwei vorkonfigurierte Gänge („Gang 1", „Gang 2") mit je **14 Zimmern (7 gegenüber 7)** entlang des Flurs; die Zimmer enthalten **2 oder 4 Schreibtische**, die **links und rechts gegenüber voneinander** angeordnet sind; **keine Spinde in der Voreinstellung**; alles über den grafischen Editor bearbeitbar |
+| RM-15 | Je Zimmer ist einstellbar, ob die **Raumgröße (in Quadratmetern)** im Plan angezeigt wird (**Default: ja**) |
 | RM-07 | Im Editor lassen sich **Objekte erstellen und platzieren** (Zimmer, Schreibtische, Schränke, **Spind-Schränke**, Wände, Flure/Gänge, Türen, Fenster, **Treppenhäuser**, Beschriftungen); für Objekte lassen sich **Farben festlegen** |
 | RM-08 | **Maßbasierte Gestaltung:** Grundfläche und Zimmer-**Wandlängen (Länge/Breite)** sind in Metern einstellbar – numerisch und **durch Ziehen der Wandlinien** mit **Snap-in** (Raster 10 cm und Kanten benachbarter Zimmer) |
 | RM-09 | **Flure (Gänge) können ums Eck gehen** (Polylinie mit verschiebbaren Eckpunkten, einstellbarer Gangbreite) |
@@ -167,6 +168,9 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | BE-02 | Beim **Image-Build werden Abhängigkeiten aktuell gehalten** (Systempakete, Python-Pakete mit kompatiblen Versionsbereichen; Frontend bewusst ohne externe JS-Bibliotheken/NPM) |
 | BE-03 | **Anwendungsname** ist konfigurierbar (Standard: „Shared-Desk-Buchung") |
 | BE-04 | **Featureübersicht** als Markdown-Dokument, geeignet für das Management |
+| BE-05 | **Persistenz**: Datenbank, Uploads und Anwendungs-Logs liegen außerhalb der Container (Bind-Mounts unter `./data/`) und überleben Container-Neustarts und Image-Updates |
+| BE-06 | **Versionierung**: Startversion **0.1**; je Version wird ein **Changelog** geführt; ein **automatischer Upgradepfad** passt die Datenbank beim Start von **jeder älteren Version** an, sodass keine Funktionen kaputt gehen |
+| BE-07 | **Doku-Sichtbarkeit** im md-Viewer dreistufig: Benutzerhandbuch für alle; Adminhandbuch, Featureübersicht und Changelog **nur für Admins** (inkl. Fachadmins); Anforderungen, User Stories und Quellcode-Referenz **nur für Volladministratoren** – nicht für normale Benutzer und Fachadmins |
 
 ## 11. Abgrenzung (nicht gefordert)
 

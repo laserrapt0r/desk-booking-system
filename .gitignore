@@ -1,6 +1,9 @@
 # Geheimnisse: echte Umgebungsdatei nicht versionieren (Vorlage: .env.example)
 .env
 
+# Ursprünglicher Auftrags-Prompt (nicht veröffentlichen)
+prompt.txt
+
 # GitHub-Zugangsdaten (Repository-URL + Access Token) – niemals hochladen!
 github-daten.txt
 
