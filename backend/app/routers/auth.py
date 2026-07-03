@@ -150,6 +150,7 @@ def sso(request: Request, db: Session = Depends(get_db)):
         user = ldap_auth.upsert_ldap_user(
             db, info["username"], info["display_name"], info["email"], roles,
             first_name=info.get("first_name", ""), last_name=info.get("last_name", ""),
+            ldap_uuid=info.get("ldap_uuid", ""), upn=info.get("upn", ""),
         )
     else:
         existing = db.scalar(select(User).where(User.username == username))

@@ -77,7 +77,9 @@ export function elementShape(element) {
     group.appendChild(svgEl("polyline", {
       points: pts.map((p) => `${p.x},${p.y}`).join(" "),
       fill: "none", stroke: color, "stroke-width": element.h || 100,
-      "stroke-linejoin": "round", "stroke-linecap": "butt", opacity: "0.9",
+      // Winkel (miter) statt Bogen: Gänge gehen an den Ecken bis an die Wand ins Eck
+      "stroke-linejoin": "miter", "stroke-miterlimit": "10",
+      "stroke-linecap": "butt", opacity: "0.9",
     }));
     if (element.text) {
       const mid = pts[Math.floor((pts.length - 1) / 2)];
@@ -98,20 +100,33 @@ export function elementShape(element) {
       x: element.x, y: element.y, width: element.w, height: element.h,
       fill: color, stroke: "#334155", "stroke-width": "8",
     }));
+    let textY = element.y + 24;
     if (element.text) {
       const text = svgEl("text", {
-        x: element.x + element.w / 2, y: element.y + 24,
+        x: element.x + element.w / 2, y: textY,
         "text-anchor": "middle", "font-size": "15", "font-weight": "600",
         fill: "#334155", "pointer-events": "none",
       });
       text.textContent = element.text;
       group.appendChild(text);
+      textY += 18;
+    }
+    if (element.room_number) {
+      // Raumnummer des Zimmers (Raumnummern gehören an Zimmer, nicht an Gänge)
+      const nr = svgEl("text", {
+        x: element.x + element.w / 2, y: textY,
+        "text-anchor": "middle", "font-size": "13", "font-weight": "700",
+        fill: "#1d4ed8", "pointer-events": "none",
+      });
+      nr.textContent = `Raum ${element.room_number}`;
+      group.appendChild(nr);
+      textY += 16;
     }
     if (element.show_area !== false) {
       // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer
       const area = Math.round(((element.w / 100) * (element.h / 100)) * 10) / 10;
       const areaText = svgEl("text", {
-        x: element.x + element.w / 2, y: element.y + 42,
+        x: element.x + element.w / 2, y: textY,
         "text-anchor": "middle", "font-size": "12",
         fill: "#64748b", "pointer-events": "none",
       });

@@ -1,7 +1,7 @@
 import os
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.1"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.2"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://deskbooking:deskbooking@localhost:5432/deskbooking"

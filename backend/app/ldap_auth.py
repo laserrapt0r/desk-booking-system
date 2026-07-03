@@ -78,6 +78,27 @@ def _attr(entry, name: str) -> str:
     return str(value) if value else ""
 
 
+def _uuid(entry, attr_name: str) -> str:
+    """Liest die UUID/GUID (z. B. objectGUID) und normalisiert sie zu einem String.
+    Binärwerte werden als Hex kodiert, damit die Zuordnung stabil ist."""
+    try:
+        value = entry[attr_name].value
+    except Exception:  # noqa: BLE001
+        return ""
+    if not value:
+        return ""
+    if isinstance(value, bytes):
+        return value.hex()
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    return str(value).strip("{}").lower()
+
+
+def _login_name(entry, cfg: dict, fallback: str) -> str:
+    """Interner Anmeldename (username) aus dem UPN; Fallback auf Eingabe."""
+    return (_attr(entry, cfg["ldap.attr_upn"]) or fallback).lower()
+
+
 def _groups(entry, attr_name: str) -> list[str]:
     try:
         value = entry[attr_name].value
@@ -112,21 +133,36 @@ def _map_roles(db: Session, groups: list[str], cfg: dict) -> list[Role]:
 
 def upsert_ldap_user(
     db: Session, username: str, display_name: str, email: str, roles: list[Role] | None,
-    first_name: str = "", last_name: str = "",
+    first_name: str = "", last_name: str = "", ldap_uuid: str = "", upn: str = "",
 ) -> User:
-    user = db.scalar(select(User).where(User.username == username.lower()))
+    """Legt einen AD-Benutzer an oder aktualisiert ihn. Die eindeutige Zuordnung
+    erfolgt vorrangig über die UUID/GUID (stabil auch bei Umbenennung), mit
+    Fallback auf den Anmeldenamen (UPN/username)."""
+    username = username.lower()
+    user = None
+    if ldap_uuid:
+        user = db.scalar(select(User).where(User.ldap_uuid == ldap_uuid))
+    if user is None:
+        user = db.scalar(select(User).where(User.username == username))
     if user is None:
         user = User(
-            username=username.lower(),
+            username=username,
             display_name=display_name or username,
             first_name=first_name or "",
             last_name=last_name or "",
             email=email or "",
+            ldap_uuid=ldap_uuid or None,
+            upn=upn or "",
             auth_source="ldap",
             password_hash=None,
         )
         db.add(user)
     else:
+        user.username = username  # bei UUID-Treffer ggf. geänderten Anmeldenamen übernehmen
+        if ldap_uuid:
+            user.ldap_uuid = ldap_uuid
+        if upn:
+            user.upn = upn
         if display_name:
             user.display_name = display_name
         if first_name:
@@ -167,12 +203,14 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
         roles = _map_roles(db, groups, cfg)
         return upsert_ldap_user(
             db,
-            _attr(entry, cfg["ldap.attr_username"]) or username,
+            _login_name(entry, cfg, username),
             _attr(entry, cfg["ldap.attr_display_name"]),
             _attr(entry, cfg["ldap.attr_email"]),
             roles,
             first_name=_attr(entry, cfg["ldap.attr_first_name"]),
             last_name=_attr(entry, cfg["ldap.attr_last_name"]),
+            ldap_uuid=_uuid(entry, cfg["ldap.attr_uuid"]),
+            upn=_attr(entry, cfg["ldap.attr_upn"]),
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("LDAP-Authentifizierung fehlgeschlagen: %s", exc)
@@ -188,14 +226,14 @@ def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:
         conn = _service_connection(cfg)
         safe = escape_filter_chars(query)
         flt = (
-            f"(&(objectClass=user)(|({cfg['ldap.attr_username']}=*{safe}*)"
+            f"(&(objectClass=user)(|({cfg['ldap.attr_upn']}=*{safe}*)"
             f"({cfg['ldap.attr_display_name']}=*{safe}*)))"
         )
         conn.search(
             cfg["ldap.base_dn"],
             flt,
             attributes=[
-                cfg["ldap.attr_username"],
+                cfg["ldap.attr_upn"],
                 cfg["ldap.attr_display_name"],
                 cfg["ldap.attr_email"],
             ],
@@ -203,7 +241,7 @@ def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:
         )
         results = []
         for entry in conn.entries:
-            uname = _attr(entry, cfg["ldap.attr_username"])
+            uname = _attr(entry, cfg["ldap.attr_upn"])
             if uname:
                 results.append(
                     {
@@ -232,11 +270,13 @@ def fetch_user(db: Session, username: str) -> dict | None:
         if entry is None:
             return None
         return {
-            "username": (_attr(entry, cfg["ldap.attr_username"]) or username).lower(),
+            "username": _login_name(entry, cfg, username),
             "display_name": _attr(entry, cfg["ldap.attr_display_name"]),
             "first_name": _attr(entry, cfg["ldap.attr_first_name"]),
             "last_name": _attr(entry, cfg["ldap.attr_last_name"]),
             "email": _attr(entry, cfg["ldap.attr_email"]),
+            "ldap_uuid": _uuid(entry, cfg["ldap.attr_uuid"]),
+            "upn": _attr(entry, cfg["ldap.attr_upn"]),
             "groups": _groups(entry, cfg["ldap.attr_groups"]),
         }
     except Exception as exc:  # noqa: BLE001

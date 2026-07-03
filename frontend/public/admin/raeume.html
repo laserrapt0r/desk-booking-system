@@ -21,7 +21,7 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Raumnummer</th>
+              <th scope="col">Kennung</th>
               <th scope="col">Name</th>
               <th scope="col">Schreibtische</th>
               <th scope="col">Status</th>
@@ -39,8 +39,10 @@
         <form id="room-form">
           <input type="hidden" id="room-id">
           <div class="field">
-            <label for="room-number">Raumnummer</label>
+            <label for="room-number">Kennung (Kürzel) <span class="hint">z.&nbsp;B. „G1"</span></label>
             <input type="text" id="room-number" required maxlength="64">
+            <span class="hint">Gänge/Bereiche erhalten nur eine Kennung. Die eigentlichen
+              <strong>Raumnummern vergeben Sie je Zimmer</strong> im grafischen Editor.</span>
           </div>
           <div class="field">
             <label for="room-name">Name</label>

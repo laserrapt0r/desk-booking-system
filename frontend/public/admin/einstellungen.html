@@ -65,32 +65,15 @@
         </div>
 
         <div class="card">
-          <h2>Raumeditor: Default-Maße neuer Objekte</h2>
-          <p class="hint">Angaben in Zentimetern (Länge × Breite/Tiefe). Wirkt beim Hinzufügen
-            neuer Objekte im grafischen Editor; bestehende Objekte bleiben unverändert.</p>
-          <div class="field">
-            <label for="desk-w">Schreibtisch: Länge (cm)</label>
-            <input type="number" id="desk-w" min="40" max="400" data-key="editor.desk_default_w">
-          </div>
-          <div class="field">
-            <label for="desk-h">Schreibtisch: Tiefe (cm)</label>
-            <input type="number" id="desk-h" min="30" max="200" data-key="editor.desk_default_h">
-          </div>
-          <div class="field">
-            <label for="cabinet-w">Schrank: Länge (cm)</label>
-            <input type="number" id="cabinet-w" min="30" max="400" data-key="editor.cabinet_default_w">
-          </div>
-          <div class="field">
-            <label for="cabinet-h">Schrank: Tiefe (cm)</label>
-            <input type="number" id="cabinet-h" min="20" max="200" data-key="editor.cabinet_default_h">
-          </div>
-          <div class="field">
-            <label for="room-w">Zimmer: Wandlänge horizontal (cm)</label>
-            <input type="number" id="room-w" min="100" max="2000" data-key="editor.room_default_w">
-          </div>
-          <div class="field">
-            <label for="room-h">Zimmer: Wandlänge vertikal (cm)</label>
-            <input type="number" id="room-h" min="100" max="2000" data-key="editor.room_default_h">
+          <h2>Raumeditor: Voreingestellte Maße der Objekte</h2>
+          <p class="hint">Länge × Breite/Tiefe in Zentimetern. Beim Einfügen eines Objekts
+            im grafischen Editor werden diese Maße zunächst angewendet; bestehende Objekte
+            bleiben unverändert.</p>
+          <div class="table-wrap">
+            <table id="object-sizes-table">
+              <thead><tr><th scope="col">Objekt</th><th scope="col">Länge (cm)</th><th scope="col">Breite/Tiefe (cm)</th></tr></thead>
+              <tbody id="object-sizes-body"></tbody>
+            </table>
           </div>
         </div>
       </div>

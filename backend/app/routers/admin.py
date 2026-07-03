@@ -503,6 +503,7 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
                 assigned = ldap_auth.upsert_ldap_user(
                     db, info["username"], info["display_name"], info["email"], None,
                     first_name=info.get("first_name", ""), last_name=info.get("last_name", ""),
+                    ldap_uuid=info.get("ldap_uuid", ""), upn=info.get("upn", ""),
                 )
             desk.assigned_user_id = assigned.id
         else:

@@ -307,8 +307,10 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
   Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet`
   (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
   sind wandmontiert und ausgenommen.
-- Zimmer-Elemente besitzen zusätzlich die Felder `beamer: bool` und
-  `show_area: bool` (Default true – zeigt die aus `w`×`h` berechnete Fläche in m² im Plan).
+- Zimmer-Elemente besitzen zusätzlich die Felder `beamer: bool`,
+  `show_area: bool` (Default true – zeigt die aus `w`×`h` berechnete Fläche in m² im Plan)
+  und `room_number: str` (**Raumnummer je Zimmer** – Gänge/Bereiche haben nur die
+  technische Kennung `Room.room_number`).
 - Schreibtische haben `desk_type` (`desk`/`meeting` = Besprechungstisch) und optional
   `assigned_username` (fester Arbeitsplatz).
 - **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
@@ -399,7 +401,21 @@ Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Fel
 „Fest zugewiesen an" mit Suchvorschlägen, Lösch-Warn-Dialog; `api.js` behandelt
 403 `PASSWORT_AENDERN`.
 
-**Versionierung** (`config.APP_VERSION` = 0.1, `migrations.py`): Schema-Version in
+**Version 0.2** (`migrations.py`-Eintrag `0.2`): `users.ldap_uuid` (unique) und
+`users.upn` per `ADD COLUMN IF NOT EXISTS`. **AD/LDAP** (`ldap_auth.py`): Zuordnung
+vorrangig über `ldap_uuid` (aus `ldap.attr_uuid`/objectGUID, `_uuid()` normalisiert
+Binärwerte zu Hex), Fallback auf `username` (= UPN aus `ldap.attr_upn`, `_login_name()`);
+`upsert_ldap_user(..., ldap_uuid=, upn=)`. **Zimmer-Raumnummern**: `ExportElement.room_number`
+(nur `type="room"`), im Plan (`plan-render.js`) und in `free-rooms` (`room_number`) sowie
+im Editor je Zimmer pflegbar; Gang-UI zeigt „Kennung" statt „Raumnummer". **Default-Maße
+aller Objekte**: dict-Setting `editor.object_sizes` (`{typ: {w, h}}`, `_sanitize_object_sizes`
+merged fehlende Typen), UI als Tabelle in `admin-settings.js` (`extra`-Hook von
+`bindSettingsForm`); `editor.js::typeDefaults` liest daraus. **Editor-Pan**: `startPan()`
+für mittlere Maustaste (überall) und linke Maustaste auf freier Fläche
+(`.pan-surface`, Cursor `grab`/`grabbing`); Flur-Ecken `stroke-linejoin="miter"` (Winkel
+statt Bogen). Seed ohne Spinde.
+
+**Versionierung** (`config.APP_VERSION`, `migrations.py`): Schema-Version in
 Tabelle `schema_info`; `run_upgrades()` führt beim Start alle Migrationen aus, deren
 Version neuer als die gespeicherte ist (idempotente Statements, Bestands-DBs ohne
 Eintrag = Version „0" → kompletter Upgradepfad). Version sichtbar in Fußzeile

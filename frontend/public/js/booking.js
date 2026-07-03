@@ -315,7 +315,7 @@ async function loadFreeRooms() {
     for (const entry of data.rooms) {
       const row = document.createElement("tr");
       row.innerHTML = `
-        <th scope="row">${escapeHtml(entry.zimmer)}</th>
+        <th scope="row">${escapeHtml(entry.zimmer)}${entry.room_number ? ` <span class="badge blue">Raum ${escapeHtml(entry.room_number)}</span>` : ""}</th>
         <td>${escapeHtml(entry.area_name)} (${escapeHtml(entry.area_number)})</td>
         <td>${entry.desks_free} von ${entry.desks_total}</td>
         <td>${entry.free_desks.map((d) => `${escapeHtml(d.name)}${deskFeatureText(d) ? ` <span class="hint">(${escapeHtml(deskFeatureText(d))})</span>` : ""}`).join("<br>")}</td>

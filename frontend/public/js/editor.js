@@ -50,18 +50,10 @@ const snap = (value) => Math.round(value / GRID) * GRID;
 const markDirty = () => { dirty = true; };
 
 function typeDefaults(type) {
-  const s = adminSettings;
-  const sizes = {
-    desk: [s["editor.desk_default_w"] || 140, s["editor.desk_default_h"] || 80],
-    cabinet: [s["editor.cabinet_default_w"] || 120, s["editor.cabinet_default_h"] || 45],
-    room: [s["editor.room_default_w"] || 300, s["editor.room_default_h"] || 400],
-    wall: [200, 12], corridor: [300, 100], door: [90, 12], window: [160, 12],
-    locker: [120, 50], stairs: [250, 300], label: [160, 30],
-    meeting: [220, 120], server: [80, 120], copier: [100, 60], supply_cabinet: [120, 50],
-    fire_extinguisher: [26, 26], defibrillator: [30, 30], first_aid: [30, 30],
-  };
-  const [w, h] = sizes[type] || [100, 100];
-  return { w, h, color: ELEMENT_COLORS[type] || "#e5e7eb" };
+  // Voreingestellte Maße (cm) aus der Administration; beim Einfügen angewendet.
+  const sizes = adminSettings["editor.object_sizes"] || {};
+  const dims = sizes[type] || { w: 100, h: 100 };
+  return { w: dims.w || 100, h: dims.h || 100, color: ELEMENT_COLORS[type] || "#e5e7eb" };
 }
 
 const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet"]);
@@ -214,6 +206,35 @@ function viewCenter() {
   return { x: view.x + view.w / 2, y: view.y + view.h / 2 };
 }
 
+/** Verschiebt die Ansicht (Pan). Bei `deselectOnClick` wird ein reiner Klick
+ *  (ohne nennenswerte Bewegung) als Abwählen interpretiert. */
+function startPan(event, { deselectOnClick = false } = {}) {
+  event.preventDefault();
+  const svg = el("editor-svg");
+  const startView = { ...view };
+  const startClient = { x: event.clientX, y: event.clientY };
+  const rect = svg.getBoundingClientRect();
+  const pxPerUnit = rect.width / view.w;
+  let moved = false;
+  svg.classList.add("panning");
+  const move = (evt) => {
+    const dx = evt.clientX - startClient.x;
+    const dy = evt.clientY - startClient.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+    view.x = startView.x - dx / pxPerUnit;
+    view.y = startView.y - dy / pxPerUnit;
+    updateView();
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    svg.classList.remove("panning");
+    if (deselectOnClick && !moved) select(null);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
 function setupNavigation() {
   const svg = el("editor-svg");
   const wrap = svg.parentElement;
@@ -224,25 +245,9 @@ function setupNavigation() {
     zoomAt(svgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
 
-  // Ansicht verschieben mit der mittleren Maustaste
+  // Ansicht verschieben mit der mittleren Maustaste (überall)
   svg.addEventListener("pointerdown", (event) => {
-    if (event.button !== 1) return;
-    event.preventDefault();
-    const startView = { ...view };
-    const startClient = { x: event.clientX, y: event.clientY };
-    const rect = svg.getBoundingClientRect();
-    const pxPerUnit = rect.width / view.w;
-    const move = (evt) => {
-      view.x = startView.x - (evt.clientX - startClient.x) / pxPerUnit;
-      view.y = startView.y - (evt.clientY - startClient.y) / pxPerUnit;
-      updateView();
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    if (event.button === 1) startPan(event);
   });
   // Autoscroll der mittleren Maustaste unterdrücken
   svg.addEventListener("auxclick", (event) => {
@@ -282,8 +287,11 @@ function render() {
   grid.setAttribute("width", surface.w);
   grid.setAttribute("height", surface.h);
   grid.setAttribute("fill", "url(#grid)");
+  // Freie Fläche: mit linker Maustaste ziehen (Pan); reiner Klick wählt ab.
+  // Der Hand-Cursor (grab) signalisiert die Zieh-Möglichkeit.
+  grid.classList.add("pan-surface");
   grid.addEventListener("pointerdown", (event) => {
-    if (event.button === 0) select(null);
+    if (event.button === 0) startPan(event, { deselectOnClick: true });
   });
   svg.appendChild(grid);
 
@@ -628,6 +636,11 @@ function renderProps(rebuild = true) {
 
   if (isRoom) {
     html += `
+      <div class="field">
+        <label for="prop-room-number">Raumnummer</label>
+        <input type="text" id="prop-room-number" value="${escapeHtml(item.room_number || "")}"
+               maxlength="64" placeholder="z. B. 1.014">
+      </div>
       <div class="checkbox-row">
         <input type="checkbox" id="prop-beamer" ${item.beamer ? "checked" : ""}>
         <label for="prop-beamer">Beamer vorhanden</label>
@@ -699,6 +712,7 @@ function renderProps(rebuild = true) {
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
+  bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); });
   bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
   // Vorschläge für die feste Zuweisung (Benutzersuche)
   el("prop-assigned")?.addEventListener("input", async (event) => {

@@ -172,6 +172,17 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | BE-06 | **Versionierung**: Startversion **0.1**; je Version wird ein **Changelog** geführt; ein **automatischer Upgradepfad** passt die Datenbank beim Start von **jeder älteren Version** an, sodass keine Funktionen kaputt gehen |
 | BE-07 | **Doku-Sichtbarkeit** im md-Viewer dreistufig: Benutzerhandbuch für alle; Adminhandbuch, Featureübersicht und Changelog **nur für Admins** (inkl. Fachadmins); Anforderungen, User Stories und Quellcode-Referenz **nur für Volladministratoren** – nicht für normale Benutzer und Fachadmins |
 
+## 12. Erweiterungen Version 0.2
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V2-01 | **AD/LDAP:** Statt „UID/Benutzername" gibt es die Attribute **UUID/GUID** und **User Principal Name (UPN)**; die **eindeutige Zuordnung** eines Nutzers erfolgt über die **UUID/GUID** |
+| V2-02 | **Raumnummern** werden **je Zimmer** im grafischen Editor vergeben und im Plan angezeigt; Gänge/Bereiche erhalten nur eine **Kennung** (Kürzel), keine Raumnummer |
+| V2-03 | **Voreingestellte Maße (Länge × Breite)** sind für **alle** einfügbaren Objekttypen in der Administration konfigurierbar; beim Einfügen im Editor werden sie zunächst angewendet |
+| V2-04 | Der Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan); über freier Fläche zeigt der Cursor ein **Hand-Icon** |
+| V2-05 | Gänge bilden an Ecken einen **Winkel** (nicht rund), gehen also bis an die Wand ins Eck |
+| V2-06 | In der Voreinstellung stehen **keine Spinde** auf den Gängen |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.2 (03.07.2026)
+
+### Geändert
+- **AD/LDAP:** Statt „UID/Benutzername" gibt es nun die Attribute **UUID/GUID** und
+  **User Principal Name (UPN)**. Die eindeutige Zuordnung eines Nutzers erfolgt über die
+  **UUID/GUID** (stabil auch bei Umbenennung); der UPN dient als Anmeldename.
+  *Datenbank-Upgrade 0.1 → 0.2 fügt die Spalten `users.ldap_uuid` und `users.upn`
+  automatisch hinzu.*
+- **Raumnummern** gehören jetzt an **Zimmer** (im grafischen Editor je Zimmer eingebbar
+  und im Plan angezeigt), nicht mehr an Gänge. Gänge/Bereiche haben nur noch eine
+  **Kennung** (Kürzel).
+- **Voreingestellte Objektmaße:** In der Administration lassen sich für **alle**
+  einfügbaren Objekttypen Default-Maße (Länge × Breite) festlegen; beim Einfügen im
+  Editor werden diese angewendet.
+
+### Neu / Verbessert
+- Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan);
+  über freier Fläche erscheint ein **Hand-Cursor**.
+- Gänge bilden an Ecken jetzt einen **Winkel** statt eines Bogens (bis an die Wand ins Eck).
+- Default-Auslieferung: **keine Spinde** mehr auf den Gängen.
+
 ## Version 0.1 (03.07.2026) – Erstveröffentlichung
 
 Erster versionierter Stand mit vollem Funktionsumfang:

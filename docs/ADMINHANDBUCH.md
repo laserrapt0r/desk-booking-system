@@ -78,9 +78,12 @@ Für jedes Objekt lässt sich eine **Farbe** festlegen; die Default-Maße neuer 
 stellen Sie unter *Buchung & System* ein.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
-- **Zimmer**: Die Eigenschaft **„Beamer vorhanden"** wird im Plan (Projektor-Symbol) und
-  in der Liste „Freie Zimmer" angezeigt. Über **„Raumgröße (m²) anzeigen"** steuern Sie
-  je Zimmer, ob die aus den Wandmaßen berechnete Fläche im Plan erscheint (Default: an).
+- **Zimmer**: Je Zimmer geben Sie eine **Raumnummer** ein (erscheint im Plan und in der
+  Liste „Freie Zimmer"). Raumnummern gehören an Zimmer – Gänge/Bereiche erhalten unter
+  *Räume* nur eine **Kennung** (Kürzel). Die Eigenschaft **„Beamer vorhanden"** wird im
+  Plan (Projektor-Symbol) und in „Freie Zimmer" angezeigt. Über **„Raumgröße (m²)
+  anzeigen"** steuern Sie je Zimmer, ob die aus den Wandmaßen berechnete Fläche im Plan
+  erscheint (Default: an).
 - **Feste Arbeitsplätze**: Tragen Sie in den Tisch-Eigenschaften unter **„Fest zugewiesen
   an"** einen Benutzernamen ein (lokal oder AD, mit Suchvorschlägen). Der Platz ist dann
   dauerhaft vergeben und von der freien Buchung ausgenommen; leeres Feld = Shared Desk.
@@ -99,8 +102,11 @@ stellen Sie unter *Buchung & System* ein.
   Zimmer **ein** (Snap-in). Die Wandlängen lassen sich zusätzlich exakt in Metern eingeben.
 - **Flur (Gang):** Bei ausgewähltem Flur sind die **Eckpunkte** verschiebbar; über
   „Eckpunkt hinzufügen" führen Sie den Flur ums Eck. Die Gangbreite ist einstellbar.
-- **Navigation:** **Mausrad** = Zoom (um den Mauszeiger), **mittlere Maustaste** =
-  Ansicht verschieben, Schaltflächen +/−/„Einpassen".
+- **Navigation:** **Mausrad** = Zoom (um den Mauszeiger); Ansicht verschieben mit der
+  **mittleren Maustaste** oder – auf freier Fläche – mit **gedrückter linker Maustaste**
+  (der Mauszeiger wird dort zur Hand); Schaltflächen +/−/„Einpassen".
+- **Flure (Gänge)** bilden an ihren Eckpunkten einen **Winkel** und gehen bis an die
+  Wand ins Eck (kein Bogen).
 - **Löschen:** ausgewähltes Objekt mit der **Entf-Taste** oder der Schaltfläche entfernen.
 - **Rückgängig:** **Strg+Z** oder Schaltfläche „↶ Rückgängig" (bis zu 60 Schritte).
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten verschieben
@@ -134,7 +140,8 @@ die Liste **Freie Zimmer** auf der Buchungsseite.
   **tage-/stundenweise Buchung** und das Buchungszeitfenster (von/bis Stunde).
 - **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
-- **Default-Maße** neuer Editor-Objekte (Schreibtisch, Schrank, Zimmer) in Zentimetern.
+- **Voreingestellte Maße** (Länge × Breite) für **alle** einfügbaren Editor-Objekte in
+  Zentimetern; beim Einfügen im Editor werden sie angewendet.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
   und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).
 
@@ -158,9 +165,11 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 
 - Server, Port, LDAPS/StartTLS, Zertifikatsprüfung, Bind-DN und Bind-Passwort
   (Dienstkonto), Basis-DN und Benutzerfilter.
-- **Attribut-Zuordnung**: Die Attributnamen für **UID/Benutzername, Anzeigename,
-  Vorname, Nachname und E-Mail-Adresse** sind frei konfigurierbar
-  (Voreinstellung: sAMAccountName, displayName, givenName, sn, mail).
+- **Attribut-Zuordnung**: Die Attributnamen für **UUID/GUID, UPN, Anzeigename,
+  Vorname, Nachname und E-Mail-Adresse** sind frei konfigurierbar (Voreinstellung:
+  objectGUID, userPrincipalName, displayName, givenName, sn, mail). Die **eindeutige
+  Zuordnung** eines Nutzers erfolgt über die **UUID/GUID** – dadurch wird ein Konto auch
+  nach einer Umbenennung korrekt wiedererkannt; der **UPN** dient als Anmeldename.
 - **„Verbindung testen"** prüft die aktuellen (auch ungespeicherten) Eingaben sofort.
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung.
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**

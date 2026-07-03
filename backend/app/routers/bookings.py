@@ -56,7 +56,11 @@ def _resolve_target_user(db: Session, payload: BookingPayload, actor: User) -> t
             info = ldap_auth.fetch_user(db, uname)
             if info is None:
                 raise HTTPException(status_code=404, detail=f"Benutzer '{uname}' wurde nicht gefunden.")
-            target = ldap_auth.upsert_ldap_user(db, info["username"], info["display_name"], info["email"], None)
+            target = ldap_auth.upsert_ldap_user(
+                db, info["username"], info["display_name"], info["email"], None,
+                first_name=info.get("first_name", ""), last_name=info.get("last_name", ""),
+                ldap_uuid=info.get("ldap_uuid", ""), upn=info.get("upn", ""),
+            )
         return target, None
     return actor, None
 

@@ -71,6 +71,8 @@ class ExportElement(BaseModel):
     beamer: bool = False
     # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)
     show_area: bool = True
+    # Zimmer: Raumnummer (Raumnummern gehören an Zimmer, nicht an Gänge)
+    room_number: str = Field(default="", max_length=64)
 
 
 class ExportLayout(BaseModel):

@@ -30,8 +30,9 @@ DEFAULTS: dict[str, Any] = {
     "ldap.bind_dn": "",
     "ldap.bind_password": "",
     "ldap.base_dn": "",
-    "ldap.user_filter": "(&(objectClass=user)(sAMAccountName={username}))",
-    "ldap.attr_username": "sAMAccountName",     # UID
+    "ldap.user_filter": "(&(objectClass=user)(userPrincipalName={username}))",
+    "ldap.attr_uuid": "objectGUID",             # eindeutige Zuordnung (UUID/GUID)
+    "ldap.attr_upn": "userPrincipalName",       # User Principal Name (UPN)
     "ldap.attr_display_name": "displayName",
     "ldap.attr_first_name": "givenName",        # Vorname
     "ldap.attr_last_name": "sn",                # Nachname
@@ -53,16 +54,49 @@ DEFAULTS: dict[str, Any] = {
     # Erinnerungen
     "reminder.enabled": False,
     "reminder.lead_hours": 24,
-    # Editor: Default-Maße neuer Objekte in Zentimetern (Länge × Breite/Tiefe)
-    "editor.desk_default_w": 140,
-    "editor.desk_default_h": 80,
-    "editor.cabinet_default_w": 120,
-    "editor.cabinet_default_h": 45,
-    "editor.room_default_w": 300,
-    "editor.room_default_h": 400,
+    # Editor: Default-Maße neuer Objekte in Zentimetern ({"typ": {"w": .., "h": ..}}).
+    # Beim Einfügen im grafischen Editor werden diese Maße zunächst angewendet.
+    "editor.object_sizes": {
+        "room": {"w": 300, "h": 400},
+        "desk": {"w": 140, "h": 80},
+        "meeting": {"w": 220, "h": 120},
+        "corridor": {"w": 300, "h": 100},
+        "wall": {"w": 200, "h": 12},
+        "door": {"w": 90, "h": 12},
+        "window": {"w": 160, "h": 12},
+        "cabinet": {"w": 120, "h": 45},
+        "locker": {"w": 120, "h": 50},
+        "supply_cabinet": {"w": 120, "h": 50},
+        "copier": {"w": 100, "h": 60},
+        "server": {"w": 80, "h": 120},
+        "stairs": {"w": 250, "h": 300},
+        "fire_extinguisher": {"w": 26, "h": 26},
+        "defibrillator": {"w": 30, "h": 30},
+        "first_aid": {"w": 30, "h": 30},
+        "label": {"w": 160, "h": 30},
+    },
 }
 
 SECRET_KEYS = {"ldap.bind_password", "mail.password"}
+
+
+def _sanitize_object_sizes(value: dict) -> dict:
+    """Validiert die Default-Maße-Struktur: nur bekannte Typen, w/h als Ints in cm."""
+    allowed = set(DEFAULTS["editor.object_sizes"].keys())
+    result = {}
+    for key, dims in value.items():
+        if key not in allowed or not isinstance(dims, dict):
+            continue
+        try:
+            w = max(1, min(2000, int(dims.get("w", 100))))
+            h = max(1, min(2000, int(dims.get("h", 100))))
+        except (ValueError, TypeError):
+            continue
+        result[key] = {"w": w, "h": h}
+    # Fehlende Typen aus dem Default ergänzen
+    for key, dims in DEFAULTS["editor.object_sizes"].items():
+        result.setdefault(key, dict(dims))
+    return result
 
 
 def get(db: Session, key: str) -> Any:
@@ -70,9 +104,13 @@ def get(db: Session, key: str) -> Any:
     if row is None:
         return DEFAULTS.get(key)
     try:
-        return json.loads(row.value)
+        value = json.loads(row.value)
     except (ValueError, TypeError):
         return DEFAULTS.get(key)
+    # Dict-Einstellungen mit dem Default mergen (neu hinzugekommene Schlüssel ergänzen)
+    if key == "editor.object_sizes" and isinstance(value, dict):
+        return _sanitize_object_sizes(value)
+    return value
 
 
 def get_all(db: Session) -> dict[str, Any]:
@@ -80,9 +118,12 @@ def get_all(db: Session) -> dict[str, Any]:
     for row in db.scalars(select(Setting)):
         if row.key in values:
             try:
-                values[row.key] = json.loads(row.value)
+                loaded = json.loads(row.value)
             except (ValueError, TypeError):
-                pass
+                continue
+            if row.key == "editor.object_sizes" and isinstance(loaded, dict):
+                loaded = _sanitize_object_sizes(loaded)
+            values[row.key] = loaded
     return values
 
 
@@ -97,6 +138,10 @@ def set_value(db: Session, key: str, value: Any) -> None:
         value = int(value)
     elif isinstance(default, str):
         value = str(value)
+    elif isinstance(default, dict):
+        if not isinstance(value, dict):
+            raise ValueError("Objekt (dict) erwartet")
+        value = _sanitize_object_sizes(value) if key == "editor.object_sizes" else dict(value)
     row = db.get(Setting, key)
     if row is None:
         db.add(Setting(key=key, value=json.dumps(value)))

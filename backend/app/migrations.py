@@ -42,6 +42,15 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence_done BOOLEAN DEFAULT FALSE",
         ],
     ),
+    (
+        "0.2",
+        [
+            # AD/LDAP: eindeutige Zuordnung über UUID/GUID, UPN als Anmeldename
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_uuid VARCHAR(255)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS upn VARCHAR(255) DEFAULT ''",
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_ldap_uuid ON users (ldap_uuid)",
+        ],
+    ),
 ]
 
 

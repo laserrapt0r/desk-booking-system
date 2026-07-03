@@ -22,12 +22,14 @@ export function collectSettings(form) {
   return payload;
 }
 
-export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}) {
+export function bindSettingsForm(form, settings, statusElement, { onSaved, extra } = {}) {
   fillSettings(form, settings);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      await api("/api/admin/settings", { method: "PUT", body: collectSettings(form) });
+      // Neben den data-key-Feldern optionale Zusatz-Einstellungen (z. B. dict-Werte)
+      const body = { ...collectSettings(form), ...(extra ? extra() : {}) };
+      await api("/api/admin/settings", { method: "PUT", body });
       showStatus(statusElement, "Einstellungen gespeichert.", "success");
       if (onSaved) await onSaved();
     } catch (err) {

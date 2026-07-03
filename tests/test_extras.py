@@ -47,11 +47,13 @@ def test_locations_and_floors_crud_and_sort(admin, suffix):
     assert admin.delete(f"/api/admin/locations/{loc_id}").status_code == 200
 
 
-def test_seed_has_default_location_and_floor(admin):
+def test_seed_room_has_location_and_floor(admin):
+    """G1 ist einem Standort und Stockwerk zugeordnet (Namen können vom Betreiber
+    angepasst sein – die persistente DB bewahrt produktive Änderungen)."""
     rooms = admin.get("/api/rooms").json()
     g1 = next(r for r in rooms if r["room_number"] == "G1")
-    assert g1["location"] == "Standort"
-    assert g1["floor"] == "Stockwerk"
+    assert g1["location"], "G1 muss einem Standort zugeordnet sein"
+    assert g1["floor"], "G1 muss einem Stockwerk zugeordnet sein"
 
 
 # --- Feiertage --------------------------------------------------------------------
@@ -213,11 +215,59 @@ def test_room_area_display_toggle(admin, test_room):
 
 
 def test_app_version_and_schema(admin):
-    """Versionierung: Version 0.1 sichtbar; Schema-Version in der DB gespeichert."""
+    """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.1"
+    assert health["version"] == "0.2"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.1"
+    assert me["app_version"] == "0.2"
+
+
+def test_object_sizes_partial_update_merges(admin):
+    """Default-Maße aller Objekte: partielles Update merged mit dem Default."""
+    sizes = admin.get("/api/admin/settings").json()["editor.object_sizes"]
+    assert set(sizes) >= {"desk", "room", "meeting", "server", "copier", "fire_extinguisher"}
+    try:
+        assert admin.put("/api/admin/settings", json={
+            "editor.object_sizes": {"desk": {"w": 160, "h": 90}},
+        }).status_code == 200
+        after = admin.get("/api/admin/settings").json()["editor.object_sizes"]
+        assert after["desk"] == {"w": 160, "h": 90}
+        assert after["room"] == {"w": 300, "h": 400}  # unveränderte Typen bleiben erhalten
+    finally:
+        admin.put("/api/admin/settings", json={"editor.object_sizes": {"desk": {"w": 140, "h": 80}}})
+
+
+def test_ldap_uuid_upn_attributes_present(admin):
+    """AD/LDAP: UUID/GUID- und UPN-Attribute statt UID/Benutzername."""
+    settings = admin.get("/api/admin/settings").json()
+    assert settings["ldap.attr_uuid"] == "objectGUID"
+    assert settings["ldap.attr_upn"] == "userPrincipalName"
+    assert "ldap.attr_username" not in settings
+
+
+def test_room_number_on_zimmer(admin, test_room):
+    """Raumnummern gehören an Zimmer (Layout-Element), nicht an den Gang."""
+    layout = dict(test_room["layout"])
+    for element in layout["elements"]:
+        if element["type"] == "room":
+            element["room_number"] = "1.014"
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    zimmer = next(e for e in saved.json()["layout"]["elements"] if e["type"] == "room")
+    assert zimmer["room_number"] == "1.014"
+
+    # Raumnummer erscheint in der Freie-Zimmer-Liste
+    free = admin.get(f"/api/free-rooms?date={in_days(9)}").json()
+    entry = next(r for r in free["rooms"] if r["area_number"] == test_room["room_number"])
+    assert entry["room_number"] == "1.014"
+
+    # Export enthält die Zimmer-Raumnummer
+    export = admin.get("/api/admin/export").json()
+    room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
+    zex = next(e for e in room["layout"]["elements"] if e["type"] == "room")
+    assert zex["room_number"] == "1.014"
 
 
 def test_new_element_types_accepted(admin, test_room):

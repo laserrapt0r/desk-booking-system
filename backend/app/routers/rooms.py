@@ -246,6 +246,7 @@ def free_rooms(
                     "location": area.floor.location.name if area.floor and area.floor.location else "",
                     "floor": area.floor.name if area.floor else "",
                     "zimmer": zimmer.get("text") or "Zimmer",
+                    "room_number": zimmer.get("room_number", ""),
                     "beamer": bool(zimmer.get("beamer")),
                     "desks_total": len(desks_in_zimmer),
                     "desks_free": len(free),

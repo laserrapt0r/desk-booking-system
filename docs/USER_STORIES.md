@@ -227,6 +227,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1409 (M)** – Als *Betreiber* möchte ich, dass **Entwicklungsdokumente** (Anforderungen, User Stories, Quellcode-Referenz) im md-Viewer **nur Volladministratoren** sehen – nicht normale Benutzer und nicht Fachadmins; das **Adminhandbuch** sehen nur Admins.
 
+## Epic 15: Version 0.2
+
+**US-1501 (M)** – Als *Administrator* möchte ich die AD-Anbindung über **UUID/GUID** (eindeutige Zuordnung) und **UPN** konfigurieren; ein Nutzer wird auch bei Umbenennung eindeutig über die UUID wiedererkannt.
+
+**US-1502 (M)** – Als *Administrator* möchte ich **Raumnummern je Zimmer** im grafischen Editor vergeben (nicht am Gang); die Raumnummer erscheint im Plan und in der Liste „Freie Zimmer".
+
+**US-1503 (M)** – Als *Administrator* möchte ich **für alle Objekttypen Default-Maße** (Länge × Breite) festlegen, die beim Einfügen angewendet werden.
+
+**US-1504 (M)** – Als *Administrator* möchte ich den Editor auf freier Fläche auch **mit der linken Maustaste ziehen** (Hand-Cursor signalisiert dies) und dass **Gänge an Ecken einen Winkel** bilden.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
