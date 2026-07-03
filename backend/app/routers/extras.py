@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import config, holidays as holidays_mod
+from .. import config, holidays as holidays_mod, roomio
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, User
+from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -67,6 +67,23 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
     }
 
 
+def _existing_room_numbers(db: Session) -> set[str]:
+    """Alle vergebenen Zimmer-Raumnummern der aktiven Bereiche."""
+    numbers: set[str] = set()
+    for area in db.scalars(select(Room).where(Room.is_active.is_(True))):
+        for zimmer in roomio.room_rects(area.layout or {}):
+            number = (zimmer.get("room_number") or "").strip()
+            if number:
+                numbers.add(number)
+    return numbers
+
+
+@router.get("/room-numbers")
+def room_numbers(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Vergebene Raumnummern (für Autocomplete, z. B. bei der Anwesenheitsbuchung)."""
+    return sorted(_existing_room_numbers(db))
+
+
 class PresencePayload(BaseModel):
     present: bool
     room_number: str = Field(default="", max_length=64)
@@ -81,11 +98,19 @@ def set_presence(
     _purge_stale_presence(db)
     existing = db.get(Presence, user.id)
     if payload.present:
+        room_number = payload.room_number.strip()
+        # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
+        if room_number and room_number not in _existing_room_numbers(db):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Die Raumnummer '{room_number}' existiert nicht. "
+                       "Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.",
+            )
         if existing is None:
-            db.add(Presence(user_id=user.id, room_number=payload.room_number.strip(),
+            db.add(Presence(user_id=user.id, room_number=room_number,
                             since=datetime.now(), auto=False))
         else:
-            existing.room_number = payload.room_number.strip()
+            existing.room_number = room_number
             existing.auto = False
     elif existing is not None:
         db.delete(existing)

@@ -21,6 +21,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Zurücksetzen-Funktion.
 
 ### Neu / Verbessert
+- **Anwesenheitsbuchung:** Raumnummern-Feld mit **Autocomplete** (vorhandene
+  Raumnummern); nicht existierende Raumnummern werden mit Fehlermeldung abgelehnt.
+  Es wird nur die passende Schaltfläche angezeigt (anwesend buchen nur im Zustand
+  abwesend und umgekehrt). Menüpunkt „Räume" heißt jetzt „Bereiche".
 - Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan);
   über freier Fläche erscheint ein **Hand-Cursor**.
 - Gänge bilden an Ecken jetzt einen **Winkel** statt eines Bogens (bis an die Wand ins Eck).

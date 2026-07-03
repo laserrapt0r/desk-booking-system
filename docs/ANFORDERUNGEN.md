@@ -139,6 +139,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | AW-03 | **Kein Anwesenheitsverlauf**: Es wird nur der aktuelle Zustand gespeichert; automatisch gesetzte Anwesenheit wird **spätestens am Tagesende** zurückgesetzt (nächtliche Leerung der Liste) |
 | AW-04 | Auch Personen mit **festen Büros/Arbeitsplätzen** können sich ein- und ausbuchen |
 | AW-05 | **Privacy & Security by Default** sind Grundprinzipien der Anwendung |
+| AW-06 | Das Raumnummern-Feld der Anwesenheitsbuchung bietet **Autocomplete** mit den vorhandenen Raumnummern; **nicht existierende Raumnummern werden abgelehnt** (serverseitige Prüfung mit verständlicher **Fehlermeldung**); ein leeres Feld bleibt zulässig |
+| AW-07 | Die Schaltflächen sind **zustandsabhängig**: „Als anwesend buchen" ist nur sichtbar, wenn man abwesend ist; „Als abwesend buchen" nur, wenn man anwesend ist (die jeweils andere Schaltfläche ist ausgeblendet) |
 
 ### 10.4 Konten & Anmeldung
 

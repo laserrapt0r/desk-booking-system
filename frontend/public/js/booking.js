@@ -125,9 +125,15 @@ async function loadTodayBookings() {
 async function loadPresence() {
   try {
     const data = await api("/api/presence");
-    el("presence-me").textContent = data.me.present
+    const present = data.me.present;
+    el("presence-me").textContent = present
       ? `Sie sind als anwesend gebucht${data.me.room_number ? ` (Raum ${data.me.room_number})` : ""}.`
       : "Sie sind aktuell als abwesend gebucht.";
+    // Nur die jeweils sinnvolle Aktion anbieten:
+    // anwesend buchen nur wenn abwesend, abwesend buchen nur wenn anwesend
+    el("presence-in").hidden = present;
+    el("presence-room-field").hidden = present;
+    el("presence-out").hidden = !present;
     el("presence-count").textContent = String(data.present.length);
     const tbody = el("presence-table").querySelector("tbody");
     tbody.innerHTML = data.present
@@ -136,24 +142,38 @@ async function loadPresence() {
   } catch { /* Anzeige optional */ }
 }
 
+async function loadRoomNumberList() {
+  // Autocomplete: vorhandene Zimmer-Raumnummern
+  try {
+    const numbers = await api("/api/room-numbers");
+    el("room-number-list").innerHTML = numbers
+      .map((n) => `<option value="${escapeHtml(n)}"></option>`)
+      .join("");
+  } catch { /* Autocomplete optional */ }
+}
+
 function setupPresence() {
+  const presenceStatus = el("presence-status");
   el("presence-in").addEventListener("click", async () => {
+    clearStatus(presenceStatus);
     try {
       await api("/api/presence", {
         method: "POST",
         body: { present: true, room_number: el("presence-room").value.trim() },
       });
+      el("presence-room").value = "";
       await loadPresence();
     } catch (err) {
-      showStatus(status(), err.message, "error");
+      showStatus(presenceStatus, err.message, "error");
     }
   });
   el("presence-out").addEventListener("click", async () => {
+    clearStatus(presenceStatus);
     try {
       await api("/api/presence", { method: "POST", body: { present: false } });
       await loadPresence();
     } catch (err) {
-      showStatus(status(), err.message, "error");
+      showStatus(presenceStatus, err.message, "error");
     }
   });
 }
@@ -637,6 +657,7 @@ async function init() {
   loadHolidays().then(updateHolidayHint);
   loadTodayBookings();
   loadPresence();
+  loadRoomNumberList();
   if (!rooms.length) {
     showStatus(status(), "Es sind noch keine Räume angelegt.", "info");
     return;

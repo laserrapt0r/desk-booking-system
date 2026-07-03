@@ -57,11 +57,15 @@ Oben auf der Buchungsseite finden Sie zwei Bereiche:
 
 - **Meine Reservierungen heute**: Ihre heutigen Buchungen (Raumnummer, Uhrzeit).
   Über **Freigeben** können Sie eine Reservierung sofort für andere freigeben.
-- **Anwesenheit**: Mit **„Als anwesend buchen"** (optional mit Raumnummer) erscheinen
-  Sie in der Anwesenheitsliste; mit **„Als abwesend buchen"** tragen Sie sich wieder aus.
-  Die Liste zeigt alle aktuell eingebuchten Personen. **Datenschutz:** Es wird nur der
-  aktuelle Zustand gespeichert – kein Verlauf; die Liste leert sich am Tagesende
-  automatisch. Auch Personen mit festen Büros können sich ein- und ausbuchen.
+- **Anwesenheit**: Mit **„Als anwesend buchen"** erscheinen Sie in der Anwesenheitsliste;
+  mit **„Als abwesend buchen"** tragen Sie sich wieder aus. Es wird immer nur die gerade
+  passende Schaltfläche angezeigt (anwesend buchen nur, wenn Sie abwesend sind – und
+  umgekehrt). Optional geben Sie eine **Raumnummer** an: Das Feld schlägt beim Tippen die
+  vorhandenen Raumnummern vor (Autocomplete); nicht existierende Raumnummern werden mit
+  einer Fehlermeldung abgelehnt, das Feld darf aber leer bleiben. Die Liste zeigt alle
+  aktuell eingebuchten Personen. **Datenschutz:** Es wird nur der aktuelle Zustand
+  gespeichert – kein Verlauf; die Liste leert sich am Tagesende automatisch. Auch Personen
+  mit festen Büros können sich ein- und ausbuchen.
 
 Im Buchungsdialog können Sie zusätzlich wählen, dass Sie am Buchungstag **automatisch
 als anwesend** angezeigt werden (ab einer wählbaren Uhrzeit, Standard 8:00). Diese

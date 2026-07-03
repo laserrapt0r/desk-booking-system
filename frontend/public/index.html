@@ -23,13 +23,18 @@
       <div class="card">
         <h2 style="margin-top:0">Anwesenheit</h2>
         <p id="presence-me" class="hint"></p>
+        <p id="presence-status" class="alert" role="alert" aria-live="assertive"></p>
         <div class="plan-toolbar" style="margin-bottom:0.5rem">
-          <div class="field">
+          <div class="field" id="presence-room-field">
             <label for="presence-room">Raumnummer <span class="hint">(optional)</span></label>
-            <input type="text" id="presence-room" maxlength="64" style="width:9rem">
+            <input type="text" id="presence-room" maxlength="64" style="width:9rem"
+                   list="room-number-list" autocomplete="off"
+                   aria-describedby="presence-room-hint">
+            <datalist id="room-number-list"></datalist>
+            <span class="hint" id="presence-room-hint">Nur vorhandene Raumnummern möglich</span>
           </div>
-          <button type="button" id="presence-in">Als anwesend buchen</button>
-          <button type="button" class="secondary" id="presence-out">Als abwesend buchen</button>
+          <button type="button" id="presence-in" hidden>Als anwesend buchen</button>
+          <button type="button" class="secondary" id="presence-out" hidden>Als abwesend buchen</button>
         </div>
         <details>
           <summary>Anwesenheitsliste anzeigen (<span id="presence-count">0</span> anwesend)</summary>

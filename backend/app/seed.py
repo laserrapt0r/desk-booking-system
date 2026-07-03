@@ -57,6 +57,7 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
         elements.append({
             "id": f"{prefix}-z{i + 1:02d}", "type": "room", "x": zx, "y": zy,
             "w": ZIMMER_W, "h": ZIMMER_H, "rotation": 0, "text": name, "color": "#f8fafc",
+            "room_number": f"{room_number}.{i + 1:02d}",  # Raumnummern gehören an Zimmer
         })
         # Tür zur Gangseite
         door_y = zy + ZIMMER_H - 6 if top else zy - 6

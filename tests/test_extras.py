@@ -82,13 +82,23 @@ def test_booking_on_holiday_possible(admin, test_room):
 
 # --- Anwesenheit --------------------------------------------------------------------
 
-def test_presence_flow_no_history(admin, normal_user):
+def test_presence_flow_no_history(admin, normal_user, test_room):
     client = normal_user["client"]
-    # Einbuchen mit Raumnummer
-    assert client.post("/api/presence", json={"present": True, "room_number": "G1.05"}).status_code == 200
+    # Gültige Raumnummer des Fixture-Zimmers ermitteln (Autocomplete-Quelle)
+    zimmer = next(e for e in test_room["layout"]["elements"] if e["type"] == "room")
+    valid_number = zimmer["room_number"]
+    assert valid_number in client.get("/api/room-numbers").json()
+
+    # Ungültige Raumnummer wird mit Fehlermeldung abgelehnt
+    response = client.post("/api/presence", json={"present": True, "room_number": "GIBTESNICHT-99"})
+    assert response.status_code == 422
+    assert "existiert nicht" in response.json()["detail"]
+
+    # Einbuchen mit gültiger Raumnummer
+    assert client.post("/api/presence", json={"present": True, "room_number": valid_number}).status_code == 200
     data = client.get("/api/presence").json()
     assert data["me"]["present"] is True
-    assert data["me"]["room_number"] == "G1.05"
+    assert data["me"]["room_number"] == valid_number
     assert any(p["display_name"] == normal_user["user"]["display_name"] for p in data["present"])
 
     # Ausbuchen: Eintrag verschwindet vollständig (kein Verlauf)
@@ -96,6 +106,10 @@ def test_presence_flow_no_history(admin, normal_user):
     data = client.get("/api/presence").json()
     assert data["me"]["present"] is False
     assert not any(p["display_name"] == normal_user["user"]["display_name"] for p in data["present"])
+
+    # Einbuchen ohne Raumnummer bleibt möglich (Feld ist optional)
+    assert client.post("/api/presence", json={"present": True, "room_number": ""}).status_code == 200
+    assert client.post("/api/presence", json={"present": False}).status_code == 200
 
 
 def test_booking_auto_presence_default_off(admin, test_room):

@@ -176,6 +176,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-1101 (M)** – Als *Benutzer* möchte ich mich auf der Startseite mit einem Klick **anwesend oder abwesend buchen** (optional mit Raumnummer) und die **Anwesenheitsliste** aller eingebuchten Personen sehen.
 - AK1: Es wird nur der **aktuelle Zustand** gespeichert – kein Verlauf.
 - AK2: Auch Personen mit festen Arbeitsplätzen können sich ein-/ausbuchen.
+- AK3: Das Raumnummern-Feld bietet **Autocomplete** mit den vorhandenen Raumnummern; eine **nicht existierende Raumnummer wird mit Fehlermeldung abgelehnt** (leeres Feld bleibt zulässig).
+- AK4: Es wird nur die jeweils **sinnvolle Schaltfläche** angezeigt: „Als anwesend buchen" nur im Zustand abwesend, „Als abwesend buchen" nur im Zustand anwesend.
 
 **US-1102 (M)** – Als *Benutzer* möchte ich bei einer Buchung **optional** wählen, dass ich am Buchungstag **automatisch als anwesend** angezeigt werde, ab einer einstellbaren **Uhrzeit (Default 8:00)**.
 - AK1: Die Option ist **standardmäßig aus** (Privacy by default).

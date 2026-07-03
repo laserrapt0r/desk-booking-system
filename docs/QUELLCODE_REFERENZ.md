@@ -371,9 +371,13 @@ Buchungstags, max. 1× je Buchung) und `cleanup_presence` (täglich 23:59 – le
 Liste vollständig, kein Verlauf).
 
 **Neue Endpunkte** (`routers/extras.py`, Session): `GET /api/holidays`,
-`GET|POST /api/presence`, `GET|POST /api/features`, `POST|DELETE
-/api/features/{id}/vote`, `POST /api/bugreports` (multipart, max. 5 Bilder à 5 MB),
-`GET /api/bugreports/mine`. — `routers/auth.py`: `POST /auth/password-reset/request`
+`GET|POST /api/presence` (POST validiert eine angegebene Raumnummer gegen die
+vergebenen Zimmer-Raumnummern → 422 mit Fehlermeldung bei unbekannter Nummer;
+leer = ohne Raumangabe), `GET /api/room-numbers` (sortierte Liste der vergebenen
+Zimmer-Raumnummern, speist das Autocomplete-`datalist` der Anwesenheitsbuchung;
+UI zeigt zustandsabhängig nur die passende Schaltfläche an), `GET|POST /api/features`,
+`POST|DELETE /api/features/{id}/vote`, `POST /api/bugreports` (multipart, max.
+5 Bilder à 5 MB), `GET /api/bugreports/mine`. — `routers/auth.py`: `POST /auth/password-reset/request`
 (immer generische Antwort) und `/confirm`; Login/Me liefern `must_change_password`;
 `deps.get_current_user` blockiert bei gesetztem Flag alle Pfade außer
 `/api/me` + `/api/me/password` (403 `PASSWORT_AENDERN`, Frontend leitet zur Profilseite).
