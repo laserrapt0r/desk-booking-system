@@ -47,19 +47,29 @@ def test_seeded_corridors_exist(admin):
         zimmer = [e for e in elements if e["type"] == "room"]
         corridors = [e for e in elements if e["type"] == "corridor"]
         doors = [e for e in elements if e["type"] == "door"]
-        # 14 Zimmer (7 gegenüber 7), Flur als Polylinie, Türen je Zimmer
+        lockers = [e for e in elements if e["type"] == "locker"]
+        # 14 Zimmer (7 gegenüber 7), Flur als Polylinie, Türen je Zimmer, Spinde am Flur
         assert len(zimmer) == 14
         assert len({z["y"] for z in zimmer}) == 2  # zwei gegenüberliegende Reihen
         assert corridors and len(corridors[0]["points"]) >= 2
         assert len(doors) >= 14
-        # Je Zimmer 2 gegenüber platzierte Schreibtische (28 gesamt)
-        assert len(room["desks"]) == 28
+        assert len(lockers) >= 2
+        # Zimmer mit 2 oder 4 Tischen; Tische links und rechts gegenüber (90°/270°)
+        assert len(room["desks"]) == 7 * 2 + 7 * 4  # 42 je Gang
+        sizes = set()
         for z in zimmer:
             inside = [d for d in room["desks"]
                       if z["x"] <= d["x"] + d["w"] / 2 <= z["x"] + z["w"]
                       and z["y"] <= d["y"] + d["h"] / 2 <= z["y"] + z["h"]]
-            assert len(inside) == 2, f"Zimmer {z['text']} hat {len(inside)} Tische"
-            assert {d["rotation"] for d in inside} == {0, 180}  # gegenüberliegend
+            assert len(inside) in (2, 4), f"Zimmer {z['text']} hat {len(inside)} Tische"
+            sizes.add(len(inside))
+            rotations = {d["rotation"] for d in inside}
+            assert rotations == {90, 270}, f"Zimmer {z['text']}: Tische nicht links/rechts gegenüber"
+            # links/rechts: die Tisch-Mittelpunkte liegen in beiden Zimmerhälften
+            mid = z["x"] + z["w"] / 2
+            assert any(d["x"] + d["w"] / 2 < mid for d in inside)
+            assert any(d["x"] + d["w"] / 2 > mid for d in inside)
+        assert sizes == {2, 4}, "Es soll Zimmer mit zwei UND mit vier Tischen geben"
 
 
 def test_editor_layout_save(admin, test_room, suffix):
@@ -144,12 +154,15 @@ def test_desk_without_any_room_rejected(admin, suffix):
 
 
 def test_corridor_polyline_roundtrip(admin, test_room):
-    """Flure als Polylinie (ums Eck) werden gespeichert und exportiert."""
+    """Flure als Polylinie (ums Eck) und Spind-Schränke werden gespeichert und exportiert."""
     layout = dict(test_room["layout"])
     layout["elements"] = layout["elements"] + [{
         "id": "flur1", "type": "corridor", "x": 0, "y": 0, "w": 0, "h": 150,
         "rotation": 0, "text": "Gang", "color": "#e5e7eb",
         "points": [{"x": 50, "y": 470}, {"x": 400, "y": 470}, {"x": 400, "y": 250}],
+    }, {
+        "id": "spind1", "type": "locker", "x": 600, "y": 460, "w": 120, "h": 50,
+        "rotation": 0, "text": "Spinde", "color": "#94a3b8",
     }]
     saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
         "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},

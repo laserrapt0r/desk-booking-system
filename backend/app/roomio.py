@@ -25,7 +25,7 @@ class Point(BaseModel):
 
 class ExportElement(BaseModel):
     id: str = ""
-    type: Literal["room", "wall", "corridor", "door", "window", "label", "cabinet", "stairs", "zone"] = "zone"
+    type: Literal["room", "wall", "corridor", "door", "window", "label", "cabinet", "locker", "stairs", "zone"] = "zone"
     x: float = 0
     y: float = 0
     w: float = 10
@@ -38,8 +38,8 @@ class ExportElement(BaseModel):
 
 
 class ExportLayout(BaseModel):
-    width: int = Field(default=1000, ge=200, le=5000)
-    height: int = Field(default=600, ge=200, le=5000)
+    width: int = Field(default=1000, ge=100, le=20000)
+    height: int = Field(default=600, ge=100, le=20000)
     elements: list[ExportElement] = []
 
 
@@ -170,8 +170,9 @@ def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
         furniture.append((f"Schreibtisch '{desk['name']}'",
                           _rotated_aabb(desk["x"], desk["y"], desk["w"], desk["h"], desk.get("rotation", 0))))
     for element in (layout or {}).get("elements", []):
-        if element.get("type") == "cabinet":
-            label = f"Schrank '{element.get('text') or element.get('id')}'"
+        if element.get("type") in ("cabinet", "locker"):
+            kind = "Schrank" if element.get("type") == "cabinet" else "Spind"
+            label = f"{kind} '{element.get('text') or element.get('id')}'"
             furniture.append((label, _rotated_aabb(element["x"], element["y"],
                                                    element["w"], element["h"], element.get("rotation", 0))))
     for i, (name_a, box_a) in enumerate(furniture):

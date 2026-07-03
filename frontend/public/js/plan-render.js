@@ -6,12 +6,14 @@ export const SVG_NS = "http://www.w3.org/2000/svg";
 
 export const ELEMENT_COLORS = {
   room: "#f8fafc", wall: "#4b5563", corridor: "#e5e7eb", door: "#b45309",
-  window: "#7dd3fc", cabinet: "#a16207", stairs: "#cbd5e1", label: "#374151", zone: "#f1f5f9",
+  window: "#7dd3fc", cabinet: "#a16207", locker: "#94a3b8", stairs: "#cbd5e1",
+  label: "#374151", zone: "#f1f5f9",
 };
 
 export const TYPE_LABELS = {
   room: "Zimmer", wall: "Wand", corridor: "Flur (Gang)", door: "Tür",
-  window: "Fenster", cabinet: "Schrank", stairs: "Treppenhaus", label: "Beschriftung", zone: "Zone",
+  window: "Fenster", cabinet: "Schrank", locker: "Spind-Schrank", stairs: "Treppenhaus",
+  label: "Beschriftung", zone: "Zone",
 };
 
 function svgEl(tag, attrs = {}) {
@@ -97,6 +99,31 @@ export function elementShape(element) {
     });
     text.textContent = element.text || "Treppenhaus";
     group.appendChild(text);
+    return group;
+  }
+
+  if (element.type === "locker") {
+    // Spind-Schrank: Rahmen mit einzelnen Fächern
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#334155", "stroke-width": "2", rx: "2",
+    }));
+    const compartments = Math.max(2, Math.round(element.w / 30));
+    for (let i = 1; i < compartments; i += 1) {
+      const lx = element.x + (element.w / compartments) * i;
+      group.appendChild(svgEl("line", {
+        x1: lx, y1: element.y + 2, x2: lx, y2: element.y + element.h - 2,
+        stroke: "#334155", "stroke-width": "1.5", "pointer-events": "none",
+      }));
+    }
+    if (element.text) {
+      const text = svgEl("text", {
+        x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "12",
+        fill: "#334155", "pointer-events": "none",
+      });
+      text.textContent = element.text;
+      group.appendChild(text);
+    }
     return group;
   }
 

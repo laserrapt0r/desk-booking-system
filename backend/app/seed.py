@@ -64,6 +64,14 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
         })
         zimmer_rects.append({"x": zx, "y": zy, "top": top, "name": name})
 
+    # Spinde entlang des Flurs
+    for s_idx, sx in enumerate([MARGIN + 60, width - MARGIN - 180], start=1):
+        elements.append({
+            "id": f"{prefix}-spind{s_idx}", "type": "locker",
+            "x": sx, "y": MARGIN + ZIMMER_H + 8, "w": 120, "h": 50,
+            "rotation": 0, "text": "Spinde", "color": "#94a3b8",
+        })
+
     return {"width": width, "height": height, "elements": elements}, zimmer_rects
 
 
@@ -96,16 +104,21 @@ def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None
         )
         db.add(room)
         db.flush()
-        # Je Zimmer zwei gegenüberliegende Schreibtische (A oben, B unten)
+        # Tische links und rechts gegenüber voneinander; abwechselnd Zimmer mit 2 und 4 Tischen.
+        # Tischmaß 140×80, um 90°/270° gedreht (Hüllrechteck 80×140).
         desk_no = 0
         for z_idx, zimmer in enumerate(zimmer_rects, start=1):
-            desk_x = zimmer["x"] + (ZIMMER_W - 140) / 2
-            for pos, (dy, rotation) in enumerate([(60, 180), (ZIMMER_H - 140, 0)]):
+            four_desks = z_idx % 2 == 0
+            if four_desks:
+                centers = [(75, 110, 90), (75, 290, 90), (225, 110, 270), (225, 290, 270)]
+            else:
+                centers = [(75, 200, 90), (225, 200, 270)]
+            for pos, (cx, cy, rotation) in enumerate(centers):
                 desk = Desk(
                     room_id=room.id,
-                    name=f"{number}.{z_idx:02d}-{'A' if pos == 0 else 'B'}",
-                    x=desk_x,
-                    y=zimmer["y"] + dy,
+                    name=f"{number}.{z_idx:02d}-{chr(ord('A') + pos)}",
+                    x=zimmer["x"] + cx - 70,
+                    y=zimmer["y"] + cy - 40,
                     w=140,
                     h=80,
                     rotation=rotation,

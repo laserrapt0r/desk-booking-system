@@ -131,8 +131,9 @@ Erstbefüllung bei leerer Datenbank:
   *Höhenverstellbar* (bool, Desk), *Beamer* (bool, Raum).
 - Zwei vorkonfigurierte Gänge **G1/G2** (`_corridor_layout()`): Außenwände, **Flur als
   Polylinie** in der Mitte, **14 Zimmer (7 oben, 7 unten, je 3 m × 4 m)** mit Tür zur
-  Flurseite; **je Zimmer 2 gegenüberliegende Schreibtische** (A rotiert 180°, B 0°) mit
-  Parameterwerten. Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
+  Flurseite und **Spind-Schränken am Flur**; die Zimmer enthalten abwechselnd **2 oder
+  4 Schreibtische, links und rechts gegenüber** angeordnet (Rotation 90°/270°, 42 Tische
+  je Gang). Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
 
 ### 3.8 `ldap_auth.py`
 - `_server()` / `_service_connection()` – ldap3-Verbindung (LDAPS/StartTLS, Zertifikatsprüfung).
@@ -280,7 +281,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
 | `admin-mail.js` | SMTP-Formular, Client-Zertifikat-Upload, Erinnerungen, Testmail |
 | `plan-render.js` | **Gemeinsames SVG-Rendering** für Buchungsplan und Editor: `elementShape()` (Zimmer mit Wänden, Flur-Polylinie via `corridorPoints()`, Wand, Tür, Fenster, Schrank, **Treppenhaus** mit Stufen, Beschriftung, Zone), `deskVisual()` (Tischplatte, Stuhl, **Monitore** je „Anzahl Bildschirme", **↕-Icon** für Höhenverstellbar ja/nein), `deskFeatureText()` (aria-Texte), `setupZoom()` (+/−/Reset + Strg+Mausrad, 25–400 %) |
-| `editor.js` | **Grafischer Raumeditor**: Maßstab 1 m = 100 px (`toM`/`toPx`, Raster 10 cm); Objektpalette (Zimmer, Schreibtisch, Flur, Wand, Tür, Fenster, Schrank, Treppenhaus, Beschriftung) mit **Default-Maßen aus der Administration** (`typeDefaults`); **Drag & Drop** (`enableMoveDrag` – ungültige Position rot markiert und beim Loslassen zurückgesetzt), **Rotationsgriff** (15°-Raster) und **Größen-Ziehgriff** (rotationsbewusst) an der Auswahl (`renderHandles`), **Zimmer-Wandgriffe** mit Snap-in an Raster und Nachbarkanten (`dragRoomEdge`), **Flur-Eckpunktgriffe** (+ Eckpunkt hinzufügen/entfernen); **Platzierungsregeln** clientseitig gespiegelt (`centerInAnyRoom`, `overlapsOther`, `placementValid`); Zoom; Tastatursteuerung; Eigenschaften-Panel in Metern inkl. Farbe und Ausstattungsparametern; `save()` → `PUT /rooms/{id}/layout` |
+| `editor.js` | **Grafischer Raumeditor**: Maßstab 1 m = 100 px (`toM`/`toPx`, Raster 10 cm); **freie Grundfläche** – Kamera-`view` (viewBox) getrennt von der automatisch mit dem Inhalt wachsenden/schrumpfenden Fläche (`contentBBox`/`baseSurface`), **Mausrad-Zoom um den Zeiger** (`zoomAt`), **Pan mit mittlerer Maustaste**, „Einpassen" (`fitView`); beim Speichern Normalisierung in positive Koordinaten (`normalizeForSave`); Objektpalette (Zimmer, Schreibtisch, Flur, Wand, Tür, Fenster, Schrank, **Spind**, Treppenhaus, Beschriftung) mit **Default-Maßen aus der Administration** (`typeDefaults`); **Drag & Drop** (`enableMoveDrag` – ungültige Position rot markiert und beim Loslassen zurückgesetzt), **Rotationsgriff** (15°-Raster, alle drehbaren Typen inkl. Treppenhaus/Spind) und **Größen-Ziehgriff** (rotationsbewusst) an der Auswahl (`renderHandles`), **Zimmer-Wandgriffe** mit Snap-in an Raster und Nachbarkanten (`dragRoomEdge`), **Flur-Eckpunktgriffe** (+ Eckpunkt hinzufügen/entfernen); **Platzierungsregeln** clientseitig gespiegelt (`centerInAnyRoom`, `overlapsOther` mit Ausnahme des Originals, `placementValid`); **Entf-Taste** (`deleteSelected`) und **Undo** (Snapshot-Stack `pushUndo`/`undo`, Strg+Z, max. 60 Schritte); Tastatursteuerung; Eigenschaften-Panel in Metern inkl. Farbe und Ausstattungsparametern; `save()` → `PUT /rooms/{id}/layout` |
 
 ## 7. Layout-JSON (Raumdarstellung)
 
@@ -301,7 +302,9 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 ```
 
 - Einheiten: Pixel; 100 px ≙ 1 m.
-- `type` ∈ `room | wall | corridor | door | window | label | cabinet | stairs | zone`.
+- `type` ∈ `room | wall | corridor | door | window | label | cabinet | locker | stairs | zone`
+  (`locker` = Spind-Schrank, wird mit Fächern gerendert und zählt zur Einrichtung
+  in der Überlappungsprüfung).
 - **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
   ihrem Mittelpunkt in einem Zimmer liegen.
 - **`corridor`** = Flur als **Polylinie** (`points`, Dicke = `h`) – kann ums Eck gehen.

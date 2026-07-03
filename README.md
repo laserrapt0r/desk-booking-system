@@ -22,8 +22,9 @@ Anwendung: **http://localhost:8080** – Erstanmeldung und Betrieb:
 siehe [docs/BETRIEB.md](docs/BETRIEB.md) (Startpasswort, Backup, HTTPS, Kerberos).
 
 Bei Erstinbetriebnahme werden zwei Beispiel-Gänge („Gang 1", „Gang 2") angelegt –
-je 14 Zimmer entlang des Flurs (7 gegenüber 7) mit jeweils 2 gegenüberliegenden
-Schreibtischen; anpassbar im grafischen Editor der Administration.
+je 14 Zimmer entlang des Flurs (7 gegenüber 7) mit 2 oder 4 links/rechts
+gegenüberliegenden Schreibtischen sowie Spinden am Flur; anpassbar im grafischen
+Editor der Administration.
 
 ## Dokumentation
 
@@ -41,10 +42,12 @@ Schreibtischen; anpassbar im grafischen Editor der Administration.
 - Raumplan zeigt Zimmer entlang des Flurs, **Monitore auf den Tischen** und ein
   **↕-Icon** für Höhenverstellbarkeit
 - „Meine Buchungen" mit Stornierung; Buchung für Dritte (AD-Nutzer oder Externe)
-- Grafischer Raumeditor: Zimmer mit **Wandmaßen in Metern** (numerisch oder durch
-  **Ziehen der Wände mit Snap-in**), Flure **ums Eck** (Polylinie), Drag & Drop,
-  **Rotations- und Größen-Griffe**, Zoom, Treppenhäuser/Türen/Fenster/Schränke mit
-  frei wählbaren Farben, **Default-Maße konfigurierbar**, Platzierungsregeln
+- Grafischer Raumeditor: **freie Grundfläche in alle Richtungen** (Fläche passt sich
+  automatisch an), **Mausrad-Zoom + Pan per mittlerer Maustaste**, Zimmer mit
+  **Wandmaßen in Metern** (numerisch oder durch **Ziehen der Wände mit Snap-in**),
+  Flure **ums Eck** (Polylinie), Drag & Drop, **Rotations- und Größen-Griffe**,
+  **Entf-Taste und Undo (Strg+Z)**, Treppenhäuser/Türen/Fenster/Schränke/**Spinde**
+  mit frei wählbaren Farben, **Default-Maße konfigurierbar**, Platzierungsregeln
   (Tische nur in Zimmern, keine Überlappung); JSON-Export/-Import
 - Administration für sämtliche Funktionen: Benutzer, Rollen/Rechte, AD-Gruppen-Mapping,
   LDAP/Kerberos, Parameterkatalog, Buchungsregeln, Mailserver (inkl. Client-Zertifikat),

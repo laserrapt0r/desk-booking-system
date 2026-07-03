@@ -54,30 +54,35 @@ Name, Raumnummer, Beschreibung, aktiv/inaktiv. „Grafischer Editor" öffnet den
 
 - Ein Bereich zeigt in der Mitte einen **Flur (Gang)**; an den Seiten liegen **Zimmer**.
   Der Flur kann **ums Eck** geführt werden, und nicht überall müssen Zimmer liegen.
-- **Maßstab:** 1 m = 100 px. Die Grundfläche stellen Sie über *Länge/Breite (m)* ein.
-- **Schreibtische und Schränke** dürfen nur **innerhalb von Zimmern** platziert werden und
-  dürfen sich **nicht überlappen** – ungültige Positionen werden rot markiert und beim
-  Loslassen zurückgesetzt; auch beim Speichern wird dies geprüft.
+- **Maßstab:** 1 m = 100 px. Der Editor bietet eine **freie Grundfläche**: Sie können in
+  **alle Richtungen** zeichnen; die dargestellte Fläche wächst und schrumpft automatisch
+  mit dem Inhalt.
+- **Schreibtische** dürfen nur **innerhalb von Zimmern** platziert werden; Tische,
+  Schränke und Spinde dürfen sich **nicht überlappen** – ungültige Positionen werden rot
+  markiert und beim Loslassen zurückgesetzt; auch beim Speichern wird dies geprüft.
 
 ### 4.2 Objekte
 
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Flur (Gang), Wand, Tür,
-Fenster, Schrank, Treppenhaus, Beschriftung**. Für jedes Objekt lässt sich eine **Farbe**
-festlegen. Die Default-Maße neuer Schreibtische, Schränke und Zimmer stellen Sie unter
-*Buchung & System* ein.
+Fenster, Schrank, Spind-Schrank, Treppenhaus, Beschriftung**. Für jedes Objekt lässt sich
+eine **Farbe** festlegen. Die Default-Maße neuer Schreibtische, Schränke und Zimmer stellen
+Sie unter *Buchung & System* ein.
 
-### 4.3 Bedienung mit der Maus
+### 4.3 Bedienung
 
 - **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm).
-- **Drehen:** ausgewähltes Objekt hat einen **Rotationsgriff** (Kreis oberhalb); ziehen
+- **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb); ziehen
   dreht in 15°-Schritten.
-- **Größe ändern:** Ziehgriff an der Objektecke.
+- **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
 - **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen Griffe an den vier Wänden. Ziehen
   einer Wand ändert die Wandlänge; sie **rastet** am Raster und an den Kanten benachbarter
   Zimmer **ein** (Snap-in). Die Wandlängen lassen sich zusätzlich exakt in Metern eingeben.
 - **Flur (Gang):** Bei ausgewähltem Flur sind die **Eckpunkte** verschiebbar; über
   „Eckpunkt hinzufügen" führen Sie den Flur ums Eck. Die Gangbreite ist einstellbar.
-- **Zoom:** Schaltflächen +/− /100 % oder Strg + Mausrad.
+- **Navigation:** **Mausrad** = Zoom (um den Mauszeiger), **mittlere Maustaste** =
+  Ansicht verschieben, Schaltflächen +/−/„Einpassen".
+- **Löschen:** ausgewähltes Objekt mit der **Entf-Taste** oder der Schaltfläche entfernen.
+- **Rückgängig:** **Strg+Z** oder Schaltfläche „↶ Rückgängig" (bis zu 60 Schritte).
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten verschieben
   (Shift = größere Schritte); alle Werte sind auch als Zahlen editierbar.
 

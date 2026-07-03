@@ -1,27 +1,33 @@
 /* Grafischer Raumeditor.
 
    Funktionen:
-   - Zimmer (Räume) als Elemente mit Wänden; Maße (Wandlängen) numerisch UND durch
-     Ziehen der Wandlinien einstellbar (Snap-in: Raster 10 cm + Kanten anderer Zimmer)
-   - Schreibtische/Schränke etc. per Drag & Drop verschieben – nur innerhalb von Zimmern,
-     ohne Überlappung anderer Einrichtung
-   - Rotationsgriff (Maus) und Größen-Ziehgriff an ausgewählten Objekten
-   - Gänge als Polylinien mit verschiebbaren Eckpunkten (können "ums Eck" gehen)
-   - Zoom (+/−/100 % und Strg+Mausrad)
-   - Monitore und Höhenverstellbar-Icon werden auf Tischen dargestellt
-   - Default-Maße neuer Objekte kommen aus der Administration (Einstellungen)
+   - Freie Grundfläche: Objekte lassen sich in alle Richtungen platzieren; die
+     dargestellte Fläche wächst und schrumpft automatisch mit dem Inhalt
+   - Navigation: Zoom mit dem Mausrad (um den Mauszeiger), Verschieben der Ansicht
+     mit der mittleren Maustaste, Zoom-Schaltflächen (+/−/Einpassen)
+   - Zimmer (Räume) mit Wänden; Wandlängen numerisch UND durch Ziehen der Wandlinien
+     einstellbar (Snap-in: Raster 10 cm + Kanten anderer Zimmer)
+   - Drag & Drop; Rotationsgriff (15°-Raster) und Größen-Ziehgriff an jedem drehbaren
+     Objekt; Flure (Gänge) als Polylinien mit Eckpunkt-Griffen (auch ums Eck)
+   - Platzierungsregeln: Schreibtische nur in Zimmern; Einrichtung (Tische, Schränke,
+     Spinde) ohne Überlappung – ungültige Lagen werden rot markiert und zurückgesetzt
+   - Entf-Taste löscht das ausgewählte Objekt; Undo mit Strg+Z oder Schaltfläche
+   - Objekte: Zimmer, Schreibtisch, Flur, Wand, Tür, Fenster, Schrank, Spind-Schrank,
+     Treppenhaus, Beschriftung – Default-Maße aus der Administration, Farben frei
 
    Maßstab: 1 m = 100 px. Eigenschaften-Panel arbeitet in Metern. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
-  SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints, setupZoom,
+  SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
 } from "./plan-render.js";
 
-const SCALE = 100;   // px pro Meter
-const GRID = 10;     // Raster 10 cm
+const SCALE = 100;    // px pro Meter
+const GRID = 10;      // Raster 10 cm
 const EDGE_SNAP = 12; // Snap-in-Toleranz an fremde Zimmerkanten (px)
+const SURFACE_PAD = 100; // automatischer Rand der Grundfläche (1 m)
+const UNDO_LIMIT = 60;
 
 let roomId = null;
 let room = null;
@@ -33,7 +39,8 @@ let adminSettings = {};
 let selected = null;   // {kind:"element"|"desk", ref}
 let keyCounter = 0;
 let dirty = false;
-let zoomCtl = null;
+let view = { x: 0, y: 0, w: 1000, h: 600 }; // Kamera (viewBox)
+let undoStack = [];
 
 const el = (id) => document.getElementById(id);
 const status = () => el("page-status");
@@ -49,10 +56,46 @@ function typeDefaults(type) {
     cabinet: [s["editor.cabinet_default_w"] || 120, s["editor.cabinet_default_h"] || 45],
     room: [s["editor.room_default_w"] || 300, s["editor.room_default_h"] || 400],
     wall: [200, 12], corridor: [300, 100], door: [90, 12], window: [160, 12],
-    stairs: [250, 300], label: [160, 30],
+    locker: [120, 50], stairs: [250, 300], label: [160, 30],
   };
   const [w, h] = sizes[type] || [100, 100];
   return { w, h, color: ELEMENT_COLORS[type] || "#e5e7eb" };
+}
+
+const FURNITURE_TYPES = new Set(["cabinet", "locker"]);
+const ROTATABLE_TYPES = new Set(["cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs"]);
+
+/* ---------- Undo ---------- */
+
+function snapshotState() {
+  return JSON.stringify({ layout, desks, roomParams });
+}
+
+function pushUndo() {
+  const snap_ = snapshotState();
+  if (undoStack[undoStack.length - 1] === snap_) return;
+  undoStack.push(snap_);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  updateUndoButton();
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  const state = JSON.parse(undoStack.pop());
+  layout = state.layout;
+  desks = state.desks;
+  roomParams = state.roomParams;
+  selected = null;
+  markDirty();
+  render();
+  renderProps();
+  renderRoomParams();
+  updateUndoButton();
+}
+
+function updateUndoButton() {
+  const button = el("undo-btn");
+  if (button) button.disabled = undoStack.length === 0;
 }
 
 /* ---------- Platzierungsregeln (Spiegel der Server-Validierung) ---------- */
@@ -77,25 +120,133 @@ function rotatedAabb(item) {
 function furnitureItems() {
   return [
     ...desks.filter((d) => d.is_active !== false),
-    ...layout.elements.filter((e) => e.type === "cabinet"),
+    ...layout.elements.filter((e) => FURNITURE_TYPES.has(e.type)),
   ];
 }
 
-function overlapsOther(item) {
-  const a = rotatedAabb(item);
+/** Prüft Überlappung eines (Kandidaten-)Objekts; `original` wird ausgenommen,
+    damit ein verschobenes/gedrehtes Objekt nicht mit sich selbst kollidiert. */
+function overlapsOther(candidate, original = candidate) {
+  const a = rotatedAabb(candidate);
   return furnitureItems().some((other) => {
-    if (other === item) return false;
+    if (other === original || other === candidate) return false;
     const b = rotatedAabb(other);
     return a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
   });
 }
 
-function placementValid(item, kind) {
+function placementValid(candidate, kind, original = candidate) {
   if (kind === "desk") {
-    return centerInAnyRoom(item.x, item.y, item.w, item.h) && !overlapsOther(item);
+    return centerInAnyRoom(candidate.x, candidate.y, candidate.w, candidate.h)
+      && !overlapsOther(candidate, original);
   }
-  if (item.type === "cabinet") return !overlapsOther(item);
+  if (FURNITURE_TYPES.has(candidate.type)) return !overlapsOther(candidate, original);
   return true;
+}
+
+/* ---------- Grundfläche & Kamera ---------- */
+
+function contentBBox() {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (x0, y0, x1, y1) => {
+    minX = Math.min(minX, x0); minY = Math.min(minY, y0);
+    maxX = Math.max(maxX, x1); maxY = Math.max(maxY, y1);
+  };
+  for (const element of layout.elements) {
+    if (element.type === "corridor") {
+      const half = (element.h || 100) / 2;
+      for (const p of corridorPoints(element)) add(p.x - half, p.y - half, p.x + half, p.y + half);
+    } else {
+      const box = rotatedAabb(element);
+      add(box[0], box[1], box[2], box[3]);
+    }
+  }
+  for (const desk of desks) {
+    const box = rotatedAabb(desk);
+    add(box[0] - 25, box[1] - 25, box[2] + 25, box[3] + 25); // Platz für Stuhl-Symbol
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, w: 1000, h: 600 };
+  return { x: minX, y: minY, w: Math.max(200, maxX - minX), h: Math.max(200, maxY - minY) };
+}
+
+function baseSurface() {
+  const box = contentBBox();
+  return {
+    x: box.x - SURFACE_PAD, y: box.y - SURFACE_PAD,
+    w: box.w + 2 * SURFACE_PAD, h: box.h + 2 * SURFACE_PAD,
+  };
+}
+
+function fitView() {
+  const surface = baseSurface();
+  view = { ...surface };
+  updateView();
+}
+
+function updateView() {
+  const svg = el("editor-svg");
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  const percent = Math.round((baseSurface().w / view.w) * 100);
+  el("zoom-level").textContent = `${percent} %`;
+}
+
+function zoomAt(point, factor) {
+  // factor < 1 = hineinzoomen (Ausschnitt wird kleiner)
+  const surface = baseSurface();
+  const newW = Math.min(surface.w * 8, Math.max(surface.w / 16, view.w * factor));
+  const scale = newW / view.w;
+  view.x = point.x - (point.x - view.x) * scale;
+  view.y = point.y - (point.y - view.y) * scale;
+  view.w *= scale;
+  view.h *= scale;
+  updateView();
+}
+
+function viewCenter() {
+  return { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+}
+
+function setupNavigation() {
+  const svg = el("editor-svg");
+  const wrap = svg.parentElement;
+
+  // Zoom mit dem Mausrad (um die Zeigerposition)
+  wrap.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoomAt(svgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
+  }, { passive: false });
+
+  // Ansicht verschieben mit der mittleren Maustaste
+  svg.addEventListener("pointerdown", (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    const startView = { ...view };
+    const startClient = { x: event.clientX, y: event.clientY };
+    const rect = svg.getBoundingClientRect();
+    const pxPerUnit = rect.width / view.w;
+    const move = (evt) => {
+      view.x = startView.x - (evt.clientX - startClient.x) / pxPerUnit;
+      view.y = startView.y - (evt.clientY - startClient.y) / pxPerUnit;
+      updateView();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  });
+  // Autoscroll der mittleren Maustaste unterdrücken
+  svg.addEventListener("auxclick", (event) => {
+    if (event.button === 1) event.preventDefault();
+  });
+
+  el("zoom-in").addEventListener("click", () => zoomAt(viewCenter(), 1 / 1.25));
+  el("zoom-out").addEventListener("click", () => zoomAt(viewCenter(), 1.25));
+  el("zoom-reset").addEventListener("click", fitView);
 }
 
 /* ---------- Rendering ---------- */
@@ -103,9 +254,9 @@ function placementValid(item, kind) {
 function render() {
   const svg = el("editor-svg");
   svg.innerHTML = "";
-  svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
-  applyZoom();
+  updateView();
 
+  const surface = baseSurface();
   const defs = document.createElementNS(SVG_NS, "defs");
   defs.innerHTML = `
     <pattern id="grid" width="${SCALE}" height="${SCALE}" patternUnits="userSpaceOnUse">
@@ -113,18 +264,25 @@ function render() {
     </pattern>`;
   svg.appendChild(defs);
   const bg = document.createElementNS(SVG_NS, "rect");
-  bg.setAttribute("width", layout.width);
-  bg.setAttribute("height", layout.height);
+  bg.setAttribute("x", surface.x);
+  bg.setAttribute("y", surface.y);
+  bg.setAttribute("width", surface.w);
+  bg.setAttribute("height", surface.h);
   bg.setAttribute("fill", "#fafaf9");
+  bg.setAttribute("stroke", "#d1d5db");
   svg.appendChild(bg);
   const grid = document.createElementNS(SVG_NS, "rect");
-  grid.setAttribute("width", layout.width);
-  grid.setAttribute("height", layout.height);
+  grid.setAttribute("x", surface.x);
+  grid.setAttribute("y", surface.y);
+  grid.setAttribute("width", surface.w);
+  grid.setAttribute("height", surface.h);
   grid.setAttribute("fill", "url(#grid)");
-  grid.addEventListener("pointerdown", () => select(null));
+  grid.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) select(null);
+  });
   svg.appendChild(grid);
 
-  // Reihenfolge: Zimmer → Gänge → sonstige Elemente → Tische
+  // Reihenfolge: Zimmer → Flure → sonstige Elemente → Tische
   const order = { room: 0, corridor: 1 };
   const sortedElements = [...layout.elements]
     .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
@@ -139,14 +297,6 @@ function render() {
     svg.appendChild(shape);
   }
   renderHandles(svg);
-}
-
-function applyZoom() {
-  const svg = el("editor-svg");
-  const zoom = zoomCtl ? zoomCtl.get() : 1;
-  svg.setAttribute("width", layout.width * zoom);
-  svg.setAttribute("height", layout.height * zoom);
-  el("zoom-level").textContent = `${Math.round(zoom * 100)} %`;
 }
 
 function makeInteractive(shape, item, kind) {
@@ -174,6 +324,7 @@ function makeInteractive(shape, item, kind) {
       return;
     } else return;
     event.preventDefault();
+    pushUndo();
     moveItem(item, kind, dx, dy);
   });
 }
@@ -185,9 +336,7 @@ function moveItem(item, kind, dx, dy) {
     return;
   }
   const candidate = { ...item, x: item.x + dx, y: item.y + dy };
-  candidate.x = Math.min(Math.max(0, candidate.x), layout.width - item.w);
-  candidate.y = Math.min(Math.max(0, candidate.y), layout.height - item.h);
-  if (!placementValid(candidate, kind)) return;
+  if (!placementValid(candidate, kind, item)) return;
   item.x = candidate.x;
   item.y = candidate.y;
   markDirty(); render(); renderProps(false);
@@ -218,7 +367,9 @@ function startDrag(event, onMove, onEnd) {
 
 function enableMoveDrag(shape, item, kind) {
   shape.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return; // mittlere Taste = Ansicht verschieben
     select({ kind, ref: item });
+    pushUndo();
     const origin = svgPoint(event);
     if (item.type === "corridor" && item.points?.length) {
       const startPoints = item.points.map((p) => ({ ...p }));
@@ -234,9 +385,9 @@ function enableMoveDrag(shape, item, kind) {
     let lastValid = { x: item.x, y: item.y };
     startDrag(event, (pos) => {
       const candidate = { ...item };
-      candidate.x = snap(Math.min(Math.max(0, start.x + pos.x - origin.x), layout.width - item.w));
-      candidate.y = snap(Math.min(Math.max(0, start.y + pos.y - origin.y), layout.height - item.h));
-      const valid = placementValid(candidate, kind);
+      candidate.x = snap(start.x + pos.x - origin.x);
+      candidate.y = snap(start.y + pos.y - origin.y);
+      const valid = placementValid(candidate, kind, item);
       if (valid) lastValid = { x: candidate.x, y: candidate.y };
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen
       item.x = candidate.x;
@@ -254,7 +405,7 @@ function enableMoveDrag(shape, item, kind) {
   });
 }
 
-/* ---------- Auswahl-Griffe (Rotation, Größe, Wände, Gang-Eckpunkte) ---------- */
+/* ---------- Auswahl-Griffe (Rotation, Größe, Wände, Flur-Eckpunkte) ---------- */
 
 function handleCircle(svg, x, y, title, className = "handle") {
   const circle = document.createElementNS(SVG_NS, "circle");
@@ -276,10 +427,11 @@ function renderHandles(svg) {
   const invalid = item._invalid;
 
   if (item.type === "corridor" && kind === "element") {
-    // Eckpunkt-Griffe der Gang-Polylinie
     corridorPoints(item).forEach((point, index) => {
       const handle = handleCircle(svg, point.x, point.y, `Eckpunkt ${index + 1} verschieben`, "handle vertex");
       handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
         if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
         startDrag(event, (pos) => {
           item.points[index] = { x: snap(pos.x), y: snap(pos.y) };
@@ -291,7 +443,6 @@ function renderHandles(svg) {
   }
 
   if (item.type === "room" && kind === "element") {
-    // Wand-Griffe: Kanten ziehen mit Snap-in (Raster + Kanten anderer Zimmer)
     const edges = [
       { key: "n", x: item.x + item.w / 2, y: item.y, cursor: "ns-resize" },
       { key: "s", x: item.x + item.w / 2, y: item.y + item.h, cursor: "ns-resize" },
@@ -302,6 +453,8 @@ function renderHandles(svg) {
       const handle = handleCircle(svg, edge.x, edge.y, "Wand ziehen (rastet an Kanten ein)", "handle edge");
       handle.style.cursor = edge.cursor;
       handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
         startDrag(event, (pos) => {
           dragRoomEdge(item, edge.key, pos);
           markDirty(); render(); renderProps(false);
@@ -310,7 +463,7 @@ function renderHandles(svg) {
     }
   }
 
-  const rotatable = kind === "desk" || ["cabinet", "wall", "window", "door", "label", "zone"].includes(item.type);
+  const rotatable = kind === "desk" || ROTATABLE_TYPES.has(item.type);
   const box = rotatedAabb(item);
 
   if (rotatable) {
@@ -328,13 +481,13 @@ function renderHandles(svg) {
     svg.appendChild(line);
     const handle = handleCircle(svg, hx, hy, "Drehen (rastet alle 15° ein)", "handle rotate");
     handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pushUndo();
       startDrag(event, (pos) => {
         const angle = (Math.atan2(pos.y - cy, pos.x - cx) * 180) / Math.PI + 90;
         const snapped = Math.round(angle / 15) * 15;
         const candidate = { ...item, rotation: ((snapped % 360) + 360) % 360 };
-        if (kind === "desk" || item.type === "cabinet") {
-          if (!placementValid(candidate, kind)) return;
-        }
+        if (!placementValid(candidate, kind, item)) return;
         item.rotation = candidate.rotation;
         markDirty(); render(); renderProps(false);
       });
@@ -343,6 +496,8 @@ function renderHandles(svg) {
     // Größen-Ziehgriff an der Ecke (arbeitet in Objekt-Koordinaten, rotationsbewusst)
     const resize = handleCircle(svg, box[2], box[3], "Größe ändern", "handle resize");
     resize.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pushUndo();
       const start = svgPoint(event);
       const startW = item.w;
       const startH = item.h;
@@ -357,7 +512,7 @@ function renderHandles(svg) {
           w: Math.max(GRID * 2, snap(startW + localDx)),
           h: Math.max(GRID, snap(startH + localDy)),
         };
-        if ((kind === "desk" || item.type === "cabinet") && !placementValid(candidate, kind)) return;
+        if (!placementValid(candidate, kind, item)) return;
         item.w = candidate.w;
         item.h = candidate.h;
         markDirty(); render(); renderProps(true);
@@ -365,7 +520,6 @@ function renderHandles(svg) {
     });
   }
 
-  // Ungültige Position rot markieren
   if (invalid) {
     const warn = document.createElementNS(SVG_NS, "rect");
     warn.setAttribute("x", box[0]); warn.setAttribute("y", box[1]);
@@ -377,7 +531,6 @@ function renderHandles(svg) {
 }
 
 function dragRoomEdge(item, edgeKey, pos) {
-  // Snap: Raster + Kanten anderer Zimmer
   const others = roomsOf().filter((r) => r !== item);
   const snapValue = (value, axis) => {
     let best = snap(value);
@@ -455,7 +608,7 @@ function renderProps(rebuild = true) {
 
   if (isCorridor) {
     html += numField("prop-h", "Gangbreite (m)", toM(item.h));
-    html += `<p class="hint">Eckpunkte im Plan ziehen, um den Gang zu formen (auch ums Eck).</p>
+    html += `<p class="hint">Eckpunkte im Plan ziehen, um den Flur zu formen (auch ums Eck).</p>
       <button type="button" class="secondary small" id="prop-add-point">Eckpunkt hinzufügen</button>
       <button type="button" class="secondary small" id="prop-remove-point">Letzten Eckpunkt entfernen</button>`;
   } else {
@@ -490,11 +643,11 @@ function renderProps(rebuild = true) {
     }
     html += `</fieldset>`;
   }
-  html += `<button type="button" class="danger" id="prop-delete">Objekt löschen</button>`;
+  html += `<button type="button" class="danger" id="prop-delete">Objekt löschen (Entf)</button>`;
   form.innerHTML = html;
 
   const applyChecked = (candidate, kind) => {
-    if ((kind === "desk" || candidate.type === "cabinet") && !placementValid(candidate, kind)) {
+    if (!placementValid(candidate, kind, item)) {
       showStatus(status(), "Ungültige Position/Größe: Tische müssen in einem Zimmer liegen und dürfen andere Einrichtung nicht überlappen.", "error");
       renderProps();
       return false;
@@ -506,14 +659,15 @@ function renderProps(rebuild = true) {
       const candidate = { ...item };
       apply(candidate, event.target);
       if (!applyChecked(candidate, selected.kind)) return;
+      pushUndo();
       Object.assign(item, candidate);
       markDirty(); render();
     });
   };
   bind("prop-name", (c, input) => { c.name = input.value.trim() || c.name; });
   bind("prop-text", (c, input) => { c.text = input.value; });
-  bind("prop-x", (c, input) => { c.x = Math.max(0, toPx(Number(input.value))); });
-  bind("prop-y", (c, input) => { c.y = Math.max(0, toPx(Number(input.value))); });
+  bind("prop-x", (c, input) => { c.x = toPx(Number(input.value)); });
+  bind("prop-y", (c, input) => { c.y = toPx(Number(input.value)); });
   bind("prop-w", (c, input) => { c.w = Math.max(GRID, toPx(Number(input.value))); });
   bind("prop-h", (c, input) => { c.h = Math.max(GRID, toPx(Number(input.value))); });
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
@@ -521,38 +675,46 @@ function renderProps(rebuild = true) {
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   for (const input of form.querySelectorAll("[data-param]")) {
     input.addEventListener("change", () => {
+      pushUndo();
       item.params = item.params || {};
       item.params[input.dataset.param] = input.type === "checkbox" ? String(input.checked) : input.value;
       markDirty(); render();
     });
   }
   el("prop-add-point")?.addEventListener("click", () => {
+    pushUndo();
     if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
     const last = item.points[item.points.length - 1];
-    item.points.push({ x: last.x, y: Math.min(layout.height - GRID, last.y + 100) });
+    item.points.push({ x: last.x, y: last.y + 100 });
     markDirty(); render();
   });
   el("prop-remove-point")?.addEventListener("click", () => {
     if (item.points?.length > 2) {
+      pushUndo();
       item.points.pop();
       markDirty(); render();
     }
   });
-  el("prop-delete").addEventListener("click", () => {
-    if (isDesk) {
-      if (!confirm(`Schreibtisch '${item.name}' entfernen?`)) return;
-      desks = desks.filter((d) => d !== item);
-    } else {
-      if (isRoom && desks.some((d) => d.is_active !== false &&
-          centerInRect(d, item))) {
-        showStatus(status(), "In diesem Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen.", "error");
-        return;
-      }
-      layout.elements = layout.elements.filter((e) => e !== item);
+  el("prop-delete").addEventListener("click", deleteSelected);
+}
+
+function deleteSelected() {
+  if (!selected) return;
+  const item = selected.ref;
+  if (selected.kind === "desk") {
+    if (!confirm(`Schreibtisch '${item.name}' entfernen?`)) return;
+    pushUndo();
+    desks = desks.filter((d) => d !== item);
+  } else {
+    if (item.type === "room" && desks.some((d) => d.is_active !== false && centerInRect(d, item))) {
+      showStatus(status(), "In diesem Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen.", "error");
+      return;
     }
-    markDirty();
-    select(null);
-  });
+    pushUndo();
+    layout.elements = layout.elements.filter((e) => e !== item);
+  }
+  markDirty();
+  select(null);
 }
 
 function centerInRect(desk, rect) {
@@ -584,6 +746,7 @@ function renderRoomParams() {
     .join("");
   for (const input of box.querySelectorAll("[data-roomparam]")) {
     input.addEventListener("change", () => {
+      pushUndo();
       roomParams[input.dataset.roomparam] = input.type === "checkbox" ? String(input.checked) : input.value;
       markDirty();
     });
@@ -601,7 +764,6 @@ function nextDeskName() {
 }
 
 function findFreeSpotInRooms(w, h) {
-  // Erste freie (nicht überlappende) Position in einem Zimmer suchen
   for (const zimmer of roomsOf()) {
     for (let y = zimmer.y + GRID; y + h < zimmer.y + zimmer.h; y += GRID * 2) {
       for (let x = zimmer.x + GRID; x + w < zimmer.x + zimmer.w; x += GRID * 2) {
@@ -613,14 +775,31 @@ function findFreeSpotInRooms(w, h) {
   return null;
 }
 
+function findFreeSpotNearViewCenter(w, h) {
+  const center = viewCenter();
+  const baseX = snap(center.x - w / 2);
+  const baseY = snap(center.y - h / 2);
+  for (let ring = 0; ring < 60; ring += 1) {
+    const y = baseY + ring * GRID * 2;
+    for (let dx = 0; dx <= ring; dx += 1) {
+      for (const x of [baseX + dx * GRID * 2, baseX - dx * GRID * 2]) {
+        const candidate = { x, y, w, h, rotation: 0, type: "cabinet" };
+        if (!overlapsOther(candidate)) return { x, y };
+      }
+    }
+  }
+  return { x: baseX, y: baseY };
+}
+
 function addObject(type) {
   const defaults = typeDefaults(type);
-  let x = snap(layout.width / 2 - defaults.w / 2);
-  let y = snap(layout.height / 2 - defaults.h / 2);
+  const center = viewCenter();
+  let x = snap(center.x - defaults.w / 2);
+  let y = snap(center.y - defaults.h / 2);
 
-  if (type === "desk" || type === "cabinet") {
+  if (type === "desk") {
     if (!roomsOf().length) {
-      showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Einrichtung kann nur in Zimmern platziert werden.", "error");
+      showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Schreibtische können nur in Zimmern platziert werden.", "error");
       return;
     }
     const spot = findFreeSpotInRooms(defaults.w, defaults.h);
@@ -630,8 +809,13 @@ function addObject(type) {
     }
     x = spot.x;
     y = spot.y;
+  } else if (FURNITURE_TYPES.has(type)) {
+    const spot = findFreeSpotNearViewCenter(defaults.w, defaults.h);
+    x = spot.x;
+    y = spot.y;
   }
 
+  pushUndo();
   if (type === "desk") {
     const desk = {
       id: null, name: nextDeskName(), x, y, w: defaults.w, h: defaults.h,
@@ -643,7 +827,7 @@ function addObject(type) {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type,
       x: 0, y: 0, w: 0, h: defaults.h, rotation: 0, text: "Gang", color: defaults.color,
-      points: [{ x, y }, { x: Math.min(layout.width - GRID, x + 300), y }],
+      points: [{ x, y }, { x: x + 300, y }],
     };
     layout.elements.push(element);
     select({ kind: "element", ref: element });
@@ -651,7 +835,9 @@ function addObject(type) {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type, x, y,
       w: defaults.w, h: defaults.h, rotation: 0,
-      text: type === "label" ? "Beschriftung" : (type === "room" ? `Zimmer ${roomsOf().length + 1}` : ""),
+      text: type === "label" ? "Beschriftung"
+        : type === "room" ? `Zimmer ${roomsOf().length + 1}`
+        : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };
     layout.elements.push(element);
@@ -662,10 +848,35 @@ function addObject(type) {
 
 /* ---------- Speichern & Laden ---------- */
 
+function normalizeForSave() {
+  // Inhalt in den positiven Koordinatenbereich verschieben und die
+  // gespeicherte Grundfläche auf den Inhalt zuschneiden (Auto-Größe).
+  const M = 40;
+  const box = contentBBox();
+  const dx = M - box.x;
+  const dy = M - box.y;
+  if (dx !== 0 || dy !== 0) {
+    for (const element of layout.elements) {
+      element.x = (element.x || 0) + dx;
+      element.y = (element.y || 0) + dy;
+      if (element.points?.length) {
+        element.points = element.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
+    }
+    for (const desk of desks) {
+      desk.x += dx;
+      desk.y += dy;
+    }
+  }
+  layout.width = Math.max(200, Math.round(box.w + 2 * M));
+  layout.height = Math.max(200, Math.round(box.h + 2 * M));
+}
+
 async function save() {
   const button = el("save-btn");
   button.disabled = true;
   try {
+    normalizeForSave();
     const payload = {
       layout: {
         width: layout.width,
@@ -686,6 +897,7 @@ async function save() {
     showStatus(status(), "Raumkonfiguration gespeichert." + notices, "success");
   } catch (err) {
     showStatus(status(), err.message, "error");
+    render();
   } finally {
     button.disabled = false;
   }
@@ -698,10 +910,18 @@ function applyRoom(data) {
   desks = (data.desks || []).map((d) => ({ ...d, _key: `d-${d.id}` }));
   roomParams = data.params || {};
   el("editor-title").textContent = `Raumeditor: ${data.name} (${data.room_number})`;
-  el("room-length").value = toM(layout.width);
-  el("room-width").value = toM(layout.height);
-  select(null);
+  undoStack = [];
+  updateUndoButton();
+  selected = null;
+  fitView();
+  render();
+  renderProps();
   renderRoomParams();
+}
+
+function isEditingText() {
+  const active = document.activeElement;
+  return active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT");
 }
 
 async function init() {
@@ -716,29 +936,25 @@ async function init() {
     api("/api/admin/settings"),
   ]);
 
-  zoomCtl = setupZoom({
-    plusBtn: el("zoom-in"),
-    minusBtn: el("zoom-out"),
-    resetBtn: el("zoom-reset"),
-    wheelTarget: el("editor-svg").parentElement,
-    apply: () => applyZoom(),
-  });
-
+  setupNavigation();
   applyRoom(await api(`/api/admin/rooms/${roomId}`));
 
   for (const button of document.querySelectorAll("[data-add]")) {
     button.addEventListener("click", () => addObject(button.dataset.add));
   }
   el("save-btn").addEventListener("click", save);
+  el("undo-btn").addEventListener("click", undo);
 
-  const resize = () => {
-    layout.width = Math.max(200, toPx(Number(el("room-length").value)));
-    layout.height = Math.max(200, toPx(Number(el("room-width").value)));
-    markDirty();
-    render();
-  };
-  el("room-length").addEventListener("change", resize);
-  el("room-width").addEventListener("change", resize);
+  window.addEventListener("keydown", (event) => {
+    if (isEditingText()) return;
+    if (event.key === "Delete") {
+      event.preventDefault();
+      deleteSelected();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      undo();
+    }
+  });
 
   window.addEventListener("beforeunload", (event) => {
     if (dirty) {

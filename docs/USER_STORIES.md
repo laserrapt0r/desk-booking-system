@@ -69,9 +69,13 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 - AK1: Der Flur ist eine Polylinie mit per Maus verschiebbaren Eckpunkten und einstellbarer Breite.
 - AK2: Eckpunkte lassen sich hinzufügen und entfernen.
 
-**US-409 (M)** – Als *Administrator* möchte ich Objekte **per Drag & Drop verschieben**, über einen **Rotationsgriff mit der Maus drehen**, über einen **Ziehgriff in der Größe ändern** und die Ansicht **zoomen**.
+**US-409 (M)** – Als *Administrator* möchte ich Objekte **per Drag & Drop verschieben**, über einen **Rotationsgriff mit der Maus drehen** (jedes drehbare Element, nicht nur über das Eigenschaften-Menü), über einen **Ziehgriff in der Größe ändern** (auch Schränke etc.) und die Ansicht **mit dem Mausrad zoomen** sowie **mit der mittleren Maustaste verschieben**.
 - AK1: Rotation rastet in 15°-Schritten ein; Verschieben rastet am 10-cm-Raster ein.
-- AK2: Zoom über Schaltflächen (+/−/100 %) und Strg+Mausrad.
+- AK2: Zoom zusätzlich über Schaltflächen (+/−/Einpassen).
+
+**US-412 (M)** – Als *Administrator* möchte ich das ausgewählte Objekt mit der **Entf-Taste löschen** und Änderungen über eine **Undo-Funktion** (Strg+Z oder Schaltfläche) **rückgängig machen**.
+
+**US-413 (M)** – Als *Administrator* möchte ich auf einer **freien Grundfläche in alle Richtungen** (auch nach oben und unten) zeichnen; die dargestellte Fläche **wächst und schrumpft automatisch** mit dem Inhalt.
 
 **US-410 (M)** – Als *Administrator* möchte ich, dass **Schreibtische nur innerhalb von Zimmern** platziert werden können und sich **Einrichtungsobjekte nicht überlappen**, damit die Pläne konsistent bleiben.
 - AK1: Ungültige Positionen werden im Editor rot markiert und beim Loslassen zurückgesetzt.
@@ -85,7 +89,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-404 (M)** – Als *Administrator* möchte ich, dass **bei Erstinbetriebnahme zwei Gänge („Gang 1", „Gang 2") vorkonfiguriert** sind, die ich im grafischen Editor weiterbearbeiten kann.
 - AK1: Jeder Gang enthält im Default **14 Zimmer** (je 7 gegenüberliegend entlang des Flurs).
-- AK2: Jedes Zimmer enthält **2 gegenüber voneinander platzierte Schreibtische**.
+- AK2: Es gibt Zimmer mit **zwei und mit vier Schreibtischen**; die Tische sind **links und rechts gegenüber voneinander** angeordnet.
+- AK3: Am Flur stehen Spind-Schränke.
 
 **US-406 (M)** – Als *Administrator* möchte ich im Editor **Objekte wie Schränke und Schreibtische erstellen und platzieren** und für Objekte **Farben festlegen**, damit der Raumplan die reale Einrichtung widerspiegelt.
 
