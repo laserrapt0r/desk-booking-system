@@ -1,4 +1,4 @@
-/* Admin: Raumverwaltung (CRUD) und JSON-Export/-Import. */
+/* Admin: Bereichsverwaltung (Gänge/Bereiche, CRUD) und JSON-Export/-Import. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
@@ -24,8 +24,8 @@ function resetForm() {
   document.getElementById("room-form").reset();
   document.getElementById("room-active").checked = true;
   document.getElementById("room-sort").value = "0";
-  document.getElementById("room-form-title").textContent = "Neuen Raum anlegen";
-  document.getElementById("room-submit").textContent = "Raum anlegen";
+  document.getElementById("room-form-title").textContent = "Neuen Bereich anlegen";
+  document.getElementById("room-submit").textContent = "Bereich anlegen";
   document.getElementById("room-reset").hidden = true;
 }
 
@@ -62,7 +62,7 @@ async function loadRooms() {
       document.getElementById("room-floor").value = room.floor_id || "";
       document.getElementById("room-sort").value = room.sort_order || 0;
       document.getElementById("room-active").checked = room.is_active;
-      document.getElementById("room-form-title").textContent = `Raum '${room.name}' bearbeiten`;
+      document.getElementById("room-form-title").textContent = `Bereich '${room.name}' bearbeiten`;
       document.getElementById("room-submit").textContent = "Speichern";
       document.getElementById("room-reset").hidden = false;
       document.getElementById("room-number").focus();
@@ -74,10 +74,10 @@ async function loadRooms() {
     deleteButton.style.marginLeft = "0.4rem";
     deleteButton.textContent = "Löschen";
     deleteButton.addEventListener("click", async () => {
-      if (!confirm(`Raum '${room.name}' inklusive aller Schreibtische wirklich löschen?`)) return;
+      if (!confirm(`Bereich '${room.name}' inklusive aller Schreibtische wirklich löschen?`)) return;
       try {
         await api(`/api/admin/rooms/${room.id}`, { method: "DELETE" });
-        showStatus(status, "Raum gelöscht.", "success");
+        showStatus(status, "Bereich gelöscht.", "success");
         await loadRooms();
       } catch (err) {
         showStatus(status, err.message, "error");
@@ -108,10 +108,10 @@ async function init() {
     try {
       if (roomId) {
         await api(`/api/admin/rooms/${roomId}`, { method: "PUT", body });
-        showStatus(status, "Raum gespeichert.", "success");
+        showStatus(status, "Bereich gespeichert.", "success");
       } else {
         const room = await api("/api/admin/rooms", { method: "POST", body });
-        showStatus(status, `Raum angelegt. Gestalten Sie ihn jetzt im grafischen Editor.`, "success");
+        showStatus(status, `Bereich angelegt. Gestalten Sie ihn jetzt im grafischen Editor.`, "success");
         location.href = `/admin/editor.html?id=${room.id}`;
         return;
       }
@@ -136,7 +136,7 @@ async function init() {
       const s = data.stats;
       showStatus(
         result,
-        `Import erfolgreich: ${s.rooms_created} Räume neu, ${s.rooms_updated} aktualisiert, ` +
+        `Import erfolgreich: ${s.rooms_created} Bereiche neu, ${s.rooms_updated} aktualisiert, ` +
         `${s.desks_created} Schreibtische neu, ${s.desks_updated} aktualisiert, ` +
         `${s.desks_deactivated} deaktiviert, ${s.parameters_created} Parameter neu.`,
         "success"

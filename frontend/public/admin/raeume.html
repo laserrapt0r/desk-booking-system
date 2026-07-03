@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Räume – Administration</title>
+  <title>Bereiche – Administration</title>
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
@@ -11,12 +11,12 @@
   <header class="site" id="site-header"></header>
 
   <main id="main">
-    <h1>Raumverwaltung</h1>
+    <h1>Bereichsverwaltung</h1>
     <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
     <p id="page-status" class="alert" role="status" aria-live="polite"></p>
 
     <div class="card">
-      <h2>Räume</h2>
+      <h2>Bereiche (Gänge)</h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -35,7 +35,7 @@
 
     <div class="grid cols-2">
       <div class="card">
-        <h2 id="room-form-title">Neuen Raum anlegen</h2>
+        <h2 id="room-form-title">Neuen Bereich anlegen</h2>
         <form id="room-form">
           <input type="hidden" id="room-id">
           <div class="field">
@@ -62,16 +62,16 @@
           </div>
           <div class="checkbox-row">
             <input type="checkbox" id="room-active" checked>
-            <label for="room-active">Raum aktiv (buchbar)</label>
+            <label for="room-active">Bereich aktiv (buchbar)</label>
           </div>
-          <button type="submit" id="room-submit">Raum anlegen</button>
+          <button type="submit" id="room-submit">Bereich anlegen</button>
           <button type="button" class="secondary" id="room-reset" hidden>Abbrechen</button>
         </form>
       </div>
 
       <div class="card">
         <h2>Export / Import (JSON)</h2>
-        <p>Der Export enthält alle Räume mit Layout, Schreibtischen und Parametern.</p>
+        <p>Der Export enthält alle Bereiche mit Layout, Schreibtischen und Parametern.</p>
         <p><a class="btn secondary" href="/api/admin/export" download>Konfiguration exportieren</a></p>
         <form id="import-form">
           <div class="field">

@@ -50,13 +50,14 @@ die konfigurierte Standardrolle (siehe LDAP-Einstellungen).
 Unter *Standorte* bilden Sie die Gebäudestruktur ab: **Standorte** (optional mit
 Adresse, Standardname „Standort") enthalten **Stockwerke** (frei benennbar, Standardname
 „Stockwerk"). Reihenfolgen ändern Sie mit den Pfeil-Schaltflächen. Die Zuordnung eines
-Gangs zu einem Stockwerk und seine Reihenfolge legen Sie unter *Räume* fest; die
+Gangs zu einem Stockwerk und seine Reihenfolge legen Sie unter *Bereiche* fest; die
 Buchungsseite sortiert die Bereiche entsprechend (Standort · Stockwerk – Gang).
 
 ## 4. Gänge/Bereiche & grafischer Editor
 
-Unter **Räume** verwalten Sie die buchbaren Bereiche (typisch: ein **Gang** mit Zimmern):
-Name, Raumnummer, Beschreibung, aktiv/inaktiv. „Grafischer Editor" öffnet den Grundriss.
+Unter **Bereiche** verwalten Sie die buchbaren Bereiche (typisch: ein **Gang** mit Zimmern):
+Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inaktiv.
+„Grafischer Editor" öffnet den Grundriss.
 
 ### 4.1 Grundprinzip
 
@@ -74,13 +75,13 @@ Name, Raumnummer, Beschreibung, aktiv/inaktiv. „Grafischer Editor" öffnet den
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Flur (Gang), Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
-Für jedes Objekt lässt sich eine **Farbe** festlegen; die Default-Maße neuer Objekte
-stellen Sie unter *Buchung & System* ein.
+Für jedes Objekt lässt sich eine **Farbe** festlegen; die voreingestellten Maße neuer
+Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
 - **Zimmer**: Je Zimmer geben Sie eine **Raumnummer** ein (erscheint im Plan und in der
   Liste „Freie Zimmer"). Raumnummern gehören an Zimmer – Gänge/Bereiche erhalten unter
-  *Räume* nur eine **Kennung** (Kürzel). Die Eigenschaft **„Beamer vorhanden"** wird im
+  *Bereiche* nur eine **Kennung** (Kürzel). Die Eigenschaft **„Beamer vorhanden"** wird im
   Plan (Projektor-Symbol) und in „Freie Zimmer" angezeigt. Über **„Raumgröße (m²)
   anzeigen"** steuern Sie je Zimmer, ob die aus den Wandmaßen berechnete Fläche im Plan
   erscheint (Default: an).
@@ -114,16 +115,16 @@ stellen Sie unter *Buchung & System* ein.
 
 ### 4.4 Schreibtische
 
-Je Schreibtisch pflegen Sie Name, Buchbarkeit, Farbe und die **Ausstattungsparameter**
-(z. B. Anzahl Bildschirme, Höhenverstellbar). Monitore und das ↕-Symbol (höhenverstellbar)
-werden direkt auf dem Tisch dargestellt. Beim Entfernen eines Tisches mit vorhandenen
-Buchungen wird er automatisch nur **deaktiviert**, damit die Buchungshistorie erhalten bleibt.
+Je Schreibtisch pflegen Sie Name, Buchbarkeit, Farbe, ggf. die feste Zuweisung und die
+**Ausstattungsparameter** (z. B. Anzahl Bildschirme, Höhenverstellbar). Monitore und das
+↕-Symbol (höhenverstellbar) werden direkt auf dem Tisch dargestellt. Zum Löschen von
+Tischen mit Buchungen siehe „Tisch löschen" oben (Warnmeldung mit Bestätigung).
 
 ### 4.5 Export / Import
 
-Unter *Räume* exportieren Sie die gesamte Raumkonfiguration (Bereiche, Grundrisse,
+Unter *Bereiche* exportieren Sie die gesamte Raumkonfiguration (Bereiche, Grundrisse,
 Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import aktualisiert
-Bereiche anhand der Raumnummer und Schreibtische anhand ihres Namens; ältere Exportdateien
+Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exportdateien
 (Version 1) werden automatisch übernommen.
 
 ## 4a. Objekt-Maße
