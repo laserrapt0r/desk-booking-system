@@ -231,9 +231,41 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.2"
+    assert health["version"] == "0.3"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.2"
+    assert me["app_version"] == "0.3"
+
+
+def test_no_room_scoped_beamer_parameter(admin):
+    """Beamer ist eine Zimmer-Eigenschaft, kein Bereichsparameter."""
+    params = admin.get("/api/admin/parameters").json()
+    assert not any(p["name"] == "Beamer" and p["applies_to"] == "room" for p in params)
+
+
+def test_user_email_validation(admin, suffix):
+    """E-Mail wird nur bei nicht-leerer Eingabe auf Format geprüft."""
+    # Leeres Feld: erlaubt
+    ok = admin.post("/api/admin/users", json={
+        "username": f"mail0-{suffix}", "display_name": "Ohne Mail",
+        "password": "Passwort-123!", "email": "",
+    })
+    assert ok.status_code == 201
+    admin.delete(f"/api/admin/users/{ok.json()['id']}")
+
+    # Ungültiges Format: abgelehnt
+    bad = admin.post("/api/admin/users", json={
+        "username": f"mail1-{suffix}", "display_name": "Falsche Mail",
+        "password": "Passwort-123!", "email": "keine-mail",
+    })
+    assert bad.status_code == 422
+
+    # Gültiges Format: erlaubt
+    good = admin.post("/api/admin/users", json={
+        "username": f"mail2-{suffix}", "display_name": "Gute Mail",
+        "password": "Passwort-123!", "email": f"user{suffix}@example.com",
+    })
+    assert good.status_code == 201
+    admin.delete(f"/api/admin/users/{good.json()['id']}")
 
 
 def test_object_sizes_partial_update_merges(admin):

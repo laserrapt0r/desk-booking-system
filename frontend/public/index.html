@@ -24,14 +24,13 @@
         <h2 style="margin-top:0">Anwesenheit</h2>
         <p id="presence-me" class="hint"></p>
         <p id="presence-status" class="alert" role="alert" aria-live="assertive"></p>
-        <div class="plan-toolbar" style="margin-bottom:0.5rem">
-          <div class="field" id="presence-room-field">
+        <div class="presence-controls">
+          <div class="field autocomplete" id="presence-room-field">
             <label for="presence-room">Raumnummer <span class="hint">(optional)</span></label>
-            <input type="text" id="presence-room" maxlength="64" style="width:9rem"
-                   list="room-number-list" autocomplete="off"
-                   aria-describedby="presence-room-hint">
-            <datalist id="room-number-list"></datalist>
-            <span class="hint" id="presence-room-hint">Nur vorhandene Raumnummern möglich</span>
+            <input type="text" id="presence-room" maxlength="64" style="width:6.5rem"
+                   autocomplete="off" role="combobox" aria-expanded="false"
+                   aria-autocomplete="list" aria-controls="room-ac-list">
+            <ul id="room-ac-list" class="ac-list" role="listbox" hidden></ul>
           </div>
           <button type="button" id="presence-in" hidden>Als anwesend buchen</button>
           <button type="button" class="secondary" id="presence-out" hidden>Als abwesend buchen</button>
@@ -42,13 +41,11 @@
             <table id="presence-table">
               <caption class="visually-hidden">Aktuell anwesende Personen</caption>
               <thead>
-                <tr><th scope="col">Name</th><th scope="col">Raum</th><th scope="col">Seit</th></tr>
+                <tr><th scope="col">Name</th><th scope="col">Raum</th></tr>
               </thead>
               <tbody></tbody>
             </table>
           </div>
-          <p class="hint">Es wird nur der aktuelle Zustand gespeichert – kein Verlauf.
-            Die Liste wird am Tagesende automatisch geleert.</p>
         </details>
       </div>
     </div>
@@ -79,7 +76,7 @@
           <span id="view-label" style="display:block;font-weight:600">Ansicht</span>
           <div role="group" aria-labelledby="view-label">
             <button type="button" id="view-plan" class="secondary" aria-pressed="true">Raumplan</button>
-            <button type="button" id="view-list" class="secondary" aria-pressed="false">Liste</button>
+            <button type="button" id="view-list" class="secondary" aria-pressed="false">Liste alle Zimmer</button>
             <button type="button" id="view-free" class="secondary" aria-pressed="false">Freie Zimmer</button>
           </div>
         </div>
@@ -105,11 +102,13 @@
             <title id="plan-title">Raumplan</title>
           </svg>
         </div>
-        <div class="legend" aria-hidden="true">
+        <p class="legend" aria-hidden="true">
+          <span class="legend-title">Legende:</span>
           <span><span class="chip" style="background:#bbf7d0"></span>frei</span>
           <span><span class="chip" style="background:#fde68a"></span>im Tagesverlauf teilweise belegt</span>
           <span><span class="chip" style="background:#fecaca"></span>belegt</span>
-        </div>
+          <span><span class="chip" style="background:#ddd6fe"></span>fester Arbeitsplatz</span>
+        </p>
       </div>
 
       <div id="list-view" hidden>

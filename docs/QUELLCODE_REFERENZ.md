@@ -411,6 +411,21 @@ Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Fel
 „Fest zugewiesen an" mit Suchvorschlägen, Lösch-Warn-Dialog; `api.js` behandelt
 403 `PASSWORT_AENDERN`.
 
+**Version 0.3** (`migrations.py`-Eintrag `0.3`): entfernt den Bereichsparameter
+`Beamer` (`DELETE FROM parameter_definitions WHERE name='Beamer' AND applies_to='room'`).
+Weitere Änderungen: **Buchungsplan** nutzt eine viewBox-Kamera mit Pan (Ziehen auf der
+`pan-surface`, Hand-Cursor) und Zoom (`booking.js`: `planView`, `startPlanPan`,
+`zoomPlanAt`, `centerPlanOnZimmer`); „Zum Raumplan" zentriert über `zimmerContaining`
+(Punkt-in-Polygon). Anwesenheit ohne Zeitstempel; eigene Autocomplete-Liste
+(`setupRoomAutocomplete`, Quelle `GET /api/room-numbers`); Buttons zustandsabhängig
+(globaler CSS-Fix `[hidden]{display:none!important}`, da `button{display:inline-flex}`
+das `hidden`-Attribut überschrieb). Filter: `FILTER_LABELS`
+(„Schreibtisch höhenverstellbar"), „Anzahl Bildschirme" als Checkbox (`=2`). Editor:
+Gangabschnitte an beiden Enden (`prop-add-start`/`-end`) und Abzweige
+(`prop-branch`, neuer corridor-Element ab `selectedCorridorVertex`); Corridor-Label
+„Gangabschnitt". E-Mail-Validierung `field_validator` (`_check_email`, nur bei
+nicht-leerer Eingabe). nginx: `Cache-Control: no-cache` für statische Dateien.
+
 **Version 0.2** (`migrations.py`-Eintrag `0.2`): `users.ldap_uuid` (unique) und
 `users.upn` per `ADD COLUMN IF NOT EXISTS`. **AD/LDAP** (`ldap_auth.py`): Zuordnung
 vorrangig über `ldap_uuid` (aus `ldap.attr_uuid`/objectGUID, `_uuid()` normalisiert

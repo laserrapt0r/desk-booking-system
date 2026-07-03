@@ -5,9 +5,10 @@ import logging
 import os
 from datetime import datetime
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -59,6 +60,19 @@ def stats(db: Session = Depends(get_db), user: User = Depends(require_perms())):
 
 # --- Benutzerverwaltung -----------------------------------------------------
 
+def _check_email(value: str | None) -> str | None:
+    """Prüft das E-Mail-Format nur bei nicht-leerer Eingabe (leer = keine Prüfung)."""
+    if value is None:
+        return value
+    value = value.strip()
+    if not value:
+        return ""
+    try:
+        return validate_email(value, check_deliverability=False).normalized
+    except EmailNotValidError as exc:
+        raise ValueError(f"Ungültige E-Mail-Adresse: {exc}") from exc
+
+
 class UserCreate(BaseModel):
     username: str = Field(min_length=2, max_length=255, pattern=r"^[a-zA-Z0-9._-]+$")
     display_name: str = Field(min_length=1, max_length=255)
@@ -68,6 +82,11 @@ class UserCreate(BaseModel):
     is_active: bool = True
     must_change_password: bool = False
 
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        return _check_email(value)
+
 
 class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, max_length=255)
@@ -76,6 +95,11 @@ class UserUpdate(BaseModel):
     role_ids: list[int] | None = None
     is_active: bool | None = None
     must_change_password: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        return _check_email(value)
 
 
 def _user_dict(u: User) -> dict:

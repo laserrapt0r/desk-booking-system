@@ -4,6 +4,35 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.3 (04.07.2026)
+
+### Behoben
+- **Anwesenheit:** Es wird nur noch die passende Schaltfläche gezeigt (Ursache war eine
+  CSS-Regel, die `[hidden]` bei Buttons überschrieb – global behoben). Der Zeitpunkt
+  („seit") wird weder angezeigt noch erfasst. Das Raumnummern-Feld hat eine echte
+  Autocomplete-Liste (Klick zeigt alle Räume, Tippen filtert), ist kompakter; die
+  Hinweistexte wurden entfernt.
+- Buchungsplan lässt sich mit der Maus **verschieben** (Hand-Cursor); Tische bleiben
+  klickbar. Zoom per Mausrad und Schaltflächen.
+- Statische Dateien werden dank `Cache-Control: no-cache` nach Updates zuverlässig neu
+  geladen.
+
+### Geändert
+- **Freie Zimmer / Liste alle Zimmer:** „Zum Raumplan" zentriert das jeweilige Zimmer;
+  beide Listen haben die Schaltflächen **„Details / Buchen"** und **„Zum Raumplan"**.
+  „Liste" heißt jetzt „Liste alle Zimmer".
+- **Filter:** „Höhenverstellbar" → „Schreibtisch höhenverstellbar"; „Anzahl Bildschirme"
+  ist jetzt eine Checkbox **„Mindestens zwei Bildschirme"**.
+- **Meine Reservierungen** (Startseite) zeigen, für wen gebucht wurde.
+- Admin-Übersicht: „Aktive Räume" → **„Aktive Bereiche"**.
+- **Raumeditor:** „Gang" → **„Gangabschnitt"**; Gangabschnitte lassen sich an **beiden
+  Enden** anfügen und über **Abzweige** verzweigen (mehrere Gangabschnitte an einem
+  Punkt); Länge/Form per Eckgriffe ziehbar.
+- Der Bereichsparameter **„Beamer" wurde entfernt** – Beamer ist eine Eigenschaft der
+  Zimmer. *Datenbank-Upgrade 0.2 → 0.3 entfernt den Parameter automatisch.*
+- Benutzeranlage: E-Mail-Feld ohne Zusatztext, mit **Formatprüfung** (nur bei nicht-leerer
+  Eingabe); Passwort-Hinweis auf „(mind. 10 Zeichen)" gekürzt.
+
 ## Version 0.2 (03.07.2026)
 
 ### Geändert

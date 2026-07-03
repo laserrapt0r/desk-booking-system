@@ -186,6 +186,23 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V2-06 | In der Voreinstellung stehen **keine Spinde** auf den Gängen |
 | V2-07 | Zimmer können auch **trapezförmig** (freie Vierecke) sein: Die **Ecken lassen sich ziehen**; sie **rasten auf 90°-Winkel** (zu den Nachbarecken) sowie an den **Wänden anderer Zimmer und an Gangkanten** ein; die m²-Anzeige berechnet die Polygonfläche |
 
+## 13. Erweiterungen Version 0.3
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V3-01 | **Anwesenheit:** Der Zeitpunkt der Anwesenheit wird **weder angezeigt noch erfasst** |
+| V3-02 | **Anwesenheit:** „Als anwesend buchen" ist nur sichtbar, wenn man abwesend ist; „Als abwesend buchen" nur, wenn man anwesend ist |
+| V3-03 | **Anwesenheit:** Das Raumnummern-Feld zeigt bei Klick (leer) die **vollständige Raumliste** als Dropdown und **filtert beim Tippen**; das Feld ist kompakt (Buttons passen daneben) |
+| V3-04 | **Buchen:** Der Raumplan lässt sich **mit der Maus verschieben** (Hand-Cursor über der Fläche); Schreibtische bleiben klickbar |
+| V3-05 | **Buchen:** „Zum Raumplan" (aus „Freie Zimmer" und „Liste alle Zimmer") **zentriert das zugehörige Zimmer** im Plan |
+| V3-06 | **Buchen:** „Liste" heißt „Liste alle Zimmer"; beide Listen bieten die Schaltflächen **„Details / Buchen"** und **„Zum Raumplan"** |
+| V3-07 | **Filter:** „Höhenverstellbar" → „Schreibtisch höhenverstellbar"; „Anzahl Bildschirme" als **Checkbox „Mindestens zwei Bildschirme"** |
+| V3-08 | **Meine Reservierungen** (Startseite) zeigen, **für wen** gebucht wurde |
+| V3-09 | Admin-Übersicht: Kennzahl **„Aktive Bereiche"** (statt „Aktive Räume") |
+| V3-10 | **Raumeditor:** Objekt „Gang" heißt **„Gangabschnitt"**; anfügbar an **beiden Enden**; **Verzweigungen** über Abzweige (mehrere Gangabschnitte an einem Punkt); Länge/Form per Ziehen |
+| V3-11 | **Raumeditor:** Der Bereichsparameter „Beamer" entfällt – Beamer ist ausschließlich eine **Zimmer-Eigenschaft** |
+| V3-12 | **Benutzeranlage:** E-Mail-Feld ohne Zusatztext; **Formatprüfung** nur bei nicht-leerer Eingabe; Passwort-Hinweis „(mind. 10 Zeichen)" |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

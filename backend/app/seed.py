@@ -135,7 +135,6 @@ def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None
                 db.add(ParameterValue(definition_id=param_defs["Dockingstation"].id, desk_id=desk.id, value="true"))
                 db.add(ParameterValue(definition_id=param_defs["Höhenverstellbar"].id, desk_id=desk.id, value="true" if desk_no % 3 == 0 else "false"))
                 desk_no += 1
-        db.add(ParameterValue(definition_id=param_defs["Beamer"].id, room_id=room.id, value="false"))
 
 
 def seed(db: Session) -> None:
@@ -155,12 +154,12 @@ def seed(db: Session) -> None:
     admin.roles = [roles["Administrator"]]
     db.add(admin)
 
+    # Beamer ist eine Eigenschaft der ZIMMER (Layout-Element), kein Bereichsparameter
     param_defs = {}
     for name, applies_to, value_type in [
         ("Anzahl Bildschirme", "desk", "int"),
         ("Dockingstation", "desk", "bool"),
         ("Höhenverstellbar", "desk", "bool"),
-        ("Beamer", "room", "bool"),
     ]:
         d = ParameterDefinition(name=name, applies_to=applies_to, value_type=value_type)
         db.add(d)

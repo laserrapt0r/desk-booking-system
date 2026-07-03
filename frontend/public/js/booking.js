@@ -3,10 +3,14 @@
    Buchungsdialog inkl. Buchung für Dritte. */
 import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, fmtDateTime, todayIso, addDaysIso } from "./common.js";
-import { elementShape, deskVisual, deskFeatureText, setupZoom } from "./plan-render.js";
+import { elementShape, deskVisual, deskFeatureText, roomPolygon } from "./plan-render.js";
 
+const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
 const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "belegt", assigned: "fester Arbeitsplatz" };
+
+// Filter-Beschriftungen (überschreiben den reinen Parameternamen)
+const FILTER_LABELS = { "Höhenverstellbar": "Schreibtisch höhenverstellbar" };
 
 let me;
 let rooms = [];
@@ -15,10 +19,37 @@ let availability = {};
 let selectedDesk = null;
 let selectedUser = null;
 let paramDefs = [];
-let zoomCtl = null;
+let planView = null;   // Kamera des Buchungsplans (viewBox {x,y,w,h})
+let roomNumbers = [];  // Autocomplete-Quelle
 
 const el = (id) => document.getElementById(id);
 const status = () => el("page-status");
+
+/* ---------- Geometrie: Zimmer eines Schreibtischs finden ---------- */
+
+function pointInPolygon(px, py, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const a = points[i];
+    const b = points[j];
+    if ((a.y > py) !== (b.y > py) && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function zimmerElements() {
+  return (currentRoom?.layout?.elements || []).filter((e) => e.type === "room");
+}
+
+function zimmerContaining(cx, cy) {
+  return zimmerElements().find((z) => {
+    const polygon = roomPolygon(z);
+    if (polygon) return pointInPolygon(cx, cy, polygon);
+    return z.x <= cx && cx <= z.x + z.w && z.y <= cy && cy <= z.y + z.h;
+  });
+}
 
 function settings() { return me.settings; }
 
@@ -98,7 +129,8 @@ async function loadTodayBookings() {
       const time = b.is_full_day
         ? "ganzer Tag"
         : `${new Date(b.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}–${new Date(b.end).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
-      item.innerHTML = `Raum ${escapeHtml(b.room_number)}, ${escapeHtml(b.desk_name)} (${time}) `;
+      const forWhom = b.for_me ? "" : ` – für ${escapeHtml(b.booked_for)}`;
+      item.innerHTML = `Raum ${escapeHtml(b.room_number)}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
       const release = document.createElement("button");
       release.type = "button";
       release.className = "small danger";
@@ -137,19 +169,58 @@ async function loadPresence() {
     el("presence-count").textContent = String(data.present.length);
     const tbody = el("presence-table").querySelector("tbody");
     tbody.innerHTML = data.present
-      .map((p) => `<tr><td>${escapeHtml(p.display_name)}</td><td>${escapeHtml(p.room_number || "–")}</td><td>${escapeHtml(p.since)} Uhr</td></tr>`)
-      .join("") || '<tr><td colspan="3">Niemand als anwesend gebucht.</td></tr>';
+      .map((p) => `<tr><td>${escapeHtml(p.display_name)}</td><td>${escapeHtml(p.room_number || "–")}</td></tr>`)
+      .join("") || '<tr><td colspan="2">Niemand als anwesend gebucht.</td></tr>';
   } catch { /* Anzeige optional */ }
 }
 
-async function loadRoomNumberList() {
-  // Autocomplete: vorhandene Zimmer-Raumnummern
+async function loadRoomNumbers() {
   try {
-    const numbers = await api("/api/room-numbers");
-    el("room-number-list").innerHTML = numbers
-      .map((n) => `<option value="${escapeHtml(n)}"></option>`)
+    roomNumbers = await api("/api/room-numbers");
+  } catch { roomNumbers = []; }
+}
+
+/** Eigene Autocomplete-Liste für das Raumnummern-Feld:
+ *  Klick ins leere Feld zeigt alle Räume, Tippen filtert. */
+function setupRoomAutocomplete() {
+  const input = el("presence-room");
+  const listEl = el("room-ac-list");
+
+  function renderOptions() {
+    const query = input.value.trim().toLowerCase();
+    const matches = roomNumbers.filter((n) => n.toLowerCase().includes(query));
+    if (!matches.length) {
+      listEl.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      return;
+    }
+    listEl.innerHTML = matches
+      .map((n) => `<li role="option" tabindex="-1">${escapeHtml(n)}</li>`)
       .join("");
-  } catch { /* Autocomplete optional */ }
+    listEl.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  input.addEventListener("focus", renderOptions);
+  input.addEventListener("input", renderOptions);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { listEl.hidden = true; input.setAttribute("aria-expanded", "false"); }
+  });
+  listEl.addEventListener("mousedown", (event) => {
+    // mousedown statt click, damit der Blur des Feldes die Auswahl nicht verhindert
+    const li = event.target.closest("li");
+    if (!li) return;
+    event.preventDefault();
+    input.value = li.textContent;
+    listEl.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#presence-room-field")) {
+      listEl.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    }
+  });
 }
 
 function setupPresence() {
@@ -178,20 +249,77 @@ function setupPresence() {
   });
 }
 
-/* ---------- Raumplan ---------- */
+/* ---------- Raumplan (Kamera: Pan + Zoom) ---------- */
+
+function planLayout() {
+  return currentRoom?.layout || { width: 1000, height: 600, elements: [] };
+}
+
+function updatePlanView() {
+  const svg = el("plan-svg");
+  if (!planView) return;
+  svg.setAttribute("viewBox", `${planView.x} ${planView.y} ${planView.w} ${planView.h}`);
+  const layout = planLayout();
+  el("zoom-level").textContent = `${Math.round((layout.width / planView.w) * 100)} %`;
+}
+
+function fitPlanView() {
+  const layout = planLayout();
+  planView = { x: 0, y: 0, w: layout.width, h: layout.height };
+  updatePlanView();
+}
+
+function zoomPlanAt(point, factor) {
+  if (!planView) fitPlanView();
+  const layout = planLayout();
+  const newW = Math.min(layout.width * 4, Math.max(layout.width / 8, planView.w * factor));
+  const scale = newW / planView.w;
+  planView.x = point.x - (point.x - planView.x) * scale;
+  planView.y = point.y - (point.y - planView.y) * scale;
+  planView.w *= scale;
+  planView.h *= scale;
+  updatePlanView();
+}
+
+function planSvgPoint(event) {
+  const svg = el("plan-svg");
+  const p = svg.createSVGPoint();
+  p.x = event.clientX;
+  p.y = event.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+/** Zentriert den Plan auf ein Zimmer (behält den aktuellen Zoom bei). */
+function centerPlanOnZimmer(zimmer) {
+  if (!zimmer) return;
+  if (!planView) fitPlanView();
+  const cx = zimmer.x + zimmer.w / 2;
+  const cy = zimmer.y + zimmer.h / 2;
+  planView.x = cx - planView.w / 2;
+  planView.y = cy - planView.h / 2;
+  updatePlanView();
+}
 
 function renderPlan() {
   const svg = el("plan-svg");
-  svg.querySelectorAll("g, rect").forEach((node) => node.remove());
+  svg.innerHTML = "";
   if (!currentRoom) return;
-  const layout = currentRoom.layout || { width: 1000, height: 600, elements: [] };
-  svg.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
+  const layout = planLayout();
+  if (!planView) fitPlanView();
+  else updatePlanView();
   el("plan-title").textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
 
-  const floor = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  floor.setAttribute("width", layout.width);
-  floor.setAttribute("height", layout.height);
+  // Boden + Fangfläche zum Verschieben (Hand-Cursor); Tische liegen darüber
+  const floor = document.createElementNS(SVG_NS, "rect");
+  floor.setAttribute("x", -10000);
+  floor.setAttribute("y", -10000);
+  floor.setAttribute("width", 20000 + layout.width);
+  floor.setAttribute("height", 20000 + layout.height);
   floor.setAttribute("fill", "#fafaf9");
+  floor.classList.add("pan-surface");
+  floor.addEventListener("pointerdown", (event) => {
+    if (event.button === 0 || event.button === 1) startPlanPan(event);
+  });
   svg.appendChild(floor);
 
   const order = { room: 0, corridor: 1 };
@@ -240,12 +368,44 @@ function renderPlan() {
   }
 }
 
+/** Ansicht verschieben (Pan). Ein reiner Klick auf die Fläche bleibt wirkungslos;
+ *  Tische bleiben klickbar, da sie über der Fangfläche liegen. */
+function startPlanPan(event) {
+  event.preventDefault();
+  const svg = el("plan-svg");
+  const startView = { ...planView };
+  const rect = svg.getBoundingClientRect();
+  const unitPerPxX = startView.w / rect.width;
+  const unitPerPxY = startView.h / rect.height;
+  const startClient = { x: event.clientX, y: event.clientY };
+  svg.classList.add("panning");
+  const move = (evt) => {
+    planView.x = startView.x - (evt.clientX - startClient.x) * unitPerPxX;
+    planView.y = startView.y - (evt.clientY - startClient.y) * unitPerPxY;
+    updatePlanView();
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    svg.classList.remove("panning");
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
 /* ---------- Listenansicht ---------- */
 
 function paramsText(params) {
   return Object.entries(params || {})
     .map(([k, v]) => `${k}: ${v === "true" ? "ja" : v === "false" ? "nein" : v}`)
     .join(", ") || "–";
+}
+
+/** Wechselt zur Planansicht und zentriert das Zimmer des Schreibtischs. */
+function showDeskInPlan(desk) {
+  setView("plan");
+  const zimmer = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
+  centerPlanOnZimmer(zimmer);
 }
 
 function renderList() {
@@ -264,17 +424,28 @@ function renderList() {
       <td>${escapeHtml(paramsText(desk.params))}</td>
       <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
       <td></td>`;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "small";
-    button.textContent = "Details / Buchen";
-    button.addEventListener("click", () => openDialog(desk));
-    row.lastElementChild.appendChild(button);
+    const actions = row.lastElementChild;
+    const details = document.createElement("button");
+    details.type = "button";
+    details.className = "small";
+    details.textContent = "Details / Buchen";
+    details.addEventListener("click", () => openDialog(desk));
+    const toPlan = document.createElement("button");
+    toPlan.type = "button";
+    toPlan.className = "small secondary";
+    toPlan.style.marginLeft = "0.3rem";
+    toPlan.textContent = "Zum Raumplan";
+    toPlan.addEventListener("click", () => showDeskInPlan(desk));
+    actions.append(details, toPlan);
     tbody.appendChild(row);
   }
 }
 
 /* ---------- Liste freier Zimmer (filterbar) ---------- */
+
+function filterLabel(def) {
+  return FILTER_LABELS[def.name] || def.name;
+}
 
 function renderFilterControls() {
   const box = el("free-filters");
@@ -282,21 +453,27 @@ function renderFilterControls() {
   for (const def of paramDefs) {
     const fieldId = `filter-${def.id}`;
     const wrap = document.createElement("div");
-    if (def.value_type === "bool") {
+    if (def.name === "Anzahl Bildschirme") {
+      // Statt Zahleneingabe: einfache Checkbox „Mindestens zwei Bildschirme"
+      wrap.className = "checkbox-row";
+      wrap.innerHTML = `
+        <input type="checkbox" id="${fieldId}" data-filter-name="${escapeHtml(def.name)}" data-filter-type="min2">
+        <label for="${fieldId}">Mindestens zwei Bildschirme</label>`;
+    } else if (def.value_type === "bool") {
       wrap.className = "checkbox-row";
       wrap.innerHTML = `
         <input type="checkbox" id="${fieldId}" data-filter-name="${escapeHtml(def.name)}" data-filter-type="bool">
-        <label for="${fieldId}">${escapeHtml(def.name)}</label>`;
+        <label for="${fieldId}">${escapeHtml(filterLabel(def))}</label>`;
     } else if (def.value_type === "int") {
       wrap.className = "field";
       wrap.innerHTML = `
-        <label for="${fieldId}">${escapeHtml(def.name)} (mind.)</label>
+        <label for="${fieldId}">${escapeHtml(filterLabel(def))} (mind.)</label>
         <input type="number" id="${fieldId}" min="0" style="width:6rem"
                data-filter-name="${escapeHtml(def.name)}" data-filter-type="int">`;
     } else {
       wrap.className = "field";
       wrap.innerHTML = `
-        <label for="${fieldId}">${escapeHtml(def.name)}</label>
+        <label for="${fieldId}">${escapeHtml(filterLabel(def))}</label>
         <input type="text" id="${fieldId}" style="width:10rem"
                data-filter-name="${escapeHtml(def.name)}" data-filter-type="text">`;
     }
@@ -310,7 +487,10 @@ function activeFilters() {
   const filters = [];
   for (const input of el("free-filters").querySelectorAll("[data-filter-name]")) {
     const name = input.dataset.filterName;
-    if (input.dataset.filterType === "bool") {
+    const type = input.dataset.filterType;
+    if (type === "min2") {
+      if (input.checked) filters.push(`${name}=2`);
+    } else if (type === "bool") {
       if (input.checked) filters.push(`${name}=true`);
     } else if (input.value.trim() !== "" && input.value !== "0") {
       filters.push(`${name}=${input.value.trim()}`);
@@ -340,20 +520,37 @@ async function loadFreeRooms() {
         <td>${entry.desks_free} von ${entry.desks_total}</td>
         <td>${entry.free_desks.map((d) => `${escapeHtml(d.name)}${deskFeatureText(d) ? ` <span class="hint">(${escapeHtml(deskFeatureText(d))})</span>` : ""}`).join("<br>")}</td>
         <td></td>`;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "small";
-      button.textContent = "Zum Raumplan";
-      button.addEventListener("click", () => {
+      const actions = row.lastElementChild;
+
+      // In den Bereich wechseln, Availability laden und das Zimmer zentrieren
+      const goToArea = async (openFirst) => {
         const area = rooms.find((r) => r.id === entry.area_id);
-        if (area) {
-          currentRoom = area;
-          renderRoomTabs();
-          setView("plan");
-          loadAvailability();
+        if (!area) return;
+        currentRoom = area;
+        planView = null;  // Kamera an den Zielbereich anpassen
+        renderRoomTabs();
+        setView("plan");
+        await loadAvailability();
+        const firstFree = entry.free_desks[0];
+        const deskObj = firstFree && area.desks.find((d) => d.id === firstFree.id);
+        if (deskObj) {
+          centerPlanOnZimmer(zimmerContaining(deskObj.x + deskObj.w / 2, deskObj.y + deskObj.h / 2));
+          if (openFirst) openDialog(deskObj);
         }
-      });
-      row.lastElementChild.appendChild(button);
+      };
+
+      const details = document.createElement("button");
+      details.type = "button";
+      details.className = "small";
+      details.textContent = "Details / Buchen";
+      details.addEventListener("click", () => goToArea(true));
+      const toPlan = document.createElement("button");
+      toPlan.type = "button";
+      toPlan.className = "small secondary";
+      toPlan.style.marginLeft = "0.3rem";
+      toPlan.textContent = "Zum Raumplan";
+      toPlan.addEventListener("click", () => goToArea(false));
+      actions.append(details, toPlan);
       tbody.appendChild(row);
     }
   } catch (err) {
@@ -396,6 +593,7 @@ function renderRoomTabs() {
     button.textContent = `${prefix ? prefix + " – " : ""}${room.name} (${room.room_number})`;
     button.addEventListener("click", () => {
       currentRoom = room;
+      planView = null;  // Kamera an den neuen Bereich anpassen
       renderRoomTabs();
       loadAvailability();
     });
@@ -634,17 +832,15 @@ function setupControls() {
   el("view-list").addEventListener("click", () => setView("list"));
   el("view-free").addEventListener("click", () => setView("free"));
 
-  zoomCtl = setupZoom({
-    plusBtn: el("zoom-in"),
-    minusBtn: el("zoom-out"),
-    resetBtn: el("zoom-reset"),
-    wheelTarget: el("plan-svg").parentElement,
-    apply: (zoom) => {
-      el("plan-svg").style.width = `${zoom * 100}%`;
-      el("plan-svg").style.maxHeight = zoom > 1 ? "none" : "70vh";
-      el("zoom-level").textContent = `${Math.round(zoom * 100)} %`;
-    },
-  });
+  // Zoom des Buchungsplans (viewBox-Kamera)
+  const planCenter = () => ({ x: planView.x + planView.w / 2, y: planView.y + planView.h / 2 });
+  el("zoom-in").addEventListener("click", () => zoomPlanAt(planCenter(), 1 / 1.25));
+  el("zoom-out").addEventListener("click", () => zoomPlanAt(planCenter(), 1.25));
+  el("zoom-reset").addEventListener("click", fitPlanView);
+  el("plan-svg").addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoomPlanAt(planSvgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
+  }, { passive: false });
 }
 
 async function init() {
@@ -652,12 +848,13 @@ async function init() {
   setupControls();
   setupDialog();
   setupPresence();
+  setupRoomAutocomplete();
   [rooms, paramDefs] = await Promise.all([api("/api/rooms"), api("/api/parameters")]);
   renderFilterControls();
   loadHolidays().then(updateHolidayHint);
   loadTodayBookings();
   loadPresence();
-  loadRoomNumberList();
+  loadRoomNumbers();
   if (!rooms.length) {
     showStatus(status(), "Es sind noch keine Räume angelegt.", "info");
     return;

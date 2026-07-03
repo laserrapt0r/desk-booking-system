@@ -8,7 +8,7 @@ async function init() {
   const stats = await api("/api/admin/stats");
   const cards = [
     ["Benutzer", stats.users],
-    ["Aktive Räume", stats.rooms],
+    ["Aktive Bereiche", stats.rooms],
     ["Aktive Schreibtische", stats.desks],
     ["Buchungen heute", stats.bookings_today],
   ];

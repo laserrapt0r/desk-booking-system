@@ -38,6 +38,7 @@ let paramDefs = [];
 let roomParams = {};
 let adminSettings = {};
 let selected = null;   // {kind:"element"|"desk", ref}
+let selectedCorridorVertex = null;  // Index des gewählten Gang-Eckpunkts (für Abzweig)
 let keyCounter = 0;
 let dirty = false;
 let view = { x: 0, y: 0, w: 1000, h: 600 }; // Kamera (viewBox)
@@ -475,15 +476,18 @@ function renderHandles(svg) {
 
   if (item.type === "corridor" && kind === "element") {
     corridorPoints(item).forEach((point, index) => {
-      const handle = handleCircle(svg, point.x, point.y, `Eckpunkt ${index + 1} verschieben`, "handle vertex");
+      const cls = index === selectedCorridorVertex ? "handle vertex selected" : "handle vertex";
+      const handle = handleCircle(svg, point.x, point.y,
+        `Eckpunkt ${index + 1} verschieben / als Abzweigpunkt wählen`, cls);
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
         if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
+        selectedCorridorVertex = index;  // Ecke merken (z. B. für Abzweig)
         startDrag(event, (pos) => {
           item.points[index] = { x: snap(pos.x), y: snap(pos.y) };
           markDirty(); render(); renderProps(false);
-        });
+        }, () => renderProps());
       });
     });
     return;
@@ -694,6 +698,8 @@ function dragRoomEdge(item, edgeKey, pos) {
 /* ---------- Auswahl & Eigenschaften-Panel ---------- */
 
 function select(sel) {
+  // Eckpunkt-Merker zurücksetzen, wenn ein anderes Element gewählt wird
+  if (!sel || sel.ref !== selected?.ref) selectedCorridorVertex = null;
   selected = sel;
   render();
   renderProps();
@@ -742,9 +748,15 @@ function renderProps(rebuild = true) {
   const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
   if (isCorridor) {
     html += numField("prop-h", "Gangbreite (m)", toM(item.h));
-    html += `<p class="hint">Eckpunkte im Plan ziehen, um den Flur zu formen (auch ums Eck).</p>
-      <button type="button" class="secondary small" id="prop-add-point">Eckpunkt hinzufügen</button>
-      <button type="button" class="secondary small" id="prop-remove-point">Letzten Eckpunkt entfernen</button>`;
+    html += `<p class="hint">Ziehen Sie die <strong>Eckgriffe</strong> im Plan, um den
+        Gangabschnitt zu formen und in der Länge zu verändern (auch ums Eck).</p>
+      <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
+      <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
+      <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewähltem Eckpunkt</button>
+      <button type="button" class="secondary small" id="prop-remove-point">Letzten Eckpunkt entfernen</button>
+      <p class="hint">Für <strong>Verzweigungen</strong> mehrere Gangabschnitte anlegen,
+        die sich an einem Punkt treffen (Abzweig legt einen neuen Gangabschnitt an der
+        gewählten Ecke an).</p>`;
   } else if (isPolygonRoom) {
     // Polygon-Zimmer (z. B. Trapez): Form über die Eckgriffe im Plan
     html += numField("prop-x", "X-Position (m)", toM(item.x));
@@ -882,17 +894,45 @@ function renderProps(rebuild = true) {
     markDirty();
     select({ kind: "element", ref: item });
   });
-  el("prop-add-point")?.addEventListener("click", () => {
-    pushUndo();
+  const ensureCorridorPoints = () => {
     if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
+  };
+  el("prop-add-end")?.addEventListener("click", () => {
+    pushUndo();
+    ensureCorridorPoints();
     const last = item.points[item.points.length - 1];
     item.points.push({ x: last.x, y: last.y + 100 });
-    markDirty(); render();
+    selectedCorridorVertex = item.points.length - 1;
+    markDirty(); render(); renderProps();
+  });
+  el("prop-add-start")?.addEventListener("click", () => {
+    pushUndo();
+    ensureCorridorPoints();
+    const first = item.points[0];
+    item.points.unshift({ x: first.x, y: first.y - 100 });
+    selectedCorridorVertex = 0;
+    markDirty(); render(); renderProps();
+  });
+  el("prop-branch")?.addEventListener("click", () => {
+    // Neuer, eigenständiger Gangabschnitt als Abzweig ab dem gewählten Eckpunkt
+    ensureCorridorPoints();
+    const vertexIndex = selectedCorridorVertex ?? (item.points.length - 1);
+    const base = item.points[Math.min(vertexIndex, item.points.length - 1)];
+    pushUndo();
+    const branch = {
+      id: `el-${keyCounter++}-branch`, type: "corridor",
+      x: 0, y: 0, w: 0, h: item.h, rotation: 0, text: "", color: item.color,
+      points: [{ x: base.x, y: base.y }, { x: base.x + 150, y: base.y }],
+    };
+    layout.elements.push(branch);
+    markDirty();
+    select({ kind: "element", ref: branch });
   });
   el("prop-remove-point")?.addEventListener("click", () => {
     if (item.points?.length > 2) {
       pushUndo();
       item.points.pop();
+      selectedCorridorVertex = null;
       markDirty(); render();
     }
   });
@@ -1031,7 +1071,7 @@ function addObject(type) {
   } else if (type === "corridor") {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type,
-      x: 0, y: 0, w: 0, h: defaults.h, rotation: 0, text: "Gang", color: defaults.color,
+      x: 0, y: 0, w: 0, h: defaults.h, rotation: 0, text: "", color: defaults.color,
       points: [{ x, y }, { x: x + 300, y }],
     };
     layout.elements.push(element);

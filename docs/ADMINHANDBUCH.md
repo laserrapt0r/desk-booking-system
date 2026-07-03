@@ -16,7 +16,7 @@ und verlinkt in alle Verwaltungsbereiche.
 
 ## 2. Benutzerverwaltung
 
-- **Lokale Benutzer anlegen**: Benutzername, Anzeigename, E-Mail (für Erinnerungen),
+- **Lokale Benutzer anlegen**: Benutzername, Anzeigename, E-Mail (optional, mit Formatprüfung),
   Passwort (mindestens 10 Zeichen; wird ausschließlich als Hash gespeichert) und Rollen.
 - **Bearbeiten**: Anzeigename, E-Mail, Rollen und Aktiv-Status ändern; für lokale Konten
   kann ein **neues Passwort** gesetzt werden (Passwort-Reset).
@@ -73,7 +73,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 ### 4.2 Objekte
 
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
-Flur (Gang), Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
+Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
 Für jedes Objekt lässt sich eine **Farbe** festlegen; die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
@@ -108,8 +108,12 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
   Eckzug wird ein Rechteck automatisch zur freien Form; über **„In Rechteckform
   umwandeln"** (Eigenschaften) kehren Sie zum Rechteck zurück. Die m²-Anzeige und die
   Regel „Tische nur im Zimmer" berücksichtigen die tatsächliche Form.
-- **Flur (Gang):** Bei ausgewähltem Flur sind die **Eckpunkte** verschiebbar; über
-  „Eckpunkt hinzufügen" führen Sie den Flur ums Eck. Die Gangbreite ist einstellbar.
+- **Gangabschnitte:** Ein Gang besteht aus **Gangabschnitten**. Bei ausgewähltem
+  Gangabschnitt sind die **Eckpunkte** verschiebbar (Länge/Form ändern, auch ums Eck).
+  Mit **„Gangabschnitt anfügen (Anfang)"** bzw. **„(Ende)"** verlängern Sie ihn an beiden
+  Enden. Für **Verzweigungen** wählen Sie einen Eckpunkt und nutzen **„Abzweig ab
+  gewähltem Eckpunkt"** – so treffen sich mehrere Gangabschnitte an einem Punkt und der
+  Gang teilt sich in mehrere Richtungen. Die Gangbreite ist einstellbar.
 - **Navigation:** **Mausrad** = Zoom (um den Mauszeiger); Ansicht verschieben mit der
   **mittleren Maustaste** oder – auf freier Fläche – mit **gedrückter linker Maustaste**
   (der Mauszeiger wird dort zur Hand); Schaltflächen +/−/„Einpassen".

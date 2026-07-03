@@ -51,6 +51,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_ldap_uuid ON users (ldap_uuid)",
         ],
     ),
+    (
+        "0.3",
+        [
+            # Beamer ist eine Zimmer-Eigenschaft, kein Bereichsparameter mehr:
+            # seedgesetzten Bereichsparameter 'Beamer' entfernen (Werte via CASCADE)
+            "DELETE FROM parameter_definitions WHERE name = 'Beamer' AND applies_to = 'room'",
+        ],
+    ),
 ]
 
 

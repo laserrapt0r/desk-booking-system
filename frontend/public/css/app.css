@@ -22,6 +22,10 @@
 
 * { box-sizing: border-box; }
 
+/* [hidden] muss auch bei Elementen mit explizitem display greifen
+   (z. B. button { display: inline-flex }) */
+[hidden] { display: none !important; }
+
 html { font-size: 16px; }
 
 body {
@@ -302,7 +306,24 @@ dialog h2 { margin-top: 0; }
   padding: 0.6rem;
   overflow-x: auto;
 }
-.plan-svg { display: block; width: 100%; height: auto; max-height: 70vh; }
+.plan-svg { display: block; width: 100%; height: auto; max-height: 72vh; touch-action: none; }
+/* Freie Fläche im Buchungsplan: Hand-Cursor zum Verschieben; Tische bleiben klickbar */
+.plan-svg .pan-surface { cursor: grab; }
+.plan-svg.panning, .plan-svg.panning .pan-surface { cursor: grabbing; }
+
+/* Anwesenheit: Steuerung nebeneinander, Autocomplete-Dropdown */
+.presence-controls { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.presence-controls .field { margin-bottom: 0; }
+.autocomplete { position: relative; }
+.ac-list {
+  position: absolute; z-index: 30; left: 0; top: 100%;
+  margin: 2px 0 0; padding: 0; list-style: none;
+  min-width: 9rem; max-height: 14rem; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; box-shadow: var(--shadow);
+}
+.ac-list li { padding: 0.35rem 0.6rem; cursor: pointer; }
+.ac-list li:hover, .ac-list li[aria-selected="true"] { background: var(--primary-light); }
 
 .desk-shape { cursor: pointer; }
 .desk-shape:hover .desk-rect { stroke-width: 3; }
@@ -315,9 +336,12 @@ dialog h2 { margin-top: 0; }
   display: flex;
   gap: 1.2rem;
   flex-wrap: wrap;
+  align-items: center;
   font-size: 0.9rem;
   margin-top: 0.6rem;
+  color: var(--text-muted);
 }
+.legend .legend-title { font-weight: 600; color: var(--text); }
 .legend .chip {
   display: inline-block;
   width: 0.9rem;
@@ -354,6 +378,7 @@ dialog h2 { margin-top: 0; }
 .handle.rotate { fill: var(--primary-light); cursor: crosshair; }
 .handle.resize { cursor: nwse-resize; }
 .handle.vertex { fill: #fef3c7; stroke: var(--warning); }
+.handle.vertex.selected { fill: var(--warning); stroke: #78350f; stroke-width: 3; }
 .handle.corner { fill: #dcfce7; stroke: var(--success); cursor: move; }
 .handle-line { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .invalid-marker {

@@ -13,7 +13,7 @@ export const ELEMENT_COLORS = {
 };
 
 export const TYPE_LABELS = {
-  room: "Zimmer", wall: "Wand", corridor: "Flur (Gang)", door: "Tür",
+  room: "Zimmer", wall: "Wand", corridor: "Gangabschnitt", door: "Tür",
   window: "Fenster", cabinet: "Schrank", locker: "Spind-Schrank", stairs: "Treppenhaus",
   label: "Beschriftung", zone: "Zone",
   server: "Server", copier: "Kopierer", supply_cabinet: "Büromittelschrank",

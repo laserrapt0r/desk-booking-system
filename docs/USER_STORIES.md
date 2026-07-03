@@ -243,6 +243,20 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 - AK1: Beim ersten Eckzug wird ein Rechteck-Zimmer automatisch zur freien Form; „In Rechteckform umwandeln" stellt das Rechteck wieder her.
 - AK2: Die Platzierungsregel („Tische nur im Zimmer") und die m²-Anzeige berücksichtigen die Polygonform.
 
+## Epic 16: Version 0.3 (Korrekturen & Verfeinerungen)
+
+**US-1601 (M)** – Als *Benutzer* möchte ich mich an-/abwesend buchen, ohne dass ein Zeitpunkt erfasst oder angezeigt wird; es erscheint jeweils nur die sinnvolle Schaltfläche.
+
+**US-1602 (M)** – Als *Benutzer* möchte ich beim Buchen der Anwesenheit im Raumnummern-Feld bei Klick die **vollständige Raumliste** sehen und beim Tippen eine **gefilterte** Liste.
+
+**US-1603 (M)** – Als *Benutzer* möchte ich den **Buchungsplan mit der Maus verschieben** (Hand-Cursor); Schreibtische bleiben klickbar. „Zum Raumplan" **zentriert das Zimmer**.
+
+**US-1604 (M)** – Als *Benutzer* möchte ich in „Liste alle Zimmer" und „Freie Zimmer" jeweils **„Details / Buchen"** und **„Zum Raumplan"**; in „Meine Reservierungen" sehe ich, **für wen** gebucht wurde.
+
+**US-1605 (M)** – Als *Benutzer* möchte ich nach **„Schreibtisch höhenverstellbar"** und **„Mindestens zwei Bildschirme"** (Checkbox) filtern.
+
+**US-1606 (M)** – Als *Administrator* möchte ich **Gangabschnitte** an beiden Enden anfügen und **verzweigen**; „Beamer" ist nur eine Zimmer-Eigenschaft; die E-Mail bei der Benutzeranlage wird bei Eingabe auf ein gültiges Format geprüft.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
