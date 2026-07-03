@@ -307,6 +307,12 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
   Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet`
   (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
   sind wandmontiert und ausgenommen.
+- Zimmer-Elemente können über `points` (≥ 3 Eckpunkte) eine **freie Form (z. B. Trapez)**
+  haben; `x/y/w/h` führen dann das Hüllrechteck. Backend: `_point_in_polygon`
+  (Ray-Casting) in `center_in_any_room`; Frontend: `roomPolygon()`/`roomArea()`
+  (Shoelace) in `plan-render.js`, Eckgriffe mit Snapping (`dragRoomCorner`,
+  `wallSnapCandidates`: Nachbarecken = 90°-Snap, Wände anderer Zimmer, Gangkanten
+  = Mittellinie ± halbe Gangbreite) in `editor.js`.
 - Zimmer-Elemente besitzen zusätzlich die Felder `beamer: bool`,
   `show_area: bool` (Default true – zeigt die aus `w`×`h` berechnete Fläche in m² im Plan)
   und `room_number: str` (**Raumnummer je Zimmer** – Gänge/Bereiche haben nur die

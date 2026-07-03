@@ -184,6 +184,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V2-04 | Der Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan); über freier Fläche zeigt der Cursor ein **Hand-Icon** |
 | V2-05 | Gänge bilden an Ecken einen **Winkel** (nicht rund), gehen also bis an die Wand ins Eck |
 | V2-06 | In der Voreinstellung stehen **keine Spinde** auf den Gängen |
+| V2-07 | Zimmer können auch **trapezförmig** (freie Vierecke) sein: Die **Ecken lassen sich ziehen**; sie **rasten auf 90°-Winkel** (zu den Nachbarecken) sowie an den **Wänden anderer Zimmer und an Gangkanten** ein; die m²-Anzeige berechnet die Polygonfläche |
 
 ## 11. Abgrenzung (nicht gefordert)
 

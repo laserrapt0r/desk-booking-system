@@ -171,10 +171,29 @@ def room_rects(layout: dict) -> list[dict]:
     return [e for e in (layout or {}).get("elements", []) if e.get("type") == "room"]
 
 
+def _point_in_polygon(px: float, py: float, points: list[dict]) -> bool:
+    """Ray-Casting-Test für Polygon-Zimmer (z. B. Trapeze)."""
+    inside = False
+    j = len(points) - 1
+    for i in range(len(points)):
+        xi, yi = points[i]["x"], points[i]["y"]
+        xj, yj = points[j]["x"], points[j]["y"]
+        if (yi > py) != (yj > py):
+            if px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+                inside = not inside
+        j = i
+    return inside
+
+
 def center_in_any_room(layout: dict, x: float, y: float, w: float, h: float) -> bool:
     cx, cy = x + w / 2, y + h / 2
     for room in room_rects(layout):
-        if room["x"] <= cx <= room["x"] + room["w"] and room["y"] <= cy <= room["y"] + room["h"]:
+        points = room.get("points") or []
+        if len(points) >= 3:
+            # Polygon-Zimmer (z. B. Trapez)
+            if _point_in_polygon(cx, cy, points):
+                return True
+        elif room["x"] <= cx <= room["x"] + room["w"] and room["y"] <= cy <= room["y"] + room["h"]:
             return True
     return False
 

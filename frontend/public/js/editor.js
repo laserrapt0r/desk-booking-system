@@ -21,6 +21,7 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
+  roomPolygon,
 } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
@@ -99,10 +100,40 @@ function updateUndoButton() {
 
 const roomsOf = () => layout.elements.filter((e) => e.type === "room");
 
+function pointInPolygon(px, py, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const a = points[i];
+    const b = points[j];
+    if ((a.y > py) !== (b.y > py)
+        && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 function centerInAnyRoom(x, y, w, h) {
   const cx = x + w / 2;
   const cy = y + h / 2;
-  return roomsOf().some((r) => r.x <= cx && cx <= r.x + r.w && r.y <= cy && cy <= r.y + r.h);
+  return roomsOf().some((r) => {
+    const polygon = roomPolygon(r);
+    if (polygon) return pointInPolygon(cx, cy, polygon);
+    return r.x <= cx && cx <= r.x + r.w && r.y <= cy && cy <= r.y + r.h;
+  });
+}
+
+/** Hüllrechteck (x/y/w/h) eines Polygon-Zimmers nachführen –
+ *  wird für Beschriftung, Eigenschaften und Inhalts-Bounding-Box genutzt. */
+function syncRoomBBox(item) {
+  const polygon = roomPolygon(item);
+  if (!polygon) return;
+  const xs = polygon.map((p) => p.x);
+  const ys = polygon.map((p) => p.y);
+  item.x = Math.min(...xs);
+  item.y = Math.min(...ys);
+  item.w = Math.max(...xs) - item.x;
+  item.h = Math.max(...ys) - item.y;
 }
 
 function rotatedAabb(item) {
@@ -343,8 +374,9 @@ function makeInteractive(shape, item, kind) {
 }
 
 function moveItem(item, kind, dx, dy) {
-  if (item.type === "corridor" && item.points?.length) {
+  if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
     item.points = item.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    if (item.type === "room") syncRoomBBox(item);
     markDirty(); render(); renderProps(false);
     return;
   }
@@ -384,12 +416,14 @@ function enableMoveDrag(shape, item, kind) {
     select({ kind, ref: item });
     pushUndo();
     const origin = svgPoint(event);
-    if (item.type === "corridor" && item.points?.length) {
+    if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
+      // Polylinien-Flure und Polygon-Zimmer: alle Punkte gemeinsam verschieben
       const startPoints = item.points.map((p) => ({ ...p }));
       startDrag(event, (pos) => {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
         item.points = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        if (item.type === "room") syncRoomBBox(item);
         markDirty(); render(); renderProps(false);
       });
       return;
@@ -456,24 +490,50 @@ function renderHandles(svg) {
   }
 
   if (item.type === "room" && kind === "element") {
-    const edges = [
-      { key: "n", x: item.x + item.w / 2, y: item.y, cursor: "ns-resize" },
-      { key: "s", x: item.x + item.w / 2, y: item.y + item.h, cursor: "ns-resize" },
-      { key: "w", x: item.x, y: item.y + item.h / 2, cursor: "ew-resize" },
-      { key: "e", x: item.x + item.w, y: item.y + item.h / 2, cursor: "ew-resize" },
-    ];
-    for (const edge of edges) {
-      const handle = handleCircle(svg, edge.x, edge.y, "Wand ziehen (rastet an Kanten ein)", "handle edge");
-      handle.style.cursor = edge.cursor;
+    const isPolygon = Boolean(roomPolygon(item));
+
+    // Wand-Griffe (Kanten ziehen) nur bei Rechteck-Zimmern; Polygone werden
+    // vollständig über ihre Eckgriffe geformt
+    if (!isPolygon) {
+      const edges = [
+        { key: "n", x: item.x + item.w / 2, y: item.y, cursor: "ns-resize" },
+        { key: "s", x: item.x + item.w / 2, y: item.y + item.h, cursor: "ns-resize" },
+        { key: "w", x: item.x, y: item.y + item.h / 2, cursor: "ew-resize" },
+        { key: "e", x: item.x + item.w, y: item.y + item.h / 2, cursor: "ew-resize" },
+      ];
+      for (const edge of edges) {
+        const handle = handleCircle(svg, edge.x, edge.y, "Wand ziehen (rastet an Kanten ein)", "handle edge");
+        handle.style.cursor = edge.cursor;
+        handle.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          pushUndo();
+          startDrag(event, (pos) => {
+            dragRoomEdge(item, edge.key, pos);
+            markDirty(); render(); renderProps(false);
+          });
+        });
+      }
+    }
+
+    // Eck-Griffe: Ecken ziehen formt das Zimmer (auch trapezförmig).
+    // Snap: 90°-Winkel zu den Nachbarecken sowie Wände anderer Zimmer und Gänge.
+    const corners = roomCorners(item);
+    corners.forEach((corner, index) => {
+      const handle = handleCircle(
+        svg, corner.x, corner.y,
+        "Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein)", "handle corner",
+      );
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
+        // Rechteck beim ersten Eckzug in ein Polygon umwandeln
+        if (!roomPolygon(item)) item.points = roomCorners(item);
         startDrag(event, (pos) => {
-          dragRoomEdge(item, edge.key, pos);
+          dragRoomCorner(item, index, pos);
           markDirty(); render(); renderProps(false);
         });
       });
-    }
+    });
   }
 
   const rotatable = kind === "desk" || ROTATABLE_TYPES.has(item.type);
@@ -543,18 +603,78 @@ function renderHandles(svg) {
   }
 }
 
-function dragRoomEdge(item, edgeKey, pos) {
-  const others = roomsOf().filter((r) => r !== item);
-  const snapValue = (value, axis) => {
-    let best = snap(value);
-    for (const other of others) {
-      const candidates = axis === "x" ? [other.x, other.x + other.w] : [other.y, other.y + other.h];
-      for (const candidate of candidates) {
-        if (Math.abs(value - candidate) <= EDGE_SNAP) best = candidate;
-      }
+/** Snap-Kandidaten: Wandkoordinaten anderer Zimmer und Gangkanten. */
+function wallSnapCandidates(excludeRoom) {
+  const xs = [];
+  const ys = [];
+  for (const room of roomsOf()) {
+    if (room === excludeRoom) continue;
+    const polygon = roomPolygon(room);
+    if (polygon) {
+      for (const p of polygon) { xs.push(p.x); ys.push(p.y); }
+    } else {
+      xs.push(room.x, room.x + room.w);
+      ys.push(room.y, room.y + room.h);
     }
-    return best;
-  };
+  }
+  // Gangkanten: je Segment die beiden Außenkanten (Mittellinie ± halbe Breite)
+  for (const corridor of layout.elements.filter((e) => e.type === "corridor")) {
+    const half = (corridor.h || 100) / 2;
+    const pts = corridorPoints(corridor);
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (a.y === b.y) ys.push(a.y - half, a.y + half);   // horizontales Segment
+      if (a.x === b.x) xs.push(a.x - half, a.x + half);   // vertikales Segment
+    }
+  }
+  return { xs, ys };
+}
+
+function snapToCandidates(value, candidates) {
+  let best = snap(value);
+  let bestDist = EDGE_SNAP + 1;
+  for (const candidate of candidates) {
+    const dist = Math.abs(value - candidate);
+    if (dist <= EDGE_SNAP && dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function roomCorners(item) {
+  const polygon = roomPolygon(item);
+  if (polygon) return polygon.map((p) => ({ ...p }));
+  return [
+    { x: item.x, y: item.y },
+    { x: item.x + item.w, y: item.y },
+    { x: item.x + item.w, y: item.y + item.h },
+    { x: item.x, y: item.y + item.h },
+  ];
+}
+
+/** Ecke eines (Polygon-)Zimmers ziehen: rastet auf 90°-Winkel zu den Nachbarecken
+ *  sowie an Wänden anderer Zimmer und an Gangkanten ein. */
+function dragRoomCorner(item, index, pos) {
+  const points = item.points;
+  const count = points.length;
+  const prev = points[(index + count - 1) % count];
+  const next = points[(index + 1) % count];
+  const walls = wallSnapCandidates(item);
+  // 90°-Snap: Ecke auf die X/Y-Koordinaten der Nachbarecken ziehen
+  // (dadurch werden die angrenzenden Wände achsenparallel)
+  const x = snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]);
+  const y = snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]);
+  points[index] = { x, y };
+  syncRoomBBox(item);
+}
+
+function dragRoomEdge(item, edgeKey, pos) {
+  const walls = wallSnapCandidates(item);
+  const snapValue = (value, axis) =>
+    snapToCandidates(value, axis === "x" ? walls.xs : walls.ys);
   const MIN = SCALE; // Mindestmaß 1 m
   if (edgeKey === "e") {
     item.w = Math.max(MIN, snapValue(pos.x, "x") - item.x);
@@ -619,11 +739,19 @@ function renderProps(rebuild = true) {
       <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}"></div>`;
   }
 
+  const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
   if (isCorridor) {
     html += numField("prop-h", "Gangbreite (m)", toM(item.h));
     html += `<p class="hint">Eckpunkte im Plan ziehen, um den Flur zu formen (auch ums Eck).</p>
       <button type="button" class="secondary small" id="prop-add-point">Eckpunkt hinzufügen</button>
       <button type="button" class="secondary small" id="prop-remove-point">Letzten Eckpunkt entfernen</button>`;
+  } else if (isPolygonRoom) {
+    // Polygon-Zimmer (z. B. Trapez): Form über die Eckgriffe im Plan
+    html += numField("prop-x", "X-Position (m)", toM(item.x));
+    html += numField("prop-y", "Y-Position (m)", toM(item.y));
+    html += `<p class="hint">Freie Form: Ziehen Sie die <strong>Eckgriffe</strong> im Plan
+        (rasten auf 90° sowie an Wänden und Gängen ein).</p>
+      <button type="button" class="secondary small" id="prop-rectify">In Rechteckform umwandeln</button>`;
   } else {
     html += numField("prop-x", "X-Position (m)", toM(item.x));
     html += numField("prop-y", "Y-Position (m)", toM(item.y));
@@ -703,8 +831,22 @@ function renderProps(rebuild = true) {
   };
   bind("prop-name", (c, input) => { c.name = input.value.trim() || c.name; });
   bind("prop-text", (c, input) => { c.text = input.value; });
-  bind("prop-x", (c, input) => { c.x = toPx(Number(input.value)); });
-  bind("prop-y", (c, input) => { c.y = toPx(Number(input.value)); });
+  bind("prop-x", (c, input) => {
+    const newX = toPx(Number(input.value));
+    if (roomPolygon(c)) {
+      const dx = newX - c.x;
+      c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y }));
+    }
+    c.x = newX;
+  });
+  bind("prop-y", (c, input) => {
+    const newY = toPx(Number(input.value));
+    if (roomPolygon(c)) {
+      const dy = newY - c.y;
+      c.points = c.points.map((p) => ({ x: p.x, y: p.y + dy }));
+    }
+    c.y = newY;
+  });
   bind("prop-w", (c, input) => { c.w = Math.max(GRID, toPx(Number(input.value))); });
   bind("prop-h", (c, input) => { c.h = Math.max(GRID, toPx(Number(input.value))); });
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
@@ -733,6 +875,13 @@ function renderProps(rebuild = true) {
       markDirty(); render();
     });
   }
+  el("prop-rectify")?.addEventListener("click", () => {
+    // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln
+    pushUndo();
+    delete item.points;
+    markDirty();
+    select({ kind: "element", ref: item });
+  });
   el("prop-add-point")?.addEventListener("click", () => {
     pushUndo();
     if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
@@ -820,7 +969,8 @@ function findFreeSpotInRooms(w, h) {
     for (let y = zimmer.y + GRID; y + h < zimmer.y + zimmer.h; y += GRID * 2) {
       for (let x = zimmer.x + GRID; x + w < zimmer.x + zimmer.w; x += GRID * 2) {
         const candidate = { x, y, w, h, rotation: 0, is_active: true };
-        if (!overlapsOther(candidate)) return { x, y };
+        // Bei Polygon-Zimmern (Trapez) muss der Mittelpunkt in der Form liegen
+        if (!overlapsOther(candidate) && centerInAnyRoom(x, y, w, h)) return { x, y };
       }
     }
   }

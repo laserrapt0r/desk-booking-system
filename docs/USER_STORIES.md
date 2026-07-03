@@ -239,6 +239,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1504 (M)** – Als *Administrator* möchte ich den Editor auf freier Fläche auch **mit der linken Maustaste ziehen** (Hand-Cursor signalisiert dies) und dass **Gänge an Ecken einen Winkel** bilden.
 
+**US-1505 (M)** – Als *Administrator* möchte ich Zimmer auch **trapezförmig** gestalten: Ich ziehe die **Ecken** eines Zimmers mit der Maus; die Ecken **rasten auf 90°-Winkel** ein und die Wände **rasten an anderen Wänden und am Gang** ein.
+- AK1: Beim ersten Eckzug wird ein Rechteck-Zimmer automatisch zur freien Form; „In Rechteckform umwandeln" stellt das Rechteck wieder her.
+- AK2: Die Platzierungsregel („Tische nur im Zimmer") und die m²-Anzeige berücksichtigen die Polygonform.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

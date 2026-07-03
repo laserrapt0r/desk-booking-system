@@ -53,6 +53,24 @@ function svgEl(tag, attrs = {}) {
   return node;
 }
 
+/** Polygon-Eckpunkte eines Zimmers (null bei klassischem Rechteck). */
+export function roomPolygon(element) {
+  return element.points?.length >= 3 ? element.points : null;
+}
+
+/** Fläche eines Zimmers in px² – Rechteck oder Polygon (Shoelace-Formel). */
+export function roomArea(element) {
+  const polygon = roomPolygon(element);
+  if (!polygon) return element.w * element.h;
+  let sum = 0;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(sum) / 2;
+}
+
 export function corridorPoints(element) {
   // Legacy-Rechteck-Gänge in eine Polylinie umrechnen
   if (element.points?.length >= 2) return element.points;
@@ -95,11 +113,19 @@ export function elementShape(element) {
   }
 
   if (element.type === "room") {
-    // Zimmer: Boden + Wände (dicker Rahmen)
-    group.appendChild(svgEl("rect", {
-      x: element.x, y: element.y, width: element.w, height: element.h,
-      fill: color, stroke: "#334155", "stroke-width": "8",
-    }));
+    // Zimmer: Boden + Wände (dicker Rahmen); mit points als Polygon (z. B. Trapez)
+    const polygon = roomPolygon(element);
+    if (polygon) {
+      group.appendChild(svgEl("polygon", {
+        points: polygon.map((p) => `${p.x},${p.y}`).join(" "),
+        fill: color, stroke: "#334155", "stroke-width": "8", "stroke-linejoin": "miter",
+      }));
+    } else {
+      group.appendChild(svgEl("rect", {
+        x: element.x, y: element.y, width: element.w, height: element.h,
+        fill: color, stroke: "#334155", "stroke-width": "8",
+      }));
+    }
     let textY = element.y + 24;
     if (element.text) {
       const text = svgEl("text", {
@@ -123,8 +149,8 @@ export function elementShape(element) {
       textY += 16;
     }
     if (element.show_area !== false) {
-      // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer
-      const area = Math.round(((element.w / 100) * (element.h / 100)) * 10) / 10;
+      // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer; Polygone via Shoelace
+      const area = Math.round((roomArea(element) / 10000) * 10) / 10;
       const areaText = svgEl("text", {
         x: element.x + element.w / 2, y: textY,
         "text-anchor": "middle", "font-size": "12",

@@ -99,8 +99,15 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
   dreht in 15°-Schritten.
 - **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
 - **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen Griffe an den vier Wänden. Ziehen
-  einer Wand ändert die Wandlänge; sie **rastet** am Raster und an den Kanten benachbarter
-  Zimmer **ein** (Snap-in). Die Wandlängen lassen sich zusätzlich exakt in Metern eingeben.
+  einer Wand ändert die Wandlänge; sie **rastet** am Raster, an den Wänden benachbarter
+  Zimmer und an **Gangkanten ein** (Snap-in). Die Wandlängen lassen sich zusätzlich exakt
+  in Metern eingeben.
+- **Zimmerecken (Trapez):** Zusätzlich hat jedes Zimmer **Eckgriffe** (grün). Ziehen einer
+  Ecke formt das Zimmer frei – auch **trapezförmig**. Die Ecken rasten auf **90°-Winkel**
+  (zu den Nachbarecken) sowie an Wänden anderer Zimmer und an Gangkanten ein. Beim ersten
+  Eckzug wird ein Rechteck automatisch zur freien Form; über **„In Rechteckform
+  umwandeln"** (Eigenschaften) kehren Sie zum Rechteck zurück. Die m²-Anzeige und die
+  Regel „Tische nur im Zimmer" berücksichtigen die tatsächliche Form.
 - **Flur (Gang):** Bei ausgewähltem Flur sind die **Eckpunkte** verschiebbar; über
   „Eckpunkt hinzufügen" führen Sie den Flur ums Eck. Die Gangbreite ist einstellbar.
 - **Navigation:** **Mausrad** = Zoom (um den Mauszeiger); Ansicht verschieben mit der

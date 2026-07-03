@@ -179,6 +179,46 @@ def test_corridor_polyline_roundtrip(admin, test_room):
     assert len(exported_corridor["points"]) == 3
 
 
+def test_trapezoid_room_polygon_containment(admin, suffix):
+    """Zimmer können trapezförmig sein (Polygon-Eckpunkte); die Platzierungsregel
+    prüft dann Punkt-in-Polygon statt Hüllrechteck."""
+    room = admin.post("/api/admin/rooms", json={
+        "name": f"Trapez {suffix}", "room_number": f"TZ-{suffix}",
+    }).json()
+    # Trapez: oben breit (40..440), unten schmal (140..340)
+    layout = {"width": 600, "height": 500, "elements": [{
+        "id": "z1", "type": "room", "x": 40, "y": 40, "w": 400, "h": 400,
+        "rotation": 0, "text": "Trapez", "color": "#f8fafc", "room_number": f"TZ-{suffix}.1",
+        "points": [{"x": 40, "y": 40}, {"x": 440, "y": 40},
+                   {"x": 340, "y": 440}, {"x": 140, "y": 440}],
+    }]}
+    inside = {"id": None, "name": f"TZ-{suffix}-01", "x": 170, "y": 200, "w": 140, "h": 80,
+              "rotation": 0, "color": "#d9c8a9", "is_active": True, "params": {}}
+    saved = admin.put(f"/api/admin/rooms/{room['id']}/layout", json={
+        "layout": layout, "desks": [inside], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    zimmer = next(e for e in saved.json()["layout"]["elements"] if e["type"] == "room")
+    assert len(zimmer["points"]) == 4  # Polygonform bleibt erhalten
+
+    # Tisch im Hüllrechteck, aber AUSSERHALB des Trapezes -> abgelehnt
+    outside = {"id": None, "name": f"TZ-{suffix}-02", "x": 10, "y": 360, "w": 120, "h": 80,
+               "rotation": 0, "color": "#d9c8a9", "is_active": True, "params": {}}
+    response = admin.put(f"/api/admin/rooms/{room['id']}/layout", json={
+        "layout": layout, "desks": [inside, outside], "room_params": {},
+    })
+    assert response.status_code == 422
+    assert "außerhalb" in response.json()["detail"]
+
+    # Export enthält die Polygon-Eckpunkte
+    export = admin.get("/api/admin/export").json()
+    exported = next(r for r in export["rooms"] if r["room_number"] == f"TZ-{suffix}")
+    zex = next(e for e in exported["layout"]["elements"] if e["type"] == "room")
+    assert len(zex["points"]) == 4
+
+    admin.delete(f"/api/admin/rooms/{room['id']}")
+
+
 def test_import_v1_auto_creates_room(admin, suffix):
     """Alte Exporte (Version 1, ohne Zimmer) erhalten beim Import automatisch ein Zimmer."""
     import io

@@ -354,6 +354,7 @@ dialog h2 { margin-top: 0; }
 .handle.rotate { fill: var(--primary-light); cursor: crosshair; }
 .handle.resize { cursor: nwse-resize; }
 .handle.vertex { fill: #fef3c7; stroke: var(--warning); }
+.handle.corner { fill: #dcfce7; stroke: var(--success); cursor: move; }
 .handle-line { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .invalid-marker {
   fill: rgba(185, 28, 28, 0.15);

@@ -25,6 +25,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Raumnummern); nicht existierende Raumnummern werden mit Fehlermeldung abgelehnt.
   Es wird nur die passende Schaltfläche angezeigt (anwesend buchen nur im Zustand
   abwesend und umgekehrt). Menüpunkt „Räume" heißt jetzt „Bereiche".
+- **Trapezförmige Zimmer:** Zimmerecken lassen sich mit Eckgriffen ziehen (Snap auf
+  90°-Winkel sowie an Wände anderer Zimmer und Gangkanten); m²-Anzeige und
+  Platzierungsregeln berücksichtigen die Polygonform; „In Rechteckform umwandeln"
+  stellt das Rechteck wieder her.
 - Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan);
   über freier Fläche erscheint ein **Hand-Cursor**.
 - Gänge bilden an Ecken jetzt einen **Winkel** statt eines Bogens (bis an die Wand ins Eck).
