@@ -39,13 +39,16 @@ angelegt.
 
 ## 2. Architektur / Container
 
-| Container | Aufgabe | Persistenz |
-|-----------|---------|-----------|
+| Container | Aufgabe | Persistenz (Bind-Mounts nach außen) |
+|-----------|---------|-------------------------------------|
 | `frontend` | nginx: statische Web-App + Reverse-Proxy `/api`, `/auth` → Backend | – |
-| `backend` | FastAPI (Python 3.12): REST-API, Auth, Erinnerungs-Job | Volume `appdata` (`/data`: Keytab, Mail-Zertifikat) |
-| `db` | PostgreSQL 16 | Volume `dbdata` |
+| `backend` | FastAPI (Python 3.12): REST-API, Auth, Hintergrund-Jobs | `./data/app` (`/data`: Keytab, Mail-Zertifikat, Screenshots) inkl. **Logs** unter `./data/app/logs/backend.log` (rotierend) |
+| `db` | PostgreSQL 16 | `./data/db` (kompletter Datenbank-Datenbestand) |
 
-Nur der Frontend-Port (8080) ist nach außen exponiert.
+Nur der Frontend-Port (8080) ist nach außen exponiert. Die **Datenbank ist persistent**:
+Alle Daten liegen außerhalb der Container im Projektverzeichnis `./data/` und überleben
+`docker compose down` sowie Image-Updates. Container-Logs (stdout) sind zusätzlich über
+`docker compose logs` abrufbar und per json-file-Treiber rotiert (10 MB × 5).
 
 ## 3. Betrieb
 
@@ -61,7 +64,8 @@ docker compose up -d --build backend                     # Backend aktualisieren
 docker compose exec db pg_dump -U deskbooking deskbooking > backup.sql
 ```
 
-Zusätzlich das Volume `appdata` sichern (hochgeladene Keytab-/Zertifikatsdateien).
+Alternativ/zusätzlich genügt eine Dateisicherung des Verzeichnisses `./data/`
+(Datenbank, hochgeladene Keytab-/Zertifikatsdateien, Screenshots, Logs).
 
 ### 3.2 HTTPS / Produktion
 
@@ -91,5 +95,17 @@ python3 -m venv .venv && .venv/bin/pip install pytest requests
 **Achtung, löscht alle Daten:**
 
 ```bash
-docker compose down -v && docker compose up -d --build
+docker compose down && rm -rf ./data && docker compose up -d --build
+```
+
+## 6. Abhängigkeiten aktuell halten
+
+Bei jedem `docker compose build` werden automatisch aktualisiert: Basis-Images
+(`python:3.12-slim`, `nginx:alpine`), Systempakete (`apt-get upgrade` / `apk upgrade`)
+und Python-Pakete (kompatible `~=`-Versionsbereiche, `pip install --upgrade`).
+Das Frontend verwendet bewusst keine externen JavaScript-Bibliotheken (kein npm) –
+regelmäßige Rebuilds genügen:
+
+```bash
+docker compose build --pull && docker compose up -d
 ```

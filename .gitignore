@@ -13,3 +13,5 @@ __pycache__/
 # Laufzeitdaten / Werkzeuge
 *.log
 .claude/
+# Persistente Container-Daten (Datenbank, Uploads, Logs)
+data/

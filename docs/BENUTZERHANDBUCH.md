@@ -51,6 +51,34 @@ Wenn Sie die entsprechende Berechtigung haben, erscheint im Buchungsdialog der A
   Treffer anklicken.
 - **Externe Person**: Namen frei eingeben (z. B. für Gäste).
 
+## 2a. Startseite: Heute & Anwesenheit
+
+Oben auf der Buchungsseite finden Sie zwei Bereiche:
+
+- **Meine Reservierungen heute**: Ihre heutigen Buchungen (Raumnummer, Uhrzeit).
+  Über **Freigeben** können Sie eine Reservierung sofort für andere freigeben.
+- **Anwesenheit**: Mit **„Als anwesend buchen"** (optional mit Raumnummer) erscheinen
+  Sie in der Anwesenheitsliste; mit **„Als abwesend buchen"** tragen Sie sich wieder aus.
+  Die Liste zeigt alle aktuell eingebuchten Personen. **Datenschutz:** Es wird nur der
+  aktuelle Zustand gespeichert – kein Verlauf; die Liste leert sich am Tagesende
+  automatisch. Auch Personen mit festen Büros können sich ein- und ausbuchen.
+
+Im Buchungsdialog können Sie zusätzlich wählen, dass Sie am Buchungstag **automatisch
+als anwesend** angezeigt werden (ab einer wählbaren Uhrzeit, Standard 8:00). Diese
+Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
+
+## 2b. Kalender & Feiertage
+
+- Vorausgewählt ist der **nächste Arbeitstag (Mo–Fr)**.
+- **Feiertage** (bundesweit und Bayern, inkl. Mariä Himmelfahrt und Augsburger
+  Friedensfest) werden unter dem Datumsfeld angezeigt – gebucht werden kann trotzdem
+  an jedem Tag.
+- Buchungen sind standardmäßig bis zu **4 Wochen** im Voraus möglich (Ihre
+  Administration kann das ändern).
+- Tische mit violettem Hintergrund sind **feste Arbeitsplätze** und nicht frei buchbar;
+  **Besprechungstische** sind speziell gekennzeichnet und – je nach Konfiguration –
+  ebenfalls buchbar.
+
 ## 3. Meine Buchungen
 
 Unter **Meine Buchungen** sehen Sie alle Buchungen, die für Sie oder von Ihnen angelegt
@@ -65,6 +93,23 @@ auch frühere Buchungen ein.
 - Ihre Kontodaten und Berechtigungen im Überblick.
 - **Passwort ändern** (nur lokale Konten): aktuelles Passwort eingeben, neues Passwort
   zweimal eingeben (mindestens 10 Zeichen). AD-Passwörter verwaltet Ihre Windows-Anmeldung.
+
+## 4a. Passwort vergessen
+
+Auf der Anmeldeseite führt **„Passwort vergessen?"** zu einem Formular: Benutzername
+oder E-Mail eingeben – falls ein passendes lokales Konto existiert, erhalten Sie einen
+Link (2 Stunden gültig), über den Sie ein neues Passwort setzen. AD-Passwörter werden
+über Ihre Windows-Anmeldung verwaltet.
+
+## 4b. Feedback: Wünsche & Fehlermeldungen
+
+Unter **Feedback** können Sie:
+
+- **Featurewünsche** einreichen und mit **👍** für Wünsche anderer stimmen (eine Stimme
+  je Wunsch; erneutes Klicken nimmt die Stimme zurück). Umgesetzte Wünsche erscheinen
+  grün am Listenende.
+- **Fehler melden** mit Beschreibung, Schritten zum Nachvollziehen und angehängten
+  **Screenshots**; den Bearbeitungsstatus Ihrer Meldungen sehen Sie darunter.
 
 ## 5. Barrierefreiheit
 

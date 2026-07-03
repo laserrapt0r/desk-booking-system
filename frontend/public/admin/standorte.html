@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Standorte – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Standorte &amp; Stockwerke</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <p class="hint">Struktur: <strong>Standort</strong> (optional mit Adresse) →
+        <strong>Stockwerke</strong> (frei benennbar, sortierbar) → <strong>Gänge/Bereiche</strong>
+        (Zuordnung und Reihenfolge unter <a href="/admin/raeume.html">Räume</a>).
+        Die Reihenfolge steuern Sie mit den Pfeil-Schaltflächen.</p>
+      <div id="locations"></div>
+    </div>
+
+    <div class="card">
+      <h2>Neuen Standort anlegen</h2>
+      <form id="location-form">
+        <div class="field">
+          <label for="location-name">Name</label>
+          <input type="text" id="location-name" value="Standort" required maxlength="255">
+        </div>
+        <div class="field">
+          <label for="location-address">Adresse <span class="hint">(optional)</span></label>
+          <input type="text" id="location-address" maxlength="1000">
+        </div>
+        <button type="submit">Standort anlegen</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-standorte.js"></script>
+</body>
+</html>

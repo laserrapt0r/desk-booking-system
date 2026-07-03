@@ -1,8 +1,10 @@
 # Shared-Desk-Buchung
 
-Webbasiertes Buchungssystem für Shared-Desk-Büros mit grafischem Raumeditor,
-lokaler und Active-Directory-Authentifizierung (LDAP + Kerberos-SSO),
-Rollen-/Rechtekonzept und konfigurierbaren Erinnerungsmails.
+Webbasiertes Buchungssystem für Shared-Desk-Büros mit grafischem Raumeditor
+(Standorte → Stockwerke → Gänge mit Zimmern), lokaler und Active-Directory-
+Authentifizierung (LDAP + Kerberos-SSO), Rollen-/Rechtekonzept, Anwesenheitsliste
+(Privacy by default) und konfigurierbaren Erinnerungsmails. Der Anwendungsname ist
+konfigurierbar. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 
 ## Architektur
 
@@ -52,8 +54,22 @@ Editor der Administration.
 - Administration für sämtliche Funktionen: Benutzer, Rollen/Rechte, AD-Gruppen-Mapping,
   LDAP/Kerberos, Parameterkatalog, Buchungsregeln, Mailserver (inkl. Client-Zertifikat),
   Erinnerungsmails
+- **Startseite**: heutige Reservierungen mit Freigabe; **Anwesenheitsliste** mit
+  An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
+  (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
+- **Kalender**: nächster Arbeitstag vorausgewählt; Feiertage (bundesweit + Bayern inkl.
+  Mariä Himmelfahrt, Augsburger Friedensfest) sichtbar; Horizont standardmäßig 4 Wochen
+- **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
+  Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**
+  (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie
+  Feuerlöscher/Defi/Erste-Hilfe-Icons im Editor
+- **Konten**: Passwort-vergessen per E-Mail, erzwungener Passwortwechsel beim nächsten
+  Login, konfigurierbare LDAP-Attribute (UID, Vor-/Nachname, Anzeigename, E-Mail)
+- **Feedback**: Featurewünsche mit 👍-Voting; Fehlermeldungen mit Screenshots und
+  Status-Workflow für Admins; Einstellungen als JSON exportier-/importierbar
 - Sicherheit: Argon2-Passworthashes, serverseitige Sessions (HttpOnly/SameSite), CSRF-Token,
-  ORM-Parametrisierung gegen SQL-Injection, strikte CSP, Brute-Force-Sperre
+  ORM-Parametrisierung gegen SQL-Injection, strikte CSP, Brute-Force-Sperre;
+  **Privacy & Security by Default**
 - Barrierefreiheit nach BITV 2.0 / WCAG 2.1 AA; responsive (Desktop + iOS-Smartphone)
 
 ## Entwicklung

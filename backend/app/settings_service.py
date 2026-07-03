@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 from .models import Setting
 
 DEFAULTS: dict[str, Any] = {
+    # Allgemein
+    "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
     # Buchung
-    "booking.horizon_days": 30,          # wie weit im Voraus buchbar
+    "booking.horizon_days": 28,          # wie weit im Voraus buchbar (Standard: 4 Wochen)
     "booking.allow_hourly": True,
     "booking.allow_daily": True,
     "booking.day_start": 6,              # frühester buchbarer Beginn (Stunde)
@@ -29,8 +31,10 @@ DEFAULTS: dict[str, Any] = {
     "ldap.bind_password": "",
     "ldap.base_dn": "",
     "ldap.user_filter": "(&(objectClass=user)(sAMAccountName={username}))",
-    "ldap.attr_username": "sAMAccountName",
+    "ldap.attr_username": "sAMAccountName",     # UID
     "ldap.attr_display_name": "displayName",
+    "ldap.attr_first_name": "givenName",        # Vorname
+    "ldap.attr_last_name": "sn",                # Nachname
     "ldap.attr_email": "mail",
     "ldap.attr_groups": "memberOf",
     "ldap.default_role": "Benutzer",     # Rolle für AD-Nutzer ohne Gruppen-Mapping

@@ -33,7 +33,16 @@ export async function api(path, { method = "GET", body, formData, raw = false } 
     payload = JSON.stringify(body);
   }
   const response = await fetch(path, { method, headers, body: payload, credentials: "same-origin" });
-  if (!response.ok) throw await parseError(response);
+  if (!response.ok) {
+    const error = await parseError(response);
+    // Erzwungener Passwortwechsel: Nutzer zur Profilseite leiten
+    if (error.status === 403 && error.message === "PASSWORT_AENDERN"
+        && !location.pathname.startsWith("/profil")) {
+      location.href = "/profil.html?pflicht=1";
+      return new Promise(() => {});
+    }
+    throw error;
+  }
   if (raw) return response;
   if (response.status === 204) return null;
   return response.json();

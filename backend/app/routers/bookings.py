@@ -24,6 +24,9 @@ class BookingPayload(BaseModel):
     # Buchung für Dritte:
     for_username: str | None = Field(default=None, max_length=255)   # AD-/lokaler Benutzer
     external_name: str | None = Field(default=None, max_length=255)  # Externe Person
+    # Automatische Anwesenheitsanzeige (Privacy by default: AUS)
+    auto_presence: bool = False
+    auto_presence_hour: int = Field(default=8, ge=0, le=23)
 
     @model_validator(mode="after")
     def check_hours(self):
@@ -91,6 +94,8 @@ def create_booking(
     ).scalar_one_or_none()
     if desk is None or not desk.is_active or not desk.room.is_active:
         raise HTTPException(status_code=404, detail="Schreibtisch nicht gefunden oder nicht buchbar.")
+    if desk.assigned_user_id is not None:
+        raise HTTPException(status_code=409, detail="Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben.")
 
     target_user, external_name = _resolve_target_user(db, payload, actor)
 
@@ -113,6 +118,8 @@ def create_booking(
         start_at=start_at,
         end_at=end_at,
         is_full_day=payload.full_day,
+        auto_presence=payload.auto_presence and target_user is not None,
+        auto_presence_hour=payload.auto_presence_hour,
     )
     db.add(booking)
     db.flush()
@@ -181,9 +188,11 @@ def cancel_booking(
 def search_users(
     q: str = Query(min_length=2, max_length=100),
     db: Session = Depends(get_db),
-    user: User = Depends(require_perms("booking.others")),
+    user: User = Depends(get_current_user),
 ):
-    """Nutzersuche (lokal + AD) für 'Buchung für andere'."""
+    """Nutzersuche (lokal + AD) für 'Buchung für andere' und feste Zuweisungen."""
+    if not (user.has_perm("booking.others") or user.has_any_admin_perm()):
+        raise HTTPException(status_code=403, detail="Keine Berechtigung für die Benutzersuche.")
     pattern = f"%{q}%"
     local = db.scalars(
         select(User)

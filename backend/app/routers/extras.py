@@ -1,0 +1,216 @@
+"""Feiertage, Anwesenheitsliste, Featurewünsche und Fehlermeldungen (Nutzerseite)."""
+import logging
+import os
+import uuid
+from datetime import date, datetime, time
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from .. import config, holidays as holidays_mod
+from ..db import get_db
+from ..deps import get_current_user
+from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, User
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/api")
+
+
+# --- Feiertage (nur Anzeige; Buchung bleibt an jedem Tag möglich) --------------
+
+@router.get("/holidays")
+def holidays(
+    start: date = Query(default=None),
+    end: date = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    today = date.today()
+    start = start or today.replace(month=1, day=1)
+    end = end or today.replace(month=12, day=31)
+    if (end - start).days > 800:
+        raise HTTPException(status_code=422, detail="Zeitraum zu groß (max. 2 Jahre).")
+    return holidays_mod.holidays_between(start, end)
+
+
+# --- Anwesenheitsliste ---------------------------------------------------------
+# Privacy by default: Es wird ausschließlich der AKTUELLE Zustand gespeichert –
+# kein Verlauf. Einträge vergangener Tage werden gelöscht (zusätzlich zum
+# nächtlichen Aufräumjob).
+
+def _purge_stale_presence(db: Session) -> None:
+    midnight = datetime.combine(date.today(), time.min)
+    db.execute(delete(Presence).where(Presence.since < midnight))
+
+
+@router.get("/presence")
+def presence_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _purge_stale_presence(db)
+    entries = db.scalars(select(Presence).order_by(Presence.since)).all()
+    me_entry = next((p for p in entries if p.user_id == user.id), None)
+    return {
+        "me": {
+            "present": me_entry is not None,
+            "room_number": me_entry.room_number if me_entry else "",
+        },
+        "present": [
+            {
+                "display_name": p.user.display_name if p.user else "Unbekannt",
+                "room_number": p.room_number,
+                "since": p.since.strftime("%H:%M"),
+            }
+            for p in entries
+            if p.user and p.user.is_active
+        ],
+    }
+
+
+class PresencePayload(BaseModel):
+    present: bool
+    room_number: str = Field(default="", max_length=64)
+
+
+@router.post("/presence")
+def set_presence(
+    payload: PresencePayload,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    _purge_stale_presence(db)
+    existing = db.get(Presence, user.id)
+    if payload.present:
+        if existing is None:
+            db.add(Presence(user_id=user.id, room_number=payload.room_number.strip(),
+                            since=datetime.now(), auto=False))
+        else:
+            existing.room_number = payload.room_number.strip()
+            existing.auto = False
+    elif existing is not None:
+        db.delete(existing)
+    return {"ok": True}
+
+
+# --- Featurewünsche mit Voting -------------------------------------------------
+
+class FeaturePayload(BaseModel):
+    title: str = Field(min_length=3, max_length=255)
+    description: str = Field(default="", max_length=4000)
+
+
+def _feature_dict(f: FeatureRequest, user: User) -> dict:
+    return {
+        "id": f.id,
+        "title": f.title,
+        "description": f.description,
+        "done": f.done,
+        "created_by": f.user.display_name if f.user else "Unbekannt",
+        "created_at": f.created_at.strftime("%d.%m.%Y"),
+        "votes": len(f.votes),
+        "my_vote": any(v.user_id == user.id for v in f.votes),
+    }
+
+
+@router.get("/features")
+def list_features(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    features = db.scalars(select(FeatureRequest)).all()
+    # Offene Wünsche nach Stimmen sortiert; umgesetzte ganz unten
+    features.sort(key=lambda f: (f.done, -len(f.votes), f.created_at))
+    return [_feature_dict(f, user) for f in features]
+
+
+@router.post("/features", status_code=201)
+def create_feature(
+    payload: FeaturePayload,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    feature = FeatureRequest(user_id=user.id, title=payload.title.strip(),
+                             description=payload.description.strip())
+    db.add(feature)
+    db.flush()
+    return _feature_dict(feature, user)
+
+
+@router.post("/features/{feature_id}/vote")
+def vote_feature(feature_id: int, db: Session = Depends(get_db),
+                 user: User = Depends(get_current_user)):
+    feature = db.get(FeatureRequest, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+    if not any(v.user_id == user.id for v in feature.votes):
+        db.add(FeatureVote(request_id=feature_id, user_id=user.id))
+        db.flush()
+        db.refresh(feature)
+    return _feature_dict(feature, user)
+
+
+@router.delete("/features/{feature_id}/vote")
+def unvote_feature(feature_id: int, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    feature = db.get(FeatureRequest, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+    db.execute(delete(FeatureVote).where(
+        FeatureVote.request_id == feature_id, FeatureVote.user_id == user.id))
+    db.flush()
+    db.refresh(feature)
+    return _feature_dict(feature, user)
+
+
+# --- Fehlermeldungen (Nutzer) ----------------------------------------------------
+
+ALLOWED_IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif",
+                       "image/webp": ".webp"}
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_IMAGES = 5
+
+
+@router.post("/bugreports", status_code=201)
+async def create_bugreport(
+    title: str = Form(min_length=3, max_length=255),
+    description: str = Form(default="", max_length=8000),
+    steps: str = Form(default="", max_length=8000),
+    files: list[UploadFile] = File(default=[]),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if len(files) > MAX_IMAGES:
+        raise HTTPException(status_code=422, detail=f"Maximal {MAX_IMAGES} Bilder erlaubt.")
+    report = BugReport(user_id=user.id, title=title.strip(),
+                       description=description.strip(), steps=steps.strip())
+    db.add(report)
+    db.flush()
+
+    target_dir = os.path.join(config.DATA_DIR, "bugreports", str(report.id))
+    for upload in files:
+        if not upload.filename:
+            continue
+        if upload.content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(status_code=422,
+                                detail="Nur Bilddateien (PNG, JPEG, GIF, WebP) sind erlaubt.")
+        data = await upload.read()
+        if len(data) > MAX_IMAGE_SIZE:
+            raise HTTPException(status_code=422, detail="Bilder dürfen höchstens 5 MB groß sein.")
+        os.makedirs(target_dir, exist_ok=True)
+        safe_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_TYPES[upload.content_type]}"
+        path = os.path.join(target_dir, safe_name)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        db.add(BugReportImage(report_id=report.id, filename=upload.filename[:255],
+                              content_type=upload.content_type, path=path))
+    db.flush()
+    return {"id": report.id, "ok": True}
+
+
+@router.get("/bugreports/mine")
+def my_bugreports(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    reports = db.scalars(
+        select(BugReport).where(BugReport.user_id == user.id).order_by(BugReport.created_at.desc())
+    ).all()
+    return [
+        {"id": r.id, "title": r.title, "status": r.status,
+         "created_at": r.created_at.strftime("%d.%m.%Y %H:%M")}
+        for r in reports
+    ]

@@ -27,14 +27,14 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   try {
     clearMe();
-    await api("/auth/login", {
+    const data = await api("/auth/login", {
       method: "POST",
       body: {
         username: document.getElementById("username").value.trim(),
         password: document.getElementById("password").value,
       },
     });
-    location.href = nextTarget();
+    location.href = data.user.must_change_password ? "/profil.html?pflicht=1" : nextTarget();
   } catch (err) {
     showStatus(status, err.message, "error");
     button.disabled = false;

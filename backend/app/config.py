@@ -1,6 +1,6 @@
 import os
 
-APP_NAME = "Shared-Desk-Buchung"
+APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://deskbooking:deskbooking@localhost:5432/deskbooking"

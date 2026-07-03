@@ -15,8 +15,23 @@ def get_current_session(request: Request, db: Session = Depends(get_db)) -> Sess
     return rec
 
 
-def get_current_user(rec: SessionRecord = Depends(get_current_session)) -> User:
-    return rec.user
+# Bei erzwungenem Passwortwechsel bleiben nur diese Pfade nutzbar
+PASSWORD_CHANGE_ALLOWED_PATHS = {"/api/me", "/api/me/password"}
+
+
+def get_current_user(
+    request: Request, rec: SessionRecord = Depends(get_current_session)
+) -> User:
+    user = rec.user
+    if (
+        user.must_change_password
+        and request.url.path not in PASSWORD_CHANGE_ALLOWED_PATHS
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="PASSWORT_AENDERN",  # Frontend leitet zur Passwort-Änderung
+        )
+    return user
 
 
 def require_perms(*perms: str):

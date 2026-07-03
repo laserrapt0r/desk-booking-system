@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feedback – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Featurewünsche &amp; Fehler melden</h1>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <h2>Featurewünsche</h2>
+      <p class="hint">Stimmen Sie mit 👍 für Wünsche ab (eine Stimme je Wunsch, jederzeit
+        zurücknehmbar). Umgesetzte Wünsche werden grün markiert und unten einsortiert.</p>
+      <ul id="feature-list" style="list-style:none;padding:0"></ul>
+      <h3>Neuen Wunsch einbringen</h3>
+      <form id="feature-form">
+        <div class="field">
+          <label for="feature-title">Titel</label>
+          <input type="text" id="feature-title" required minlength="3" maxlength="255">
+        </div>
+        <div class="field">
+          <label for="feature-desc">Beschreibung</label>
+          <textarea id="feature-desc" rows="3" maxlength="4000"></textarea>
+        </div>
+        <button type="submit">Wunsch einreichen</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Fehler melden</h2>
+      <form id="bug-form">
+        <div class="field">
+          <label for="bug-title">Kurzbeschreibung (Titel)</label>
+          <input type="text" id="bug-title" required minlength="3" maxlength="255">
+        </div>
+        <div class="field">
+          <label for="bug-desc">Fehlerbeschreibung</label>
+          <textarea id="bug-desc" rows="4" maxlength="8000"
+                    placeholder="Was ist passiert? Was hätte passieren sollen?"></textarea>
+        </div>
+        <div class="field">
+          <label for="bug-steps">Schritte zum Nachvollziehen</label>
+          <textarea id="bug-steps" rows="4" maxlength="8000"
+                    placeholder="1. …&#10;2. …&#10;3. …"></textarea>
+        </div>
+        <div class="field">
+          <label for="bug-files">Screenshots anhängen <span class="hint">(max. 5 Bilder à 5 MB, PNG/JPEG/GIF/WebP)</span></label>
+          <input type="file" id="bug-files" accept="image/png,image/jpeg,image/gif,image/webp" multiple>
+        </div>
+        <button type="submit">Fehlermeldung absenden</button>
+      </form>
+      <h3>Meine Meldungen</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Datum</th><th scope="col">Titel</th><th scope="col">Status</th></tr></thead>
+          <tbody id="my-bugs"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/feedback.js"></script>
+</body>
+</html>

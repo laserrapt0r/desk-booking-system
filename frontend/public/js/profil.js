@@ -7,6 +7,10 @@ const status = document.getElementById("page-status");
 async function init() {
   const me = await initShell(null);
   const user = me.user;
+  if (user.must_change_password || new URLSearchParams(location.search).has("pflicht")) {
+    showStatus(status,
+      "Bitte ändern Sie Ihr Passwort, bevor Sie das System weiter nutzen können.", "warning");
+  }
   document.getElementById("profile-data").innerHTML = `
     <dt>Name</dt><dd>${escapeHtml(user.display_name)}</dd>
     <dt>Benutzername</dt><dd>${escapeHtml(user.username)}</dd>

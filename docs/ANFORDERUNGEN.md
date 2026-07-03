@@ -107,7 +107,68 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 - Mailserver & Erinnerungsmails
 - Systemeinstellungen (z. B. Cookie-`Secure`-Flag, Anzeige-Optionen)
 
-## 10. Abgrenzung (nicht gefordert)
+## 10. Erweiterungen Ausbaustufe 3
+
+### 10.1 Gebäudestruktur
+
+| Nr. | Anforderung |
+|-----|-------------|
+| ST-01 | Es können **mehrere Standorte** angelegt werden, optional mit **Adresse**; Standardname ist „Standort" |
+| ST-02 | Ein Standort hat **mehrere Stockwerke**; Namen sind **frei wählbar** (müssen nicht bei 0/1 beginnen), Standardname „Stockwerk"; die **Reihenfolge ist sortierbar** |
+| ST-03 | Ein Stockwerk hat **mehrere Gänge**; auch deren **Reihenfolge ist änderbar** |
+
+### 10.2 Editor & Objekte
+
+| Nr. | Anforderung |
+|-----|-------------|
+| ST-04 | Neue platzierbare Objekte mit Icons: **Feuerlöscher, Defibrillator (Defi), Erste-Hilfe-Koffer** |
+| ST-05 | Objekt **„Server"**, in Räumen platzierbar (Rack-Darstellung) |
+| ST-06 | Objekte **Kopierer** und **Büromittelschrank** für Räume |
+| ST-07 | **Besprechungstische** je Raum; konfigurierbar, ob sie **buchbar** sind |
+| ST-08 | Je Zimmer definierbar, ob ein **Beamer** vorhanden ist (Anzeige im Plan und in „Freie Zimmer") |
+| ST-09 | **Feste Arbeitsplätze**: Administratoren können einen Schreibtisch einem lokalen oder AD-Benutzer **dauerhaft fest zuweisen**; feste Plätze sind von der freien Buchung ausgenommen und im Plan gekennzeichnet |
+| ST-10 | **Löschen eines Schreibtischs entfernt alle verbundenen Buchungen**; bei heutigen/zukünftigen Buchungen erscheint eine **Warnmeldung**, die der Admin bestätigen muss |
+
+### 10.3 Anwesenheit (Privacy by default)
+
+| Nr. | Anforderung |
+|-----|-------------|
+| AW-01 | **Anwesenheitsliste auf der Startseite**: zeigt alle Personen, die sich anwesend gebucht haben; Schaltflächen zum **An-/Abwesend-Buchen**, optional mit **Raumnummer** |
+| AW-02 | Bei der Buchung optional: **automatisch als anwesend anzeigen** für den Buchungstag, mit **einstellbarer Uhrzeit (Default 8 Uhr)**; die Option ist **standardmäßig AUS** (Privacy by default) |
+| AW-03 | **Kein Anwesenheitsverlauf**: Es wird nur der aktuelle Zustand gespeichert; automatisch gesetzte Anwesenheit wird **spätestens am Tagesende** zurückgesetzt (nächtliche Leerung der Liste) |
+| AW-04 | Auch Personen mit **festen Büros/Arbeitsplätzen** können sich ein- und ausbuchen |
+| AW-05 | **Privacy & Security by Default** sind Grundprinzipien der Anwendung |
+
+### 10.4 Konten & Anmeldung
+
+| Nr. | Anforderung |
+|-----|-------------|
+| KO-01 | Lokale Konten haben eine **E-Mail-Adresse** |
+| KO-02 | **Passwort-vergessen-Funktion** für lokale Konten (Reset-Link per E-Mail, 2 h gültig, Token nur als Hash gespeichert, keine User-Enumeration) |
+| KO-03 | Beim Passwort-Setzen durch den Admin ist anhakbar: **„Passwort muss beim nächsten Login geändert werden"**; die Anwendung erzwingt dann die Änderung vor weiterer Nutzung |
+| KO-04 | In der Administration sind die **LDAP-Attributnamen** für **Vorname, Nachname, Anzeigename, UID und E-Mail-Adresse** konfigurierbar |
+
+### 10.5 Kalender & Buchung
+
+| Nr. | Anforderung |
+|-----|-------------|
+| KA-01 | Standard-Buchungshorizont: **maximal 4 Wochen** im Voraus; konfigurierbar |
+| KA-02 | **Bundesweite und bayerische Feiertage** (inkl. **Mariä Himmelfahrt** und **Augsburger Friedensfest**) werden im Buchungskalender angezeigt; **Buchung bleibt an jedem Tag möglich** |
+| KA-03 | Im Kalender ist standardmäßig der **nächste Arbeitstag (Mo–Fr)** vorausgewählt (auch wenn er ein Feiertag ist) |
+| KA-04 | Startseite zeigt die **Reservierungen des heutigen Tages** (keine bzw. Raumnummer und von–bis) mit Möglichkeit zur **Freigabe** |
+
+### 10.6 Feedback & Betrieb
+
+| Nr. | Anforderung |
+|-----|-------------|
+| FB-01 | **Fehlermeldungen** durch Nutzer: Textfelder für Beschreibung und Schritte zum Nachvollziehen; **Bilddateien (Screenshots)** anhängbar; für Admins einsehbar mit änderbarem **Status (neu, in Bearbeitung, behoben)** |
+| FB-02 | **Featurewünsche** mit **Voting**: eine Stimme je Nutzer und Wunsch (👍 an-/abwählbar, zurücknehmbar); Sortierung nach Stimmen; Admins markieren Wünsche als **umgesetzt** (grün, ganz unten) und können Wünsche **löschen** |
+| BE-01 | **Einstellungen** der Administration als **JSON exportier- und importierbar** (ohne Passwörter) |
+| BE-02 | Beim **Image-Build werden Abhängigkeiten aktuell gehalten** (Systempakete, Python-Pakete mit kompatiblen Versionsbereichen; Frontend bewusst ohne externe JS-Bibliotheken/NPM) |
+| BE-03 | **Anwendungsname** ist konfigurierbar (Standard: „Shared-Desk-Buchung") |
+| BE-04 | **Featureübersicht** als Markdown-Dokument, geeignet für das Management |
+
+## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration
   (Microsoft 365/Google) – marktüblich, aber nicht Teil des Auftrags.

@@ -18,6 +18,11 @@
     <form id="settings-form">
       <div class="grid cols-2">
         <div class="card">
+          <h2>Allgemein</h2>
+          <div class="field">
+            <label for="app-name">Name der Anwendung</label>
+            <input type="text" id="app-name" maxlength="100" data-key="app.name">
+          </div>
           <h2>Buchung</h2>
           <div class="field">
             <label for="horizon">Buchungshorizont (Tage im Voraus)</label>
@@ -91,6 +96,21 @@
       </div>
       <button type="submit">Einstellungen speichern</button>
     </form>
+
+    <div class="card">
+      <h2>Einstellungen exportieren / importieren (JSON)</h2>
+      <p class="hint">Der Export enthält alle Einstellungen außer Passwörtern
+        (diese müssen nach einem Import neu gesetzt werden).</p>
+      <p><a class="btn secondary" href="/api/admin/settings/export" download>Einstellungen exportieren</a></p>
+      <form id="settings-import-form">
+        <div class="field">
+          <label for="settings-import-file">JSON-Datei importieren</label>
+          <input type="file" id="settings-import-file" accept="application/json,.json" required>
+        </div>
+        <button type="submit">Importieren</button>
+      </form>
+      <p id="settings-import-result" class="alert" role="status" aria-live="polite"></p>
+    </div>
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>

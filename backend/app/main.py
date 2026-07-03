@@ -7,16 +7,58 @@ from fastapi.responses import JSONResponse
 
 from . import config, kerberos_auth, scheduler, security
 from .db import Base, SessionLocal, engine
-from .routers import admin, auth, bookings, help as help_router, rooms
+from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
 
+# Anwendungs-Logs zusätzlich persistent nach außen schreiben (./data/app/logs)
+try:
+    import os
+    from logging.handlers import RotatingFileHandler
+
+    _log_dir = os.path.join(config.DATA_DIR, "logs")
+    os.makedirs(_log_dir, exist_ok=True)
+    _file_handler = RotatingFileHandler(
+        os.path.join(_log_dir, "backend.log"), maxBytes=5_000_000, backupCount=5, encoding="utf-8"
+    )
+    _file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logging.getLogger().addHandler(_file_handler)
+except OSError as exc:  # pragma: no cover - z. B. read-only Mount
+    log.warning("Datei-Logging nicht verfügbar: %s", exc)
+
+
+# Schema-Nachrüstungen für Bestandsdatenbanken (create_all legt nur neue Tabellen an)
+MIGRATIONS = [
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name VARCHAR(255) DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name VARCHAR(255) DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS floor_id INTEGER",
+    "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0",
+    "ALTER TABLE desks ADD COLUMN IF NOT EXISTS desk_type VARCHAR(16) DEFAULT 'desk'",
+    "ALTER TABLE desks ADD COLUMN IF NOT EXISTS assigned_user_id INTEGER",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence_hour INTEGER DEFAULT 8",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS auto_presence_done BOOLEAN DEFAULT FALSE",
+]
+
+
+def run_migrations() -> None:
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        for statement in MIGRATIONS:
+            try:
+                conn.execute(text(statement))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Migration übersprungen (%s): %s", statement, exc)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    run_migrations()
     with SessionLocal() as db:
         seed(db)
     kerberos_auth.apply_keytab_env()
@@ -30,7 +72,29 @@ app = FastAPI(title=config.APP_NAME, lifespan=lifespan, docs_url=None, redoc_url
 
 # Zustandsändernde Methoden, die einen CSRF-Token benötigen
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-CSRF_EXEMPT_PATHS = {"/auth/login", "/auth/logout", "/auth/sso"}
+CSRF_EXEMPT_PATHS = {
+    "/auth/login", "/auth/logout", "/auth/sso",
+    "/auth/password-reset/request", "/auth/password-reset/confirm",
+}
+
+
+@app.middleware("http")
+async def db_session_middleware(request: Request, call_next):
+    """Erzeugt die request-gebundene DB-Session und committet VOR dem Senden
+    der Antwort (garantiert Read-your-own-writes für Folge-Requests)."""
+    request.state.db = SessionLocal()
+    try:
+        response = await call_next(request)
+        if response.status_code < 400:
+            request.state.db.commit()
+        else:
+            request.state.db.rollback()
+        return response
+    except Exception:
+        request.state.db.rollback()
+        raise
+    finally:
+        request.state.db.close()
 
 
 @app.middleware("http")
@@ -62,10 +126,17 @@ async def security_middleware(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(rooms.router)
 app.include_router(bookings.router)
+app.include_router(extras.router)
 app.include_router(help_router.router)
 app.include_router(admin.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "app": config.APP_NAME}
+    from .db import SessionLocal as _SessionLocal
+
+    with _SessionLocal() as db:
+        from . import settings_service
+
+        app_name = settings_service.get(db, "app.name")
+    return {"status": "ok", "app": app_name}

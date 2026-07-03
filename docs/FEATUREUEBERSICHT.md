@@ -1,0 +1,67 @@
+# Featureübersicht – Shared-Desk-Buchung
+
+*Management-Überblick über den Funktionsumfang. Stand: Juli 2026.*
+
+## Was ist die Anwendung?
+
+Shared-Desk-Buchung ist eine webbasierte Lösung für die Arbeitsplatzbuchung in Büros mit
+geteilten Schreibtischen (Desk Sharing). Beschäftigte buchen Arbeitsplätze über einen
+interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt vollständig
+über eine integrierte Administrationsoberfläche, ohne technisches Spezialwissen.
+
+## Nutzen auf einen Blick
+
+- **Weniger Fläche, mehr Flexibilität**: Arbeitsplätze werden nach Bedarf gebucht statt
+  fest vorgehalten; die Liste „Freie Zimmer" findet passende Plätze nach Ausstattung.
+- **Transparenz**: Anwesenheitsliste und Tagesübersicht zeigen, wer im Haus ist und
+  welche Reservierungen anstehen – unter strikter Beachtung des Datenschutzes.
+- **Niedrige Einstiegshürde**: Anmeldung mit dem Windows-Konto (Active Directory,
+  optional per Single Sign-on) oder mit lokalen Konten; barrierefrei nach BITV 2.0.
+- **Volle Kontrolle**: Alle Regeln (Buchungshorizont, Sichtbarkeiten, E-Mails, Rechte)
+  sind durch die eigene Administration konfigurierbar.
+
+## Funktionen für Beschäftigte
+
+| Bereich | Funktionen |
+|---|---|
+| **Buchen** | Interaktiver, zoombarer Gebäudeplan; Buchung tage- oder stundenweise; Listenansicht und filterbare „Freie Zimmer"-Suche (z. B. höhenverstellbar, 2 Monitore, Beamer); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung) |
+| **Kalender** | Vorauswahl des nächsten Arbeitstags; bundesweite und bayerische Feiertage (inkl. Mariä Himmelfahrt, Augsburger Friedensfest) werden angezeigt, Buchung bleibt an jedem Tag möglich; Standard-Buchungshorizont 4 Wochen (konfigurierbar) |
+| **Startseite** | Heutige Reservierungen mit Freigabe-Möglichkeit; An-/Abwesend-Buchung mit optionaler Raumnummer; Anwesenheitsliste aller eingebuchten Personen |
+| **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbol für höhenverstellbare Tische; Besprechungstische, Beamer-Kennzeichnung je Zimmer |
+| **Selbstverwaltung** | „Meine Buchungen" mit Stornierung; Profil mit Passwort-Änderung; Passwort-vergessen-Funktion per E-Mail |
+| **Mitgestaltung** | Featurewünsche mit Abstimmung (👍, eine Stimme pro Person, zurücknehmbar); Fehlermeldungen mit Screenshots direkt aus der Anwendung |
+
+## Funktionen für die Administration
+
+| Bereich | Funktionen |
+|---|---|
+| **Gebäudestruktur** | Mehrere **Standorte** (optional mit Adresse) → frei benennbare, sortierbare **Stockwerke** → **Gänge** mit Zimmern; Reihenfolgen frei wählbar |
+| **Grafischer Editor** | Grundrisse maßstabsgetreu zeichnen (1 m-Raster): Zimmer mit ziehbaren Wänden (Snap-in), Flure auch ums Eck, Schreibtische, Besprechungstische, Schränke, Spinde, Kopierer, Büromittelschränke, Server, Treppenhäuser, Türen, Fenster sowie Sicherheits-Icons (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer); Drag & Drop, Drehen, Größe ziehen, Zoom, Undo, Entf-Taste; Farben und Default-Maße konfigurierbar |
+| **Feste Arbeitsplätze** | Schreibtische dauerhaft einzelnen Personen (lokal oder AD) zuweisen – diese Plätze sind von der freien Buchung ausgenommen |
+| **Benutzer & Rechte** | Rollen mit granularen Berechtigungen; automatische Rechtevergabe über AD-Gruppen; lokale Konten mit Passwort-Regeln („Änderung beim nächsten Login") |
+| **Anbindung** | Active Directory (LDAP) vollständig über die Oberfläche konfigurierbar inkl. Attribut-Zuordnung (UID, Vor-/Nachname, Anzeigename, E-Mail) und Verbindungstest; Windows-SSO (Kerberos); Mailserver mit Client-Zertifikat |
+| **Betriebsführung** | Buchungsregeln, Erinnerungsmails, Anwendungsname, Parameterkatalog; Raumkonfiguration und Einstellungen als JSON exportier-/importierbar; Fehlermeldungen mit Status-Workflow (neu → in Bearbeitung → behoben) |
+
+## Datenschutz & Sicherheit (Privacy & Security by Default)
+
+- **Anwesenheit ohne Verlauf**: Es wird nur der aktuelle Zustand gespeichert; die Liste
+  wird am Tagesende automatisch geleert. Die automatische Anwesenheitsanzeige bei
+  Buchungen ist **standardmäßig aus** und muss aktiv gewählt werden.
+- Anzeige der Buchernamen und Vergangenheitsansicht sind abschaltbar bzw.
+  standardmäßig deaktiviert.
+- Passwörter ausschließlich als moderne Hashes (Argon2); Brute-Force-Sperre;
+  serverseitige Sessions mit sicheren Cookies; CSRF-Schutz; Schutz vor SQL-Injection
+  und XSS; strikte Content-Security-Policy; Berechtigungsprüfung bei jedem Zugriff.
+- Betrieb vollständig **on-premises** in Docker-Containern (PostgreSQL als Datenbank) –
+  keine Cloud-Abhängigkeit; Abhängigkeiten werden bei jedem Image-Build aktualisiert.
+
+## Barrierefreiheit
+
+Ausgelegt auf BITV 2.0 / WCAG 2.1 AA: vollständige Tastaturbedienung, Screenreader-
+Unterstützung, Listenansichten als Alternative zum Grafikplan, Status nie nur über Farbe.
+
+## Qualitätssicherung
+
+Über 70 automatisierte End-to-End-Tests decken Buchungslogik, Rechteprüfung,
+Sicherheitsmechanismen und Administration ab; vollständige technische Dokumentation
+(Anforderungen, User Stories, Quellcode-Referenz, Betriebshandbuch) liegt im Repository.

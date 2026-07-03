@@ -1,0 +1,44 @@
+/* Passwort-vergessen: Link anfordern bzw. (mit Token aus der URL) neues Passwort setzen. */
+import { api } from "./api.js";
+import { showStatus } from "./common.js";
+
+const status = document.getElementById("reset-status");
+const token = new URLSearchParams(location.search).get("token");
+
+if (token) {
+  document.getElementById("confirm-form").hidden = false;
+} else {
+  document.getElementById("request-form").hidden = false;
+}
+
+document.getElementById("request-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const data = await api("/auth/password-reset/request", {
+      method: "POST",
+      body: { username_or_email: document.getElementById("username-or-email").value.trim() },
+    });
+    showStatus(status, data.message, "success");
+  } catch (err) {
+    showStatus(status, err.message, "error");
+  }
+});
+
+document.getElementById("confirm-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = document.getElementById("new-password").value;
+  if (password !== document.getElementById("new-password2").value) {
+    showStatus(status, "Die Passwörter stimmen nicht überein.", "error");
+    return;
+  }
+  try {
+    await api("/auth/password-reset/confirm", {
+      method: "POST",
+      body: { token, new_password: password },
+    });
+    showStatus(status, "Das Passwort wurde gesetzt. Sie können sich jetzt anmelden.", "success");
+    setTimeout(() => { location.href = "/login.html"; }, 1500);
+  } catch (err) {
+    showStatus(status, err.message, "error");
+  }
+});

@@ -4,6 +4,7 @@ import { api, requireSession, clearMe } from "./api.js";
 const NAV_ITEMS = [
   { href: "/", label: "Buchen", key: "buchen" },
   { href: "/meine-buchungen.html", label: "Meine Buchungen", key: "meine" },
+  { href: "/feedback.html", label: "Feedback", key: "feedback" },
   { href: "/hilfe.html", label: "Hilfe", key: "hilfe" },
 ];
 

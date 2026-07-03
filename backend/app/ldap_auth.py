@@ -111,13 +111,16 @@ def _map_roles(db: Session, groups: list[str], cfg: dict) -> list[Role]:
 
 
 def upsert_ldap_user(
-    db: Session, username: str, display_name: str, email: str, roles: list[Role] | None
+    db: Session, username: str, display_name: str, email: str, roles: list[Role] | None,
+    first_name: str = "", last_name: str = "",
 ) -> User:
     user = db.scalar(select(User).where(User.username == username.lower()))
     if user is None:
         user = User(
             username=username.lower(),
             display_name=display_name or username,
+            first_name=first_name or "",
+            last_name=last_name or "",
             email=email or "",
             auth_source="ldap",
             password_hash=None,
@@ -126,6 +129,10 @@ def upsert_ldap_user(
     else:
         if display_name:
             user.display_name = display_name
+        if first_name:
+            user.first_name = first_name
+        if last_name:
+            user.last_name = last_name
         if email:
             user.email = email
     if roles is not None:
@@ -164,6 +171,8 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
             _attr(entry, cfg["ldap.attr_display_name"]),
             _attr(entry, cfg["ldap.attr_email"]),
             roles,
+            first_name=_attr(entry, cfg["ldap.attr_first_name"]),
+            last_name=_attr(entry, cfg["ldap.attr_last_name"]),
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("LDAP-Authentifizierung fehlgeschlagen: %s", exc)
@@ -225,6 +234,8 @@ def fetch_user(db: Session, username: str) -> dict | None:
         return {
             "username": (_attr(entry, cfg["ldap.attr_username"]) or username).lower(),
             "display_name": _attr(entry, cfg["ldap.attr_display_name"]),
+            "first_name": _attr(entry, cfg["ldap.attr_first_name"]),
+            "last_name": _attr(entry, cfg["ldap.attr_last_name"]),
             "email": _attr(entry, cfg["ldap.attr_email"]),
             "groups": _groups(entry, cfg["ldap.attr_groups"]),
         }

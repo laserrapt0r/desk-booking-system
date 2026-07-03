@@ -45,6 +45,14 @@ Gruppenname/CN) ein und wählen Sie die Rolle. AD-Benutzer erhalten ihre Rollen 
 Anmeldung automatisch anhand ihrer Gruppenmitgliedschaften. Ohne passende Zuordnung greift
 die konfigurierte Standardrolle (siehe LDAP-Einstellungen).
 
+## 3a. Standorte & Stockwerke
+
+Unter *Standorte* bilden Sie die Gebäudestruktur ab: **Standorte** (optional mit
+Adresse, Standardname „Standort") enthalten **Stockwerke** (frei benennbar, Standardname
+„Stockwerk"). Reihenfolgen ändern Sie mit den Pfeil-Schaltflächen. Die Zuordnung eines
+Gangs zu einem Stockwerk und seine Reihenfolge legen Sie unter *Räume* fest; die
+Buchungsseite sortiert die Bereiche entsprechend (Standort · Stockwerk – Gang).
+
 ## 4. Gänge/Bereiche & grafischer Editor
 
 Unter **Räume** verwalten Sie die buchbaren Bereiche (typisch: ein **Gang** mit Zimmern):
@@ -63,10 +71,21 @@ Name, Raumnummer, Beschreibung, aktiv/inaktiv. „Grafischer Editor" öffnet den
 
 ### 4.2 Objekte
 
-Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Flur (Gang), Wand, Tür,
-Fenster, Schrank, Spind-Schrank, Treppenhaus, Beschriftung**. Für jedes Objekt lässt sich
-eine **Farbe** festlegen. Die Default-Maße neuer Schreibtische, Schränke und Zimmer stellen
-Sie unter *Buchung & System* ein.
+Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
+Flur (Gang), Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
+Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
+Für jedes Objekt lässt sich eine **Farbe** festlegen; die Default-Maße neuer Objekte
+stellen Sie unter *Buchung & System* ein.
+
+- **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
+- **Zimmer**: Die Eigenschaft **„Beamer vorhanden"** wird im Plan (Projektor-Symbol) und
+  in der Liste „Freie Zimmer" angezeigt.
+- **Feste Arbeitsplätze**: Tragen Sie in den Tisch-Eigenschaften unter **„Fest zugewiesen
+  an"** einen Benutzernamen ein (lokal oder AD, mit Suchvorschlägen). Der Platz ist dann
+  dauerhaft vergeben und von der freien Buchung ausgenommen; leeres Feld = Shared Desk.
+- **Tisch löschen**: Beim Speichern werden entfernte Tische **inklusive aller Buchungen
+  gelöscht**. Bestehen heutige oder zukünftige Buchungen, erscheint zuvor eine
+  **Warnmeldung**, die Sie ausdrücklich bestätigen müssen.
 
 ### 4.3 Bedienung
 
@@ -109,18 +128,38 @@ die Liste **Freie Zimmer** auf der Buchungsseite.
 
 ## 6. Buchungs- & Systemeinstellungen
 
-- **Buchungshorizont** (Tage im Voraus), **tage-/stundenweise Buchung** und das
-  Buchungszeitfenster (von/bis Stunde).
+- **Name der Anwendung** (Standard: „Shared-Desk-Buchung").
+- **Buchungshorizont** (Tage im Voraus; Standard 28 Tage = 4 Wochen),
+  **tage-/stundenweise Buchung** und das Buchungszeitfenster (von/bis Stunde).
 - **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Default-Maße** neuer Editor-Objekte (Schreibtisch, Schrank, Zimmer) in Zentimetern.
+- **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
+  und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).
+
+## 6a. Benutzerkonten: Passwörter
+
+- Beim Anlegen/Bearbeiten lokaler Konten können Sie eine **E-Mail-Adresse** hinterlegen
+  (für Erinnerungen und die Passwort-vergessen-Funktion).
+- Beim Setzen eines Passworts können Sie anhaken, dass es **beim nächsten Login geändert
+  werden muss** – der Benutzer wird dann bis zur Änderung auf die Profilseite geleitet.
+
+## 6b. Fehlermeldungen
+
+Unter *Fehlermeldungen* sehen Sie alle Meldungen der Benutzer mit Beschreibung,
+Schritten zum Nachvollziehen und angehängten Screenshots. Den **Status** stellen Sie je
+Meldung um: **neu → in Bearbeitung → behoben**. Featurewünsche verwalten Sie direkt auf
+der *Feedback*-Seite (als umgesetzt markieren bzw. löschen).
 
 ## 7. LDAP / Active Directory & SSO
 
 Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfläche:
 
 - Server, Port, LDAPS/StartTLS, Zertifikatsprüfung, Bind-DN und Bind-Passwort
-  (Dienstkonto), Basis-DN, Benutzerfilter und Attribut-Zuordnung.
+  (Dienstkonto), Basis-DN und Benutzerfilter.
+- **Attribut-Zuordnung**: Die Attributnamen für **UID/Benutzername, Anzeigename,
+  Vorname, Nachname und E-Mail-Adresse** sind frei konfigurierbar
+  (Voreinstellung: sAMAccountName, displayName, givenName, sn, mail).
 - **„Verbindung testen"** prüft die aktuellen (auch ungespeicherten) Eingaben sofort.
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung.
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**

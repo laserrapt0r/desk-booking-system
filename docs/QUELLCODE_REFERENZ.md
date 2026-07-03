@@ -302,9 +302,14 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 ```
 
 - Einheiten: Pixel; 100 px ≙ 1 m.
-- `type` ∈ `room | wall | corridor | door | window | label | cabinet | locker | stairs | zone`
-  (`locker` = Spind-Schrank, wird mit Fächern gerendert und zählt zur Einrichtung
-  in der Überlappungsprüfung).
+- `type` ∈ `room | wall | corridor | door | window | label | cabinet | locker | stairs |
+  zone | server | copier | supply_cabinet | fire_extinguisher | defibrillator | first_aid`.
+  Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet`
+  (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
+  sind wandmontiert und ausgenommen.
+- Zimmer-Elemente besitzen zusätzlich das Feld `beamer: bool`.
+- Schreibtische haben `desk_type` (`desk`/`meeting` = Besprechungstisch) und optional
+  `assigned_username` (fester Arbeitsplatz).
 - **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
   ihrem Mittelpunkt in einem Zimmer liegen.
 - **`corridor`** = Flur als **Polylinie** (`points`, Dicke = `h`) – kann ums Eck gehen.
@@ -343,6 +348,60 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | Berechtigungen | serverseitig je Endpunkt (`deps.require_perms`) |
 | Path-Traversal | Dokumenten-Whitelist im Hilfe-Router (`help.py`) |
 | Clickjacking | `X-Frame-Options: DENY`, `frame-ancestors 'none'` |
+
+## 9a. Ausbaustufe 3 (Kurzreferenz)
+
+**Neue Tabellen** (`models.py`): `locations` (Standorte, `sort_order`), `floors`
+(Stockwerke je Standort, frei benennbar, sortierbar; `rooms.floor_id`/`rooms.sort_order`),
+`presence` (Anwesenheit – nur aktueller Zustand, PK = user_id), `password_resets`
+(Token-Hash, 2 h), `bug_reports` + `bug_report_images` (Dateien unter `DATA_DIR`),
+`feature_requests` + `feature_votes` (Unique je Nutzer). Erweiterungen: `users`
+(`first_name`, `last_name`, `must_change_password`), `desks` (`desk_type`,
+`assigned_user_id`), `bookings` (`auto_presence`, `auto_presence_hour`,
+`auto_presence_done`). Bestands-DBs werden per `main.run_migrations()`
+(`ADD COLUMN IF NOT EXISTS`) nachgezogen.
+
+**Neue Module/Jobs**: `holidays.py` (Gauß-Osterformel; bundesweite + bayerische
+Feiertage inkl. Mariä Himmelfahrt und Augsburger Friedensfest); Scheduler-Jobs
+`process_auto_presence` (minütlich, setzt Anwesenheit ab konfigurierter Uhrzeit des
+Buchungstags, max. 1× je Buchung) und `cleanup_presence` (täglich 23:59 – leert die
+Liste vollständig, kein Verlauf).
+
+**Neue Endpunkte** (`routers/extras.py`, Session): `GET /api/holidays`,
+`GET|POST /api/presence`, `GET|POST /api/features`, `POST|DELETE
+/api/features/{id}/vote`, `POST /api/bugreports` (multipart, max. 5 Bilder à 5 MB),
+`GET /api/bugreports/mine`. — `routers/auth.py`: `POST /auth/password-reset/request`
+(immer generische Antwort) und `/confirm`; Login/Me liefern `must_change_password`;
+`deps.get_current_user` blockiert bei gesetztem Flag alle Pfade außer
+`/api/me` + `/api/me/password` (403 `PASSWORT_AENDERN`, Frontend leitet zur Profilseite).
+— `routers/admin.py`: CRUD `locations`/`floors` (inkl. Sortierung), Räume mit
+`floor_id`/`sort_order`, `GET /settings/export` + `POST /settings/import` (ohne
+Geheimnisse), `bugreports` (Liste, Status, Bilder, Löschen), `features` (done/löschen);
+Layout-PUT: `confirm_desk_deletion`-Flag – entfernte Tische mit heutigen/zukünftigen
+Buchungen lösen 409 `BESTAETIGUNG_ERFORDERLICH` aus, bestätigtes Löschen entfernt Tisch
+samt Buchungen (CASCADE); feste Zuweisung über `assigned_username` (AD-Lookup bei Bedarf).
+— Buchung: `auto_presence`/`auto_presence_hour` (Default 8, AUS), feste Plätze → 409.
+— `GET /api/rooms` sortiert nach Standort → Stockwerk → Reihenfolge und liefert
+`location`/`floor`; `free-rooms` überspringt feste Plätze und liefert `beamer`.
+
+**Einstellungen neu**: `app.name` (konfigurierbarer Anwendungsname, Standard
+„Shared-Desk-Buchung"), `booking.horizon_days` Standard **28**, `ldap.attr_first_name`
+(`givenName`), `ldap.attr_last_name` (`sn`).
+
+**Frontend neu**: Startseite mit „Meine Reservierungen heute" (+ Freigeben) und
+Anwesenheits-Karte; Feiertagshinweis + Vorauswahl nächster Arbeitstag (Mo–Fr) in
+`booking.js`; Auto-Anwesenheits-Option im Buchungsdialog; `feedback.html/js`
+(Wünsche mit 👍-Toggle, Fehlermeldung mit Screenshots), `passwort-reset.html/js`,
+`admin/standorte.html` (+`admin-standorte.js`), `admin/fehlermeldungen.html`
+(+`admin-bugs.js`); Editor: neue Objektpalette (Besprechungstisch, Büromittelschrank,
+Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Feld
+„Fest zugewiesen an" mit Suchvorschlägen, Lösch-Warn-Dialog; `api.js` behandelt
+403 `PASSWORT_AENDERN`.
+
+**Build-Aktualität**: Backend-Dockerfile führt `apt-get upgrade` aus und installiert
+Python-Pakete mit `~=`-Bereichen (`pip install --upgrade`); Frontend nutzt den
+gleitenden Tag `nginx:alpine` + `apk upgrade` und bewusst keine externen
+JS-Bibliotheken (kein npm).
 
 ## 10. Testsuite (`tests/`)
 

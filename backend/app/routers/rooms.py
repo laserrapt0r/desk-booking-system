@@ -23,26 +23,52 @@ def room_params(db: Session, room_id: int) -> dict[str, str]:
     return {v.definition.name: v.value for v in values if v.definition}
 
 
+def _desk_public(db: Session, d, show_booker: bool, is_admin: bool) -> dict:
+    assigned = None
+    if d.assigned_user_id:
+        if show_booker or is_admin:
+            assigned = d.assigned_user.display_name if d.assigned_user else "fest vergeben"
+        else:
+            assigned = "fest vergeben"
+    return {
+        "id": d.id,
+        "name": d.name,
+        "desk_type": d.desk_type or "desk",
+        "x": d.x, "y": d.y, "w": d.w, "h": d.h,
+        "rotation": d.rotation,
+        "color": d.color,
+        "assigned_to": assigned,
+        "params": desk_params(db, d.id),
+    }
+
+
 @router.get("/rooms")
 def list_rooms(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    rooms = db.scalars(select(Room).where(Room.is_active.is_(True)).order_by(Room.room_number)).all()
+    cfg = settings_service.get_all(db)
+    show_booker = bool(cfg["booking.show_booker"])
+    is_admin = user.has_any_admin_perm()
+    rooms = db.scalars(select(Room).where(Room.is_active.is_(True))).all()
+    # Sortierung: Standort → Stockwerk → Reihenfolge im Stockwerk
+    rooms.sort(key=lambda r: (
+        r.floor.location.sort_order if r.floor and r.floor.location else 999,
+        r.floor.location.name if r.floor and r.floor.location else "",
+        r.floor.sort_order if r.floor else 999,
+        r.floor.name if r.floor else "",
+        r.sort_order or 0,
+        r.room_number,
+    ))
     return [
         {
             "id": r.id,
             "name": r.name,
             "room_number": r.room_number,
             "description": r.description,
+            "location": r.floor.location.name if r.floor and r.floor.location else "",
+            "floor": r.floor.name if r.floor else "",
             "layout": r.layout or {"width": 1000, "height": 600, "elements": []},
             "params": room_params(db, r.id),
             "desks": [
-                {
-                    "id": d.id,
-                    "name": d.name,
-                    "x": d.x, "y": d.y, "w": d.w, "h": d.h,
-                    "rotation": d.rotation,
-                    "color": d.color,
-                    "params": desk_params(db, d.id),
-                }
+                _desk_public(db, d, show_booker, is_admin)
                 for d in sorted(r.desks, key=lambda d: d.name)
                 if d.is_active
             ],
@@ -206,7 +232,9 @@ def free_rooms(
             ]
             if not desks_in_zimmer:
                 continue
-            matching = [d for d in desks_in_zimmer if _matches(desk_params(db, d.id), desk_filters)]
+            # Fest zugewiesene Plätze sind nicht frei buchbar
+            bookable = [d for d in desks_in_zimmer if d.assigned_user_id is None]
+            matching = [d for d in bookable if _matches(desk_params(db, d.id), desk_filters)]
             free = [d for d in matching if d.id not in booked_desk_ids]
             if not free:
                 continue
@@ -215,11 +243,15 @@ def free_rooms(
                     "area_id": area.id,
                     "area_name": area.name,
                     "area_number": area.room_number,
+                    "location": area.floor.location.name if area.floor and area.floor.location else "",
+                    "floor": area.floor.name if area.floor else "",
                     "zimmer": zimmer.get("text") or "Zimmer",
+                    "beamer": bool(zimmer.get("beamer")),
                     "desks_total": len(desks_in_zimmer),
                     "desks_free": len(free),
                     "free_desks": [
-                        {"id": d.id, "name": d.name, "params": desk_params(db, d.id)}
+                        {"id": d.id, "name": d.name, "desk_type": d.desk_type or "desk",
+                         "params": desk_params(db, d.id)}
                         for d in sorted(free, key=lambda d: d.name)
                     ],
                 }

@@ -8,13 +8,44 @@ export const ELEMENT_COLORS = {
   room: "#f8fafc", wall: "#4b5563", corridor: "#e5e7eb", door: "#b45309",
   window: "#7dd3fc", cabinet: "#a16207", locker: "#94a3b8", stairs: "#cbd5e1",
   label: "#374151", zone: "#f1f5f9",
+  server: "#1e293b", copier: "#6b7280", supply_cabinet: "#7c6f5a",
+  fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
 };
 
 export const TYPE_LABELS = {
   room: "Zimmer", wall: "Wand", corridor: "Flur (Gang)", door: "Tür",
   window: "Fenster", cabinet: "Schrank", locker: "Spind-Schrank", stairs: "Treppenhaus",
   label: "Beschriftung", zone: "Zone",
+  server: "Server", copier: "Kopierer", supply_cabinet: "Büromittelschrank",
+  fire_extinguisher: "Feuerlöscher", defibrillator: "Defibrillator (Defi)",
+  first_aid: "Erste-Hilfe-Koffer",
 };
+
+/* Kleine Sicherheits-/Geräte-Icons (wandmontiert, feste Symbolik) */
+function safetyIcon(element, symbol, bg, fg) {
+  const group = svgEl("g");
+  const cx = element.x + element.w / 2;
+  const cy = element.y + element.h / 2;
+  const r = Math.max(10, Math.min(element.w, element.h) / 2);
+  group.appendChild(svgEl("circle", {
+    cx, cy, r, fill: bg, stroke: "#ffffff", "stroke-width": "2",
+  }));
+  const text = svgEl("text", {
+    x: cx, y: cy + r * 0.38, "text-anchor": "middle",
+    "font-size": String(r * 1.1), "font-weight": "700", fill: fg, "pointer-events": "none",
+  });
+  text.textContent = symbol;
+  group.appendChild(text);
+  if (element.text) {
+    const label = svgEl("text", {
+      x: cx, y: cy + r + 14, "text-anchor": "middle", "font-size": "11",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text;
+    group.appendChild(label);
+  }
+  return group;
+}
 
 function svgEl(tag, attrs = {}) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -76,6 +107,99 @@ export function elementShape(element) {
       text.textContent = element.text;
       group.appendChild(text);
     }
+    if (element.beamer) {
+      // Beamer-Symbol oben rechts im Zimmer
+      const bx = element.x + element.w - 26;
+      const by = element.y + 12;
+      group.appendChild(svgEl("rect", {
+        x: bx, y: by, width: 18, height: 10, rx: "2",
+        fill: "#334155", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("circle", {
+        cx: bx + 13, cy: by + 5, r: "3", fill: "#fbbf24", "pointer-events": "none",
+      }));
+      const title = svgEl("title", {});
+      title.textContent = "Beamer vorhanden";
+      group.appendChild(title);
+    }
+    return group;
+  }
+
+  if (element.type === "fire_extinguisher") return safetyIcon(element, "F", "#dc2626", "#ffffff");
+  if (element.type === "defibrillator") return safetyIcon(element, "⚡", "#16a34a", "#ffffff");
+  if (element.type === "first_aid") return safetyIcon(element, "+", "#16a34a", "#ffffff");
+
+  if (element.type === "server") {
+    // Serverschrank: dunkles Rack mit Einschüben und LEDs
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#0f172a", "stroke-width": "2", rx: "3",
+    }));
+    const slots = Math.max(2, Math.floor(element.h / 16));
+    for (let i = 1; i < slots; i += 1) {
+      const sy = element.y + (element.h / slots) * i;
+      group.appendChild(svgEl("line", {
+        x1: element.x + 3, y1: sy, x2: element.x + element.w - 3, y2: sy,
+        stroke: "#475569", "stroke-width": "1", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("circle", {
+        cx: element.x + element.w - 8, cy: sy - 5, r: "2",
+        fill: i % 2 ? "#22c55e" : "#f59e0b", "pointer-events": "none",
+      }));
+    }
+    const label = svgEl("text", {
+      x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "11",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text || "Server";
+    group.appendChild(label);
+    return group;
+  }
+
+  if (element.type === "copier") {
+    // Kopierer: Korpus mit Ablage und Bedienfeld
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#374151", "stroke-width": "2", rx: "4",
+    }));
+    group.appendChild(svgEl("rect", {
+      x: element.x + element.w * 0.15, y: element.y - 5, width: element.w * 0.7, height: 6,
+      fill: "#e5e7eb", stroke: "#374151", "stroke-width": "1", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("rect", {
+      x: element.x + element.w - 16, y: element.y + 4, width: 10, height: 6, rx: "1",
+      fill: "#93c5fd", "pointer-events": "none",
+    }));
+    const label = svgEl("text", {
+      x: cx, y: cy + 5, "text-anchor": "middle", "font-size": "11",
+      fill: "#ffffff", "pointer-events": "none",
+    });
+    label.textContent = element.text || "Kopierer";
+    group.appendChild(label);
+    return group;
+  }
+
+  if (element.type === "supply_cabinet") {
+    // Büromittelschrank: Schrank mit zwei Türen und Griffen
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#374151", "stroke-width": "2", rx: "2",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: cx, y1: element.y + 2, x2: cx, y2: element.y + element.h - 2,
+      stroke: "#374151", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    for (const gx of [cx - 6, cx + 6]) {
+      group.appendChild(svgEl("circle", {
+        cx: gx, cy, r: "2", fill: "#1f2937", "pointer-events": "none",
+      }));
+    }
+    const label = svgEl("text", {
+      x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "11",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text || "Büromittel";
+    group.appendChild(label);
     return group;
   }
 
@@ -164,24 +288,40 @@ export function deskFeatureText(desk) {
   return parts.join(", ");
 }
 
-/** Visuelle Darstellung eines Schreibtischs (Platte, Stuhl, Monitore, ↕-Icon). */
+/** Visuelle Darstellung eines Schreibtischs bzw. Besprechungstischs. */
 export function deskVisual(desk, { fill } = {}) {
   const group = svgEl("g");
   const cx = desk.x + desk.w / 2;
   const cy = desk.y + desk.h / 2;
   if (desk.rotation) group.setAttribute("transform", `rotate(${desk.rotation} ${cx} ${cy})`);
 
+  const isMeeting = desk.desk_type === "meeting";
   const rect = svgEl("rect", {
-    x: desk.x, y: desk.y, width: desk.w, height: desk.h, rx: "8",
-    fill: fill || desk.color || "#d9c8a9", stroke: "#374151", "stroke-width": "1.5",
+    x: desk.x, y: desk.y, width: desk.w, height: desk.h, rx: isMeeting ? "18" : "8",
+    fill: fill || desk.color || "#d9c8a9", stroke: "#374151",
+    "stroke-width": isMeeting ? "2.5" : "1.5",
   });
   rect.classList.add("desk-rect");
   group.appendChild(rect);
 
-  // Stuhl
-  group.appendChild(svgEl("circle", {
-    cx, cy: desk.y + desk.h + 12, r: "8", fill: "#94a3b8", "pointer-events": "none",
-  }));
+  if (isMeeting) {
+    // Besprechungstisch: Stühle rundherum
+    const chairs = [
+      [cx - desk.w / 4, desk.y - 11], [cx + desk.w / 4, desk.y - 11],
+      [cx - desk.w / 4, desk.y + desk.h + 11], [cx + desk.w / 4, desk.y + desk.h + 11],
+      [desk.x - 11, cy], [desk.x + desk.w + 11, cy],
+    ];
+    for (const [chx, chy] of chairs) {
+      group.appendChild(svgEl("circle", {
+        cx: chx, cy: chy, r: "7", fill: "#94a3b8", "pointer-events": "none",
+      }));
+    }
+  } else {
+    // Stuhl
+    group.appendChild(svgEl("circle", {
+      cx, cy: desk.y + desk.h + 12, r: "8", fill: "#94a3b8", "pointer-events": "none",
+    }));
+  }
 
   // Monitore an der Tischoberkante
   const monitors = Math.min(4, parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10));

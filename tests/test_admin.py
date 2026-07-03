@@ -117,14 +117,14 @@ def test_parameter_crud(admin, suffix):
 
 def test_settings_roundtrip_and_masking(admin):
     settings = admin.get("/api/admin/settings").json()
-    assert settings["booking.horizon_days"] == 30
+    assert settings["booking.horizon_days"] == 28
     # Geheimnisse werden maskiert ausgeliefert
     assert settings["ldap.bind_password"] == ""
     assert "ldap.bind_password.is_set" in settings
 
     assert admin.put("/api/admin/settings", json={"booking.horizon_days": 45}).status_code == 200
     assert admin.get("/api/admin/settings").json()["booking.horizon_days"] == 45
-    admin.put("/api/admin/settings", json={"booking.horizon_days": 30})
+    admin.put("/api/admin/settings", json={"booking.horizon_days": 28})
 
     # Unbekannter Schlüssel wird abgelehnt
     assert admin.put("/api/admin/settings", json={"boese.einstellung": 1}).status_code == 422

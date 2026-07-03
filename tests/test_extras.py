@@ -1,0 +1,357 @@
+"""Tests Ausbaustufe 3: Standorte/Stockwerke, Anwesenheit, Feiertage, feste Plätze,
+Besprechungstische, Passwort-Pflege, Settings-Export/-Import, Feedback."""
+import io
+import json
+from datetime import date, timedelta
+
+import requests
+
+from conftest import BASE, Client
+
+
+def in_days(days: int) -> str:
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
+# --- Standorte & Stockwerke -----------------------------------------------------
+
+def test_locations_and_floors_crud_and_sort(admin, suffix):
+    loc = admin.post("/api/admin/locations", json={"name": f"Campus {suffix}", "address": "Musterweg 1"})
+    assert loc.status_code == 201
+    loc_id = loc.json()["id"]
+
+    f1 = admin.post("/api/admin/floors", json={"location_id": loc_id, "name": "EG"}).json()["id"]
+    f2 = admin.post("/api/admin/floors", json={"location_id": loc_id, "name": "3. OG"}).json()["id"]
+
+    # Reihenfolge ändern: "3. OG" nach vorne
+    assert admin.put(f"/api/admin/floors/{f2}", json={
+        "location_id": loc_id, "name": "3. OG", "sort_order": 0}).status_code == 200
+    assert admin.put(f"/api/admin/floors/{f1}", json={
+        "location_id": loc_id, "name": "EG", "sort_order": 1}).status_code == 200
+    location = next(l for l in admin.get("/api/admin/locations").json() if l["id"] == loc_id)
+    assert [f["name"] for f in location["floors"]] == ["3. OG", "EG"]
+
+    # Löschen mit Räumen blockiert
+    room = admin.post("/api/admin/rooms", json={
+        "name": f"Gang {suffix}", "room_number": f"GX-{suffix}", "floor_id": f1,
+    }).json()
+    assert admin.put(f"/api/admin/rooms/{room['id']}", json={
+        "name": room["name"], "room_number": room["room_number"],
+        "description": "", "is_active": True, "floor_id": f1, "sort_order": 5,
+    }).status_code == 200
+    assert admin.delete(f"/api/admin/floors/{f1}").status_code == 409
+    assert admin.delete(f"/api/admin/locations/{loc_id}").status_code == 409
+
+    admin.delete(f"/api/admin/rooms/{room['id']}")
+    assert admin.delete(f"/api/admin/floors/{f1}").status_code == 200
+    assert admin.delete(f"/api/admin/locations/{loc_id}").status_code == 200
+
+
+def test_seed_has_default_location_and_floor(admin):
+    rooms = admin.get("/api/rooms").json()
+    g1 = next(r for r in rooms if r["room_number"] == "G1")
+    assert g1["location"] == "Standort"
+    assert g1["floor"] == "Stockwerk"
+
+
+# --- Feiertage --------------------------------------------------------------------
+
+def test_holidays_bavaria(admin):
+    year = date.today().year
+    holidays = admin.get(f"/api/holidays?start={year}-01-01&end={year}-12-31").json()
+    names = {h["name"] for h in holidays}
+    assert {"Neujahr", "Heilige Drei Könige", "Karfreitag", "Ostermontag",
+            "Christi Himmelfahrt", "Fronleichnam", "Augsburger Friedensfest",
+            "Mariä Himmelfahrt", "Allerheiligen", "Tag der Deutschen Einheit"} <= names
+    assert any(h["date"] == f"{year}-08-08" for h in holidays)   # Friedensfest
+    assert any(h["date"] == f"{year}-08-15" for h in holidays)   # Mariä Himmelfahrt
+
+
+def test_booking_on_holiday_possible(admin, test_room):
+    """Buchung ist auch an Feiertagen möglich (nächster 15.8. innerhalb Horizont testen
+    wir generisch: irgendein Tag +3 ist immer buchbar, Feiertage werden nicht geblockt)."""
+    desk = test_room["desks"][0]
+    response = admin.post("/api/bookings", json={
+        "desk_id": desk["id"], "date": in_days(3), "full_day": True,
+    })
+    assert response.status_code == 201
+    admin.delete(f"/api/bookings/{response.json()['id']}")
+
+
+# --- Anwesenheit --------------------------------------------------------------------
+
+def test_presence_flow_no_history(admin, normal_user):
+    client = normal_user["client"]
+    # Einbuchen mit Raumnummer
+    assert client.post("/api/presence", json={"present": True, "room_number": "G1.05"}).status_code == 200
+    data = client.get("/api/presence").json()
+    assert data["me"]["present"] is True
+    assert data["me"]["room_number"] == "G1.05"
+    assert any(p["display_name"] == normal_user["user"]["display_name"] for p in data["present"])
+
+    # Ausbuchen: Eintrag verschwindet vollständig (kein Verlauf)
+    assert client.post("/api/presence", json={"present": False}).status_code == 200
+    data = client.get("/api/presence").json()
+    assert data["me"]["present"] is False
+    assert not any(p["display_name"] == normal_user["user"]["display_name"] for p in data["present"])
+
+
+def test_booking_auto_presence_default_off(admin, test_room):
+    desk = test_room["desks"][0]
+    booking = admin.post("/api/bookings", json={
+        "desk_id": desk["id"], "date": in_days(4), "full_day": True,
+    })
+    assert booking.status_code == 201
+    # Default: Auto-Anwesenheit aus (Privacy by default) – Feld wird akzeptiert
+    booking2 = admin.post("/api/bookings", json={
+        "desk_id": test_room["desks"][1]["id"], "date": in_days(4), "full_day": True,
+        "auto_presence": True, "auto_presence_hour": 7,
+    })
+    assert booking2.status_code == 201
+    admin.delete(f"/api/bookings/{booking.json()['id']}")
+    admin.delete(f"/api/bookings/{booking2.json()['id']}")
+
+
+# --- Feste Arbeitsplätze & Besprechungstische -----------------------------------------
+
+def test_fixed_desk_assignment_blocks_booking(admin, normal_user, test_room):
+    desks = [dict(d) for d in test_room["desks"]]
+    desks[0]["assigned_username"] = normal_user["user"]["username"]
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": desks, "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    fixed = next(d for d in saved.json()["desks"] if d["name"] == desks[0]["name"])
+    assert fixed["assigned_username"] == normal_user["user"]["username"]
+
+    # Fester Platz ist nicht buchbar
+    response = admin.post("/api/bookings", json={
+        "desk_id": fixed["id"], "date": in_days(5), "full_day": True,
+    })
+    assert response.status_code == 409
+    assert "fester arbeitsplatz" in response.json()["detail"].lower()
+
+    # ... und taucht nicht in "Freie Zimmer" auf
+    free = admin.get(f"/api/free-rooms?date={in_days(5)}").json()
+    entry = next((r for r in free["rooms"] if r["area_number"] == test_room["room_number"]), None)
+    assert entry is not None
+    assert all(d["id"] != fixed["id"] for d in entry["free_desks"])
+
+    # Zuweisung in der Buchungsansicht sichtbar
+    rooms = admin.get("/api/rooms").json()
+    area = next(r for r in rooms if r["room_number"] == test_room["room_number"])
+    desk_public = next(d for d in area["desks"] if d["id"] == fixed["id"])
+    assert desk_public["assigned_to"]
+
+
+def test_meeting_table_bookable_toggle(admin, test_room, suffix):
+    desks = [dict(d) for d in test_room["desks"]]
+    desks.append({"id": None, "name": f"BT-{suffix}", "desk_type": "meeting",
+                  "x": 500, "y": 250, "w": 200, "h": 120, "rotation": 0,
+                  "color": "#c7d2fe", "is_active": True, "params": {}})
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": desks, "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    meeting = next(d for d in saved.json()["desks"] if d["name"] == f"BT-{suffix}")
+    assert meeting["desk_type"] == "meeting"
+
+    # Buchbar
+    booking = admin.post("/api/bookings", json={
+        "desk_id": meeting["id"], "date": in_days(6), "full_day": True,
+    })
+    assert booking.status_code == 201
+    admin.delete(f"/api/bookings/{booking.json()['id']}")
+
+    # Nicht buchbar, wenn deaktiviert
+    desks_after = saved.json()["desks"]
+    for d in desks_after:
+        if d["name"] == f"BT-{suffix}":
+            d["is_active"] = False
+    saved2 = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": desks_after, "room_params": {},
+        "confirm_desk_deletion": True,
+    })
+    assert saved2.status_code == 200, saved2.text
+    assert admin.post("/api/bookings", json={
+        "desk_id": meeting["id"], "date": in_days(6), "full_day": True,
+    }).status_code == 404
+
+
+def test_room_beamer_flag_roundtrip(admin, test_room):
+    layout = dict(test_room["layout"])
+    for element in layout["elements"]:
+        if element["type"] == "room":
+            element["beamer"] = True
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200
+    assert any(e.get("beamer") for e in saved.json()["layout"]["elements"] if e["type"] == "room")
+    free = admin.get(f"/api/free-rooms?date={in_days(7)}").json()
+    entry = next(r for r in free["rooms"] if r["area_number"] == test_room["room_number"])
+    assert entry["beamer"] is True
+
+
+def test_new_element_types_accepted(admin, test_room):
+    layout = dict(test_room["layout"])
+    layout["elements"] = layout["elements"] + [
+        {"id": "srv", "type": "server", "x": 600, "y": 60, "w": 80, "h": 120, "rotation": 0, "text": "Server", "color": "#1e293b"},
+        {"id": "kop", "type": "copier", "x": 600, "y": 300, "w": 100, "h": 60, "rotation": 0, "text": "Kopierer", "color": "#6b7280"},
+        {"id": "bms", "type": "supply_cabinet", "x": 460, "y": 60, "w": 120, "h": 50, "rotation": 0, "text": "Büromittel", "color": "#7c6f5a"},
+        {"id": "few", "type": "fire_extinguisher", "x": 50, "y": 460, "w": 26, "h": 26, "rotation": 0, "text": "", "color": ""},
+        {"id": "def", "type": "defibrillator", "x": 90, "y": 460, "w": 30, "h": 30, "rotation": 0, "text": "", "color": ""},
+        {"id": "erh", "type": "first_aid", "x": 130, "y": 460, "w": 30, "h": 30, "rotation": 0, "text": "", "color": ""},
+    ]
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    types = {e["type"] for e in saved.json()["layout"]["elements"]}
+    assert {"server", "copier", "supply_cabinet", "fire_extinguisher", "defibrillator", "first_aid"} <= types
+
+
+# --- Passwörter -----------------------------------------------------------------------
+
+def test_must_change_password_flow(admin, suffix):
+    password = "StartPasswort1!"
+    user = admin.post("/api/admin/users", json={
+        "username": f"pflicht-{suffix}", "display_name": "Pflicht Test",
+        "password": password, "role_ids": [], "must_change_password": True,
+    }).json()
+    client = Client()
+    login = client.login(user["username"], password)
+    assert login.status_code == 200
+    assert login.json()["user"]["must_change_password"] is True
+
+    # Andere Endpunkte sind gesperrt, bis das Passwort geändert wurde
+    blocked = client.get("/api/rooms")
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"] == "PASSWORT_AENDERN"
+    # /api/me und Passwortänderung bleiben erlaubt
+    assert client.get("/api/me").status_code == 200
+    new_password = "GanzNeu-Passwort2!"
+    assert client.post("/api/me/password", json={
+        "current_password": password, "new_password": new_password,
+    }).status_code == 200
+    assert client.get("/api/rooms").status_code == 200
+
+    admin.delete(f"/api/admin/users/{user['id']}")
+
+
+def test_password_reset_endpoints_no_enumeration():
+    # Immer generische Antwort – unabhängig davon, ob das Konto existiert
+    r1 = requests.post(f"{BASE}/auth/password-reset/request",
+                       json={"username_or_email": "gibtesnicht@example.com"}, timeout=10)
+    r2 = requests.post(f"{BASE}/auth/password-reset/request",
+                       json={"username_or_email": "admin"}, timeout=10)
+    assert r1.status_code == r2.status_code == 200
+    assert r1.json()["message"] == r2.json()["message"]
+    # Ungültiger Token wird abgelehnt
+    bad = requests.post(f"{BASE}/auth/password-reset/confirm",
+                        json={"token": "ungueltig-token-123", "new_password": "NeuesPasswort1!"},
+                        timeout=10)
+    assert bad.status_code == 400
+
+
+# --- Einstellungen: Export/Import ---------------------------------------------------------
+
+def test_settings_export_import_roundtrip(admin):
+    export = admin.get("/api/admin/settings/export")
+    assert export.status_code == 200
+    data = export.json()
+    assert data["format"] == "shared-desk-buchung/settings"
+    assert "ldap.bind_password" not in data["settings"]  # Geheimnisse nicht exportieren
+    assert data["settings"]["app.name"]
+
+    data["settings"]["booking.horizon_days"] = 21
+    upload = io.BytesIO(json.dumps(data).encode())
+    result = admin.post("/api/admin/settings/import",
+                        files={"file": ("einstellungen.json", upload, "application/json")})
+    assert result.status_code == 200, result.text
+    assert result.json()["imported"] > 0
+    assert admin.get("/api/admin/settings").json()["booking.horizon_days"] == 21
+    admin.put("/api/admin/settings", json={"booking.horizon_days": 28})
+
+
+def test_app_name_configurable(admin):
+    try:
+        assert admin.put("/api/admin/settings", json={"app.name": "Desk-Test"}).status_code == 200
+        assert requests.get(f"{BASE}/api/health", timeout=10).json()["app"] == "Desk-Test"
+    finally:
+        admin.put("/api/admin/settings", json={"app.name": "Shared-Desk-Buchung"})
+
+
+# --- Feedback: Featurewünsche & Fehlermeldungen ----------------------------------------------
+
+def test_feature_voting_rules(admin, normal_user, suffix):
+    client = normal_user["client"]
+    feature = client.post("/api/features", json={
+        "title": f"Wunsch {suffix}", "description": "Bitte umsetzen",
+    }).json()
+
+    # Eine Stimme je Nutzer; doppeltes Voten bleibt bei 1
+    assert client.post(f"/api/features/{feature['id']}/vote").json()["votes"] == 1
+    assert client.post(f"/api/features/{feature['id']}/vote").json()["votes"] == 1
+    # Zweiter Nutzer kann zusätzlich stimmen
+    assert admin.post(f"/api/features/{feature['id']}/vote").json()["votes"] == 2
+    # Stimme zurücknehmen
+    result = client.delete(f"/api/features/{feature['id']}/vote").json()
+    assert result["votes"] == 1
+    assert result["my_vote"] is False
+
+    # Admin markiert als umgesetzt -> ans Listenende
+    assert admin.put(f"/api/admin/features/{feature['id']}", json={"done": True}).status_code == 200
+    features = client.get("/api/features").json()
+    mine = next(f for f in features if f["id"] == feature["id"])
+    assert mine["done"] is True
+    done_index = features.index(mine)
+    assert all(f["done"] for f in features[done_index:]), "Umgesetzte Wünsche stehen unten"
+
+    # Normale Nutzer dürfen nicht löschen, Admin schon
+    assert client.delete(f"/api/admin/features/{feature['id']}").status_code == 403
+    assert admin.delete(f"/api/admin/features/{feature['id']}").status_code == 200
+
+
+def test_bugreport_with_screenshot_and_status(admin, normal_user, suffix):
+    client = normal_user["client"]
+    # 1x1-PNG
+    png = bytes.fromhex(
+        "89504e470d0a1a0a0000000d494844520000000100000001080600000"
+        "01f15c4890000000d49444154789c626001000000ffff030000060005"
+        "57bfabd40000000049454e44ae426082")
+    report = client.post("/api/bugreports", data={
+        "title": f"Fehler {suffix}",
+        "description": "Knopf tut nichts",
+        "steps": "1. Klicken\n2. Warten",
+    }, files=[("files", ("screenshot.png", io.BytesIO(png), "image/png"))])
+    assert report.status_code == 201, report.text
+    report_id = report.json()["id"]
+
+    # Nutzer sieht die eigene Meldung
+    assert any(r["id"] == report_id for r in client.get("/api/bugreports/mine").json())
+    # Normale Nutzer sehen die Admin-Liste nicht
+    assert client.get("/api/admin/bugreports").status_code == 403
+
+    # Admin: einsehen, Bild abrufen, Status ändern
+    reports = admin.get("/api/admin/bugreports").json()
+    entry = next(r for r in reports if r["id"] == report_id)
+    assert entry["steps"].startswith("1.")
+    assert len(entry["images"]) == 1
+    image = admin.get(f"/api/admin/bugreports/{report_id}/images/{entry['images'][0]['id']}")
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+
+    for status_value in ("in_progress", "resolved"):
+        assert admin.put(f"/api/admin/bugreports/{report_id}",
+                         json={"status": status_value}).status_code == 200
+    assert admin.put(f"/api/admin/bugreports/{report_id}",
+                     json={"status": "kaputt"}).status_code == 422
+    assert admin.delete(f"/api/admin/bugreports/{report_id}").status_code == 200
+
+
+def test_bugreport_rejects_non_images(normal_user, suffix):
+    response = normal_user["client"].post("/api/bugreports", data={
+        "title": f"Boese {suffix}", "description": "", "steps": "",
+    }, files=[("files", ("evil.html", io.BytesIO(b"<script>"), "text/html"))])
+    assert response.status_code == 422

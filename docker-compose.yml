@@ -8,7 +8,13 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       TZ: Europe/Berlin
     volumes:
-      - dbdata:/var/lib/postgresql/data
+      # Persistenz: Datenbank liegt außerhalb des Containers unter ./data/db
+      - ./data/db:/var/lib/postgresql/data
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U deskbooking -d deskbooking"]
       interval: 5s
@@ -26,8 +32,11 @@ services:
       DOCS_DIR: /docs
       TZ: Europe/Berlin
     volumes:
-      - appdata:/data
+      # Persistenz: Uploads (Keytab, Zertifikate, Screenshots) und Anwendungs-Logs
+      # liegen außerhalb des Containers unter ./data/app (inkl. ./data/app/logs)
+      - ./data/app:/data
       - ./docs:/docs:ro
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -37,9 +46,6 @@ services:
     restart: unless-stopped
     ports:
       - "8080:80"
+    logging: *logging
     depends_on:
       - backend
-
-volumes:
-  dbdata:
-  appdata:

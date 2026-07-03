@@ -1,5 +1,6 @@
+from fastapi import Request
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config
 
@@ -11,13 +12,13 @@ class Base(DeclarativeBase):
     pass
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    finally:
-        db.close()
+def get_db(request: Request) -> Session:
+    """Liefert die request-gebundene Session.
+
+    Die Session wird von der DB-Middleware in main.py erzeugt und dort auch
+    committet/geschlossen – und zwar BEVOR die Antwort an den Client geht.
+    (FastAPI führt Teardown-Code von yield-Dependencies erst nach dem Senden
+    der Response aus; ein Commit dort würde mit dem Folge-Request des Clients
+    rennen – "read your own writes" wäre nicht garantiert.)
+    """
+    return request.state.db

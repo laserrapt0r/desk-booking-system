@@ -5,8 +5,8 @@ import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, fmtDateTime, todayIso, addDaysIso } from "./common.js";
 import { elementShape, deskVisual, deskFeatureText, setupZoom } from "./plan-render.js";
 
-const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca" };
-const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "belegt" };
+const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
+const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "belegt", assigned: "fester Arbeitsplatz" };
 
 let me;
 let rooms = [];
@@ -38,12 +38,124 @@ function selectedInterval() {
   };
 }
 
-function deskState(deskId) {
+function deskState(desk) {
+  if (typeof desk === "object" && desk.assigned_to) return "assigned";
+  const deskId = typeof desk === "object" ? desk.id : desk;
   const bookings = availability.bookings?.[deskId] || [];
   const { start, end } = selectedInterval();
   const overlapping = bookings.filter((b) => new Date(b.start) < end && new Date(b.end) > start);
   if (overlapping.length) return "booked";
   return bookings.length ? "partial" : "free";
+}
+
+/* ---------- Feiertage & Arbeitstag-Vorauswahl ---------- */
+
+let holidayMap = {};
+
+async function loadHolidays() {
+  const today = todayIso();
+  const end = addDaysIso(today, Math.max(60, settings().horizon_days + 7));
+  try {
+    const entries = await api(`/api/holidays?start=${today}&end=${end}`);
+    holidayMap = Object.fromEntries(entries.map((e) => [e.date, e.name]));
+  } catch { holidayMap = {}; }
+}
+
+function updateHolidayHint() {
+  const hint = el("holiday-hint");
+  const name = holidayMap[el("booking-date").value];
+  hint.textContent = name ? `Feiertag: ${name} (Buchung trotzdem möglich)` : "";
+}
+
+/** Nächster Arbeitstag (Mo–Fr; heute zählt, Feiertage zählen als Arbeitstag). */
+function nextWorkingDayIso() {
+  let iso = todayIso();
+  let day = new Date(iso + "T12:00:00").getDay();
+  while (day === 0 || day === 6) {
+    iso = addDaysIso(iso, 1);
+    day = new Date(iso + "T12:00:00").getDay();
+  }
+  return iso;
+}
+
+/* ---------- Startseite: Heutige Reservierungen & Anwesenheit ---------- */
+
+async function loadTodayBookings() {
+  const box = el("today-bookings");
+  try {
+    const data = await api("/api/bookings/mine");
+    const today = todayIso();
+    const todays = data.bookings.filter((b) => b.start.slice(0, 10) === today);
+    if (!todays.length) {
+      box.innerHTML = '<p class="hint">Keine Reservierungen für heute.</p>';
+      return;
+    }
+    box.innerHTML = "";
+    const list = document.createElement("ul");
+    list.style.paddingLeft = "1.2rem";
+    for (const b of todays) {
+      const item = document.createElement("li");
+      const time = b.is_full_day
+        ? "ganzer Tag"
+        : `${new Date(b.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}–${new Date(b.end).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+      item.innerHTML = `Raum ${escapeHtml(b.room_number)}, ${escapeHtml(b.desk_name)} (${time}) `;
+      const release = document.createElement("button");
+      release.type = "button";
+      release.className = "small danger";
+      release.textContent = "Freigeben";
+      release.addEventListener("click", async () => {
+        if (!confirm(`Reservierung für ${b.desk_name} (${time}) freigeben?`)) return;
+        try {
+          await api(`/api/bookings/${b.id}`, { method: "DELETE" });
+          showStatus(status(), "Die Reservierung wurde freigegeben.", "success");
+          await Promise.all([loadTodayBookings(), loadAvailability()]);
+        } catch (err) {
+          showStatus(status(), err.message, "error");
+        }
+      });
+      item.appendChild(release);
+      list.appendChild(item);
+    }
+    box.appendChild(list);
+  } catch (err) {
+    box.innerHTML = `<p class="hint">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function loadPresence() {
+  try {
+    const data = await api("/api/presence");
+    el("presence-me").textContent = data.me.present
+      ? `Sie sind als anwesend gebucht${data.me.room_number ? ` (Raum ${data.me.room_number})` : ""}.`
+      : "Sie sind aktuell als abwesend gebucht.";
+    el("presence-count").textContent = String(data.present.length);
+    const tbody = el("presence-table").querySelector("tbody");
+    tbody.innerHTML = data.present
+      .map((p) => `<tr><td>${escapeHtml(p.display_name)}</td><td>${escapeHtml(p.room_number || "–")}</td><td>${escapeHtml(p.since)} Uhr</td></tr>`)
+      .join("") || '<tr><td colspan="3">Niemand als anwesend gebucht.</td></tr>';
+  } catch { /* Anzeige optional */ }
+}
+
+function setupPresence() {
+  el("presence-in").addEventListener("click", async () => {
+    try {
+      await api("/api/presence", {
+        method: "POST",
+        body: { present: true, room_number: el("presence-room").value.trim() },
+      });
+      await loadPresence();
+    } catch (err) {
+      showStatus(status(), err.message, "error");
+    }
+  });
+  el("presence-out").addEventListener("click", async () => {
+    try {
+      await api("/api/presence", { method: "POST", body: { present: false } });
+      await loadPresence();
+    } catch (err) {
+      showStatus(status(), err.message, "error");
+    }
+  });
 }
 
 /* ---------- Raumplan ---------- */
@@ -67,7 +179,7 @@ function renderPlan() {
   for (const element of sorted) svg.appendChild(elementShape(element));
 
   for (const desk of currentRoom.desks) {
-    const state = deskState(desk.id);
+    const state = deskState(desk);
     const shape = deskVisual(desk, { fill: STATE_COLORS[state] });
     shape.classList.add("desk-shape");
     shape.setAttribute("tabindex", "0");
@@ -91,7 +203,7 @@ function renderPlan() {
     stateText.setAttribute("x", cx);
     stateText.setAttribute("y", cy + 18);
     stateText.setAttribute("text-anchor", "middle");
-    stateText.textContent = STATE_LABELS[state];
+    stateText.textContent = state === "assigned" ? (desk.assigned_to || STATE_LABELS[state]) : STATE_LABELS[state];
     // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen
     shape.appendChild(name);
     shape.appendChild(stateText);
@@ -121,12 +233,16 @@ function renderList() {
   tbody.innerHTML = "";
   if (!currentRoom) return;
   for (const desk of currentRoom.desks) {
-    const state = deskState(desk.id);
+    const state = deskState(desk);
+    const stateLabel = state === "assigned" && desk.assigned_to
+      ? `fest: ${desk.assigned_to}` : STATE_LABELS[state];
+    const badge = state === "free" ? "green" : state === "partial" ? "gray" : state === "assigned" ? "blue" : "red";
+    const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
     const row = document.createElement("tr");
     row.innerHTML = `
-      <th scope="row">${escapeHtml(desk.name)}</th>
+      <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
       <td>${escapeHtml(paramsText(desk.params))}</td>
-      <td><span class="badge ${state === "free" ? "green" : state === "partial" ? "gray" : "red"}">${STATE_LABELS[state]}</span></td>
+      <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
       <td></td>`;
     const button = document.createElement("button");
     button.type = "button";
@@ -256,7 +372,8 @@ function renderRoomTabs() {
     button.type = "button";
     button.setAttribute("role", "tab");
     button.setAttribute("aria-selected", String(room === currentRoom));
-    button.textContent = `${room.name} (${room.room_number})`;
+    const prefix = [room.location, room.floor].filter(Boolean).join(" · ");
+    button.textContent = `${prefix ? prefix + " – " : ""}${room.name} (${room.room_number})`;
     button.addEventListener("click", () => {
       currentRoom = room;
       renderRoomTabs();
@@ -327,15 +444,33 @@ function openDialog(desk) {
   el("user-selected").textContent = "";
   el("user-search").value = "";
   el("extern-name").value = "";
+  el("auto-presence").checked = false;  // Privacy by default
+  el("auto-presence-time-box").hidden = true;
+  el("auto-presence-time").value = "8";
   clearStatus(el("dialog-status"));
 
-  const state = deskState(desk.id);
-  el("dialog-book").disabled = state === "booked" || !me.user.permissions.includes("booking.create");
+  const state = deskState(desk);
+  if (state === "assigned") {
+    showStatus(el("dialog-status"),
+      `Fester Arbeitsplatz${desk.assigned_to ? ` von ${desk.assigned_to}` : ""} – nicht frei buchbar.`, "info");
+  }
+  el("dialog-book").disabled = state === "booked" || state === "assigned"
+    || !me.user.permissions.includes("booking.create");
   dialog.showModal();
 }
 
 function setupDialog() {
   el("dialog-close").addEventListener("click", () => el("desk-dialog").close());
+
+  // Auto-Anwesenheit: Uhrzeitwahl (Default 8 Uhr), nur sichtbar wenn aktiviert
+  const timeSelect = el("auto-presence-time");
+  for (let h = 0; h < 24; h += 1) {
+    timeSelect.insertAdjacentHTML("beforeend",
+      `<option value="${h}" ${h === 8 ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`);
+  }
+  el("auto-presence").addEventListener("change", (event) => {
+    el("auto-presence-time-box").hidden = !event.target.checked;
+  });
 
   document.querySelectorAll('input[name="for-whom"]').forEach((radio) => {
     radio.addEventListener("change", () => {
@@ -381,6 +516,8 @@ function setupDialog() {
       desk_id: selectedDesk.id,
       date: el("booking-date").value,
       full_day: interval.fullDay,
+      auto_presence: el("auto-presence").checked,
+      auto_presence_hour: Number(el("auto-presence-time").value),
     };
     if (!interval.fullDay) {
       payload.start_hour = interval.from;
@@ -405,7 +542,7 @@ function setupDialog() {
       await api("/api/bookings", { method: "POST", body: payload });
       el("desk-dialog").close();
       showStatus(status(), `Buchung für Schreibtisch ${selectedDesk.name} wurde angelegt.`, "success");
-      await loadAvailability();
+      await Promise.all([loadAvailability(), loadTodayBookings()]);
     } catch (err) {
       showStatus(el("dialog-status"), err.message, "error");
     }
@@ -443,10 +580,14 @@ function setView(which) {
 function setupControls() {
   const cfg = settings();
   const dateInput = el("booking-date");
-  dateInput.value = todayIso();
+  // Standard: nächster Arbeitstag (Mo–Fr; Feiertage zählen als Arbeitstag)
+  dateInput.value = nextWorkingDayIso();
   dateInput.max = addDaysIso(todayIso(), cfg.horizon_days);
   if (!cfg.history_enabled) dateInput.min = todayIso();
-  dateInput.addEventListener("change", loadAvailability);
+  dateInput.addEventListener("change", () => {
+    updateHolidayHint();
+    loadAvailability();
+  });
 
   const modeSelect = el("booking-mode");
   if (!cfg.allow_daily) {
@@ -490,8 +631,12 @@ async function init() {
   me = await initShell("buchen");
   setupControls();
   setupDialog();
+  setupPresence();
   [rooms, paramDefs] = await Promise.all([api("/api/rooms"), api("/api/parameters")]);
   renderFilterControls();
+  loadHolidays().then(updateHolidayHint);
+  loadTodayBookings();
+  loadPresence();
   if (!rooms.length) {
     showStatus(status(), "Es sind noch keine Räume angelegt.", "info");
     return;

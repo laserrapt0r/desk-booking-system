@@ -17,7 +17,11 @@ from ..deps import require_perms
 from ..models import (
     AdGroupMapping,
     Booking,
+    BugReport,
     Desk,
+    FeatureRequest,
+    Floor,
+    Location,
     ParameterDefinition,
     ParameterValue,
     Role,
@@ -62,6 +66,7 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=10, max_length=1024)
     role_ids: list[int] = []
     is_active: bool = True
+    must_change_password: bool = False
 
 
 class UserUpdate(BaseModel):
@@ -70,6 +75,7 @@ class UserUpdate(BaseModel):
     password: str | None = Field(default=None, min_length=10, max_length=1024)
     role_ids: list[int] | None = None
     is_active: bool | None = None
+    must_change_password: bool | None = None
 
 
 def _user_dict(u: User) -> dict:
@@ -101,6 +107,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db),
         password_hash=security.hash_password(payload.password),
         auth_source="local",
         is_active=payload.is_active,
+        must_change_password=payload.must_change_password,
     )
     user.roles = list(db.scalars(select(Role).where(Role.id.in_(payload.role_ids)))) if payload.role_ids else []
     db.add(user)
@@ -122,6 +129,10 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         if user.auth_source != "local":
             raise HTTPException(status_code=400, detail="AD-Passwörter werden im Active Directory verwaltet.")
         user.password_hash = security.hash_password(payload.password)
+    if payload.must_change_password is not None:
+        if user.auth_source != "local":
+            raise HTTPException(status_code=400, detail="Nur für lokale Konten möglich.")
+        user.must_change_password = payload.must_change_password
     if payload.role_ids is not None:
         user.roles = list(db.scalars(select(Role).where(Role.id.in_(payload.role_ids))))
     if payload.is_active is not None:
@@ -257,11 +268,14 @@ class RoomPayload(BaseModel):
     room_number: str = Field(min_length=1, max_length=64)
     description: str = ""
     is_active: bool = True
+    floor_id: int | None = None
+    sort_order: int = 0
 
 
 class DeskPayload(BaseModel):
     id: int | None = None
     name: str = Field(min_length=1, max_length=255)
+    desk_type: str = Field(default="desk", pattern="^(desk|meeting)$")
     x: float = 0
     y: float = 0
     w: float = Field(default=120, gt=0)
@@ -269,6 +283,7 @@ class DeskPayload(BaseModel):
     rotation: float = 0
     color: str = Field(default="#d9c8a9", max_length=16, pattern=r"^#[0-9a-fA-F]{3,8}$")
     is_active: bool = True
+    assigned_username: str = Field(default="", max_length=255)  # fester Arbeitsplatz
     params: dict[str, str] = {}
 
 
@@ -276,6 +291,9 @@ class LayoutPayload(BaseModel):
     layout: roomio.ExportLayout
     desks: list[DeskPayload] = []
     room_params: dict[str, str] = {}
+    # Bestätigung: entfernte Tische mit heutigen/zukünftigen Buchungen wirklich
+    # löschen (inklusive aller Buchungen)
+    confirm_desk_deletion: bool = False
 
 
 def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
@@ -285,6 +303,10 @@ def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
         "room_number": r.room_number,
         "description": r.description,
         "is_active": r.is_active,
+        "floor_id": r.floor_id,
+        "sort_order": r.sort_order or 0,
+        "location": r.floor.location.name if r.floor and r.floor.location else "",
+        "floor": r.floor.name if r.floor else "",
         "layout": r.layout or {"width": 1000, "height": 600, "elements": []},
         "params": room_params(db, r.id),
         "desk_count": len([d for d in r.desks if d.is_active]),
@@ -292,8 +314,11 @@ def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
     if include_desks:
         data["desks"] = [
             {
-                "id": d.id, "name": d.name, "x": d.x, "y": d.y, "w": d.w, "h": d.h,
+                "id": d.id, "name": d.name, "desk_type": d.desk_type or "desk",
+                "x": d.x, "y": d.y, "w": d.w, "h": d.h,
                 "rotation": d.rotation, "color": d.color, "is_active": d.is_active,
+                "assigned_username": d.assigned_user.username if d.assigned_user else "",
+                "assigned_display_name": d.assigned_user.display_name if d.assigned_user else "",
                 "params": desk_params(db, d.id),
             }
             for d in sorted(r.desks, key=lambda d: d.name)
@@ -321,11 +346,15 @@ def create_room(payload: RoomPayload, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
     if db.scalar(select(Room).where(Room.room_number == payload.room_number)):
         raise HTTPException(status_code=409, detail="Die Raumnummer ist bereits vergeben.")
+    if payload.floor_id is not None and db.get(Floor, payload.floor_id) is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
     room = Room(
         name=payload.name,
         room_number=payload.room_number,
         description=payload.description,
         is_active=payload.is_active,
+        floor_id=payload.floor_id,
+        sort_order=payload.sort_order,
         layout={"width": 1000, "height": 600, "elements": []},
     )
     db.add(room)
@@ -346,6 +375,10 @@ def update_room(room_id: int, payload: RoomPayload, db: Session = Depends(get_db
     room.room_number = payload.room_number
     room.description = payload.description
     room.is_active = payload.is_active
+    room.sort_order = payload.sort_order
+    if payload.floor_id is not None and db.get(Floor, payload.floor_id) is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+    room.floor_id = payload.floor_id
     return _room_dict(db, room, include_desks=False)
 
 
@@ -412,15 +445,32 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
 
     sent_ids = {d.id for d in payload.desks if d.id}
     notices: list[str] = []
-    # Entfernte Schreibtische: löschen bzw. deaktivieren, wenn Buchungen existieren
-    for desk in list(room.desks):
-        if desk.id not in sent_ids:
-            has_bookings = db.scalar(select(Booking).where(Booking.desk_id == desk.id).limit(1))
-            if has_bookings:
-                desk.is_active = False
-                notices.append(f"'{desk.name}' hat Buchungen und wurde deaktiviert statt gelöscht.")
-            else:
-                db.delete(desk)
+    # Entfernte Schreibtische: Löschen entfernt auch alle verbundenen Buchungen.
+    # Bei heutigen/zukünftigen Buchungen ist eine ausdrückliche Bestätigung nötig.
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    removed = [desk for desk in room.desks if desk.id not in sent_ids]
+    if not payload.confirm_desk_deletion:
+        warnings = []
+        for desk in removed:
+            upcoming = db.scalar(
+                select(func.count(Booking.id)).where(
+                    Booking.desk_id == desk.id,
+                    Booking.status == "active",
+                    Booking.end_at >= today_start,
+                )
+            )
+            if upcoming:
+                warnings.append(f"'{desk.name}' ({upcoming} Buchung(en) heute/zukünftig)")
+        if warnings:
+            raise HTTPException(
+                status_code=409,
+                detail="BESTAETIGUNG_ERFORDERLICH: Folgende Schreibtische haben aktuelle oder "
+                       "zukünftige Buchungen, die beim Löschen mit entfernt werden: "
+                       + ", ".join(warnings),
+            )
+    for desk in removed:
+        db.delete(desk)  # Buchungen werden per ON DELETE CASCADE mitgelöscht
+        notices.append(f"Schreibtisch '{desk.name}' wurde inklusive aller Buchungen gelöscht.")
     db.flush()
 
     names_seen: set[str] = set()
@@ -436,10 +486,27 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
             desk = Desk(room_id=room.id)
             db.add(desk)
         desk.name = dp.name
+        desk.desk_type = dp.desk_type
         desk.x, desk.y, desk.w, desk.h = dp.x, dp.y, dp.w, dp.h
         desk.rotation = dp.rotation
         desk.color = dp.color
         desk.is_active = dp.is_active
+        # Fester Arbeitsplatz: dauerhafte Zuweisung an lokalen oder AD-Benutzer
+        if dp.assigned_username.strip():
+            uname = dp.assigned_username.strip().lower()
+            assigned = db.scalar(select(User).where(User.username == uname))
+            if assigned is None:
+                info = ldap_auth.fetch_user(db, uname)
+                if info is None:
+                    raise HTTPException(status_code=404,
+                                        detail=f"Benutzer '{uname}' für feste Zuweisung nicht gefunden.")
+                assigned = ldap_auth.upsert_ldap_user(
+                    db, info["username"], info["display_name"], info["email"], None,
+                    first_name=info.get("first_name", ""), last_name=info.get("last_name", ""),
+                )
+            desk.assigned_user_id = assigned.id
+        else:
+            desk.assigned_user_id = None
         db.flush()
         _apply_param_values(db, dp.params, desk_id=desk.id)
 
@@ -606,6 +673,238 @@ def export_config(db: Session = Depends(get_db), _: User = Depends(require_perms
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="raumkonfiguration.json"'},
     )
+
+
+# --- Standorte & Stockwerke -----------------------------------------------------
+
+class LocationPayload(BaseModel):
+    name: str = Field(default="Standort", min_length=1, max_length=255)
+    address: str = Field(default="", max_length=1000)
+    sort_order: int = 0
+
+
+class FloorPayload(BaseModel):
+    location_id: int
+    name: str = Field(default="Stockwerk", min_length=1, max_length=255)
+    sort_order: int = 0
+
+
+@router.get("/locations")
+def list_locations(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.rooms"))):
+    locations = db.scalars(
+        select(Location).order_by(Location.sort_order, Location.name)
+    ).all()
+    return [
+        {
+            "id": loc.id, "name": loc.name, "address": loc.address, "sort_order": loc.sort_order,
+            "floors": [
+                {"id": f.id, "name": f.name, "sort_order": f.sort_order,
+                 "room_count": db.scalar(select(func.count(Room.id)).where(Room.floor_id == f.id))}
+                for f in loc.floors
+            ],
+        }
+        for loc in locations
+    ]
+
+
+@router.post("/locations", status_code=201)
+def create_location(payload: LocationPayload, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = Location(**payload.model_dump())
+    db.add(location)
+    db.flush()
+    return {"id": location.id}
+
+
+@router.put("/locations/{location_id}")
+def update_location(location_id: int, payload: LocationPayload, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    location.name = payload.name
+    location.address = payload.address
+    location.sort_order = payload.sort_order
+    return {"ok": True}
+
+
+@router.delete("/locations/{location_id}")
+def delete_location(location_id: int, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor_ids = [f.id for f in location.floors]
+    if floor_ids and db.scalar(select(Room).where(Room.floor_id.in_(floor_ids)).limit(1)):
+        raise HTTPException(status_code=409,
+                            detail="Der Standort enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+    db.delete(location)
+    return {"ok": True}
+
+
+@router.post("/floors", status_code=201)
+def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    if db.get(Location, payload.location_id) is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor = Floor(**payload.model_dump())
+    db.add(floor)
+    db.flush()
+    return {"id": floor.id}
+
+
+@router.put("/floors/{floor_id}")
+def update_floor(floor_id: int, payload: FloorPayload, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    floor = db.get(Floor, floor_id)
+    if floor is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+    if db.get(Location, payload.location_id) is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor.location_id = payload.location_id
+    floor.name = payload.name
+    floor.sort_order = payload.sort_order
+    return {"ok": True}
+
+
+@router.delete("/floors/{floor_id}")
+def delete_floor(floor_id: int, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    floor = db.get(Floor, floor_id)
+    if floor is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+    if db.scalar(select(Room).where(Room.floor_id == floor_id).limit(1)):
+        raise HTTPException(status_code=409,
+                            detail="Das Stockwerk enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+    db.delete(floor)
+    return {"ok": True}
+
+
+# --- Einstellungen: JSON-Export/-Import -------------------------------------------
+
+@router.get("/settings/export")
+def export_settings(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.settings"))):
+    """Exportiert alle Einstellungen als JSON. Geheimnisse (Passwörter) werden aus
+    Sicherheitsgründen NICHT exportiert."""
+    values = {k: v for k, v in settings_service.get_all(db).items()
+              if k not in settings_service.SECRET_KEYS}
+    data = {"format": "shared-desk-buchung/settings", "version": 1, "settings": values}
+    return Response(
+        content=json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="einstellungen.json"'},
+    )
+
+
+@router.post("/settings/import")
+async def import_settings(file: UploadFile, db: Session = Depends(get_db),
+                          _: User = Depends(require_perms("admin.settings"))):
+    raw = await file.read()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+    if data.get("format") != "shared-desk-buchung/settings":
+        raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
+    imported = 0
+    skipped = []
+    for key, value in (data.get("settings") or {}).items():
+        if key not in settings_service.DEFAULTS or key in settings_service.SECRET_KEYS:
+            skipped.append(key)
+            continue
+        try:
+            settings_service.set_value(db, key, value)
+            imported += 1
+        except (ValueError, TypeError):
+            skipped.append(key)
+    return {"ok": True, "imported": imported, "skipped": skipped}
+
+
+# --- Fehlermeldungen (Admin) --------------------------------------------------------
+
+BUG_STATUSES = ("new", "in_progress", "resolved")
+
+
+@router.get("/bugreports")
+def list_bugreports(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.settings"))):
+    reports = db.scalars(select(BugReport).order_by(BugReport.created_at.desc())).all()
+    return [
+        {
+            "id": r.id, "title": r.title, "description": r.description, "steps": r.steps,
+            "status": r.status,
+            "created_by": r.user.display_name if r.user else "Unbekannt",
+            "created_at": r.created_at.strftime("%d.%m.%Y %H:%M"),
+            "images": [{"id": img.id, "filename": img.filename} for img in r.images],
+        }
+        for r in reports
+    ]
+
+
+class BugStatusPayload(BaseModel):
+    status: str = Field(pattern="^(new|in_progress|resolved)$")
+
+
+@router.put("/bugreports/{report_id}")
+def update_bugreport(report_id: int, payload: BugStatusPayload, db: Session = Depends(get_db),
+                     _: User = Depends(require_perms("admin.settings"))):
+    report = db.get(BugReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Fehlermeldung nicht gefunden.")
+    report.status = payload.status
+    return {"ok": True}
+
+
+@router.delete("/bugreports/{report_id}")
+def delete_bugreport(report_id: int, db: Session = Depends(get_db),
+                     _: User = Depends(require_perms("admin.settings"))):
+    report = db.get(BugReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Fehlermeldung nicht gefunden.")
+    for image in report.images:
+        try:
+            os.remove(image.path)
+        except OSError:
+            pass
+    db.delete(report)
+    return {"ok": True}
+
+
+@router.get("/bugreports/{report_id}/images/{image_id}")
+def bugreport_image(report_id: int, image_id: int, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.settings"))):
+    report = db.get(BugReport, report_id)
+    image = next((i for i in (report.images if report else []) if i.id == image_id), None)
+    if image is None or not os.path.isfile(image.path):
+        raise HTTPException(status_code=404, detail="Bild nicht gefunden.")
+    with open(image.path, "rb") as fh:
+        content = fh.read()
+    return Response(content=content, media_type=image.content_type)
+
+
+# --- Featurewünsche (Admin) ----------------------------------------------------------
+
+class FeatureAdminPayload(BaseModel):
+    done: bool
+
+
+@router.put("/features/{feature_id}")
+def update_feature(feature_id: int, payload: FeatureAdminPayload, db: Session = Depends(get_db),
+                   _: User = Depends(require_perms("admin.settings"))):
+    feature = db.get(FeatureRequest, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+    feature.done = payload.done
+    return {"ok": True}
+
+
+@router.delete("/features/{feature_id}")
+def delete_feature(feature_id: int, db: Session = Depends(get_db),
+                   _: User = Depends(require_perms("admin.settings"))):
+    feature = db.get(FeatureRequest, feature_id)
+    if feature is None:
+        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+    db.delete(feature)
+    return {"ok": True}
 
 
 @router.post("/import")

@@ -19,7 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Reproduzierbare Grundeinstellungen für die Tests
 BASE_SETTINGS = {
-    "booking.horizon_days": 30,
+    "app.name": "Shared-Desk-Buchung",
+    "booking.horizon_days": 28,
     "booking.allow_hourly": True,
     "booking.allow_daily": True,
     "booking.day_start": 6,

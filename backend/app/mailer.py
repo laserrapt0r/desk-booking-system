@@ -53,9 +53,10 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
 
 
 def send_test_mail(db: Session, to: str) -> None:
+    app_name = settings_service.get(db, "app.name")
     send_mail(
         db,
         to,
-        f"Testmail – {config.APP_NAME}",
+        f"Testmail – {app_name}",
         "Diese Testnachricht bestätigt, dass der Mailversand korrekt konfiguriert ist.",
     )

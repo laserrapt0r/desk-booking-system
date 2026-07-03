@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from . import config, security
 from .models import (
     Desk,
+    Floor,
+    Location,
     ParameterDefinition,
     ParameterValue,
     Role,
@@ -94,13 +96,23 @@ def _seed_roles(db: Session) -> dict[str, Role]:
 
 
 def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None:
+    # Default-Hierarchie: Standort "Standort" mit einem Stockwerk "Stockwerk"
+    location = Location(name="Standort", address="", sort_order=0)
+    db.add(location)
+    db.flush()
+    floor = Floor(location_id=location.id, name="Stockwerk", sort_order=0)
+    db.add(floor)
+    db.flush()
+
     for idx, (name, number) in enumerate([("Gang 1", "G1"), ("Gang 2", "G2")], start=1):
         layout, zimmer_rects = _corridor_layout(f"g{idx}", number)
         room = Room(
             name=name,
             room_number=number,
-            description=f"Vorkonfigurierter {name} mit 14 Zimmern (je 2 Schreibtische)",
+            description=f"Vorkonfigurierter {name} mit 14 Zimmern (2 oder 4 Schreibtische)",
             layout=layout,
+            floor_id=floor.id,
+            sort_order=idx - 1,
         )
         db.add(room)
         db.flush()

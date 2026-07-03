@@ -163,6 +163,64 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 ---
 
+## Epic 10: Gebäudestruktur (Standorte & Stockwerke)
+
+**US-1001 (M)** – Als *Administrator* möchte ich **mehrere Standorte** (optional mit Adresse, Standardname „Standort") anlegen und sortieren.
+
+**US-1002 (M)** – Als *Administrator* möchte ich je Standort **Stockwerke mit frei wählbaren Namen** (Standardname „Stockwerk") anlegen, umbenennen und **in der Reihenfolge sortieren**.
+
+**US-1003 (M)** – Als *Administrator* möchte ich **Gänge Stockwerken zuordnen** und ihre **Reihenfolge** festlegen; die Buchungsansicht gruppiert die Bereiche entsprechend.
+
+## Epic 11: Anwesenheit (Privacy by default)
+
+**US-1101 (M)** – Als *Benutzer* möchte ich mich auf der Startseite mit einem Klick **anwesend oder abwesend buchen** (optional mit Raumnummer) und die **Anwesenheitsliste** aller eingebuchten Personen sehen.
+- AK1: Es wird nur der **aktuelle Zustand** gespeichert – kein Verlauf.
+- AK2: Auch Personen mit festen Arbeitsplätzen können sich ein-/ausbuchen.
+
+**US-1102 (M)** – Als *Benutzer* möchte ich bei einer Buchung **optional** wählen, dass ich am Buchungstag **automatisch als anwesend** angezeigt werde, ab einer einstellbaren **Uhrzeit (Default 8:00)**.
+- AK1: Die Option ist **standardmäßig aus** (Privacy by default).
+- AK2: Automatisch gesetzte Anwesenheit wird **spätestens am Tagesende** zurückgesetzt.
+
+**US-1103 (M)** – Als *Benutzer* möchte ich auf der Startseite meine **heutigen Reservierungen** sehen (Raumnummer, von–bis) und sie bei Bedarf **freigeben**.
+
+## Epic 12: Konten, Passwörter & Attribute
+
+**US-1201 (M)** – Als *lokaler Benutzer* möchte ich über **„Passwort vergessen"** einen Reset-Link an meine hinterlegte E-Mail-Adresse erhalten und ein neues Passwort setzen.
+- AK1: Die Antwort verrät nicht, ob ein Konto existiert; der Link ist 2 Stunden gültig und einmalig nutzbar.
+
+**US-1202 (M)** – Als *Administrator* möchte ich beim Setzen eines Passworts anhaken, dass es **beim nächsten Login geändert werden muss**; der Benutzer wird dann bis zur Änderung auf die Passwort-Ändern-Seite geleitet.
+
+**US-1203 (M)** – Als *Administrator* möchte ich die **LDAP-Attributnamen für Vorname, Nachname, Anzeigename, UID und E-Mail** in der Oberfläche konfigurieren.
+
+## Epic 13: Ausstattung, feste Plätze & Kalender
+
+**US-1301 (M)** – Als *Administrator* möchte ich **Besprechungstische** hinzufügen und festlegen, ob sie **buchbar** sind, sowie je Zimmer angeben, ob ein **Beamer** vorhanden ist.
+
+**US-1302 (M)** – Als *Administrator* möchte ich **Kopierer, Büromittelschränke, Server** sowie **Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer** (mit Icons) im Plan platzieren.
+
+**US-1303 (M)** – Als *Administrator* möchte ich einen Schreibtisch einem **lokalen oder AD-Benutzer dauerhaft fest zuweisen** (fester Arbeitsplatz).
+- AK1: Feste Plätze sind von der freien Buchung ausgenommen und im Plan gekennzeichnet.
+
+**US-1304 (M)** – Als *Administrator* möchte ich beim **Löschen eines Schreibtischs** gewarnt werden, wenn heutige/zukünftige Buchungen existieren, und muss **zustimmen**; mit dem Tisch werden **alle verbundenen Buchungen gelöscht**.
+
+**US-1305 (M)** – Als *Benutzer* möchte ich im Buchungskalender **Feiertage (bundesweit + Bayern, inkl. Mariä Himmelfahrt und Augsburger Friedensfest)** angezeigt bekommen, aber an jedem Tag buchen können; vorausgewählt ist der **nächste Arbeitstag (Mo–Fr)**.
+
+**US-1306 (M)** – Als *Betreiber* möchte ich, dass Buchungen standardmäßig **höchstens 4 Wochen** im Voraus möglich sind (konfigurierbar).
+
+## Epic 14: Feedback & Betrieb
+
+**US-1401 (M)** – Als *Benutzer* möchte ich **Fehler melden** (Beschreibung, Schritte zum Nachvollziehen, **Screenshots als Anhang**) und den Status meiner Meldungen sehen.
+
+**US-1402 (M)** – Als *Administrator* möchte ich Fehlermeldungen einsehen und den **Status ändern** (neu, in Bearbeitung, behoben).
+
+**US-1403 (M)** – Als *Benutzer* möchte ich **Featurewünsche** einbringen und mit **👍 abstimmen** (eine Stimme je Wunsch, zurücknehmbar); die Liste ist nach Stimmen sortiert.
+
+**US-1404 (M)** – Als *Administrator* möchte ich Wünsche als **umgesetzt markieren** (grün, ganz unten einsortiert) oder **löschen**.
+
+**US-1405 (M)** – Als *Administrator* möchte ich die **Einstellungen als JSON exportieren und importieren** und den **Anwendungsnamen** konfigurieren.
+
+**US-1406 (S)** – Als *Betreiber* möchte ich, dass beim **Image-Build** die Abhängigkeiten aktualisiert werden.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

@@ -31,10 +31,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(255))
+    first_name: Mapped[str] = mapped_column(String(255), default="")
+    last_name: Mapped[str] = mapped_column(String(255), default="")
     email: Mapped[str] = mapped_column(String(255), default="")
     password_hash: Mapped[str | None] = mapped_column(String(512), nullable=True)
     auth_source: Mapped[str] = mapped_column(String(16), default="local")  # local | ldap
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, lazy="selectin")
@@ -85,6 +88,33 @@ class AdGroupMapping(Base):
     role: Mapped["Role"] = relationship(lazy="selectin")
 
 
+class Location(Base):
+    """Standort (z. B. Gebäude/Adresse); enthält Stockwerke."""
+    __tablename__ = "locations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), default="Standort")
+    address: Mapped[str] = mapped_column(Text, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+    floors: Mapped[list["Floor"]] = relationship(
+        back_populates="location", cascade="all, delete-orphan", lazy="selectin",
+        order_by="Floor.sort_order",
+    )
+
+
+class Floor(Base):
+    """Stockwerk eines Standorts; Name frei wählbar, Reihenfolge sortierbar."""
+    __tablename__ = "floors"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(255), default="Stockwerk")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+    location: Mapped["Location"] = relationship(back_populates="floors")
+
+
 class Room(Base):
     __tablename__ = "rooms"
 
@@ -92,10 +122,15 @@ class Room(Base):
     name: Mapped[str] = mapped_column(String(255))
     room_number: Mapped[str] = mapped_column(String(64), unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
-    # Layout: {"width": int, "height": int, "elements": [{id,type,x,y,w,h,rotation,text,color}]}
+    floor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("floors.id", ondelete="SET NULL"), nullable=True
+    )
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # Layout: {"width": int, "height": int, "elements": [{id,type,x,y,w,h,rotation,text,color,points,beamer}]}
     layout: Mapped[dict] = mapped_column(JSONB, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
+    floor: Mapped["Floor | None"] = relationship(lazy="selectin")
     desks: Mapped[list["Desk"]] = relationship(
         back_populates="room", cascade="all, delete-orphan", lazy="selectin"
     )
@@ -108,6 +143,7 @@ class Desk(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(255))
+    desk_type: Mapped[str] = mapped_column(String(16), default="desk")  # desk | meeting
     x: Mapped[float] = mapped_column(Float, default=100)
     y: Mapped[float] = mapped_column(Float, default=100)
     w: Mapped[float] = mapped_column(Float, default=120)
@@ -115,8 +151,13 @@ class Desk(Base):
     rotation: Mapped[float] = mapped_column(Float, default=0)
     color: Mapped[str] = mapped_column(String(16), default="#d9c8a9")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Fester Arbeitsplatz: dauerhaft einem Benutzer zugewiesen (nicht frei buchbar)
+    assigned_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
     room: Mapped["Room"] = relationship(back_populates="desks")
+    assigned_user: Mapped["User | None"] = relationship(lazy="selectin")
 
 
 class ParameterDefinition(Base):
@@ -169,6 +210,10 @@ class Booking(Base):
     is_full_day: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | cancelled
     reminder_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Automatische Anwesenheitsanzeige (Privacy by default: aus)
+    auto_presence: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_presence_hour: Mapped[int] = mapped_column(Integer, default=8)
+    auto_presence_done: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
@@ -210,3 +255,90 @@ class LoginFailure(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     key: Mapped[str] = mapped_column(String(255), index=True)  # "u:<name>" oder "ip:<addr>"
     at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+
+
+class Presence(Base):
+    """Anwesenheitsliste – bewusst OHNE Verlauf: je Benutzer existiert höchstens
+    eine Zeile mit dem aktuellen Zustand; beim Ausbuchen bzw. am Tagesende wird
+    die Zeile gelöscht (Privacy by default)."""
+    __tablename__ = "presence"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    room_number: Mapped[str] = mapped_column(String(64), default="")
+    since: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    auto: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    user: Mapped["User"] = relationship(lazy="joined")
+
+
+class PasswordReset(Base):
+    """Token für die Passwort-vergessen-Funktion (nur Hash gespeichert)."""
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    user: Mapped["User"] = relationship(lazy="joined")
+
+
+class BugReport(Base):
+    """Fehlermeldung von Benutzern; Status durch Admins pflegbar."""
+    __tablename__ = "bug_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text, default="")
+    steps: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="new")  # new | in_progress | resolved
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    user: Mapped["User | None"] = relationship(lazy="joined")
+    images: Mapped[list["BugReportImage"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class BugReportImage(Base):
+    __tablename__ = "bug_report_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("bug_reports.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(64))
+    path: Mapped[str] = mapped_column(String(512))  # Ablage unter DATA_DIR
+
+
+class FeatureRequest(Base):
+    """Featurewunsch mit Voting (eine Stimme je Benutzer, zurücknehmbar)."""
+    __tablename__ = "feature_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text, default="")
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    user: Mapped["User | None"] = relationship(lazy="joined")
+    votes: Mapped[list["FeatureVote"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class FeatureVote(Base):
+    __tablename__ = "feature_votes"
+    __table_args__ = (UniqueConstraint("request_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("feature_requests.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

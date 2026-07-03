@@ -1,12 +1,14 @@
-fastapi==0.115.14
-uvicorn[standard]==0.35.0
-sqlalchemy==2.0.41
-psycopg[binary]==3.2.9
-pydantic==2.11.7
-email-validator==2.2.0
-python-multipart==0.0.20
-argon2-cffi==23.1.0
-ldap3==2.9.1
-Markdown==3.8
-APScheduler==3.11.0
-gssapi==1.9.0
+# Kompatible Versionsbereiche (~=): Bei jedem Image-Build werden automatisch die
+# neuesten Patch-/Minor-Updates innerhalb der Hauptversion installiert.
+fastapi~=0.115
+uvicorn[standard]~=0.35
+sqlalchemy~=2.0
+psycopg[binary]~=3.2
+pydantic~=2.11
+email-validator~=2.2
+python-multipart~=0.0.20
+argon2-cffi~=23.1
+ldap3~=2.9
+Markdown~=3.8
+APScheduler~=3.11
+gssapi~=1.9

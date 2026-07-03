@@ -4,11 +4,26 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 
 const status = document.getElementById("page-status");
+let floorOptions = [];
+
+async function loadFloorOptions() {
+  const locations = await api("/api/admin/locations");
+  floorOptions = [];
+  for (const location of locations) {
+    for (const floor of location.floors) {
+      floorOptions.push({ id: floor.id, label: `${location.name} – ${floor.name}` });
+    }
+  }
+  const select = document.getElementById("room-floor");
+  select.innerHTML = '<option value="">(kein Stockwerk zugeordnet)</option>'
+    + floorOptions.map((f) => `<option value="${f.id}">${escapeHtml(f.label)}</option>`).join("");
+}
 
 function resetForm() {
   document.getElementById("room-id").value = "";
   document.getElementById("room-form").reset();
   document.getElementById("room-active").checked = true;
+  document.getElementById("room-sort").value = "0";
   document.getElementById("room-form-title").textContent = "Neuen Raum anlegen";
   document.getElementById("room-submit").textContent = "Raum anlegen";
   document.getElementById("room-reset").hidden = true;
@@ -19,10 +34,11 @@ async function loadRooms() {
   const tbody = document.getElementById("rooms-body");
   tbody.innerHTML = "";
   for (const room of rooms) {
+    const place = [room.location, room.floor].filter(Boolean).join(" – ");
     const row = document.createElement("tr");
     row.innerHTML = `
       <th scope="row">${escapeHtml(room.room_number)}</th>
-      <td>${escapeHtml(room.name)}<div class="hint">${escapeHtml(room.description)}</div></td>
+      <td>${escapeHtml(room.name)}<div class="hint">${escapeHtml(place || "kein Stockwerk")}${room.description ? " · " + escapeHtml(room.description) : ""}</div></td>
       <td>${room.desk_count}</td>
       <td><span class="badge ${room.is_active ? "green" : "red"}">${room.is_active ? "aktiv" : "inaktiv"}</span></td>
       <td></td>`;
@@ -43,6 +59,8 @@ async function loadRooms() {
       document.getElementById("room-number").value = room.room_number;
       document.getElementById("room-name").value = room.name;
       document.getElementById("room-desc").value = room.description;
+      document.getElementById("room-floor").value = room.floor_id || "";
+      document.getElementById("room-sort").value = room.sort_order || 0;
       document.getElementById("room-active").checked = room.is_active;
       document.getElementById("room-form-title").textContent = `Raum '${room.name}' bearbeiten`;
       document.getElementById("room-submit").textContent = "Speichern";
@@ -72,16 +90,20 @@ async function loadRooms() {
 
 async function init() {
   await initAdmin("raeume", "admin.rooms");
+  await loadFloorOptions();
   await loadRooms();
 
   document.getElementById("room-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const roomId = document.getElementById("room-id").value;
+    const floorValue = document.getElementById("room-floor").value;
     const body = {
       room_number: document.getElementById("room-number").value.trim(),
       name: document.getElementById("room-name").value.trim(),
       description: document.getElementById("room-desc").value.trim(),
       is_active: document.getElementById("room-active").checked,
+      floor_id: floorValue ? Number(floorValue) : null,
+      sort_order: Number(document.getElementById("room-sort").value) || 0,
     };
     try {
       if (roomId) {

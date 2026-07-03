@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passwort zurücksetzen – Shared-Desk-Buchung</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="login-page">
+  <main class="login-card card">
+    <h1>Passwort zurücksetzen</h1>
+    <p id="reset-status" class="alert" role="alert" aria-live="assertive"></p>
+
+    <form id="request-form" hidden>
+      <p>Geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein. Falls ein passendes
+        lokales Konto existiert, erhalten Sie einen Link zum Zurücksetzen per E-Mail.</p>
+      <div class="field">
+        <label for="username-or-email">Benutzername oder E-Mail</label>
+        <input type="text" id="username-or-email" required autocomplete="username">
+      </div>
+      <button type="submit" style="width:100%">Link anfordern</button>
+    </form>
+
+    <form id="confirm-form" hidden>
+      <div class="field">
+        <label for="new-password">Neues Passwort <span class="hint">(mindestens 10 Zeichen)</span></label>
+        <input type="password" id="new-password" minlength="10" required autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label for="new-password2">Neues Passwort wiederholen</label>
+        <input type="password" id="new-password2" minlength="10" required autocomplete="new-password">
+      </div>
+      <button type="submit" style="width:100%">Passwort setzen</button>
+    </form>
+
+    <p style="text-align:center;margin-bottom:0"><a href="/login.html">Zur Anmeldung</a></p>
+  </main>
+  <script type="module" src="/js/passwort-reset.js"></script>
+</body>
+</html>

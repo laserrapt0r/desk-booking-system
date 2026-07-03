@@ -5,11 +5,13 @@ const ADMIN_NAV = [
   { href: "/admin/", label: "Übersicht", key: "dashboard", perm: null },
   { href: "/admin/benutzer.html", label: "Benutzer", key: "benutzer", perm: "admin.users" },
   { href: "/admin/rollen.html", label: "Rollen & AD-Gruppen", key: "rollen", perm: "admin.users" },
+  { href: "/admin/standorte.html", label: "Standorte", key: "standorte", perm: "admin.rooms" },
   { href: "/admin/raeume.html", label: "Räume", key: "raeume", perm: "admin.rooms" },
   { href: "/admin/parameter.html", label: "Parameter", key: "parameter", perm: "admin.settings" },
   { href: "/admin/einstellungen.html", label: "Buchung & System", key: "einstellungen", perm: "admin.settings" },
   { href: "/admin/ldap.html", label: "LDAP & SSO", key: "ldap", perm: "admin.settings" },
   { href: "/admin/mail.html", label: "E-Mail", key: "mail", perm: "admin.settings" },
+  { href: "/admin/fehlermeldungen.html", label: "Fehlermeldungen", key: "fehler", perm: "admin.settings" },
 ];
 
 export async function initAdmin(activeKey, requiredPerm) {

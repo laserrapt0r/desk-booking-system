@@ -205,20 +205,32 @@ def test_import_v1_auto_creates_room(admin, suffix):
     admin.delete(f"/api/admin/rooms/{imported['id']}")
 
 
-def test_desk_with_bookings_deactivated_not_deleted(admin, test_room):
+def test_desk_delete_requires_confirmation_and_removes_bookings(admin, test_room):
+    """Tisch-Löschen mit heutigen/zukünftigen Buchungen: Warnung + Bestätigung;
+    das Löschen entfernt alle verbundenen Buchungen."""
     desk = test_room["desks"][0]
     booking = admin.post("/api/bookings", json={
         "desk_id": desk["id"], "date": in_days(14), "full_day": True,
     }).json()
-    # Tisch aus dem Layout entfernen -> wird deaktiviert statt gelöscht
     remaining = [dict(d) for d in test_room["desks"] if d["id"] != desk["id"]]
+
+    # Ohne Bestätigung: Warnmeldung (409)
+    response = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": test_room["layout"], "desks": remaining, "room_params": {},
+    })
+    assert response.status_code == 409
+    assert "BESTAETIGUNG_ERFORDERLICH" in response.json()["detail"]
+    assert desk["name"] in response.json()["detail"]
+
+    # Mit Bestätigung: Tisch UND Buchung werden gelöscht
     saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
         "layout": test_room["layout"], "desks": remaining, "room_params": {},
-    }).json()
-    assert saved["notices"], "Hinweis über Deaktivierung erwartet"
-    by_name = {d["name"]: d for d in saved["desks"]}
-    assert by_name[desk["name"]]["is_active"] is False
-    admin.delete(f"/api/bookings/{booking['id']}")
+        "confirm_desk_deletion": True,
+    })
+    assert saved.status_code == 200, saved.text
+    assert desk["name"] not in [d["name"] for d in saved.json()["desks"]]
+    mine = admin.get("/api/bookings/mine").json()["bookings"]
+    assert not any(b["id"] == booking["id"] for b in mine), "Buchung muss mitgelöscht sein"
 
 
 def test_room_delete_blocked_with_future_bookings(admin, test_room):

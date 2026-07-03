@@ -21,6 +21,7 @@ router = APIRouter(prefix="/api/help")
 DOCUMENTS = {
     "benutzerhandbuch": ("BENUTZERHANDBUCH.md", "Benutzerhandbuch", False),
     "adminhandbuch": ("ADMINHANDBUCH.md", "Adminhandbuch", True),
+    "features": ("FEATUREUEBERSICHT.md", "Featureübersicht", True),
     "anforderungen": ("ANFORDERUNGEN.md", "Anforderungen", True),
     "userstories": ("USER_STORIES.md", "User Stories", True),
     "quellcode": ("QUELLCODE_REFERENZ.md", "Quellcode-Referenz", True),

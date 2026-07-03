@@ -57,13 +57,18 @@ function typeDefaults(type) {
     room: [s["editor.room_default_w"] || 300, s["editor.room_default_h"] || 400],
     wall: [200, 12], corridor: [300, 100], door: [90, 12], window: [160, 12],
     locker: [120, 50], stairs: [250, 300], label: [160, 30],
+    meeting: [220, 120], server: [80, 120], copier: [100, 60], supply_cabinet: [120, 50],
+    fire_extinguisher: [26, 26], defibrillator: [30, 30], first_aid: [30, 30],
   };
   const [w, h] = sizes[type] || [100, 100];
   return { w, h, color: ELEMENT_COLORS[type] || "#e5e7eb" };
 }
 
-const FURNITURE_TYPES = new Set(["cabinet", "locker"]);
-const ROTATABLE_TYPES = new Set(["cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs"]);
+const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet"]);
+const ROTATABLE_TYPES = new Set([
+  "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
+  "server", "copier", "supply_cabinet",
+]);
 
 /* ---------- Undo ---------- */
 
@@ -597,7 +602,7 @@ function renderProps(rebuild = true) {
     return;
   }
 
-  let html = `<p><strong>${isDesk ? "Schreibtisch" : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>`;
+  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? "Besprechungstisch" : "Schreibtisch") : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>`;
   if (isDesk) {
     html += `<div class="field"><label for="prop-name">Name</label>
       <input type="text" id="prop-name" value="${escapeHtml(item.name)}" required></div>`;
@@ -621,11 +626,26 @@ function renderProps(rebuild = true) {
   html += `<div class="field"><label for="prop-color">Farbe</label>
     <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;
 
+  if (isRoom) {
+    html += `
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-beamer" ${item.beamer ? "checked" : ""}>
+        <label for="prop-beamer">Beamer vorhanden</label>
+      </div>`;
+  }
+
   if (isDesk) {
     html += `
       <div class="checkbox-row">
         <input type="checkbox" id="prop-active" ${item.is_active !== false ? "checked" : ""}>
         <label for="prop-active">Buchbar (aktiv)</label>
+      </div>
+      <div class="field">
+        <label for="prop-assigned">Fest zugewiesen an <span class="hint">(Benutzername, leer = Shared Desk)</span></label>
+        <input type="text" id="prop-assigned" value="${escapeHtml(item.assigned_username || "")}"
+               placeholder="z. B. mmuster" list="user-suggestions">
+        <datalist id="user-suggestions"></datalist>
+        ${item.assigned_display_name ? `<span class="hint">Aktuell: ${escapeHtml(item.assigned_display_name)}</span>` : ""}
       </div>
       <fieldset><legend>Ausstattung</legend>`;
     for (const def of paramDefs.filter((d) => d.applies_to === "desk" || d.applies_to === "both")) {
@@ -673,6 +693,19 @@ function renderProps(rebuild = true) {
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
   bind("prop-color", (c, input) => { c.color = input.value; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
+  bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
+  bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
+  // Vorschläge für die feste Zuweisung (Benutzersuche)
+  el("prop-assigned")?.addEventListener("input", async (event) => {
+    const query = event.target.value.trim();
+    if (query.length < 2) return;
+    try {
+      const results = await api(`/api/users/search?q=${encodeURIComponent(query)}`);
+      el("user-suggestions").innerHTML = results
+        .map((u) => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.display_name)}</option>`)
+        .join("");
+    } catch { /* Suche optional */ }
+  });
   for (const input of form.querySelectorAll("[data-param]")) {
     input.addEventListener("change", () => {
       pushUndo();
@@ -797,9 +830,10 @@ function addObject(type) {
   let x = snap(center.x - defaults.w / 2);
   let y = snap(center.y - defaults.h / 2);
 
-  if (type === "desk") {
+  const isDeskType = type === "desk" || type === "meeting";
+  if (isDeskType) {
     if (!roomsOf().length) {
-      showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Schreibtische können nur in Zimmern platziert werden.", "error");
+      showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Tische können nur in Zimmern platziert werden.", "error");
       return;
     }
     const spot = findFreeSpotInRooms(defaults.w, defaults.h);
@@ -816,10 +850,12 @@ function addObject(type) {
   }
 
   pushUndo();
-  if (type === "desk") {
+  if (isDeskType) {
     const desk = {
-      id: null, name: nextDeskName(), x, y, w: defaults.w, h: defaults.h,
-      rotation: 0, color: "#d9c8a9", is_active: true, params: {}, _key: `new-${keyCounter++}`,
+      id: null, name: nextDeskName(), desk_type: type === "meeting" ? "meeting" : "desk",
+      x, y, w: defaults.w, h: defaults.h,
+      rotation: 0, color: type === "meeting" ? "#c7d2fe" : "#d9c8a9",
+      is_active: true, assigned_username: "", params: {}, _key: `new-${keyCounter++}`,
     };
     desks.push(desk);
     select({ kind: "desk", ref: desk });
@@ -872,7 +908,7 @@ function normalizeForSave() {
   layout.height = Math.max(200, Math.round(box.h + 2 * M));
 }
 
-async function save() {
+async function save(confirmDeletion = false) {
   const button = el("save-btn");
   button.disabled = true;
   try {
@@ -884,11 +920,14 @@ async function save() {
         elements: layout.elements.map(({ _invalid, ...e }) => e),
       },
       desks: desks.map((d) => ({
-        id: d.id, name: d.name, x: d.x, y: d.y, w: d.w, h: d.h,
+        id: d.id, name: d.name, desk_type: d.desk_type || "desk",
+        x: d.x, y: d.y, w: d.w, h: d.h,
         rotation: d.rotation, color: d.color, is_active: d.is_active !== false,
+        assigned_username: d.assigned_username || "",
         params: d.params || {},
       })),
       room_params: roomParams,
+      confirm_desk_deletion: confirmDeletion,
     };
     const data = await api(`/api/admin/rooms/${roomId}/layout`, { method: "PUT", body: payload });
     applyRoom(data);
@@ -896,7 +935,17 @@ async function save() {
     const notices = data.notices?.length ? " " + data.notices.join(" ") : "";
     showStatus(status(), "Raumkonfiguration gespeichert." + notices, "success");
   } catch (err) {
-    showStatus(status(), err.message, "error");
+    // Warnung: entfernte Tische haben aktuelle/zukünftige Buchungen
+    if (err.status === 409 && err.message.startsWith("BESTAETIGUNG_ERFORDERLICH")) {
+      const detail = err.message.replace("BESTAETIGUNG_ERFORDERLICH: ", "");
+      if (confirm(`${detail}\n\nWirklich löschen? Alle betroffenen Buchungen werden dabei entfernt.`)) {
+        button.disabled = false;
+        await save(true);
+        return;
+      }
+    } else {
+      showStatus(status(), err.message, "error");
+    }
     render();
   } finally {
     button.disabled = false;
@@ -942,7 +991,7 @@ async function init() {
   for (const button of document.querySelectorAll("[data-add]")) {
     button.addEventListener("click", () => addObject(button.dataset.add));
   }
-  el("save-btn").addEventListener("click", save);
+  el("save-btn").addEventListener("click", () => save(false));
   el("undo-btn").addEventListener("click", undo);
 
   window.addEventListener("keydown", (event) => {

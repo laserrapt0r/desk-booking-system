@@ -5,7 +5,23 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Desk, ParameterDefinition, ParameterValue, Room
+from .models import Desk, Floor, Location, ParameterDefinition, ParameterValue, Room, User
+
+
+def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Floor:
+    location = db.scalar(select(Location).where(Location.name == location_name))
+    if location is None:
+        location = Location(name=location_name)
+        db.add(location)
+        db.flush()
+    floor = db.scalar(
+        select(Floor).where(Floor.location_id == location.id, Floor.name == floor_name)
+    )
+    if floor is None:
+        floor = Floor(location_id=location.id, name=floor_name)
+        db.add(floor)
+        db.flush()
+    return floor
 
 FORMAT_ID = "shared-desk-buchung/rooms"
 FORMAT_VERSION = 2  # v2: Zimmer-Elemente ("room"), Gänge als Polylinie (points)
@@ -23,9 +39,25 @@ class Point(BaseModel):
     y: float = 0
 
 
+ELEMENT_TYPES = (
+    "room", "wall", "corridor", "door", "window", "label", "cabinet", "locker",
+    "stairs", "zone", "server", "copier", "supply_cabinet",
+    "fire_extinguisher", "defibrillator", "first_aid",
+)
+
+# Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind
+# wandmontiert und ausgenommen)
+FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet")
+
+FURNITURE_LABELS = {
+    "cabinet": "Schrank", "locker": "Spind", "server": "Server",
+    "copier": "Kopierer", "supply_cabinet": "Büromittelschrank",
+}
+
+
 class ExportElement(BaseModel):
     id: str = ""
-    type: Literal["room", "wall", "corridor", "door", "window", "label", "cabinet", "locker", "stairs", "zone"] = "zone"
+    type: Literal[ELEMENT_TYPES] = "zone"  # type: ignore[valid-type]
     x: float = 0
     y: float = 0
     w: float = 10
@@ -35,6 +67,8 @@ class ExportElement(BaseModel):
     color: str = Field(default="", max_length=16)
     # Gänge: Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
     points: list[Point] = []
+    # Zimmer: Beamer vorhanden
+    beamer: bool = False
 
 
 class ExportLayout(BaseModel):
@@ -45,6 +79,7 @@ class ExportLayout(BaseModel):
 
 class ExportDesk(BaseModel):
     name: str = Field(min_length=1, max_length=255)
+    desk_type: Literal["desk", "meeting"] = "desk"
     x: float = 0
     y: float = 0
     w: float = 120
@@ -52,6 +87,7 @@ class ExportDesk(BaseModel):
     rotation: float = 0
     color: str = Field(default="#d9c8a9", max_length=16)
     is_active: bool = True
+    assigned_username: str = ""  # fester Arbeitsplatz (Benutzername)
     params: dict[str, str] = {}
 
 
@@ -60,6 +96,9 @@ class ExportRoom(BaseModel):
     room_number: str = Field(min_length=1, max_length=64)
     description: str = ""
     is_active: bool = True
+    location: str = ""   # Standortname
+    floor: str = ""      # Stockwerkname
+    sort_order: int = 0
     layout: ExportLayout = ExportLayout()
     desks: list[ExportDesk] = []
     params: dict[str, str] = {}
@@ -87,8 +126,10 @@ def export_rooms(db: Session) -> dict:
     for room in db.scalars(select(Room).order_by(Room.room_number)):
         desks = [
             ExportDesk(
-                name=d.name, x=d.x, y=d.y, w=d.w, h=d.h, rotation=d.rotation,
+                name=d.name, desk_type=d.desk_type or "desk",
+                x=d.x, y=d.y, w=d.w, h=d.h, rotation=d.rotation,
                 color=d.color, is_active=d.is_active,
+                assigned_username=d.assigned_user.username if d.assigned_user else "",
                 params=_param_values(db, desk_id=d.id),
             )
             for d in sorted(room.desks, key=lambda d: d.name)
@@ -99,6 +140,9 @@ def export_rooms(db: Session) -> dict:
                 room_number=room.room_number,
                 description=room.description,
                 is_active=room.is_active,
+                location=room.floor.location.name if room.floor and room.floor.location else "",
+                floor=room.floor.name if room.floor else "",
+                sort_order=room.sort_order or 0,
                 layout=ExportLayout(**(room.layout or {})),
                 desks=desks,
                 params=_param_values(db, room_id=room.id),
@@ -170,8 +214,8 @@ def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
         furniture.append((f"Schreibtisch '{desk['name']}'",
                           _rotated_aabb(desk["x"], desk["y"], desk["w"], desk["h"], desk.get("rotation", 0))))
     for element in (layout or {}).get("elements", []):
-        if element.get("type") in ("cabinet", "locker"):
-            kind = "Schrank" if element.get("type") == "cabinet" else "Spind"
+        if element.get("type") in FURNITURE_ELEMENT_TYPES:
+            kind = FURNITURE_LABELS.get(element.get("type"), "Objekt")
             label = f"{kind} '{element.get('text') or element.get('id')}'"
             furniture.append((label, _rotated_aabb(element["x"], element["y"],
                                                    element["w"], element["h"], element.get("rotation", 0))))
@@ -251,7 +295,10 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.name = r.name
         room.description = r.description
         room.is_active = r.is_active
+        room.sort_order = r.sort_order
         room.layout = r.layout.model_dump()
+        if r.location or r.floor:
+            room.floor_id = _get_or_create_floor(db, r.location or "Standort", r.floor or "Stockwerk").id
         db.flush()
 
         imported_names = {d.name for d in r.desks}
@@ -264,10 +311,18 @@ def import_rooms(db: Session, data: dict) -> dict:
                 stats["desks_created"] += 1
             else:
                 stats["desks_updated"] += 1
+            desk.desk_type = dd.desk_type
             desk.x, desk.y, desk.w, desk.h = dd.x, dd.y, dd.w, dd.h
             desk.rotation = dd.rotation
             desk.color = dd.color
             desk.is_active = dd.is_active
+            if dd.assigned_username:
+                assigned = db.scalar(
+                    select(User).where(User.username == dd.assigned_username.lower())
+                )
+                desk.assigned_user_id = assigned.id if assigned else None
+            else:
+                desk.assigned_user_id = None
             db.flush()
             for name, value in dd.params.items():
                 _set_param(db, defs, name, value, desk_id=desk.id)

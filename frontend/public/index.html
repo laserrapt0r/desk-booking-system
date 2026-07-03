@@ -14,11 +14,46 @@
     <h1>Schreibtisch buchen</h1>
     <p id="page-status" class="alert" role="status" aria-live="polite"></p>
 
+    <div class="grid cols-2">
+      <div class="card">
+        <h2 style="margin-top:0">Meine Reservierungen heute</h2>
+        <div id="today-bookings"><p class="hint">Wird geladen…</p></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">Anwesenheit</h2>
+        <p id="presence-me" class="hint"></p>
+        <div class="plan-toolbar" style="margin-bottom:0.5rem">
+          <div class="field">
+            <label for="presence-room">Raumnummer <span class="hint">(optional)</span></label>
+            <input type="text" id="presence-room" maxlength="64" style="width:9rem">
+          </div>
+          <button type="button" id="presence-in">Als anwesend buchen</button>
+          <button type="button" class="secondary" id="presence-out">Als abwesend buchen</button>
+        </div>
+        <details>
+          <summary>Anwesenheitsliste anzeigen (<span id="presence-count">0</span> anwesend)</summary>
+          <div class="table-wrap">
+            <table id="presence-table">
+              <caption class="visually-hidden">Aktuell anwesende Personen</caption>
+              <thead>
+                <tr><th scope="col">Name</th><th scope="col">Raum</th><th scope="col">Seit</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint">Es wird nur der aktuelle Zustand gespeichert – kein Verlauf.
+            Die Liste wird am Tagesende automatisch geleert.</p>
+        </details>
+      </div>
+    </div>
+
     <div class="card">
       <div class="plan-toolbar">
         <div class="field">
           <label for="booking-date">Datum</label>
-          <input type="date" id="booking-date">
+          <input type="date" id="booking-date" aria-describedby="holiday-hint">
+          <span class="hint" id="holiday-hint" aria-live="polite"></span>
         </div>
         <div class="field">
           <label for="booking-mode">Buchungsart</label>
@@ -144,6 +179,18 @@
         <div class="field" id="extern-box" hidden>
           <label for="extern-name">Name der externen Person</label>
           <input type="text" id="extern-name" maxlength="255">
+        </div>
+      </fieldset>
+      <fieldset id="auto-presence-box">
+        <legend>Anwesenheitsanzeige</legend>
+        <div class="checkbox-row">
+          <input type="checkbox" id="auto-presence">
+          <label for="auto-presence">Mich am Buchungstag automatisch als anwesend anzeigen
+            <span class="hint">(Privacy by default: standardmäßig aus)</span></label>
+        </div>
+        <div class="field" id="auto-presence-time-box" hidden>
+          <label for="auto-presence-time">Ab Uhrzeit</label>
+          <select id="auto-presence-time"></select>
         </div>
       </fieldset>
       <p id="dialog-status" class="alert" role="alert" aria-live="assertive"></p>
