@@ -126,6 +126,15 @@ Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import ak
 Bereiche anhand der Raumnummer und Schreibtische anhand ihres Namens; ältere Exportdateien
 (Version 1) werden automatisch übernommen.
 
+## 4a. Objekt-Maße
+
+Unter dem eigenen Menüpunkt **Objekt-Maße** legen Sie die voreingestellten Maße
+(Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte fest –
+vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim Einfügen
+eines Objekts im grafischen Editor werden diese Maße zunächst angewendet; bestehende
+Objekte bleiben unverändert. Über „Auf Standardwerte zurücksetzen" lassen sich die
+Auslieferungswerte wiederherstellen (anschließend speichern).
+
 ## 5. Parameterkatalog
 
 Unter *Parameter* pflegen Sie Ausstattungsmerkmale: Name, Geltungsbereich
@@ -140,8 +149,6 @@ die Liste **Freie Zimmer** auf der Buchungsseite.
   **tage-/stundenweise Buchung** und das Buchungszeitfenster (von/bis Stunde).
 - **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
-- **Voreingestellte Maße** (Länge × Breite) für **alle** einfügbaren Editor-Objekte in
-  Zentimetern; beim Einfügen im Editor werden sie angewendet.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
   und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).
 

@@ -409,8 +409,9 @@ Binärwerte zu Hex), Fallback auf `username` (= UPN aus `ldap.attr_upn`, `_login
 (nur `type="room"`), im Plan (`plan-render.js`) und in `free-rooms` (`room_number`) sowie
 im Editor je Zimmer pflegbar; Gang-UI zeigt „Kennung" statt „Raumnummer". **Default-Maße
 aller Objekte**: dict-Setting `editor.object_sizes` (`{typ: {w, h}}`, `_sanitize_object_sizes`
-merged fehlende Typen), UI als Tabelle in `admin-settings.js` (`extra`-Hook von
-`bindSettingsForm`); `editor.js::typeDefaults` liest daraus. **Editor-Pan**: `startPan()`
+merged fehlende Typen), eigener Admin-Menüpunkt **Objekt-Maße**
+(`admin/objektmasse.html` + `admin-objektmasse.js`, inkl. „Auf Standardwerte
+zurücksetzen"); `editor.js::typeDefaults` liest daraus. **Editor-Pan**: `startPan()`
 für mittlere Maustaste (überall) und linke Maustaste auf freier Fläche
 (`.pan-surface`, Cursor `grab`/`grabbing`); Flur-Ecken `stroke-linejoin="miter"` (Winkel
 statt Bogen). Seed ohne Spinde.

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Objekt-Maße – Administration</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Voreingestellte Objekt-Maße</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <form id="sizes-form">
+      <div class="card">
+        <p class="hint">Länge × Breite/Tiefe in Zentimetern. Beim Einfügen eines Objekts
+          im grafischen Editor werden diese Maße zunächst angewendet; bestehende Objekte
+          bleiben unverändert.</p>
+        <div class="table-wrap">
+          <table id="object-sizes-table">
+            <thead>
+              <tr>
+                <th scope="col">Objekt</th>
+                <th scope="col">Länge (cm)</th>
+                <th scope="col">Breite/Tiefe (cm)</th>
+              </tr>
+            </thead>
+            <tbody id="object-sizes-body"></tbody>
+          </table>
+        </div>
+        <button type="submit">Maße speichern</button>
+        <button type="button" class="secondary" id="sizes-reset">Auf Standardwerte zurücksetzen</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-objektmasse.js"></script>
+</body>
+</html>

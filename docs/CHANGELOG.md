@@ -17,7 +17,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Kennung** (Kürzel).
 - **Voreingestellte Objektmaße:** In der Administration lassen sich für **alle**
   einfügbaren Objekttypen Default-Maße (Länge × Breite) festlegen; beim Einfügen im
-  Editor werden diese angewendet.
+  Editor werden diese angewendet. Eigener Menüpunkt **„Objekt-Maße"** mit
+  Zurücksetzen-Funktion.
 
 ### Neu / Verbessert
 - Editor lässt sich auf freier Fläche auch mit der **linken Maustaste ziehen** (Pan);

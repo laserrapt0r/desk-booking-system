@@ -56,9 +56,11 @@ def test_help_rejects_unknown_doc(admin):
 
 def test_frontend_pages_served():
     for path in ("/", "/login.html", "/meine-buchungen.html", "/hilfe.html", "/profil.html",
+                 "/feedback.html", "/passwort-reset.html",
                  "/admin/", "/admin/benutzer.html", "/admin/rollen.html", "/admin/raeume.html",
-                 "/admin/editor.html", "/admin/parameter.html", "/admin/einstellungen.html",
-                 "/admin/ldap.html", "/admin/mail.html"):
+                 "/admin/editor.html", "/admin/parameter.html", "/admin/objektmasse.html",
+                 "/admin/einstellungen.html", "/admin/ldap.html", "/admin/mail.html",
+                 "/admin/standorte.html", "/admin/fehlermeldungen.html"):
         response = requests.get(BASE + path, timeout=10)
         assert response.status_code == 200, path
         assert 'lang="de"' in response.text, path

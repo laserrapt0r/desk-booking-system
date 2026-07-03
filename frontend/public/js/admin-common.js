@@ -8,6 +8,7 @@ const ADMIN_NAV = [
   { href: "/admin/standorte.html", label: "Standorte", key: "standorte", perm: "admin.rooms" },
   { href: "/admin/raeume.html", label: "Räume", key: "raeume", perm: "admin.rooms" },
   { href: "/admin/parameter.html", label: "Parameter", key: "parameter", perm: "admin.settings" },
+  { href: "/admin/objektmasse.html", label: "Objekt-Maße", key: "objekte", perm: "admin.settings" },
   { href: "/admin/einstellungen.html", label: "Buchung & System", key: "einstellungen", perm: "admin.settings" },
   { href: "/admin/ldap.html", label: "LDAP & SSO", key: "ldap", perm: "admin.settings" },
   { href: "/admin/mail.html", label: "E-Mail", key: "mail", perm: "admin.settings" },
