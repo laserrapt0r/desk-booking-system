@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.4 (04.07.2026)
+
+### Behoben
+- **Raumnummern-Autocomplete (Anwesenheit):** Bei Bestandsdatenbanken aus Versionen vor
+  0.2 hatten die vom Seed angelegten Zimmer keine Raumnummern – die Vorschlagsliste war
+  daher leer. Das Datenbank-Upgrade 0.3 → 0.4 trägt die Raumnummern automatisch aus der
+  Zimmer-Beschriftung nach („Zimmer G1.01" → Raumnummer „G1.01"); von Hand gepflegte
+  Zimmer bleiben unberührt. Ist die Liste leer, zeigt das Feld nun einen erklärenden
+  Hinweis statt gar nichts.
+- Der Migrationsmechanismus unterstützt jetzt auch **Daten-Migrationen** (Python-Schritte)
+  zusätzlich zu SQL-Statements.
+
 ## Version 0.3 (04.07.2026)
 
 ### Behoben

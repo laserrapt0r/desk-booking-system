@@ -17,7 +17,9 @@ Regeln für neue Versionen:
 4. Den Asset-Cache-Buster in den HTML-Dateien aktualisieren, damit Browser die
    neuen JS/CSS-Dateien laden (Skript siehe docs/BETRIEB.md, Abschnitt 5a).
 """
+import json
 import logging
+import re
 
 from sqlalchemy import text
 
@@ -25,6 +27,31 @@ from . import config
 from .db import engine
 
 log = logging.getLogger(__name__)
+
+
+def _backfill_seed_room_numbers(conn) -> None:
+    """Daten-Migration: Seed-Zimmer aus Versionen vor 0.2 haben keine Raumnummer.
+    Aus der Beschriftung 'Zimmer G1.01' wird die Raumnummer 'G1.01' abgeleitet
+    (nur wenn noch keine gesetzt ist – von Hand gepflegte Zimmer bleiben unberührt)."""
+    rows = conn.execute(text("SELECT id, layout FROM rooms")).fetchall()
+    for room_id, layout in rows:
+        if isinstance(layout, str):
+            layout = json.loads(layout)
+        changed = False
+        for element in (layout or {}).get("elements", []):
+            if element.get("type") != "room" or (element.get("room_number") or "").strip():
+                continue
+            match = re.match(r"^Zimmer\s+([A-Za-z0-9_-]+\.[0-9]{1,4})$",
+                             (element.get("text") or "").strip())
+            if match:
+                element["room_number"] = match.group(1)
+                changed = True
+        if changed:
+            conn.execute(
+                text("UPDATE rooms SET layout = CAST(:layout AS jsonb) WHERE id = :id"),
+                {"layout": json.dumps(layout), "id": room_id},
+            )
+            log.info("Raumnummern für Bereich %s nachgetragen.", room_id)
 
 # Chronologisch aufsteigende Migrationen: (Zielversion, idempotente SQL-Statements)
 MIGRATIONS: list[tuple[str, list[str]]] = [
@@ -61,6 +88,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "DELETE FROM parameter_definitions WHERE name = 'Beamer' AND applies_to = 'room'",
         ],
     ),
+    (
+        "0.4",
+        [
+            # Raumnummern für Seed-Zimmer aus Alt-Datenbeständen nachtragen
+            # (Datenquelle des Raumnummern-Autocomplete der Anwesenheitsbuchung)
+            _backfill_seed_room_numbers,
+        ],
+    ),
 ]
 
 
@@ -91,9 +126,14 @@ def run_upgrades() -> None:
             log.info("Datenbank-Upgrade auf Version %s (%d Schritte) …", version, len(statements))
             for statement in statements:
                 try:
-                    conn.execute(text(statement))
+                    # Schritte sind SQL-Strings oder Python-Callables (Daten-Migrationen)
+                    if callable(statement):
+                        statement(conn)
+                    else:
+                        conn.execute(text(statement))
                 except Exception as exc:  # noqa: BLE001 - idempotente Schritte tolerieren
-                    log.warning("Migrationsschritt übersprungen (%s): %s", statement, exc)
+                    name = getattr(statement, "__name__", statement)
+                    log.warning("Migrationsschritt übersprungen (%s): %s", name, exc)
         conn.execute(text(
             "INSERT INTO schema_info (id, version) VALUES (1, :v) "
             "ON CONFLICT (id) DO UPDATE SET version = :v"

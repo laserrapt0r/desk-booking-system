@@ -188,10 +188,19 @@ function setupRoomAutocomplete() {
 
   function renderOptions() {
     const query = input.value.trim().toLowerCase();
+    if (!roomNumbers.length) {
+      // Keine Datenbasis: erklären statt schweigen
+      listEl.innerHTML = '<li class="ac-empty" aria-disabled="true">Keine Raumnummern vorhanden – '
+        + "im Raumeditor je Zimmer eine Raumnummer vergeben.</li>";
+      listEl.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      return;
+    }
     const matches = roomNumbers.filter((n) => n.toLowerCase().includes(query));
     if (!matches.length) {
-      listEl.hidden = true;
-      input.setAttribute("aria-expanded", "false");
+      listEl.innerHTML = '<li class="ac-empty" aria-disabled="true">Keine passende Raumnummer.</li>';
+      listEl.hidden = false;
+      input.setAttribute("aria-expanded", "true");
       return;
     }
     listEl.innerHTML = matches
@@ -209,7 +218,7 @@ function setupRoomAutocomplete() {
   listEl.addEventListener("mousedown", (event) => {
     // mousedown statt click, damit der Blur des Feldes die Auswahl nicht verhindert
     const li = event.target.closest("li");
-    if (!li) return;
+    if (!li || li.classList.contains("ac-empty")) return;
     event.preventDefault();
     input.value = li.textContent;
     listEl.hidden = true;
