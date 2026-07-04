@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .. import ldap_auth, settings_service
+from .. import ldap_auth, roomio, settings_service
 from ..db import get_db
 from ..deps import get_current_user, require_perms
 from ..models import Booking, Desk, Room, User
@@ -137,8 +137,10 @@ def _booking_dict(b: Booking, viewer: User) -> dict:
         "id": b.id,
         "desk_id": b.desk_id,
         "desk_name": desk.name if desk else "–",
+        # Bereich (Gang) und das Zimmer, in dem der Schreibtisch steht
         "room_name": room.name if room else "–",
         "room_number": room.room_number if room else "",
+        "zimmer": roomio.zimmer_label_for_desk(desk) if desk else "",
         "start": b.start_at.isoformat(),
         "end": b.end_at.isoformat(),
         "is_full_day": b.is_full_day,

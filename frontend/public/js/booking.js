@@ -130,7 +130,8 @@ async function loadTodayBookings() {
         ? "ganzer Tag"
         : `${new Date(b.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}–${new Date(b.end).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
       const forWhom = b.for_me ? "" : ` – für ${escapeHtml(b.booked_for)}`;
-      item.innerHTML = `Raum ${escapeHtml(b.room_number)}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
+      const place = b.zimmer ? `Raum ${escapeHtml(b.zimmer)}` : `Bereich ${escapeHtml(b.room_number)}`;
+      item.innerHTML = `${place}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
       const release = document.createElement("button");
       release.type = "button";
       release.className = "small danger";

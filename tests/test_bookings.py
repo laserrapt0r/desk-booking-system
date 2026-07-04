@@ -16,6 +16,10 @@ def test_book_full_day_and_conflict(admin, test_room):
     booking = response.json()
     assert booking["is_full_day"] is True
     assert booking["booked_for"] == "Administrator"
+    # Bereich (Gang) und Zimmer, in dem der Schreibtisch steht
+    assert booking["room_number"] == test_room["room_number"]
+    zimmer = next(e for e in test_room["layout"]["elements"] if e["type"] == "room")
+    assert booking["zimmer"] == zimmer["room_number"]
 
     # Ganztags-Konflikt
     assert admin.post(

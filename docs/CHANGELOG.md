@@ -6,6 +6,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 
 ## Version 0.4 (04.07.2026)
 
+### Geändert
+- **Meine Buchungen:** Die bisherige Spalte „Raum" (sie zeigte den Bereich) heißt jetzt
+  **„Bereich"**. Neu ist eine Spalte **„Raum"**, die das Zimmer anzeigt, in dem der
+  gebuchte Schreibtisch steht (Raumnummer, ersatzweise Beschriftung). Auch die
+  „Meine Reservierungen"-Liste auf der Startseite nennt jetzt das Zimmer statt des
+  Bereichs.
+
 ### Behoben
 - **Raumnummern-Autocomplete (Anwesenheit):** Bei Bestandsdatenbanken aus Versionen vor
   0.2 hatten die vom Seed angelegten Zimmer keine Raumnummern – die Vorschlagsliste war

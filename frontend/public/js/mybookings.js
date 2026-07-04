@@ -26,6 +26,7 @@ async function load() {
     row.innerHTML = `
       <td>${timeLabel(b)}</td>
       <th scope="row">${escapeHtml(b.desk_name)}</th>
+      <td>${escapeHtml(b.zimmer || "–")}</td>
       <td>${escapeHtml(b.room_name)} (${escapeHtml(b.room_number)})</td>
       <td>${escapeHtml(b.booked_for)}</td>
       <td>${escapeHtml(b.booked_by)}</td>

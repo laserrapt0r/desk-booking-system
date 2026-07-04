@@ -86,7 +86,8 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 ## 3. Meine Buchungen
 
 Unter **Meine Buchungen** sehen Sie alle Buchungen, die für Sie oder von Ihnen angelegt
-wurden – mit Datum, Uhrzeit, Schreibtisch und Bereich. Zukünftige Buchungen können Sie
+wurden – mit Datum, Uhrzeit, Schreibtisch, Raum (dem Zimmer, in dem der Schreibtisch
+steht) und Bereich. Zukünftige Buchungen können Sie
 dort **stornieren**. Falls freigeschaltet, blenden Sie mit „Vergangene Buchungen anzeigen"
 auch frühere Buchungen ein.
 

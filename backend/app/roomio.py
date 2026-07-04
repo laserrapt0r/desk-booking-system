@@ -185,6 +185,23 @@ def _point_in_polygon(px: float, py: float, points: list[dict]) -> bool:
     return inside
 
 
+def zimmer_label_for_desk(desk) -> str:
+    """Bezeichnung des Zimmers, in dem ein Schreibtisch steht
+    (Raumnummer, sonst Beschriftung; leer wenn keinem Zimmer zuordenbar)."""
+    layout = desk.room.layout if desk.room else None
+    cx, cy = desk.x + desk.w / 2, desk.y + desk.h / 2
+    for zimmer in room_rects(layout or {}):
+        points = zimmer.get("points") or []
+        if len(points) >= 3:
+            inside = _point_in_polygon(cx, cy, points)
+        else:
+            inside = (zimmer["x"] <= cx <= zimmer["x"] + zimmer["w"]
+                      and zimmer["y"] <= cy <= zimmer["y"] + zimmer["h"])
+        if inside:
+            return (zimmer.get("room_number") or "").strip() or (zimmer.get("text") or "").strip()
+    return ""
+
+
 def center_in_any_room(layout: dict, x: float, y: float, w: float, h: float) -> bool:
     cx, cy = x + w / 2, y + h / 2
     for room in room_rects(layout):
