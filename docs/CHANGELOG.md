@@ -18,7 +18,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   „Gangabschnitt anfügen (Anfang/Ende)" erzeugt einen **neuen, trennbaren** Abschnitt
   an der geteilten Endkante, „Abzweig ab gewählter Ecke" einen bündig anliegenden
   senkrechten Abzweig. Neue Schaltflächen: **„Ankoppeln an nächsten Gangabschnitt"**
-  und **„Abkoppeln (freistellen)"**.
+  und **„Abkoppeln (freistellen)"**. Über den **Rotationsgriff** (Kreis oberhalb) lässt
+  sich jeder Abschnitt um seinen Mittelpunkt **drehen** (15°-Raster).
 - **Kompatibilität:** Bestehende Gänge (Polylinien-Altformat) bleiben gültig – der
   Buchungsplan zeigt beide Formate an; der Editor zerlegt Altformat-Gänge beim Öffnen
   automatisch in einzelne Abschnitte mit gemeinsamen Gehrungs-Ecken und speichert im

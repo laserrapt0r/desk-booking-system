@@ -831,6 +831,38 @@ function renderHandles(svg) {
         }, () => renderProps());
       });
     }
+    // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster)
+    {
+      const centroid = quadCentroid(quad);
+      const radius = Math.max(...quad.map((p) => Math.hypot(p.x - centroid.x, p.y - centroid.y))) + 28;
+      const hx = centroid.x;
+      const hy = centroid.y - radius;
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", centroid.x); line.setAttribute("y1", centroid.y);
+      line.setAttribute("x2", hx); line.setAttribute("y2", hy);
+      line.setAttribute("class", "handle-line");
+      svg.appendChild(line);
+      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (rastet alle 15° ein)", "handle rotate");
+      rotateHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const startCorners = quad.map((p) => ({ ...p }));
+        const startPos = svgPoint(event);
+        const startAngle = Math.atan2(startPos.y - centroid.y, startPos.x - centroid.x);
+        startDrag(event, (pos) => {
+          const angle = Math.atan2(pos.y - centroid.y, pos.x - centroid.x) - startAngle;
+          const snapped = (Math.round(((angle * 180) / Math.PI) / 15) * 15 * Math.PI) / 180;
+          const cos = Math.cos(snapped);
+          const sin = Math.sin(snapped);
+          item.corners = startCorners.map((p) => ({
+            x: Math.round(centroid.x + (p.x - centroid.x) * cos - (p.y - centroid.y) * sin),
+            y: Math.round(centroid.y + (p.x - centroid.x) * sin + (p.y - centroid.y) * cos),
+          }));
+          syncCorridorBBox(item);
+          markDirty(); render(); renderProps(false);
+        }, () => renderProps());
+      });
+    }
     return;
   }
 
@@ -1101,7 +1133,8 @@ function renderProps(rebuild = true) {
         einzeln löschbar (Entf), an- und abkoppelbar, mit <strong>eigener Breite</strong>.
         <strong>Eckgriffe</strong> formen den Abschnitt frei (auch trapezförmig) und rasten
         magnetisch an den Ecken anderer Gangabschnitte ein; <strong>Kantengriffe</strong>
-        verschieben jede Seite einzeln (wie bei Zimmern).</p>
+        verschieben jede Seite einzeln (wie bei Zimmern); der <strong>Rotationsgriff</strong>
+        (Kreis oberhalb) dreht den Abschnitt in 15°-Schritten.</p>
       <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
       <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
       <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewählter Ecke</button>

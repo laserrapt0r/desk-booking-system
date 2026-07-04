@@ -114,7 +114,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
   auch **trapezförmig**; die Ecken rasten **magnetisch exakt** auf die Ecken anderer
   Gangabschnitte ein (nahtloses Ankoppeln). **Kantengriffe** verschieben – wie bei
   Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt symmetrisch.
-  Exakte Breiten geben Sie in Metern in den Eigenschaften ein.
+  Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
+  um seinen Mittelpunkt (15°-Raster). Exakte Breiten geben Sie in Metern in den
+  Eigenschaften ein.
   **„Gangabschnitt anfügen (Anfang/Ende)"** erzeugt einen neuen, trennbaren Abschnitt an
   der geteilten Endkante; **„Abzweig ab gewählter Ecke"** (zuerst Ecke anklicken) legt
   einen bündig anliegenden, senkrechten Abzweig an. **„Ankoppeln an nächsten

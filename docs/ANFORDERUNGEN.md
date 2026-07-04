@@ -225,6 +225,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V6-03 | Breiten-/Formänderung **wie bei Zimmern**: **Kantengriffe** verschieben jede Seite **einzeln** (nicht symmetrisch in beide Richtungen); **Eckgriffe** erlauben auch **trapezförmige** Abschnitte |
 | V6-04 | **Verbundene Gangabschnitte** gehen **nahtlos** ineinander über – ohne sichtbare Überlappung und ohne Kerbe/Freiraum (gemeinsame Eckkoordinaten, randlose Darstellung); Ecken rasten magnetisch auf Ecken anderer Abschnitte ein |
 | V6-05 | **Kompatibilität:** Altformat-Gänge (Polylinie) werden im Buchungsplan weiterhin dargestellt; der Editor zerlegt sie beim Öffnen automatisch in einzelne Abschnitte (Gehrungs-Ecken bleiben gemeinsam) |
+| V6-06 | Gangabschnitte lassen sich per **Rotationsgriff drehen** (um den Mittelpunkt, 15°-Raster) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

@@ -279,7 +279,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1802 (M)** – Als *Administrator* möchte ich die **Breite jedes Gangabschnitts individuell** ändern – per **Kantengriffen, die jede Seite einzeln verschieben** (wie bei Zimmern, nicht symmetrisch in beide Richtungen) sowie exakt in Metern.
 
-**US-1803 (M)** – Als *Administrator* möchte ich Gangabschnitte über **Eckgriffe** auch **trapezförmig** formen; die Ecken rasten **magnetisch** an den Ecken anderer Gangabschnitte ein.
+**US-1803 (M)** – Als *Administrator* möchte ich Gangabschnitte über **Eckgriffe** auch **trapezförmig** formen und über den **Rotationsgriff drehen** (15°-Raster); die Ecken rasten **magnetisch** an den Ecken anderer Gangabschnitte ein.
 
 **US-1804 (M)** – Als *Benutzer* möchte ich, dass **verbundene Gangabschnitte nahtlos** ineinander übergehen – ohne sichtbare Überlappung und ohne Kerbe mit Freiraum.
 
