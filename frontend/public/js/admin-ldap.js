@@ -12,15 +12,25 @@ function updateKeytabState(settings) {
     : "(keine Keytab hinterlegt)";
 }
 
+function updatePasswordHint(settings) {
+  document.getElementById("bind-pw-hint").textContent = settings["ldap.bind_password.is_set"]
+    ? "(gesetzt – leer lassen für unverändert)"
+    : "(noch nicht gesetzt)";
+}
+
 async function init() {
   await initAdmin("ldap", "admin.settings");
   const settings = await api("/api/admin/settings");
   const form = document.getElementById("settings-form");
-  bindSettingsForm(form, settings, status);
+  bindSettingsForm(form, settings, status, {
+    // Nach dem Speichern den Passwort-Status auffrischen und das Feld leeren
+    onSaved: async () => {
+      updatePasswordHint(await api("/api/admin/settings"));
+      document.getElementById("ldap-bind-pw").value = "";
+    },
+  });
   updateKeytabState(settings);
-  document.getElementById("bind-pw-hint").textContent = settings["ldap.bind_password.is_set"]
-    ? "(gesetzt – leer lassen für unverändert)"
-    : "(noch nicht gesetzt)";
+  updatePasswordHint(settings);
 
   document.getElementById("ldap-test").addEventListener("click", async () => {
     const result = document.getElementById("ldap-test-result");

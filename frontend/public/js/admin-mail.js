@@ -12,14 +12,25 @@ function updateCertState(settings) {
     : "(kein Zertifikat hinterlegt)";
 }
 
-async function init() {
-  await initAdmin("mail", "admin.settings");
-  const settings = await api("/api/admin/settings");
-  bindSettingsForm(document.getElementById("settings-form"), settings, status);
-  updateCertState(settings);
+function updatePasswordHint(settings) {
   document.getElementById("mail-pw-hint").textContent = settings["mail.password.is_set"]
     ? "(gesetzt – leer lassen für unverändert)"
     : "(noch nicht gesetzt)";
+}
+
+async function init() {
+  await initAdmin("mail", "admin.settings");
+  const settings = await api("/api/admin/settings");
+  bindSettingsForm(document.getElementById("settings-form"), settings, status, {
+    // Nach dem Speichern den Passwort-Status auffrischen und das Feld leeren
+    // (leer = unverändert), damit sichtbar ist, dass das Passwort gesetzt ist
+    onSaved: async () => {
+      updatePasswordHint(await api("/api/admin/settings"));
+      document.getElementById("mail-pw").value = "";
+    },
+  });
+  updateCertState(settings);
+  updatePasswordHint(settings);
 
   document.getElementById("cert-upload").addEventListener("click", async () => {
     const cert = document.getElementById("cert-file");
