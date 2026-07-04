@@ -96,6 +96,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             _backfill_seed_room_numbers,
         ],
     ),
+    (
+        "0.5",
+        [
+            # Keine Schemaänderungen. Neu in 0.5: Admin-Buchungsübersicht und
+            # automatisches Löschen von Buchungen 30 Tage nach ihrem Ende –
+            # beides ohne Datenbankmigration (Hintergrundjob löscht per DELETE).
+        ],
+    ),
 ]
 
 

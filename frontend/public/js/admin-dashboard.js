@@ -15,7 +15,7 @@ async function init() {
   document.getElementById("stats-grid").innerHTML = cards
     .map(
       ([label, value]) =>
-        `<div class="card" style="text-align:center"><div style="font-size:2rem;font-weight:700">${value}</div><div>${label}</div></div>`
+        `<div class="card text-center"><div class="stat-value">${value}</div><div>${label}</div></div>`
     )
     .join("");
 }

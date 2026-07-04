@@ -33,10 +33,10 @@ function renderSizes(sizes) {
     row.innerHTML = `
       <th scope="row"><label for="obj-w-${type}">${label}</label></th>
       <td><input type="number" id="obj-w-${type}" min="1" max="2000" required
-                 data-obj-w="${type}" value="${dims.w}" style="width:6rem"
+                 data-obj-w="${type}" value="${dims.w}" class="w-6"
                  aria-label="${label}: Länge in Zentimetern"></td>
       <td><input type="number" id="obj-h-${type}" min="1" max="2000" required
-                 data-obj-h="${type}" value="${dims.h}" style="width:6rem"
+                 data-obj-h="${type}" value="${dims.h}" class="w-6"
                  aria-label="${label}: Breite/Tiefe in Zentimetern"></td>`;
     body.appendChild(row);
   }

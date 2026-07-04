@@ -1,7 +1,11 @@
 import os
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.4"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.5"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
+
+# Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
+# die Admin-Übersicht kann höchstens so weit zurückblicken.
+BOOKING_RETENTION_DAYS = 30
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://deskbooking:deskbooking@localhost:5432/deskbooking"

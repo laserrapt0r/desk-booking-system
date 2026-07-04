@@ -324,7 +324,7 @@ function renderPlan() {
   svgTitle.textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
   svg.appendChild(svgTitle);
 
-  // Boden + Fangfläche zum Verschieben (Hand-Cursor); Tische liegen darüber
+  // Boden; das Verschieben (Pan) fängt der pointerdown-Handler des SVG ab
   const floor = document.createElementNS(SVG_NS, "rect");
   floor.setAttribute("x", -10000);
   floor.setAttribute("y", -10000);
@@ -332,9 +332,6 @@ function renderPlan() {
   floor.setAttribute("height", 20000 + layout.height);
   floor.setAttribute("fill", "#fafaf9");
   floor.classList.add("pan-surface");
-  floor.addEventListener("pointerdown", (event) => {
-    if (event.button === 0 || event.button === 1) startPlanPan(event);
-  });
   svg.appendChild(floor);
 
   const order = { room: 0, corridor: 1 };
@@ -483,13 +480,13 @@ function renderFilterControls() {
       wrap.className = "field";
       wrap.innerHTML = `
         <label for="${fieldId}">${escapeHtml(filterLabel(def))} (mind.)</label>
-        <input type="number" id="${fieldId}" min="0" style="width:6rem"
+        <input type="number" id="${fieldId}" min="0" class="w-6"
                data-filter-name="${escapeHtml(def.name)}" data-filter-type="int">`;
     } else {
       wrap.className = "field";
       wrap.innerHTML = `
         <label for="${fieldId}">${escapeHtml(filterLabel(def))}</label>
-        <input type="text" id="${fieldId}" style="width:10rem"
+        <input type="text" id="${fieldId}" class="w-10"
                data-filter-name="${escapeHtml(def.name)}" data-filter-type="text">`;
     }
     box.appendChild(wrap);
@@ -856,6 +853,13 @@ function setupControls() {
     event.preventDefault();
     zoomPlanAt(planSvgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
+  // Verschieben von überall in der Zeichnung aus – nicht nur von der freien Fläche.
+  // Tische bleiben Klickziele (dort startet kein Pan).
+  el("plan-svg").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 && event.button !== 1) return;
+    if (event.target.closest(".desk-shape")) return;
+    startPlanPan(event);
+  });
 }
 
 async function init() {

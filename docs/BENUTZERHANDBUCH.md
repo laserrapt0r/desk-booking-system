@@ -89,7 +89,8 @@ Unter **Meine Buchungen** sehen Sie alle Buchungen, die für Sie oder von Ihnen 
 wurden – mit Datum, Uhrzeit, Schreibtisch, Raum (dem Zimmer, in dem der Schreibtisch
 steht) und Bereich. Zukünftige Buchungen können Sie
 dort **stornieren**. Falls freigeschaltet, blenden Sie mit „Vergangene Buchungen anzeigen"
-auch frühere Buchungen ein.
+auch frühere Buchungen ein. Buchungen werden **30 Tage nach ihrem Ende automatisch
+gelöscht** – weiter zurück reicht kein Verlauf.
 
 ## 4. Mein Profil
 

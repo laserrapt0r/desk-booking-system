@@ -307,9 +307,9 @@ dialog h2 { margin-top: 0; }
   overflow-x: auto;
 }
 .plan-svg { display: block; width: 100%; height: auto; max-height: 72vh; touch-action: none; }
-/* Freie Fläche im Buchungsplan: Hand-Cursor zum Verschieben; Tische bleiben klickbar */
-.plan-svg .pan-surface { cursor: grab; }
-.plan-svg.panning, .plan-svg.panning .pan-surface { cursor: grabbing; }
+/* Die gesamte Zeichnung ist verschiebbar (Hand-Cursor); nur Tische sind Klickziele */
+.plan-svg, .plan-svg .pan-surface { cursor: grab; }
+.plan-svg.panning, .plan-svg.panning * { cursor: grabbing; }
 
 /* Anwesenheit: Steuerung nebeneinander, Autocomplete-Dropdown */
 .presence-controls { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 0.5rem; }
@@ -353,6 +353,36 @@ dialog h2 { margin-top: 0; }
   vertical-align: -2px;
   border: 1px solid #37415155;
 }
+/* Zustandsfarben der Schreibtische (Plan + Legende) */
+.chip.chip-free { background: #bbf7d0; }
+.chip.chip-partial { background: #fde68a; }
+.chip.chip-booked { background: #fecaca; }
+.chip.chip-assigned { background: #ddd6fe; }
+
+/* Utility-Klassen: Ersatz für style="…"-Attribute, die die CSP (style-src 'self')
+   nicht erlaubt. Nur hierüber stylen, nie per Inline-Attribut. */
+.mt-0 { margin-top: 0; }
+.mt-04 { margin-top: 0.4rem; }
+.mt-1 { margin-top: 1rem; }
+.mb-0 { margin-bottom: 0; }
+.mt-06-only { margin: 0.6rem 0 0; }
+.w-full { width: 100%; }
+.w-6 { width: 6rem; }
+.w-65 { width: 6.5rem; }
+.w-10 { width: 10rem; }
+.w-14 { width: 14rem; }
+.w-auto { width: auto; }
+.text-center { text-align: center; }
+.block-label { display: block; font-weight: 600; }
+.flex-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.flex-start-row { display: flex; gap: 0.8rem; align-items: flex-start; }
+.flex-spacer { flex: 1; }
+.plain-list { list-style: none; padding: 0; }
+.self-center { align-self: center; }
+.stat-value { font-size: 2rem; font-weight: 700; }
+.loc-title { font-size: 1.05rem; }
+.bug-shot { max-width: 180px; max-height: 120px; border: 1px solid var(--border); border-radius: 6px; margin: 0.2rem; }
+button.vote-active { background: var(--primary-light); border-color: var(--primary); }
 
 /* Editor */
 .editor-layout {

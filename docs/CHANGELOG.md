@@ -4,6 +4,39 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.5 (04.07.2026)
+
+### Neu
+- **Administration → Buchungen:** Übersicht aller Buchungen aller Personen mit
+  einstellbarer Datumsspanne (Rückblick bis 30 Tage). Administratoren können dort
+  jede Buchung **aufheben**; stornierte Buchungen werden gekennzeichnet.
+- **Automatische Löschung:** Buchungen werden 30 Tage nach ihrem Ende automatisch
+  und endgültig aus dem System gelöscht (nächtlicher Hintergrundjob, zusätzlich
+  Lauf beim Start des Backends).
+
+### Behoben
+- **Buchen:** Der Raumplan lässt sich jetzt von **überall in der Zeichnung** aus mit
+  der Maus verschieben (Hand-Cursor auf der gesamten Darstellung), nicht mehr nur von
+  der freien Fläche; Schreibtische bleiben klickbar.
+- **Legende:** Die Farbkästchen waren weiß, weil die Content-Security-Policy
+  Inline-Styles blockiert. Alle Inline-Styles der Anwendung wurden durch
+  CSS-Klassen ersetzt – die Legende zeigt jetzt die Zustandsfarben der
+  Schreibtische (frei/teilweise belegt/belegt/fester Arbeitsplatz); die CSP bleibt strikt.
+- **Editor:** Die **Gangbreite** lässt sich per Maus ändern (Griff an der Gangkante
+  in der Mitte jedes Segments), zusätzlich weiterhin über die Eigenschaften.
+- **Editor:** Größenänderungen **verschieben rotierte Objekte nicht mehr** (z. B.
+  gedrehte Wände): Die obere linke Ecke bleibt als Anker an Ort und Stelle.
+- **Editor:** **„Abzweig ab gewähltem Eckpunkt"** beginnt jetzt exakt am gewählten
+  Eckpunkt und zweigt senkrecht vom Gang ab (vorher konnte der neue Abschnitt
+  deckungsgleich im bestehenden Gang liegen und wirkte wie ein loses Element).
+  Ohne gewählten Eckpunkt erscheint ein erklärender Hinweis.
+
+### Geändert
+- **Editor:** „Rückgängig", „Speichern" und der neue Knopf **„Verwerfen und zurück
+  zur Bereichsliste"** stehen jetzt in einer eigenen Leiste direkt oberhalb der
+  Zeichenfläche (unter dem Erklärtext), getrennt von der Objektpalette. „Verwerfen"
+  verwirft alle ungespeicherten Änderungen nach Rückfrage.
+
 ## Version 0.4 (04.07.2026)
 
 ### Geändert

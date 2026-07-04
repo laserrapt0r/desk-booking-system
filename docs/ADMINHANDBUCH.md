@@ -111,9 +111,11 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 - **Gangabschnitte:** Ein Gang besteht aus **Gangabschnitten**. Bei ausgewähltem
   Gangabschnitt sind die **Eckpunkte** verschiebbar (Länge/Form ändern, auch ums Eck).
   Mit **„Gangabschnitt anfügen (Anfang)"** bzw. **„(Ende)"** verlängern Sie ihn an beiden
-  Enden. Für **Verzweigungen** wählen Sie einen Eckpunkt und nutzen **„Abzweig ab
-  gewähltem Eckpunkt"** – so treffen sich mehrere Gangabschnitte an einem Punkt und der
-  Gang teilt sich in mehrere Richtungen. Die Gangbreite ist einstellbar.
+  Enden. Für **Verzweigungen** klicken Sie zuerst einen Eckpunkt an und nutzen dann
+  **„Abzweig ab gewähltem Eckpunkt"** – der neue Gangabschnitt beginnt exakt an diesem
+  Eckpunkt und zweigt **senkrecht** vom Gang ab; so treffen sich mehrere Gangabschnitte
+  an einem Punkt. Die **Gangbreite** ändern Sie per Maus am Griff an der **Gangkante**
+  (Mitte jedes Segments) oder exakt in Metern über die Eigenschaften.
 - **Navigation:** **Mausrad** = Zoom (um den Mauszeiger); Ansicht verschieben mit der
   **mittleren Maustaste** oder – auf freier Fläche – mit **gedrückter linker Maustaste**
   (der Mauszeiger wird dort zur Hand); Schaltflächen +/−/„Einpassen".
@@ -123,6 +125,12 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 - **Rückgängig:** **Strg+Z** oder Schaltfläche „↶ Rückgängig" (bis zu 60 Schritte).
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten verschieben
   (Shift = größere Schritte); alle Werte sind auch als Zahlen editierbar.
+- **Größe & Position:** Größenänderungen verschieben auch **rotierte Objekte nicht** –
+  die (in Objektrichtung) obere linke Ecke bleibt als Anker stehen.
+- **Aktionen:** Die Knöpfe **„↶ Rückgängig"**, **„Speichern"** und **„Verwerfen und
+  zurück zur Bereichsliste"** stehen in einer eigenen Leiste direkt oberhalb der
+  Zeichenfläche. „Verwerfen …" verwirft alle ungespeicherten Änderungen (nach
+  Rückfrage) und kehrt zur Bereichsliste zurück.
 
 ### 4.4 Schreibtische
 
@@ -146,6 +154,17 @@ vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim 
 eines Objekts im grafischen Editor werden diese Maße zunächst angewendet; bestehende
 Objekte bleiben unverändert. Über „Auf Standardwerte zurücksetzen" lassen sich die
 Auslieferungswerte wiederherstellen (anschließend speichern).
+
+## 4b. Buchungen (alle Personen)
+
+Unter **Buchungen** sehen Sie **alle Buchungen aller Personen** in einer einstellbaren
+**Datumsspanne** – mit Schreibtisch, Raum (Zimmer), Bereich, „Gebucht für/von" und Status.
+Aktive Buchungen können Sie dort **aufheben** (Rückfrage, danach als „storniert"
+gekennzeichnet).
+
+**Aufbewahrung:** Buchungen werden **30 Tage nach ihrem Ende automatisch endgültig
+gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Die Übersicht
+kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
 ## 5. Parameterkatalog
 

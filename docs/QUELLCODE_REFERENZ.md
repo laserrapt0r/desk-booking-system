@@ -158,10 +158,15 @@ Erstbefüllung bei leerer Datenbank:
 - `send_test_mail(db, to)`.
 
 ### 3.11 `scheduler.py`
-- `start()` / `shutdown()` – APScheduler (Europe/Berlin), Job im 60-s-Intervall.
+- `start()` / `shutdown()` – APScheduler (Europe/Berlin), Jobs im 60-s-Intervall bzw. per Cron.
 - `process_reminders()` – wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
   mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` (max. 1 Mail je Buchung).
+- `process_auto_presence()` / `cleanup_presence()` – automatische Anwesenheit bzw.
+  tägliche Leerung der Anwesenheitsliste (23:59, kein Verlauf).
+- `cleanup_old_bookings()` – löscht Buchungen endgültig, deren Ende länger als
+  `config.BOOKING_RETENTION_DAYS` (30 Tage) zurückliegt; läuft nachts (02:30) und
+  einmal beim Start.
 
 ### 3.12 `roomio.py` (JSON-Export/-Import & Geometrie)
 - Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
@@ -467,7 +472,8 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_bookings.py` – Tages-/Stundenbuchung, Konflikte (409), angrenzende Zeiten,
   Zeitfenster/Horizont/Vergangenheit (422), Fremd-/Externbuchung inkl.
   Berechtigungsprüfung, Meine Buchungen + Storno, fremdes Storno verboten,
-  Verfügbarkeitsanzeige, Wirkung der Einstellungen (`history`, `show_booker`, `allow_daily`).
+  Verfügbarkeitsanzeige, Wirkung der Einstellungen (`history`, `show_booker`, `allow_daily`),
+  Admin-Buchungsübersicht (`/api/admin/bookings`: Datumsspanne, Zugriffsschutz, Aufheben).
 - `test_admin.py` – Zugriffsschutz aller Admin-Endpunkte, Benutzer-/Rollen-/Mapping-/
   Parameter-CRUD inkl. Fehlerfällen, Wirksamkeit von Rollenänderungen,
   Einstellungs-Roundtrip, Maskierung von Geheimnissen, LDAP-/Mail-Testendpunkte, Statistik.

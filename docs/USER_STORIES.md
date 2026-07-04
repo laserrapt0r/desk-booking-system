@@ -257,6 +257,20 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1606 (M)** – Als *Administrator* möchte ich **Gangabschnitte** an beiden Enden anfügen und **verzweigen**; „Beamer" ist nur eine Zimmer-Eigenschaft; die E-Mail bei der Benutzeranlage wird bei Eingabe auf ein gültiges Format geprüft.
 
+## Epic 17: Version 0.5 (Admin-Buchungsübersicht & Editor-Verfeinerungen)
+
+**US-1701 (M)** – Als *Administrator* möchte ich unter „Administration → Buchungen" **alle Buchungen aller Personen** sehen, die **Datumsspanne einstellen** und **jede Buchung aufheben** können.
+- AK1: Der Rückblick reicht höchstens 30 Tage in die Vergangenheit.
+- AK2: Stornierte Buchungen sind als „storniert" gekennzeichnet.
+
+**US-1702 (M)** – Als *Betreiber* möchte ich, dass Buchungen **30 Tage nach ihrem Ende automatisch endgültig gelöscht** werden (Datensparsamkeit).
+
+**US-1703 (M)** – Als *Benutzer* möchte ich den Buchungsplan **von überall in der Zeichnung** aus mit der Maus verschieben (Hand-Cursor); Schreibtische bleiben klickbar. Die **Legende** zeigt die Zustandsfarben der Schreibtische.
+
+**US-1704 (M)** – Als *Administrator* möchte ich im Editor die **Gangbreite per Maus** ändern (Griff an der Gangkante) und dass Größenänderungen **rotierte Objekte nicht verschieben**.
+
+**US-1705 (M)** – Als *Administrator* möchte ich, dass ein **Abzweig am gewählten Eckpunkt beginnt** und senkrecht abgeht, sowie die Knöpfe „Rückgängig", „Speichern" und **„Verwerfen und zurück zur Bereichsliste"** direkt oberhalb der Zeichenfläche.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

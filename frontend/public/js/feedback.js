@@ -19,14 +19,13 @@ async function loadFeatures() {
     item.className = "card";
     item.style.cssText = feature.done ? "background:var(--success-bg);border-color:#86efac" : "";
     item.innerHTML = `
-      <div style="display:flex;gap:0.8rem;align-items:flex-start">
+      <div class="flex-start-row">
         <div>
-          <button type="button" class="secondary" aria-pressed="${feature.my_vote}"
+          <button type="button" class="secondary${feature.my_vote ? " vote-active" : ""}" aria-pressed="${feature.my_vote}"
                   aria-label="Für '${escapeHtml(feature.title)}' stimmen (aktuell ${feature.votes} Stimmen)"
-                  style="${feature.my_vote ? "background:var(--primary-light);border-color:var(--primary)" : ""}"
                   data-vote="${feature.id}" data-voted="${feature.my_vote}">👍 ${feature.votes}</button>
         </div>
-        <div style="flex:1">
+        <div class="flex-spacer">
           <strong>${escapeHtml(feature.title)}</strong>
           ${feature.done ? ' <span class="badge green">umgesetzt</span>' : ""}
           <div>${escapeHtml(feature.description)}</div>

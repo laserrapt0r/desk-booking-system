@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buchungen – Administration</title>
+  <link rel="stylesheet" href="/css/app.css?v=0.5">
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site" id="site-header"></header>
+
+  <main id="main">
+    <h1>Buchungen</h1>
+    <nav class="main" id="admin-nav" aria-label="Administrationsbereiche"></nav>
+    <p id="page-status" class="alert" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <div class="plan-toolbar">
+        <div class="field">
+          <label for="range-start">Von</label>
+          <input type="date" id="range-start">
+        </div>
+        <div class="field">
+          <label for="range-end">Bis</label>
+          <input type="date" id="range-end">
+        </div>
+        <button type="button" id="range-apply">Anzeigen</button>
+      </div>
+      <p class="hint" id="retention-hint"></p>
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Alle Buchungen im gewählten Zeitraum</caption>
+          <thead>
+            <tr>
+              <th scope="col">Datum / Zeit</th>
+              <th scope="col">Schreibtisch</th>
+              <th scope="col">Raum</th>
+              <th scope="col">Bereich</th>
+              <th scope="col">Gebucht für</th>
+              <th scope="col">Gebucht von</th>
+              <th scope="col">Status</th>
+              <th scope="col">Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="bookings-body"></tbody>
+        </table>
+      </div>
+      <p id="empty-hint" class="hint" hidden>Keine Buchungen im gewählten Zeitraum.</p>
+    </div>
+  </main>
+
+  <footer class="site">Shared-Desk-Buchung</footer>
+  <script type="module" src="/js/admin-bookings.js?v=0.5"></script>
+</body>
+</html>

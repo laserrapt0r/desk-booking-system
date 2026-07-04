@@ -15,21 +15,21 @@ async function load() {
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `
-      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
-        <strong style="font-size:1.05rem">${escapeHtml(location.name)}</strong>
+      <div class="flex-row">
+        <strong class="loc-title">${escapeHtml(location.name)}</strong>
         <span class="hint">${escapeHtml(location.address || "ohne Adresse")}</span>
-        <span style="flex:1"></span>
+        <span class="flex-spacer"></span>
         <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="Standort nach oben">▲</button>
         <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="Standort nach unten">▼</button>
         <button type="button" class="small secondary" data-loc-edit="${location.id}">Bearbeiten</button>
         <button type="button" class="small danger" data-loc-del="${location.id}">Löschen</button>
       </div>
       <h3>Stockwerke</h3>
-      <ul style="list-style:none;padding:0" data-floors="${location.id}"></ul>
+      <ul class="plain-list" data-floors="${location.id}"></ul>
       <form data-floor-form="${location.id}" class="plan-toolbar">
         <div class="field">
           <label for="floor-name-${location.id}">Neues Stockwerk</label>
-          <input type="text" id="floor-name-${location.id}" value="Stockwerk" required maxlength="255" style="width:14rem">
+          <input type="text" id="floor-name-${location.id}" value="Stockwerk" required maxlength="255" class="w-14">
         </div>
         <button type="submit" class="small">Hinzufügen</button>
       </form>`;
@@ -39,7 +39,7 @@ async function load() {
       item.style.cssText = "display:flex;gap:0.5rem;align-items:center;padding:0.3rem 0;border-bottom:1px solid var(--border)";
       item.innerHTML = `
         <span>${escapeHtml(floor.name)} <span class="hint">(${floor.room_count} Gänge)</span></span>
-        <span style="flex:1"></span>
+        <span class="flex-spacer"></span>
         <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="Stockwerk nach oben">▲</button>
         <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="Stockwerk nach unten">▼</button>
         <button type="button" class="small secondary" data-floor-edit="${floor.id}:${location.id}">Umbenennen</button>

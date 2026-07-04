@@ -53,6 +53,22 @@ def process_auto_presence() -> None:
             db.rollback()
 
 
+def cleanup_old_bookings() -> None:
+    """Löscht Buchungen endgültig, deren Ende länger als
+    BOOKING_RETENTION_DAYS (30 Tage) zurückliegt (Datensparsamkeit)."""
+    with SessionLocal() as db:
+        try:
+            cutoff = datetime.now() - timedelta(days=config.BOOKING_RETENTION_DAYS)
+            result = db.execute(delete(Booking).where(Booking.end_at < cutoff))
+            db.commit()
+            if result.rowcount:
+                log.info("%s Buchungen älter als %s Tage endgültig gelöscht.",
+                         result.rowcount, config.BOOKING_RETENTION_DAYS)
+        except Exception:  # noqa: BLE001
+            log.exception("Fehler beim Löschen alter Buchungen")
+            db.rollback()
+
+
 def cleanup_presence() -> None:
     """Löscht am Tagesende sämtliche Anwesenheits-Einträge (kein Verlauf)."""
     with SessionLocal() as db:
@@ -119,7 +135,11 @@ def start() -> BackgroundScheduler:
     _scheduler.add_job(process_reminders, "interval", seconds=60, id="reminders")
     _scheduler.add_job(process_auto_presence, "interval", seconds=60, id="auto_presence")
     _scheduler.add_job(cleanup_presence, "cron", hour=23, minute=59, id="presence_cleanup")
+    _scheduler.add_job(cleanup_old_bookings, "cron", hour=2, minute=30, id="booking_cleanup")
     _scheduler.start()
+    # Einmal sofort aufräumen, damit die Frist auch greift, wenn der Server
+    # zur nächtlichen Job-Zeit nicht läuft.
+    cleanup_old_bookings()
     return _scheduler
 
 

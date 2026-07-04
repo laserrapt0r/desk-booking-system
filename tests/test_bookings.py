@@ -169,6 +169,35 @@ def test_user_search_requires_permission(admin, normal_user):
     assert any(u["username"] == "admin" for u in results)
 
 
+def test_admin_bookings_overview_and_cancel(admin, normal_user, test_room):
+    """Admin-Übersicht: alle Buchungen aller Personen, Datumsspanne, Aufheben."""
+    desk = test_room["desks"][0]
+    booking = normal_user["client"].post(
+        "/api/bookings", json={"desk_id": desk["id"], "date": in_days(14), "full_day": True}
+    ).json()
+    start = in_days(0)
+    end = in_days(20)
+
+    data = admin.get(f"/api/admin/bookings?start={start}&end={end}").json()
+    assert data["retention_days"] == 30
+    entry = next(b for b in data["bookings"] if b["id"] == booking["id"])
+    assert entry["status"] == "active"
+    assert entry["booked_for"] == normal_user["user"]["display_name"]
+
+    # Normale Benutzer haben keinen Zugriff auf die Übersicht
+    assert normal_user["client"].get(
+        f"/api/admin/bookings?start={start}&end={end}"
+    ).status_code == 403
+    # Ende vor Beginn wird abgelehnt
+    assert admin.get(f"/api/admin/bookings?start={end}&end={start}").status_code == 422
+
+    # Admin darf fremde Buchungen aufheben; die Übersicht zeigt sie als storniert
+    assert admin.delete(f"/api/bookings/{booking['id']}").status_code == 200
+    data = admin.get(f"/api/admin/bookings?start={start}&end={end}").json()
+    entry = next(b for b in data["bookings"] if b["id"] == booking["id"])
+    assert entry["status"] == "cancelled"
+
+
 def test_daily_mode_can_be_disabled(admin, test_room):
     desk = test_room["desks"][0]
     try:

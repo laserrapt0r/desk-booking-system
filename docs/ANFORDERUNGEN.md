@@ -203,6 +203,19 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V3-11 | **Raumeditor:** Der Bereichsparameter „Beamer" entfällt – Beamer ist ausschließlich eine **Zimmer-Eigenschaft** |
 | V3-12 | **Benutzeranlage:** E-Mail-Feld ohne Zusatztext; **Formatprüfung** nur bei nicht-leerer Eingabe; Passwort-Hinweis „(mind. 10 Zeichen)" |
 
+## 14. Erweiterungen Version 0.5
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V5-01 | **Administration → Buchungen:** Übersicht **aller Buchungen aller Personen** mit **einstellbarer Datumsspanne**; Administratoren können **jede Buchung aufheben** |
+| V5-02 | Der Rückblick der Übersicht reicht **höchstens 30 Tage** in die Vergangenheit; Buchungen werden **30 Tage nach ihrem Ende automatisch endgültig gelöscht** (Hintergrundjob) |
+| V5-03 | **Buchen:** Der Raumplan ist von **überall in der Zeichnung** aus mit der Maus verschiebbar (Hand-Cursor auf der gesamten Darstellung); Schreibtische bleiben klickbar |
+| V5-04 | **Legende:** Die Farbkästchen zeigen die Zustandsfarben der Schreibtische; Inline-Styles sind durch CSS-Klassen ersetzt (verträglich mit strikter CSP) |
+| V5-05 | **Raumeditor:** Die **Gangbreite** ist per Maus änderbar (Griff an der Gangkante je Segment), zusätzlich über die Eigenschaften |
+| V5-06 | **Raumeditor:** Größenänderungen verschieben **rotierte Objekte nicht** (Anker: obere linke Ecke bleibt stehen) |
+| V5-07 | **Raumeditor:** „Abzweig ab gewähltem Eckpunkt" beginnt **am gewählten Eckpunkt** und zweigt **senkrecht** vom Gang ab; ohne gewählten Eckpunkt erscheint ein Hinweis |
+| V5-08 | **Raumeditor:** „Rückgängig", „Speichern" und **„Verwerfen und zurück zur Bereichsliste"** stehen in einer eigenen Leiste **direkt oberhalb der Zeichenfläche** (unter dem Erklärtext); „Verwerfen" verwirft ungespeicherte Änderungen nach Rückfrage |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

@@ -388,6 +388,27 @@ function moveItem(item, kind, dx, dy) {
   markDirty(); render(); renderProps(false);
 }
 
+/** Größe ändern, ohne dass sich das Objekt verschiebt: Da Objekte um ihren
+ *  Mittelpunkt rotieren, würde eine bloße w/h-Änderung rotierte Elemente
+ *  (z. B. gedrehte Wände) seitlich versetzen. Hier bleibt stattdessen die
+ *  (in Objektrichtung) obere linke Ecke an Ort und Stelle. */
+function resizeKeepingAnchor(c, newW, newH) {
+  const rad = (((c.rotation || 0) % 360) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const cx = c.x + c.w / 2;
+  const cy = c.y + c.h / 2;
+  // Weltposition der lokalen oberen linken Ecke (Anker)
+  const ax = cx + (-c.w / 2) * cos - (-c.h / 2) * sin;
+  const ay = cy + (-c.w / 2) * sin + (-c.h / 2) * cos;
+  const ncx = ax + (newW / 2) * cos - (newH / 2) * sin;
+  const ncy = ay + (newW / 2) * sin + (newH / 2) * cos;
+  c.w = newW;
+  c.h = newH;
+  c.x = Math.round(ncx - newW / 2);
+  c.y = Math.round(ncy - newH / 2);
+}
+
 /* ---------- Drag-Infrastruktur ---------- */
 
 function svgPoint(event) {
@@ -475,7 +496,8 @@ function renderHandles(svg) {
   const invalid = item._invalid;
 
   if (item.type === "corridor" && kind === "element") {
-    corridorPoints(item).forEach((point, index) => {
+    const pts = corridorPoints(item);
+    pts.forEach((point, index) => {
       const cls = index === selectedCorridorVertex ? "handle vertex selected" : "handle vertex";
       const handle = handleCircle(svg, point.x, point.y,
         `Eckpunkt ${index + 1} verschieben / als Abzweigpunkt wählen`, cls);
@@ -487,9 +509,32 @@ function renderHandles(svg) {
         startDrag(event, (pos) => {
           item.points[index] = { x: snap(pos.x), y: snap(pos.y) };
           markDirty(); render(); renderProps(false);
-        }, () => renderProps());
+        }, () => { render(); renderProps(); });
       });
     });
+    // Breiten-Griffe: an der Außenkante jedes Segments senkrecht ziehen
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / len;
+      const ny = (b.x - a.x) / len;
+      const half = (item.h || 100) / 2;
+      const widthHandle = handleCircle(svg, mx + nx * half, my + ny * half,
+        "Gangbreite ziehen (senkrecht zum Gang)", "handle resize");
+      widthHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        startDrag(event, (pos) => {
+          // Abstand des Zeigers zur Mittellinie = halbe Gangbreite
+          const dist = Math.abs((pos.x - mx) * nx + (pos.y - my) * ny);
+          item.h = Math.max(GRID * 2, snap(dist * 2));
+          markDirty(); render(); renderProps(false);
+        }, () => renderProps());
+      });
+    }
     return;
   }
 
@@ -584,14 +629,17 @@ function renderHandles(svg) {
         const dy = pos.y - start.y;
         const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
         const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
-        const candidate = {
-          ...item,
-          w: Math.max(GRID * 2, snap(startW + localDx)),
-          h: Math.max(GRID, snap(startH + localDy)),
-        };
+        const candidate = { ...item };
+        // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
+        // beim Größenändern nicht wandern
+        resizeKeepingAnchor(candidate,
+          Math.max(GRID * 2, snap(startW + localDx)),
+          Math.max(GRID, snap(startH + localDy)));
         if (!placementValid(candidate, kind, item)) return;
         item.w = candidate.w;
         item.h = candidate.h;
+        item.x = candidate.x;
+        item.y = candidate.y;
         markDirty(); render(); renderProps(true);
       });
     });
@@ -749,7 +797,9 @@ function renderProps(rebuild = true) {
   if (isCorridor) {
     html += numField("prop-h", "Gangbreite (m)", toM(item.h));
     html += `<p class="hint">Ziehen Sie die <strong>Eckgriffe</strong> im Plan, um den
-        Gangabschnitt zu formen und in der Länge zu verändern (auch ums Eck).</p>
+        Gangabschnitt zu formen und in der Länge zu verändern (auch ums Eck).
+        Der Griff an der <strong>Gangkante</strong> (Segmentmitte) ändert die Gangbreite
+        per Maus.</p>
       <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
       <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
       <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewähltem Eckpunkt</button>
@@ -859,8 +909,14 @@ function renderProps(rebuild = true) {
     }
     c.y = newY;
   });
-  bind("prop-w", (c, input) => { c.w = Math.max(GRID, toPx(Number(input.value))); });
-  bind("prop-h", (c, input) => { c.h = Math.max(GRID, toPx(Number(input.value))); });
+  bind("prop-w", (c, input) => {
+    resizeKeepingAnchor(c, Math.max(GRID, toPx(Number(input.value))), c.h);
+  });
+  bind("prop-h", (c, input) => {
+    const newH = Math.max(GRID, toPx(Number(input.value)));
+    if (c.type === "corridor") { c.h = newH; return; }  // Gangbreite: symmetrisch zur Mittellinie
+    resizeKeepingAnchor(c, c.w, newH);
+  });
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
   bind("prop-color", (c, input) => { c.color = input.value; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
@@ -914,19 +970,41 @@ function renderProps(rebuild = true) {
     markDirty(); render(); renderProps();
   });
   el("prop-branch")?.addEventListener("click", () => {
-    // Neuer, eigenständiger Gangabschnitt als Abzweig ab dem gewählten Eckpunkt
+    // Neuer Gangabschnitt als Abzweig: beginnt exakt am gewählten Eckpunkt und
+    // geht senkrecht vom angrenzenden Segment ab (sichtbar verbunden statt
+    // deckungsgleich im bestehenden Gang zu liegen)
     ensureCorridorPoints();
-    const vertexIndex = selectedCorridorVertex ?? (item.points.length - 1);
-    const base = item.points[Math.min(vertexIndex, item.points.length - 1)];
+    if (selectedCorridorVertex === null || selectedCorridorVertex === undefined) {
+      showStatus(status(), "Bitte zuerst im Plan einen Eckpunkt des Gangabschnitts anklicken – dort beginnt der Abzweig.", "error");
+      return;
+    }
+    const vertexIndex = Math.min(selectedCorridorVertex, item.points.length - 1);
+    const base = item.points[vertexIndex];
+    const neighbor = item.points[vertexIndex + 1] || item.points[vertexIndex - 1];
+    let nx = 0;
+    let ny = 1;
+    if (neighbor) {
+      const dx = neighbor.x - base.x;
+      const dy = neighbor.y - base.y;
+      const len = Math.hypot(dx, dy) || 1;
+      nx = -dy / len;
+      ny = dx / len;
+    }
     pushUndo();
     const branch = {
       id: `el-${keyCounter++}-branch`, type: "corridor",
-      x: 0, y: 0, w: 0, h: item.h, rotation: 0, text: "", color: item.color,
-      points: [{ x: base.x, y: base.y }, { x: base.x + 150, y: base.y }],
+      x: base.x, y: base.y, w: 0, h: item.h, rotation: 0, text: "", color: item.color,
+      points: [
+        { x: base.x, y: base.y },
+        { x: snap(base.x + nx * 150), y: snap(base.y + ny * 150) },
+      ],
     };
     layout.elements.push(branch);
     markDirty();
     select({ kind: "element", ref: branch });
+    selectedCorridorVertex = 1;  // freies Ende vorwählen, damit direkt weitergeformt werden kann
+    render();
+    renderProps();
   });
   el("prop-remove-point")?.addEventListener("click", () => {
     if (item.points?.length > 2) {
@@ -1202,6 +1280,11 @@ async function init() {
   }
   el("save-btn").addEventListener("click", () => save(false));
   el("undo-btn").addEventListener("click", undo);
+  el("discard-btn").addEventListener("click", () => {
+    if (dirty && !confirm("Alle nicht gespeicherten Änderungen verwerfen?")) return;
+    dirty = false;  // beforeunload-Nachfrage unterdrücken – Verwerfen ist gewollt
+    location.href = "/admin/raeume.html";
+  });
 
   window.addEventListener("keydown", (event) => {
     if (isEditingText()) return;

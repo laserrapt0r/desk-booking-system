@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raumeditor – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.4.1">
+  <link rel="stylesheet" href="/css/app.css?v=0.5">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -34,15 +34,11 @@
         <button type="button" class="secondary" data-add="defibrillator">+ Defi</button>
         <button type="button" class="secondary" data-add="first_aid">+ Erste-Hilfe</button>
         <button type="button" class="secondary" data-add="label">+ Beschriftung</button>
-        <span style="flex:1"></span>
-        <button type="button" class="secondary" id="undo-btn" disabled>↶ Rückgängig (Strg+Z)</button>
-        <button type="button" id="save-btn">Speichern</button>
-        <a class="btn secondary" href="/admin/raeume.html">Zurück zur Bereichsliste</a>
       </div>
 
       <div class="plan-toolbar">
         <div class="field">
-          <span style="display:block;font-weight:600">Zoom</span>
+          <span class="block-label">Zoom</span>
           <div role="group" aria-label="Zoom">
             <button type="button" class="secondary small" id="zoom-out" aria-label="Verkleinern">−</button>
             <span id="zoom-level" aria-live="polite">100 %</span>
@@ -50,13 +46,19 @@
             <button type="button" class="secondary small" id="zoom-reset">Einpassen</button>
           </div>
         </div>
-        <p class="hint" style="align-self:center">Maßstab: 1&nbsp;m = 100&nbsp;px. Die Grundfläche wächst und schrumpft
+        <p class="hint self-center">Maßstab: 1&nbsp;m = 100&nbsp;px. Die Grundfläche wächst und schrumpft
           automatisch mit dem Inhalt – Objekte lassen sich in alle Richtungen platzieren.
           <strong>Mausrad</strong> = Zoom, <strong>mittlere Maustaste</strong> = Ansicht verschieben,
           <strong>Entf</strong> = ausgewähltes Objekt löschen, <strong>Strg+Z</strong> = Rückgängig.
           Ausgewählte Objekte haben Griffe zum <strong>Drehen</strong> (Kreis oberhalb) und für die
           <strong>Größe</strong> (Ecke); Zimmerwände lassen sich an den Kantengriffen ziehen (Snap-in).
           Tische nur in Zimmern; Tische, Schränke und Spinde ohne Überlappung.</p>
+      </div>
+
+      <div class="editor-toolbar" role="toolbar" aria-label="Editor-Aktionen">
+        <button type="button" class="secondary" id="undo-btn" disabled>↶ Rückgängig (Strg+Z)</button>
+        <button type="button" id="save-btn">Speichern</button>
+        <button type="button" class="secondary" id="discard-btn">Verwerfen und zurück zur Bereichsliste</button>
       </div>
 
       <div class="editor-layout">
@@ -77,6 +79,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/editor.js?v=0.4.1"></script>
+  <script type="module" src="/js/editor.js?v=0.5"></script>
 </body>
 </html>

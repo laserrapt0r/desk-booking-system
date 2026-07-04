@@ -16,15 +16,15 @@ async function load() {
     const images = report.images
       .map((img) => `<a href="/api/admin/bugreports/${report.id}/images/${img.id}" target="_blank" rel="noopener">
         <img src="/api/admin/bugreports/${report.id}/images/${img.id}" alt="Screenshot: ${escapeHtml(img.filename)}"
-             style="max-width:180px;max-height:120px;border:1px solid var(--border);border-radius:6px;margin:0.2rem"></a>`)
+             class="bug-shot"></a>`)
       .join("");
     card.innerHTML = `
-      <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap">
+      <div class="flex-row">
         <strong>#${report.id} ${escapeHtml(report.title)}</strong>
         <span class="hint">von ${escapeHtml(report.created_by)} am ${report.created_at}</span>
-        <span style="flex:1"></span>
+        <span class="flex-spacer"></span>
         <label for="status-${report.id}" class="hint">Status</label>
-        <select id="status-${report.id}" data-status="${report.id}" style="width:auto">
+        <select id="status-${report.id}" data-status="${report.id}" class="w-auto">
           ${STATUSES.map(([value, label]) =>
             `<option value="${value}" ${report.status === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
