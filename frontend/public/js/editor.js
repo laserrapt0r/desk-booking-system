@@ -831,10 +831,12 @@ function renderHandles(svg) {
         }, () => renderProps());
       });
     }
-    // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster)
+    // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster).
+    // Bewusst nah am Zentrum platziert (fester Abstand), damit der Griff bei
+    // langen Abschnitten nicht weit wegwandert.
     {
       const centroid = quadCentroid(quad);
-      const radius = Math.max(...quad.map((p) => Math.hypot(p.x - centroid.x, p.y - centroid.y))) + 28;
+      const radius = 45;
       const hx = centroid.x;
       const hy = centroid.y - radius;
       const line = document.createElementNS(SVG_NS, "line");
