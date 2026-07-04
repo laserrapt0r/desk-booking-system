@@ -307,7 +307,12 @@ function renderPlan() {
   const layout = planLayout();
   if (!planView) fitPlanView();
   else updatePlanView();
-  el("plan-title").textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
+
+  // innerHTML="" hat auch das <title>-Element entfernt – neu anlegen (a11y-Name des Plans)
+  const svgTitle = document.createElementNS(SVG_NS, "title");
+  svgTitle.id = "plan-title";
+  svgTitle.textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
+  svg.appendChild(svgTitle);
 
   // Boden + Fangfläche zum Verschieben (Hand-Cursor); Tische liegen darüber
   const floor = document.createElementNS(SVG_NS, "rect");
