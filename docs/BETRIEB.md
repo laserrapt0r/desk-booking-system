@@ -113,7 +113,14 @@ git pull && docker compose build --pull && docker compose up -d
 ```
 
 Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
-anhängen (niemals bestehende ändern), Changelog pflegen.
+anhängen (niemals bestehende ändern), Changelog pflegen und den **Asset-Cache-Buster**
+in den HTML-Dateien aktualisieren, damit Browser die neuen JS/CSS-Dateien laden:
+
+```bash
+# ?v=<alt> durch die neue Version ersetzen (statische Referenzen auf /js und /css)
+grep -rl '?v=' frontend/public --include="*.html" \
+  | xargs sed -i -E 's#(/(js/[a-z0-9-]+\.js|css/app\.css))\?v=[0-9.]+#\1?v=NEUE_VERSION#g'
+```
 
 ## 6. Abhängigkeiten aktuell halten
 

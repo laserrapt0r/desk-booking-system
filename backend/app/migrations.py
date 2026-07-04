@@ -14,6 +14,8 @@ Regeln für neue Versionen:
 2. Hier einen Eintrag (version, [statements]) ANHÄNGEN – niemals bestehende
    Einträge ändern.
 3. docs/CHANGELOG.md ergänzen.
+4. Den Asset-Cache-Buster in den HTML-Dateien aktualisieren, damit Browser die
+   neuen JS/CSS-Dateien laden (Skript siehe docs/BETRIEB.md, Abschnitt 5a).
 """
 import logging
 
