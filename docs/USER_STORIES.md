@@ -271,6 +271,18 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1705 (M)** – Als *Administrator* möchte ich, dass ein **Abzweig am gewählten Eckpunkt beginnt** und senkrecht abgeht, sowie die Knöpfe „Rückgängig", „Speichern" und **„Verwerfen und zurück zur Bereichsliste"** direkt oberhalb der Zeichenfläche.
 
+## Epic 18: Version 0.6 (Gangabschnitte als eigenständige Elemente)
+
+**US-1801 (M)** – Als *Administrator* möchte ich, dass jeder **Gangabschnitt ein eigenes Element** ist, das ich **einzeln löschen, ankoppeln und abkoppeln** kann.
+- AK1: „Gangabschnitt anfügen (Anfang/Ende)" erzeugt einen neuen, trennbaren Abschnitt an der geteilten Endkante.
+- AK2: „Ankoppeln an nächsten Gangabschnitt" legt die zugewandte Kante bündig an; „Abkoppeln (freistellen)" versetzt den Abschnitt zum freien Verschieben.
+
+**US-1802 (M)** – Als *Administrator* möchte ich die **Breite jedes Gangabschnitts individuell** ändern – per **Kantengriffen, die jede Seite einzeln verschieben** (wie bei Zimmern, nicht symmetrisch in beide Richtungen) sowie exakt in Metern.
+
+**US-1803 (M)** – Als *Administrator* möchte ich Gangabschnitte über **Eckgriffe** auch **trapezförmig** formen; die Ecken rasten **magnetisch** an den Ecken anderer Gangabschnitte ein.
+
+**US-1804 (M)** – Als *Benutzer* möchte ich, dass **verbundene Gangabschnitte nahtlos** ineinander übergehen – ohne sichtbare Überlappung und ohne Kerbe mit Freiraum.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

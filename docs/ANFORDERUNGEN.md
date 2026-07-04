@@ -216,6 +216,16 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V5-07 | **Raumeditor:** „Abzweig ab gewähltem Eckpunkt" beginnt **am gewählten Eckpunkt** und zweigt **senkrecht** vom Gang ab; ohne gewählten Eckpunkt erscheint ein Hinweis |
 | V5-08 | **Raumeditor:** „Rückgängig", „Speichern" und **„Verwerfen und zurück zur Bereichsliste"** stehen in einer eigenen Leiste **direkt oberhalb der Zeichenfläche** (unter dem Erklärtext); „Verwerfen" verwirft ungespeicherte Änderungen nach Rückfrage |
 
+## 15. Erweiterungen Version 0.6
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V6-01 | **Gangabschnitte sind eigenständige Elemente** (freie Vierecke), die sich **einzeln entfernen, ankoppeln und abkoppeln** lassen |
+| V6-02 | Die **Breite jedes Gangabschnitts ist individuell** einstellbar (per Maus und exakt in Metern); verbundene Abschnitte werden **nicht** gemeinsam verändert |
+| V6-03 | Breiten-/Formänderung **wie bei Zimmern**: **Kantengriffe** verschieben jede Seite **einzeln** (nicht symmetrisch in beide Richtungen); **Eckgriffe** erlauben auch **trapezförmige** Abschnitte |
+| V6-04 | **Verbundene Gangabschnitte** gehen **nahtlos** ineinander über – ohne sichtbare Überlappung und ohne Kerbe/Freiraum (gemeinsame Eckkoordinaten, randlose Darstellung); Ecken rasten magnetisch auf Ecken anderer Abschnitte ein |
+| V6-05 | **Kompatibilität:** Altformat-Gänge (Polylinie) werden im Buchungsplan weiterhin dargestellt; der Editor zerlegt sie beim Öffnen automatisch in einzelne Abschnitte (Gehrungs-Ecken bleiben gemeinsam) |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

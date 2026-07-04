@@ -108,14 +108,21 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
   Eckzug wird ein Rechteck automatisch zur freien Form; über **„In Rechteckform
   umwandeln"** (Eigenschaften) kehren Sie zum Rechteck zurück. Die m²-Anzeige und die
   Regel „Tische nur im Zimmer" berücksichtigen die tatsächliche Form.
-- **Gangabschnitte:** Ein Gang besteht aus **Gangabschnitten**. Bei ausgewähltem
-  Gangabschnitt sind die **Eckpunkte** verschiebbar (Länge/Form ändern, auch ums Eck).
-  Mit **„Gangabschnitt anfügen (Anfang)"** bzw. **„(Ende)"** verlängern Sie ihn an beiden
-  Enden. Für **Verzweigungen** klicken Sie zuerst einen Eckpunkt an und nutzen dann
-  **„Abzweig ab gewähltem Eckpunkt"** – der neue Gangabschnitt beginnt exakt an diesem
-  Eckpunkt und zweigt **senkrecht** vom Gang ab; so treffen sich mehrere Gangabschnitte
-  an einem Punkt. Die **Gangbreite** ändern Sie per Maus am Griff an der **Gangkante**
-  (Mitte jedes Segments) oder exakt in Metern über die Eigenschaften.
+- **Gangabschnitte:** Ein Gang besteht aus **eigenständigen Gangabschnitten** (freie
+  Vierecke). Jeder Abschnitt lässt sich **einzeln löschen (Entf), ankoppeln und
+  abkoppeln** und hat eine **eigene Breite**. **Eckgriffe** formen den Abschnitt frei –
+  auch **trapezförmig**; die Ecken rasten **magnetisch exakt** auf die Ecken anderer
+  Gangabschnitte ein (nahtloses Ankoppeln). **Kantengriffe** verschieben – wie bei
+  Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt symmetrisch.
+  Exakte Breiten geben Sie in Metern in den Eigenschaften ein.
+  **„Gangabschnitt anfügen (Anfang/Ende)"** erzeugt einen neuen, trennbaren Abschnitt an
+  der geteilten Endkante; **„Abzweig ab gewählter Ecke"** (zuerst Ecke anklicken) legt
+  einen bündig anliegenden, senkrechten Abzweig an. **„Ankoppeln an nächsten
+  Gangabschnitt"** legt die zugewandte Kante bündig an den nächstgelegenen Abschnitt an,
+  **„Abkoppeln (freistellen)"** versetzt den Abschnitt, sodass er frei verschiebbar ist.
+  Angekoppelte Abschnitte teilen sich die Kante und gehen **ohne Kerbe oder Überlappung**
+  ineinander über. Bestehende Gänge aus früheren Versionen werden beim Öffnen des Editors
+  automatisch in einzelne Abschnitte zerlegt (die Verbindungen bleiben nahtlos).
 - **Navigation:** **Mausrad** = Zoom (um den Mauszeiger); Ansicht verschieben mit der
   **mittleren Maustaste** oder – auf freier Fläche – mit **gedrückter linker Maustaste**
   (der Mauszeiger wird dort zur Hand); Schaltflächen +/−/„Einpassen".

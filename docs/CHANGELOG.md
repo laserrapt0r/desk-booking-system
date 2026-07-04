@@ -4,6 +4,26 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.6 (04.07.2026)
+
+### Geändert
+- **Raumeditor – Gangabschnitte grundlegend überarbeitet:** Jeder Gangabschnitt ist
+  jetzt ein **eigenständiges Element** (freies Viereck mit vier Eckpunkten), das sich
+  **einzeln löschen, ankoppeln und abkoppeln** lässt. Die **Breite ist je Abschnitt
+  individuell** einstellbar – per Maus über **Kantengriffe**, die (wie bei Zimmern)
+  **jede Seite einzeln** verschieben, oder exakt in Metern. Über die **Eckgriffe**
+  sind Abschnitte auch **trapezförmig** formbar; Ecken rasten **magnetisch exakt**
+  auf die Ecken anderer Gangabschnitte ein. Angekoppelte Abschnitte teilen sich die
+  Kante und gehen **nahtlos** ineinander über (keine Kerbe, keine Überlappung);
+  „Gangabschnitt anfügen (Anfang/Ende)" erzeugt einen **neuen, trennbaren** Abschnitt
+  an der geteilten Endkante, „Abzweig ab gewählter Ecke" einen bündig anliegenden
+  senkrechten Abzweig. Neue Schaltflächen: **„Ankoppeln an nächsten Gangabschnitt"**
+  und **„Abkoppeln (freistellen)"**.
+- **Kompatibilität:** Bestehende Gänge (Polylinien-Altformat) bleiben gültig – der
+  Buchungsplan zeigt beide Formate an; der Editor zerlegt Altformat-Gänge beim Öffnen
+  automatisch in einzelne Abschnitte mit gemeinsamen Gehrungs-Ecken und speichert im
+  neuen Format. Kein Datenbank-Upgrade erforderlich.
+
 ## Version 0.5 (04.07.2026)
 
 ### Neu

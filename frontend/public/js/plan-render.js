@@ -91,6 +91,27 @@ export function elementShape(element) {
   }
 
   if (element.type === "corridor") {
+    const corners = element.corners || [];
+    if (corners.length >= 3) {
+      // Neues Format (ab 0.6): Gangabschnitt als freies Viereck (auch trapezförmig).
+      // Ohne Rand gezeichnet, damit angekoppelte Abschnitte nahtlos ineinander übergehen.
+      group.appendChild(svgEl("polygon", {
+        points: corners.map((p) => `${p.x},${p.y}`).join(" "),
+        fill: color, stroke: "none", opacity: "0.9",
+      }));
+      if (element.text) {
+        const mx = corners.reduce((s, p) => s + p.x, 0) / corners.length;
+        const my = corners.reduce((s, p) => s + p.y, 0) / corners.length;
+        const text = svgEl("text", {
+          x: mx, y: my + 5,
+          "text-anchor": "middle", "font-size": "15", fill: "#6b7280", "pointer-events": "none",
+        });
+        text.textContent = element.text;
+        group.appendChild(text);
+      }
+      return group;
+    }
+    // Altes Format: Mittellinien-Polylinie mit Dicke h
     const pts = corridorPoints(element);
     group.appendChild(svgEl("polyline", {
       points: pts.map((p) => `${p.x},${p.y}`).join(" "),

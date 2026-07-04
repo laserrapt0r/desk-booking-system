@@ -65,8 +65,11 @@ class ExportElement(BaseModel):
     rotation: float = 0
     text: str = ""
     color: str = Field(default="", max_length=16)
-    # Gänge: Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
+    # Gänge (Altformat): Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
     points: list[Point] = []
+    # Gangabschnitte (ab 0.6): vier Eckpunkte als freies Viereck (auch trapezförmig);
+    # jeder Abschnitt ist ein eigenes Element und wird über gemeinsame Ecken angekoppelt
+    corners: list[Point] = []
     # Zimmer: Beamer vorhanden
     beamer: bool = False
     # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)

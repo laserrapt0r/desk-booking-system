@@ -186,6 +186,10 @@ function contentBBox() {
   };
   for (const element of layout.elements) {
     if (element.type === "corridor") {
+      if (element.corners?.length) {
+        for (const p of element.corners) add(p.x, p.y, p.x, p.y);
+        continue;
+      }
       const half = (element.h || 100) / 2;
       for (const p of corridorPoints(element)) add(p.x - half, p.y - half, p.x + half, p.y + half);
     } else {
@@ -375,6 +379,12 @@ function makeInteractive(shape, item, kind) {
 }
 
 function moveItem(item, kind, dx, dy) {
+  if (item.type === "corridor" && item.corners?.length) {
+    item.corners = item.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    syncCorridorBBox(item);
+    markDirty(); render(); renderProps(false);
+    return;
+  }
   if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
     item.points = item.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     if (item.type === "room") syncRoomBBox(item);
@@ -409,6 +419,274 @@ function resizeKeepingAnchor(c, newW, newH) {
   c.y = Math.round(ncy - newH / 2);
 }
 
+/* ---------- Gangabschnitte als eigenständige Vierecke (ab 0.6) ----------
+   Jeder Gangabschnitt ist ein eigenes Element mit vier Eckpunkten (corners):
+   [0] Anfang links, [1] Ende links, [2] Ende rechts, [3] Anfang rechts.
+   Seiten: 0-1 und 2-3; Endkanten: 1-2 (Ende) und 3-0 (Anfang).
+   Abschnitte werden über exakt gemeinsame Eckkoordinaten "angekoppelt" –
+   ohne Rand gezeichnet entsteht so ein nahtloser Übergang. */
+
+const corridorQuad = (item) => (item.corners?.length >= 3 ? item.corners : null);
+const midPt = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const unitVec = (dx, dy) => {
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+};
+const movePt = (p, d, len) => ({ x: Math.round(p.x + d.x * len), y: Math.round(p.y + d.y * len) });
+
+function quadCentroid(quad) {
+  return {
+    x: quad.reduce((s, p) => s + p.x, 0) / quad.length,
+    y: quad.reduce((s, p) => s + p.y, 0) / quad.length,
+  };
+}
+
+/** Hüllrechteck in x/y/w/h nachführen (für Grundflächen- und Kompatibilitätslogik). */
+function syncCorridorBBox(item) {
+  const xs = item.corners.map((p) => p.x);
+  const ys = item.corners.map((p) => p.y);
+  item.x = Math.min(...xs);
+  item.y = Math.min(...ys);
+  item.w = Math.max(...xs) - item.x;
+  item.h = Math.max(...ys) - item.y;
+}
+
+/** Breite des Abschnitts: Abstand der Mitten beider Seiten (bei Trapez der Mittelwert). */
+function corridorWidth(item) {
+  const quad = corridorQuad(item);
+  if (!quad) return item.h || 100;
+  const m0 = midPt(quad[0], quad[1]);
+  const m2 = midPt(quad[3], quad[2]);
+  return Math.hypot(m0.x - m2.x, m0.y - m2.y);
+}
+
+/** Setzt die Breite exakt: Seite 2-3 wird parallel zur Seite 0-1 gelegt
+ *  (Anker: Seite 0-1 bleibt stehen); ein Trapez wird dabei zum Parallelogramm. */
+function setCorridorWidth(c, newWidth) {
+  const quad = c.corners;
+  const along = unitVec(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
+  let n = { x: -along.y, y: along.x };
+  const m0 = midPt(quad[0], quad[1]);
+  const m2 = midPt(quad[3], quad[2]);
+  if ((m2.x - m0.x) * n.x + (m2.y - m0.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+  c.corners = [
+    { ...quad[0] }, { ...quad[1] },
+    movePt(quad[1], n, newWidth), movePt(quad[0], n, newWidth),
+  ];
+  syncCorridorBBox(c);
+}
+
+/** Zerlegt eine Mittellinien-Polylinie (Altformat) in einzelne Viereck-Abschnitte.
+ *  An Knicken teilen sich benachbarte Abschnitte die Gehrungs-Eckpunkte –
+ *  die Verbindung bleibt dadurch nahtlos (keine Kerbe, keine Überlappung). */
+function corridorQuadsFromPolyline(pts, width) {
+  const half = width / 2;
+  const dirs = [];
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    dirs.push(unitVec(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y));
+  }
+  const left = [];
+  const right = [];
+  for (let i = 0; i < pts.length; i += 1) {
+    const d1 = dirs[i - 1] || dirs[i];
+    const d2 = dirs[i] || dirs[i - 1];
+    const n1 = { x: -d1.y, y: d1.x };
+    const n2 = { x: -d2.y, y: d2.x };
+    let mx = n1.x + n2.x;
+    let my = n1.y + n2.y;
+    const ml = Math.hypot(mx, my) || 1;
+    mx /= ml; my /= ml;
+    const dot = mx * n1.x + my * n1.y || 1;
+    const miter = half / dot;
+    left.push({ x: Math.round(pts[i].x + mx * miter), y: Math.round(pts[i].y + my * miter) });
+    right.push({ x: Math.round(pts[i].x - mx * miter), y: Math.round(pts[i].y - my * miter) });
+  }
+  const quads = [];
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    quads.push([left[i], left[i + 1], right[i + 1], right[i]]);
+  }
+  return quads;
+}
+
+/** Konvertiert Altformat-Gänge (Polylinie + Dicke) beim Laden in einzelne
+ *  Viereck-Abschnitte; alles andere bleibt unverändert. */
+function upgradeCorridors(elements) {
+  const out = [];
+  for (const element of elements) {
+    if (element.type !== "corridor" || corridorQuad(element)) {
+      out.push(element);
+      continue;
+    }
+    const pts = corridorPoints(element);
+    const quads = corridorQuadsFromPolyline(pts, element.h || 100);
+    quads.forEach((corners, index) => {
+      const segment = {
+        ...element,
+        id: quads.length > 1 ? `${element.id}-s${index + 1}` : element.id,
+        corners,
+      };
+      delete segment.points;
+      syncCorridorBBox(segment);
+      out.push(segment);
+    });
+  }
+  return out;
+}
+
+function nearestOtherCorridorCorner(item, pos) {
+  let best = null;
+  let bestDist = EDGE_SNAP + 1;
+  for (const other of layout.elements) {
+    if (other === item || other.type !== "corridor") continue;
+    for (const p of other.corners || []) {
+      const dist = Math.hypot(p.x - pos.x, p.y - pos.y);
+      if (dist < bestDist) { best = p; bestDist = dist; }
+    }
+  }
+  return best;
+}
+
+/** Ecke eines Gangabschnitts ziehen: rastet magnetisch exakt auf Ecken anderer
+ *  Gangabschnitte (nahtloses Ankoppeln), sonst achsweise an Nachbarecken/Wänden. */
+function dragCorridorCorner(item, index, pos) {
+  const corners = item.corners;
+  const magnet = nearestOtherCorridorCorner(item, pos);
+  if (magnet) {
+    corners[index] = { x: magnet.x, y: magnet.y };
+  } else {
+    const prev = corners[(index + 3) % 4];
+    const next = corners[(index + 1) % 4];
+    const walls = wallSnapCandidates(null);
+    corners[index] = {
+      x: snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]),
+      y: snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]),
+    };
+  }
+  syncCorridorBBox(item);
+}
+
+function closestPointOnSegment(a, b, p) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const lenSq = abx * abx + aby * aby || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq));
+  return { x: a.x + abx * t, y: a.y + aby * t };
+}
+
+/** Nächster Punkt auf dem Umriss eines Abschnitts; nahe Ecken werden bevorzugt. */
+function closestPointOnQuadOutline(other, p) {
+  const quad = other.corners;
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < quad.length; i += 1) {
+    const cp = closestPointOnSegment(quad[i], quad[(i + 1) % quad.length], p);
+    const dist = Math.hypot(cp.x - p.x, cp.y - p.y);
+    if (dist < bestDist) { bestDist = dist; best = cp; }
+  }
+  for (const corner of quad) {
+    if (Math.hypot(corner.x - best.x, corner.y - best.y) <= EDGE_SNAP * 2) {
+      return { x: corner.x, y: corner.y };
+    }
+  }
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
+/** Ankoppeln: Die dem nächsten Gangabschnitt zugewandte Kante wird mit beiden
+ *  Ecken exakt auf dessen Umriss gelegt – bündig, ohne Kerbe oder Überlappung. */
+function coupleCorridor(item) {
+  const quad = corridorQuad(item);
+  const others = layout.elements.filter(
+    (e) => e !== item && e.type === "corridor" && corridorQuad(e)
+  );
+  if (!quad || !others.length) {
+    showStatus(status(), "Kein anderer Gangabschnitt zum Ankoppeln vorhanden.", "error");
+    return;
+  }
+  let best = null;
+  for (const other of others) {
+    for (let e = 0; e < 4; e += 1) {
+      const m = midPt(quad[e], quad[(e + 1) % 4]);
+      const cp = closestPointOnQuadOutline(other, m);
+      const dist = Math.hypot(cp.x - m.x, cp.y - m.y);
+      if (!best || dist < best.dist) best = { edge: e, other, dist };
+    }
+  }
+  pushUndo();
+  const ia = best.edge;
+  const ib = (best.edge + 1) % 4;
+  item.corners = quad.map((p, i) =>
+    i === ia ? closestPointOnQuadOutline(best.other, quad[ia])
+      : i === ib ? closestPointOnQuadOutline(best.other, quad[ib])
+      : p);
+  syncCorridorBBox(item);
+  markDirty(); render(); renderProps(false);
+  showStatus(status(), "Gangabschnitt angekoppelt.", "success");
+}
+
+/** Abkoppeln: Abschnitt freistellen (leicht versetzen), danach frei verschiebbar. */
+function decoupleCorridor(item) {
+  pushUndo();
+  item.corners = item.corners.map((p) => ({ x: p.x + GRID * 3, y: p.y + GRID * 3 }));
+  syncCorridorBBox(item);
+  markDirty(); render(); renderProps(false);
+  showStatus(status(), "Gangabschnitt abgekoppelt (versetzt) – er lässt sich jetzt frei verschieben.", "info");
+}
+
+/** Neuen, eigenständigen Abschnitt an einer Endkante anfügen; die geteilte
+ *  Kante macht die Verbindung nahtlos, trennbar bleibt er trotzdem. */
+function addCorridorSegment(item, where) {
+  const quad = corridorQuad(item);
+  if (!quad) return;
+  pushUndo();
+  const length = Math.max(GRID * 4, typeDefaults("corridor").w || 300);
+  const axis = unitVec(
+    midPt(quad[1], quad[2]).x - midPt(quad[0], quad[3]).x,
+    midPt(quad[1], quad[2]).y - midPt(quad[0], quad[3]).y,
+  );
+  const corners = where === "end"
+    ? [{ ...quad[1] }, movePt(quad[1], axis, length), movePt(quad[2], axis, length), { ...quad[2] }]
+    : [movePt(quad[0], axis, -length), { ...quad[0] }, { ...quad[3] }, movePt(quad[3], axis, -length)];
+  const segment = {
+    id: `el-${keyCounter++}-seg`, type: "corridor",
+    x: 0, y: 0, w: 0, h: 0, rotation: 0, text: "", color: item.color, corners,
+  };
+  syncCorridorBBox(segment);
+  layout.elements.push(segment);
+  markDirty();
+  select({ kind: "element", ref: segment });
+}
+
+/** Abzweig: neuer Abschnitt, dessen Anfangskante bündig auf der Seite des
+ *  gewählten Abschnitts liegt (ab der gewählten Ecke) und senkrecht abgeht. */
+function branchCorridorAt(item, cornerIndex) {
+  const quad = corridorQuad(item);
+  if (!quad) return;
+  const corner = quad[cornerIndex];
+  // Seitenkante, zu der die Ecke gehört (0/1 → Seite 0-1, 2/3 → Seite 2-3)
+  const partnerIndex = cornerIndex === 0 ? 1 : cornerIndex === 1 ? 0 : cornerIndex === 2 ? 3 : 2;
+  const partner = quad[partnerIndex];
+  const along = unitVec(partner.x - corner.x, partner.y - corner.y);
+  const width = Math.min(
+    Math.max(GRID * 2, Math.round(corridorWidth(item))),
+    Math.round(Math.hypot(partner.x - corner.x, partner.y - corner.y)) || GRID * 2,
+  );
+  const second = movePt(corner, along, width);
+  let n = { x: -along.y, y: along.x };
+  const centroid = quadCentroid(quad);
+  if ((corner.x - centroid.x) * n.x + (corner.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+  const length = 150;
+  pushUndo();
+  const segment = {
+    id: `el-${keyCounter++}-branch`, type: "corridor",
+    x: 0, y: 0, w: 0, h: 0, rotation: 0, text: "", color: item.color,
+    corners: [{ ...corner }, movePt(corner, n, length), movePt(second, n, length), second],
+  };
+  syncCorridorBBox(segment);
+  layout.elements.push(segment);
+  markDirty();
+  select({ kind: "element", ref: segment });
+}
+
 /* ---------- Drag-Infrastruktur ---------- */
 
 function svgPoint(event) {
@@ -438,6 +716,18 @@ function enableMoveDrag(shape, item, kind) {
     select({ kind, ref: item });
     pushUndo();
     const origin = svgPoint(event);
+    if (item.type === "corridor" && item.corners?.length) {
+      // Viereck-Gangabschnitte: alle Ecken gemeinsam verschieben
+      const startCorners = item.corners.map((p) => ({ ...p }));
+      startDrag(event, (pos) => {
+        const dx = snap(pos.x - origin.x);
+        const dy = snap(pos.y - origin.y);
+        item.corners = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        syncCorridorBBox(item);
+        markDirty(); render(); renderProps(false);
+      });
+      return;
+    }
     if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
       // Polylinien-Flure und Polygon-Zimmer: alle Punkte gemeinsam verschieben
       const startPoints = item.points.map((p) => ({ ...p }));
@@ -496,41 +786,47 @@ function renderHandles(svg) {
   const invalid = item._invalid;
 
   if (item.type === "corridor" && kind === "element") {
-    const pts = corridorPoints(item);
-    pts.forEach((point, index) => {
+    const quad = corridorQuad(item);
+    if (!quad) return;  // Altformat wird beim Laden konvertiert
+    // Eck-Griffe: frei ziehbar (auch trapezförmig); rasten magnetisch exakt auf
+    // Ecken anderer Gangabschnitte (nahtloses Ankoppeln) sowie an Wänden ein
+    quad.forEach((corner, index) => {
       const cls = index === selectedCorridorVertex ? "handle vertex selected" : "handle vertex";
-      const handle = handleCircle(svg, point.x, point.y,
-        `Eckpunkt ${index + 1} verschieben / als Abzweigpunkt wählen`, cls);
+      const handle = handleCircle(svg, corner.x, corner.y,
+        `Ecke ${index + 1} ziehen (rastet an anderen Gangabschnitten ein) / als Abzweig-Ecke wählen`, cls);
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
-        if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
-        selectedCorridorVertex = index;  // Ecke merken (z. B. für Abzweig)
+        selectedCorridorVertex = index;  // Ecke merken (für Abzweig)
         startDrag(event, (pos) => {
-          item.points[index] = { x: snap(pos.x), y: snap(pos.y) };
+          dragCorridorCorner(item, index, pos);
           markDirty(); render(); renderProps(false);
         }, () => { render(); renderProps(); });
       });
     });
-    // Breiten-Griffe: an der Außenkante jedes Segments senkrecht ziehen
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
-      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const nx = -(b.y - a.y) / len;
-      const ny = (b.x - a.x) / len;
-      const half = (item.h || 100) / 2;
-      const widthHandle = handleCircle(svg, mx + nx * half, my + ny * half,
-        "Gangbreite ziehen (senkrecht zum Gang)", "handle resize");
-      widthHandle.addEventListener("pointerdown", (event) => {
+    // Kanten-Griffe: jede Seite einzeln senkrecht verschieben (wie Zimmerwände);
+    // damit ist die Breite je Abschnitt individuell und einseitig änderbar
+    for (let i = 0; i < 4; i += 1) {
+      const a = quad[i];
+      const b = quad[(i + 1) % 4];
+      const mid = midPt(a, b);
+      const along = unitVec(b.x - a.x, b.y - a.y);
+      let n = { x: -along.y, y: along.x };
+      const centroid = quadCentroid(quad);
+      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+      const edgeHandle = handleCircle(svg, mid.x, mid.y,
+        "Diese Seite verschieben (nur diese Kante)", "handle edge");
+      edgeHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
+        const startA = { ...a };
+        const startB = { ...b };
+        const startMid = { ...mid };
         startDrag(event, (pos) => {
-          // Abstand des Zeigers zur Mittellinie = halbe Gangbreite
-          const dist = Math.abs((pos.x - mx) * nx + (pos.y - my) * ny);
-          item.h = Math.max(GRID * 2, snap(dist * 2));
+          const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          item.corners[i] = movePt(startA, n, dist);
+          item.corners[(i + 1) % 4] = movePt(startB, n, dist);
+          syncCorridorBBox(item);
           markDirty(); render(); renderProps(false);
         }, () => renderProps());
       });
@@ -669,8 +965,13 @@ function wallSnapCandidates(excludeRoom) {
       ys.push(room.y, room.y + room.h);
     }
   }
-  // Gangkanten: je Segment die beiden Außenkanten (Mittellinie ± halbe Breite)
+  // Gangkanten als Snap-Ziele
   for (const corridor of layout.elements.filter((e) => e.type === "corridor")) {
+    if (corridor.corners?.length) {
+      for (const p of corridor.corners) { xs.push(p.x); ys.push(p.y); }
+      continue;
+    }
+    // Altformat: je Segment die beiden Außenkanten (Mittellinie ± halbe Breite)
     const half = (corridor.h || 100) / 2;
     const pts = corridorPoints(corridor);
     for (let i = 0; i < pts.length - 1; i += 1) {
@@ -778,7 +1079,7 @@ function renderProps(rebuild = true) {
     const wInput = el("prop-w");
     const hInput = el("prop-h");
     if (wInput) wInput.value = toM(item.w);
-    if (hInput) hInput.value = toM(item.h);
+    if (hInput) hInput.value = toM(item.type === "corridor" ? corridorWidth(item) : item.h);
     const rotInput = el("prop-rotation");
     if (rotInput) rotInput.value = item.rotation || 0;
     return;
@@ -795,18 +1096,20 @@ function renderProps(rebuild = true) {
 
   const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
   if (isCorridor) {
-    html += numField("prop-h", "Gangbreite (m)", toM(item.h));
-    html += `<p class="hint">Ziehen Sie die <strong>Eckgriffe</strong> im Plan, um den
-        Gangabschnitt zu formen und in der Länge zu verändern (auch ums Eck).
-        Der Griff an der <strong>Gangkante</strong> (Segmentmitte) ändert die Gangbreite
-        per Maus.</p>
+    html += numField("prop-h", "Gangbreite (m)", toM(corridorWidth(item)));
+    html += `<p class="hint">Jeder Gangabschnitt ist ein <strong>eigenes Element</strong>:
+        einzeln löschbar (Entf), an- und abkoppelbar, mit <strong>eigener Breite</strong>.
+        <strong>Eckgriffe</strong> formen den Abschnitt frei (auch trapezförmig) und rasten
+        magnetisch an den Ecken anderer Gangabschnitte ein; <strong>Kantengriffe</strong>
+        verschieben jede Seite einzeln (wie bei Zimmern).</p>
       <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
       <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
-      <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewähltem Eckpunkt</button>
-      <button type="button" class="secondary small" id="prop-remove-point">Letzten Eckpunkt entfernen</button>
-      <p class="hint">Für <strong>Verzweigungen</strong> mehrere Gangabschnitte anlegen,
-        die sich an einem Punkt treffen (Abzweig legt einen neuen Gangabschnitt an der
-        gewählten Ecke an).</p>`;
+      <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewählter Ecke</button>
+      <button type="button" class="secondary small" id="prop-couple">Ankoppeln an nächsten Gangabschnitt</button>
+      <button type="button" class="secondary small" id="prop-decouple">Abkoppeln (freistellen)</button>
+      <p class="hint">Angefügte Abschnitte teilen sich die Kante mit dem bestehenden –
+        die Verbindung ist nahtlos, bleibt aber trennbar (Abschnitt wählen und löschen
+        oder abkoppeln).</p>`;
   } else if (isPolygonRoom) {
     // Polygon-Zimmer (z. B. Trapez): Form über die Eckgriffe im Plan
     html += numField("prop-x", "X-Position (m)", toM(item.x));
@@ -914,7 +1217,12 @@ function renderProps(rebuild = true) {
   });
   bind("prop-h", (c, input) => {
     const newH = Math.max(GRID, toPx(Number(input.value)));
-    if (c.type === "corridor") { c.h = newH; return; }  // Gangbreite: symmetrisch zur Mittellinie
+    if (c.type === "corridor") {
+      // Gangbreite exakt setzen (Anker: Seite 0-1 bleibt stehen)
+      if (corridorQuad(c)) setCorridorWidth(c, newH);
+      else c.h = newH;
+      return;
+    }
     resizeKeepingAnchor(c, c.w, newH);
   });
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
@@ -950,70 +1258,17 @@ function renderProps(rebuild = true) {
     markDirty();
     select({ kind: "element", ref: item });
   });
-  const ensureCorridorPoints = () => {
-    if (!item.points?.length) item.points = corridorPoints(item).map((p) => ({ ...p }));
-  };
-  el("prop-add-end")?.addEventListener("click", () => {
-    pushUndo();
-    ensureCorridorPoints();
-    const last = item.points[item.points.length - 1];
-    item.points.push({ x: last.x, y: last.y + 100 });
-    selectedCorridorVertex = item.points.length - 1;
-    markDirty(); render(); renderProps();
-  });
-  el("prop-add-start")?.addEventListener("click", () => {
-    pushUndo();
-    ensureCorridorPoints();
-    const first = item.points[0];
-    item.points.unshift({ x: first.x, y: first.y - 100 });
-    selectedCorridorVertex = 0;
-    markDirty(); render(); renderProps();
-  });
+  el("prop-add-end")?.addEventListener("click", () => addCorridorSegment(item, "end"));
+  el("prop-add-start")?.addEventListener("click", () => addCorridorSegment(item, "start"));
   el("prop-branch")?.addEventListener("click", () => {
-    // Neuer Gangabschnitt als Abzweig: beginnt exakt am gewählten Eckpunkt und
-    // geht senkrecht vom angrenzenden Segment ab (sichtbar verbunden statt
-    // deckungsgleich im bestehenden Gang zu liegen)
-    ensureCorridorPoints();
     if (selectedCorridorVertex === null || selectedCorridorVertex === undefined) {
-      showStatus(status(), "Bitte zuerst im Plan einen Eckpunkt des Gangabschnitts anklicken – dort beginnt der Abzweig.", "error");
+      showStatus(status(), "Bitte zuerst im Plan eine Ecke des Gangabschnitts anklicken – dort beginnt der Abzweig.", "error");
       return;
     }
-    const vertexIndex = Math.min(selectedCorridorVertex, item.points.length - 1);
-    const base = item.points[vertexIndex];
-    const neighbor = item.points[vertexIndex + 1] || item.points[vertexIndex - 1];
-    let nx = 0;
-    let ny = 1;
-    if (neighbor) {
-      const dx = neighbor.x - base.x;
-      const dy = neighbor.y - base.y;
-      const len = Math.hypot(dx, dy) || 1;
-      nx = -dy / len;
-      ny = dx / len;
-    }
-    pushUndo();
-    const branch = {
-      id: `el-${keyCounter++}-branch`, type: "corridor",
-      x: base.x, y: base.y, w: 0, h: item.h, rotation: 0, text: "", color: item.color,
-      points: [
-        { x: base.x, y: base.y },
-        { x: snap(base.x + nx * 150), y: snap(base.y + ny * 150) },
-      ],
-    };
-    layout.elements.push(branch);
-    markDirty();
-    select({ kind: "element", ref: branch });
-    selectedCorridorVertex = 1;  // freies Ende vorwählen, damit direkt weitergeformt werden kann
-    render();
-    renderProps();
+    branchCorridorAt(item, Math.min(selectedCorridorVertex, 3));
   });
-  el("prop-remove-point")?.addEventListener("click", () => {
-    if (item.points?.length > 2) {
-      pushUndo();
-      item.points.pop();
-      selectedCorridorVertex = null;
-      markDirty(); render();
-    }
-  });
+  el("prop-couple")?.addEventListener("click", () => coupleCorridor(item));
+  el("prop-decouple")?.addEventListener("click", () => decoupleCorridor(item));
   el("prop-delete").addEventListener("click", deleteSelected);
 }
 
@@ -1147,11 +1402,18 @@ function addObject(type) {
     desks.push(desk);
     select({ kind: "desk", ref: desk });
   } else if (type === "corridor") {
+    // Eigenständiger Viereck-Abschnitt (Anfang links, Ende links, Ende rechts, Anfang rechts)
+    const width = defaults.h || 150;
+    const length = 300;
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type,
-      x: 0, y: 0, w: 0, h: defaults.h, rotation: 0, text: "", color: defaults.color,
-      points: [{ x, y }, { x: x + 300, y }],
+      x: 0, y: 0, w: 0, h: 0, rotation: 0, text: "", color: defaults.color,
+      corners: [
+        { x, y }, { x: x + length, y },
+        { x: x + length, y: y + width }, { x, y: y + width },
+      ],
     };
+    syncCorridorBBox(element);
     layout.elements.push(element);
     select({ kind: "element", ref: element });
   } else {
@@ -1184,6 +1446,9 @@ function normalizeForSave() {
       element.y = (element.y || 0) + dy;
       if (element.points?.length) {
         element.points = element.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
+      if (element.corners?.length) {
+        element.corners = element.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
       }
     }
     for (const desk of desks) {
@@ -1242,7 +1507,8 @@ async function save(confirmDeletion = false) {
 function applyRoom(data) {
   room = data;
   layout = data.layout && data.layout.width ? data.layout : { width: 1000, height: 600, elements: [] };
-  layout.elements = layout.elements || [];
+  // Altformat-Gänge (Polylinie) in einzelne, eigenständige Viereck-Abschnitte zerlegen
+  layout.elements = upgradeCorridors(layout.elements || []);
   desks = (data.desks || []).map((d) => ({ ...d, _key: `d-${d.id}` }));
   roomParams = data.params || {};
   el("editor-title").textContent = `Raumeditor: ${data.name} (${data.room_number})`;

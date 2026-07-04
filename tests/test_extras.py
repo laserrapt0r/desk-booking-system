@@ -231,9 +231,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.5"
+    assert health["version"] == "0.6"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.5"
+    assert me["app_version"] == "0.6"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -314,6 +314,32 @@ def test_room_number_on_zimmer(admin, test_room):
     room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
     zex = next(e for e in room["layout"]["elements"] if e["type"] == "room")
     assert zex["room_number"] == "1.014"
+
+
+def test_corridor_quad_corners_roundtrip(admin, test_room):
+    """Gangabschnitte (ab 0.6) sind eigenständige Vierecke: 'corners' wird
+    gespeichert, wieder ausgeliefert und exportiert (auch trapezförmig)."""
+    layout = dict(test_room["layout"])
+    corners = [
+        {"x": 0, "y": 460}, {"x": 300, "y": 460},
+        {"x": 320, "y": 610}, {"x": 0, "y": 610},  # trapezförmig
+    ]
+    layout["elements"] = layout["elements"] + [{
+        "id": "seg-test", "type": "corridor", "x": 0, "y": 460, "w": 320, "h": 150,
+        "rotation": 0, "text": "", "color": "#d6d3d1", "corners": corners,
+    }]
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    seg = next(e for e in saved.json()["layout"]["elements"] if e["id"] == "seg-test")
+    assert seg["corners"] == corners
+
+    # Export enthält die Eckpunkte des Gangabschnitts
+    export = admin.get("/api/admin/export").json()
+    room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
+    sex = next(e for e in room["layout"]["elements"] if e["id"] == "seg-test")
+    assert sex["corners"] == corners
 
 
 def test_new_element_types_accepted(admin, test_room):

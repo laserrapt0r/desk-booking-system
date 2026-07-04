@@ -170,7 +170,8 @@ Erstbefüllung bei leerer Datenbank:
 
 ### 3.12 `roomio.py` (JSON-Export/-Import & Geometrie)
 - Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
-  (inkl. `points` für Flur-Polylinien)/`ExportDesk`, `ExportParameter`, `Point`.
+  (inkl. `points` für Flur-Polylinien im Altformat und `corners` für die ab 0.6
+  eigenständigen Viereck-Gangabschnitte)/`ExportDesk`, `ExportParameter`, `Point`.
   Formatkennung `shared-desk-buchung/rooms`, **Version 2**
   (`SUPPORTED_VERSIONS = (1, 2)`).
 - `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).
@@ -285,7 +286,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen + **Default-Maße** neuer Editor-Objekte |
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
 | `admin-mail.js` | SMTP-Formular, Client-Zertifikat-Upload, Erinnerungen, Testmail |
-| `plan-render.js` | **Gemeinsames SVG-Rendering** für Buchungsplan und Editor: `elementShape()` (Zimmer mit Wänden, Flur-Polylinie via `corridorPoints()`, Wand, Tür, Fenster, Schrank, **Treppenhaus** mit Stufen, Beschriftung, Zone), `deskVisual()` (Tischplatte, Stuhl, **Monitore** je „Anzahl Bildschirme", **↕-Icon** für Höhenverstellbar ja/nein), `deskFeatureText()` (aria-Texte), `setupZoom()` (+/−/Reset + Strg+Mausrad, 25–400 %) |
+| `plan-render.js` | **Gemeinsames SVG-Rendering** für Buchungsplan und Editor: `elementShape()` (Zimmer mit Wänden, Gangabschnitt-Vierecke (`corners`) bzw. Altformat-Flur-Polylinie via `corridorPoints()`, Wand, Tür, Fenster, Schrank, **Treppenhaus** mit Stufen, Beschriftung, Zone), `deskVisual()` (Tischplatte, Stuhl, **Monitore** je „Anzahl Bildschirme", **↕-Icon** für Höhenverstellbar ja/nein), `deskFeatureText()` (aria-Texte), `setupZoom()` (+/−/Reset + Strg+Mausrad, 25–400 %) |
 | `editor.js` | **Grafischer Raumeditor**: Maßstab 1 m = 100 px (`toM`/`toPx`, Raster 10 cm); **freie Grundfläche** – Kamera-`view` (viewBox) getrennt von der automatisch mit dem Inhalt wachsenden/schrumpfenden Fläche (`contentBBox`/`baseSurface`), **Mausrad-Zoom um den Zeiger** (`zoomAt`), **Pan mit mittlerer Maustaste**, „Einpassen" (`fitView`); beim Speichern Normalisierung in positive Koordinaten (`normalizeForSave`); Objektpalette (Zimmer, Schreibtisch, Flur, Wand, Tür, Fenster, Schrank, **Spind**, Treppenhaus, Beschriftung) mit **Default-Maßen aus der Administration** (`typeDefaults`); **Drag & Drop** (`enableMoveDrag` – ungültige Position rot markiert und beim Loslassen zurückgesetzt), **Rotationsgriff** (15°-Raster, alle drehbaren Typen inkl. Treppenhaus/Spind) und **Größen-Ziehgriff** (rotationsbewusst) an der Auswahl (`renderHandles`), **Zimmer-Wandgriffe** mit Snap-in an Raster und Nachbarkanten (`dragRoomEdge`), **Flur-Eckpunktgriffe** (+ Eckpunkt hinzufügen/entfernen); **Platzierungsregeln** clientseitig gespiegelt (`centerInAnyRoom`, `overlapsOther` mit Ausnahme des Originals, `placementValid`); **Entf-Taste** (`deleteSelected`) und **Undo** (Snapshot-Stack `pushUndo`/`undo`, Strg+Z, max. 60 Schritte); Tastatursteuerung; Eigenschaften-Panel in Metern inkl. Farbe und Ausstattungsparametern; `save()` → `PUT /rooms/{id}/layout` |
 
 ## 7. Layout-JSON (Raumdarstellung)
@@ -326,8 +327,13 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
   `assigned_username` (fester Arbeitsplatz).
 - **`room`** = Zimmer (Wände als Rahmen; Wandlängen = `w`/`h`). Schreibtische müssen mit
   ihrem Mittelpunkt in einem Zimmer liegen.
-- **`corridor`** = Flur als **Polylinie** (`points`, Dicke = `h`) – kann ums Eck gehen.
-  Alte Rechteck-Gänge (ohne `points`) werden beim Rendern automatisch umgerechnet.
+- **`corridor`** (ab 0.6) = **eigenständiger Gangabschnitt** als freies Viereck
+  (`corners` = 4 Eckpunkte: Anfang links, Ende links, Ende rechts, Anfang rechts;
+  auch trapezförmig). Abschnitte werden über **gemeinsame Eckkoordinaten** angekoppelt
+  und randlos gezeichnet → nahtlose Übergänge. **Altformat**: Polylinie (`points`,
+  Dicke = `h`) – wird im Buchungsplan weiterhin gerendert; der Editor zerlegt es beim
+  Öffnen via `upgradeCorridors()`/`corridorQuadsFromPolyline()` (Gehrung) und speichert
+  im neuen Format. Alte Rechteck-Gänge (ohne `points`) werden weiterhin umgerechnet.
 - Schreibtische liegen **nicht** im Layout, sondern als eigene Datensätze (`desks`),
   da Buchungen auf sie verweisen.
 
@@ -426,8 +432,11 @@ Weitere Änderungen: **Buchungsplan** nutzt eine viewBox-Kamera mit Pan (Ziehen 
 (globaler CSS-Fix `[hidden]{display:none!important}`, da `button{display:inline-flex}`
 das `hidden`-Attribut überschrieb). Filter: `FILTER_LABELS`
 („Schreibtisch höhenverstellbar"), „Anzahl Bildschirme" als Checkbox (`=2`). Editor:
-Gangabschnitte an beiden Enden (`prop-add-start`/`-end`) und Abzweige
-(`prop-branch`, neuer corridor-Element ab `selectedCorridorVertex`); Corridor-Label
+Gangabschnitte an beiden Enden (`addCorridorSegment`), Abzweige (`branchCorridorAt`,
+bündig ab `selectedCorridorVertex`), Ankoppeln/Abkoppeln
+(`coupleCorridor`/`decoupleCorridor`), Eck-/Kantengriffe (`dragCorridorCorner`,
+Kantengriff verschiebt eine Seite einzeln), Breite je Abschnitt
+(`corridorWidth`/`setCorridorWidth`); Corridor-Label
 „Gangabschnitt". E-Mail-Validierung `field_validator` (`_check_email`, nur bei
 nicht-leerer Eingabe). nginx: `Cache-Control: no-cache` für statische Dateien.
 

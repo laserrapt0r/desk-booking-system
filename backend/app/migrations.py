@@ -104,6 +104,15 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # beides ohne Datenbankmigration (Hintergrundjob löscht per DELETE).
         ],
     ),
+    (
+        "0.6",
+        [
+            # Keine Schemaänderungen. Neu in 0.6: Gangabschnitte als eigenständige
+            # Viereck-Elemente ("corners" im Layout-JSON). Bestehende Polylinien-
+            # Gänge bleiben gültig: Der Buchungsplan rendert beide Formate, der
+            # Editor zerlegt Altformat-Gänge beim Öffnen und speichert neu.
+        ],
+    ),
 ]
 
 
