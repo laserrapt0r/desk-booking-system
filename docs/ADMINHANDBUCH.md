@@ -80,9 +80,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
 - **Zimmer**: Je Zimmer geben Sie eine **Raumnummer** ein (erscheint im Plan und in der
-  Liste „Freie Zimmer"). Raumnummern gehören an Zimmer – Gänge/Bereiche erhalten unter
-  *Bereiche* nur eine **Kennung** (Kürzel). Die Eigenschaft **„Beamer vorhanden"** wird im
-  Plan (Projektor-Symbol) und in „Freie Zimmer" angezeigt. Über **„Raumgröße (m²)
+  Schreibtisch-Liste der Buchungsseite). Raumnummern gehören an Zimmer – Gänge/Bereiche
+  erhalten unter *Bereiche* nur eine **Kennung** (Kürzel). Die Eigenschaft
+  **„Beamer vorhanden"** wird im Plan (Projektor-Symbol) angezeigt. Über **„Raumgröße (m²)
   anzeigen"** steuern Sie je Zimmer, ob die aus den Wandmaßen berechnete Fläche im Plan
   erscheint (Default: an).
 - **Feste Arbeitsplätze**: Tragen Sie in den Tisch-Eigenschaften unter **„Fest zugewiesen
@@ -185,8 +185,9 @@ kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
 Unter *Parameter* pflegen Sie Ausstattungsmerkmale: Name, Geltungsbereich
 (Schreibtisch/Raum/beides) und Datentyp (Zahl, Ja/Nein, Text). Parameter können hinzugefügt
-und gelöscht werden; die Werte werden im Editor gesetzt. Nach diesen Merkmalen filtert auch
-die Liste **Freie Zimmer** auf der Buchungsseite.
+und gelöscht werden; die Werte werden im Editor gesetzt. Nach den Merkmalen „Anzahl
+Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
+**Schreibtisch-Liste** der Buchungsseite.
 
 ## 6. Buchungs- & Systemeinstellungen
 

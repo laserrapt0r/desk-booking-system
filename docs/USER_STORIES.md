@@ -311,6 +311,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2103 (M)** – Als *Benutzer* möchte ich die Schreibtisch-Liste **nach Raum gruppiert** sehen (Gruppenzeile je Raum, Räume aufsteigend nach Raumnummer sortiert), damit zusammengehörige Tische beieinanderstehen.
 
+**US-2104 (S)** – Als *Benutzer* möchte ich das **Erste-Hilfe-Symbol** klar erkennen: ein weißes Kreuz, das den grünen Kreis ausfüllt (im Plan und in der Legende).
+
+**US-2105 (M)** – Als *Administrator* möchte ich im Editor neue Objekte auch per **Kontextmenü (Rechtsklick)** an der Klickstelle hinzufügen; beim Einfügen über die Werkzeugleiste **scrollt die Seite automatisch zur Zeichenfläche** und zentriert auf das Objekt (Zoomstufe bleibt erhalten).
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

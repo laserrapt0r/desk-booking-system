@@ -12,7 +12,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 ## Nutzen auf einen Blick
 
 - **Weniger Fläche, mehr Flexibilität**: Arbeitsplätze werden nach Bedarf gebucht statt
-  fest vorgehalten; die Liste „Freie Zimmer" findet passende Plätze nach Ausstattung.
+  fest vorgehalten; die filterbare Schreibtisch-Liste findet passende Plätze nach Ausstattung.
 - **Transparenz**: Anwesenheitsliste und Tagesübersicht zeigen, wer im Haus ist und
   welche Reservierungen anstehen – unter strikter Beachtung des Datenschutzes.
 - **Niedrige Einstiegshürde**: Anmeldung mit dem Windows-Konto (Active Directory,

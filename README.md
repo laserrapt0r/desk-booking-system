@@ -25,8 +25,8 @@ siehe [docs/BETRIEB.md](docs/BETRIEB.md) (Startpasswort, Backup, HTTPS, Kerberos
 
 Bei Erstinbetriebnahme werden zwei Beispiel-Gänge („Gang 1", „Gang 2") angelegt –
 je 14 Zimmer entlang des Flurs (7 gegenüber 7) mit 2 oder 4 links/rechts
-gegenüberliegenden Schreibtischen sowie Spinden am Flur; anpassbar im grafischen
-Editor der Administration.
+gegenüberliegenden Schreibtischen (ohne Spinde in der Voreinstellung); anpassbar
+im grafischen Editor der Administration.
 
 ## Dokumentation
 

@@ -22,7 +22,7 @@ API-Endpunkte, Datenmodell, Einstellungsschlüssel und Austauschformate.
 - **frontend**: reine statische Dateien (HTML/CSS/JS als ES-Module, kein Build-Schritt),
   nginx leitet `/api/` und `/auth/` an das Backend weiter und setzt Security-Header/CSP.
 - **backend**: REST-API (JSON), Session-Cookie-Authentifizierung, Geschäftslogik,
-  Hintergrundjob für Erinnerungsmails.
+  Hintergrundjobs (Erinnerungsmails, Auto-Anwesenheit, Löschfristen).
 - **db**: PostgreSQL 16 (Volume `dbdata`); Datei-Uploads (Keytab, Mail-Zertifikat) im
   Volume `appdata` (`/data`).
 
@@ -49,7 +49,7 @@ raumbuchungssystem/
 │       ├── ldap_auth.py      # AD/LDAP: Login, Suche, Gruppen→Rollen-Mapping
 │       ├── kerberos_auth.py  # SPNEGO/Negotiate (Kerberos-SSO)
 │       ├── mailer.py         # SMTP inkl. Client-Zertifikat
-│       ├── scheduler.py      # APScheduler-Job für Erinnerungsmails
+│       ├── scheduler.py      # Hintergrundjobs (Mails, Auto-Anwesenheit, Löschfristen)
 │       ├── roomio.py         # JSON-Export/-Import der Raumkonfiguration
 │       └── routers/
 │           ├── auth.py       # Login/Logout/SSO, /api/me, Passwortänderung
@@ -63,11 +63,12 @@ raumbuchungssystem/
 │   └── public/
 │       ├── index.html            # Buchungsseite (Raumplan + Liste)
 │       ├── login.html / meine-buchungen.html / hilfe.html / profil.html
-│       ├── admin/                # Admin-Seiten (index, benutzer, rollen, raeume,
-│       │                         #  editor, parameter, einstellungen, ldap, mail)
+│       ├── admin/                # Admin-Seiten (index, benutzer, rollen, standorte,
+│       │                         #  raeume, buchungen, editor, parameter, objektmasse,
+│       │                         #  einstellungen, ldap, mail, fehlermeldungen)
 │       ├── css/app.css           # zentrales Stylesheet (responsive, barrierefrei)
 │       └── js/                   # ES-Module (siehe Abschnitt 6)
-└── tests/                    # pytest-E2E-Suite (50 Tests), siehe tests/README.md
+└── tests/                    # pytest-E2E-Suite (87 Tests), siehe tests/README.md
 ```
 
 ---
@@ -131,7 +132,7 @@ Erstbefüllung bei leerer Datenbank:
   *Höhenverstellbar* (bool, Desk), *Beamer* (bool, Raum).
 - Zwei vorkonfigurierte Gänge **G1/G2** (`_corridor_layout()`): Außenwände, **Flur als
   Polylinie** in der Mitte, **14 Zimmer (7 oben, 7 unten, je 3 m × 4 m)** mit Tür zur
-  Flurseite und **Spind-Schränken am Flur**; die Zimmer enthalten abwechselnd **2 oder
+  Flurseite (**ohne Spinde** in der Voreinstellung); die Zimmer enthalten abwechselnd **2 oder
   4 Schreibtische, links und rechts gegenüber** angeordnet (Rotation 90°/270°, 42 Tische
   je Gang). Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
 
