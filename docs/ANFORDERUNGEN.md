@@ -288,6 +288,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V12-02 | Knopf **„Entwurf veröffentlichen"** schaltet den aktuellen Stand live (für Nutzer sichtbar); der bisherige Knopf „Speichern" **entfällt** |
 | V12-03 | Knopf **„Letzten Entwurf wiederherstellen"** stellt den zuletzt veröffentlichten Stand wieder her und **verwirft** Entwurf und aktuelle Bearbeitung |
 | V12-04 | Beim Öffnen des Editors wird ein vorhandener **Entwurf automatisch geladen** (mit Hinweis); die Buchungsseite zeigt stets nur den veröffentlichten Stand |
+| V12-05 | Fehlen beim **Veröffentlichen** Schreibtische/Besprechungstische mit **bestehenden Buchungen** (heute/zukünftig), erscheint eine **Rückfrage**; erst nach Bestätigung werden die Tische **inklusive ihrer Buchungen gelöscht**. „Entwurf speichern" löscht nie Tische oder Buchungen |
 
 ## 11. Abgrenzung (nicht gefordert)
 

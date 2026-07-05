@@ -344,6 +344,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-2401 (M)** – Als *Administrator* möchte ich im Editor einen **Entwurf speichern**, der unter „Buchen" **nicht sichtbar** ist, um Umbauten vorzubereiten.
 
 **US-2402 (M)** – Als *Administrator* möchte ich einen Entwurf **veröffentlichen**; erst dann sehen die Nutzer den neuen Stand. Der bisherige „Speichern"-Knopf entfällt.
+- AK1: Fehlen im veröffentlichten Stand Tische mit heutigen/zukünftigen Buchungen, erscheint eine **Rückfrage**; nach Bestätigung werden die Tische **inklusive aller Buchungen** gelöscht.
+- AK2: „Entwurf speichern" löscht niemals Tische oder Buchungen.
 
 **US-2403 (M)** – Als *Administrator* möchte ich mit **„Letzten Entwurf wiederherstellen"** den zuletzt veröffentlichten Stand zurückholen; Entwurf und aktuelle Bearbeitung werden verworfen.
 - AK1: Beim Öffnen des Editors wird ein vorhandener Entwurf automatisch geladen (mit Hinweis).
