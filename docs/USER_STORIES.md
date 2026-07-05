@@ -303,6 +303,12 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2004 (S)** – Als *Benutzer* möchte ich in der Legende nur **Symbole sehen, die im angezeigten Bereich vorkommen**.
 
+## Epic 21: Version 0.9 (Schreibtisch-Liste mit Ausstattungsfiltern)
+
+**US-2101 (M)** – Als *Benutzer* möchte ich in **„Liste alle Schreibtische"** über die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und **„Schreibtisch höhenverstellbar"** nach Ausstattung filtern; die separate Ansicht „Freie Zimmer" entfällt dafür.
+
+**US-2102 (M)** – Als *Benutzer* möchte ich, dass das **Suchfeld** der Liste nur nach **Schreibtisch und Raum** filtert und der Buchungsdialog ohne den Zusatz „(Privacy by default: standardmäßig aus)" auskommt.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

@@ -245,6 +245,14 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V8-03 | **Feedback:** Unter „Meine Meldungen" ist jede Zeile **anklickbar**; eine aufgleitende Ansicht zeigt die eingereichte Beschreibung samt Schritten |
 | V8-04 | **Legende:** Unter „Symbole" erscheinen nur Symbole, die im angezeigten Bereich vorkommen; die Zeichen füllen ihre Icons gut aus |
 
+## 18. Erweiterungen Version 0.9
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V9-01 | Der Hinweis „(Privacy by default: standardmäßig aus)" im Buchungsdialog **entfällt** (die Option bleibt standardmäßig aus) |
+| V9-02 | Die Ansicht **„Freie Zimmer" entfällt**; stattdessen bietet **„Liste alle Schreibtische"** die Ausstattungsfilter **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und **„Schreibtisch höhenverstellbar"** |
+| V9-03 | Das **Suchfeld** der Schreibtisch-Liste filtert nur nach **Schreibtisch und Raum** (nicht mehr nach Ausstattung/Status) |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

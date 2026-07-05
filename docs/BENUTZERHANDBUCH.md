@@ -22,7 +22,7 @@ die Sitzung.
 1. Seite **Buchen** öffnen.
 2. **Datum** wählen (nur das Datum – den Zeitraum legen Sie erst nach der Tischwahl fest).
 3. Oben den gewünschten **Gang/Bereich** wählen (Registerkarten).
-4. Einen Schreibtisch auswählen – auf drei Wegen:
+4. Einen Schreibtisch auswählen – auf zwei Wegen:
    - **Raumplan**: Der Plan zeigt die Zimmer entlang des Flurs mit allen Schreibtischen.
      Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = ganztägig belegt,
      lila = fester Arbeitsplatz (der Status steht zusätzlich als Text am Tisch). Mit den
@@ -32,11 +32,9 @@ die Sitzung.
      Farben und Symbole.
    - **Liste alle Schreibtische**: Alle Schreibtische des Bereichs als Tabelle mit Raum
      (Zimmernummer), Ausstattung und Status – praktisch am Smartphone und mit Screenreader.
-     Über das **Suchfeld** filtern Sie die Liste (z. B. nach Raumnummer oder
-     „höhenverstellbar").
-   - **Freie Zimmer**: Zeigt alle Zimmer mit freien Schreibtischen am gewählten Tag.
-     Über die **Filter** grenzen Sie nach Ausstattung ein (z. B. „Höhenverstellbar",
-     „Anzahl Bildschirme mind. 2").
+     Das **Suchfeld** filtert nach Schreibtisch oder Raum (z. B. „G1.05"); zusätzlich
+     grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und
+     **„Schreibtisch höhenverstellbar"** die Liste nach Ausstattung ein.
 5. Schreibtisch anklicken. Im Buchungsdialog wählen Sie jetzt den **Zeitraum**:
    *Ganzer Tag* oder *Zeitspanne* (mit Von/Bis-Uhrzeit) – je nachdem, was in Ihrem
    System freigeschaltet ist. Der Dialog zeigt außerdem die vorhandenen Buchungen
@@ -136,7 +134,7 @@ Das System ist auf Barrierefreiheit ausgelegt (BITV 2.0 / WCAG 2.1 AA):
 
 - Alle Funktionen sind **per Tastatur** bedienbar; im Raumplan erreichen Sie die
   Schreibtische mit der Tab-Taste und wählen sie mit Enter oder Leertaste aus.
-- Die **Listenansicht** und die Liste **Freie Zimmer** sind vollwertige Alternativen zum
+- Die **Listenansicht** ist eine vollwertige Alternative zum
   grafischen Plan.
 - Der Belegungsstatus wird nicht nur über Farbe, sondern immer auch als **Text** vermittelt;
   Meldungen werden Screenreadern aktiv vorgelesen.

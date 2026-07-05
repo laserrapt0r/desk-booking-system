@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.9 (04.07.2026)
+
+### Geändert
+- **Buchen:** Die Ansicht **„Freie Zimmer" entfällt**. Ihre Filterfunktion steckt jetzt
+  direkt in **„Liste alle Schreibtische"**: Checkboxen **„Mindestens zwei Bildschirme"**,
+  **„Dockingstation"** und **„Schreibtisch höhenverstellbar"** grenzen die Liste nach
+  Ausstattung ein. Das **Suchfeld** filtert nur noch nach Schreibtisch und Raum.
+  (Die API `/api/free-rooms` bleibt unverändert bestehen.)
+- **Buchungsdialog:** Der Zusatz „(Privacy by default: standardmäßig aus)" bei der
+  automatischen Anwesenheitsanzeige wurde entfernt; die Option bleibt standardmäßig aus.
+
 ## Version 0.8 (04.07.2026)
 
 ### Geändert

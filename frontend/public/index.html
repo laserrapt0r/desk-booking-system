@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buchen – Shared-Desk-Buchung</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.8">
+  <link rel="stylesheet" href="/css/app.css?v=0.9">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -62,7 +62,6 @@
           <div role="group" aria-labelledby="view-label">
             <button type="button" id="view-plan" class="secondary" aria-pressed="true">Raumplan</button>
             <button type="button" id="view-list" class="secondary" aria-pressed="false">Liste alle Schreibtische</button>
-            <button type="button" id="view-free" class="secondary" aria-pressed="false">Freie Zimmer</button>
           </div>
         </div>
       </div>
@@ -106,9 +105,23 @@
       </div>
 
       <div id="list-view" hidden>
-        <div class="field">
-          <label for="desk-search">Suchen <span class="hint">(Schreibtisch, Raum, Ausstattung, Status)</span></label>
-          <input type="search" id="desk-search" class="w-14" placeholder="z. B. G1.05 oder höhenverstellbar">
+        <div class="plan-toolbar">
+          <div class="field">
+            <label for="desk-search">Suchen <span class="hint">(Schreibtisch oder Raum)</span></label>
+            <input type="search" id="desk-search" class="w-14" placeholder="z. B. G1.05">
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="filter-min2">
+            <label for="filter-min2">Mindestens zwei Bildschirme</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="filter-dock">
+            <label for="filter-dock">Dockingstation</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="filter-height">
+            <label for="filter-height">Schreibtisch höhenverstellbar</label>
+          </div>
         </div>
         <div class="table-wrap">
           <table id="desk-table">
@@ -126,30 +139,6 @@
           </table>
         </div>
         <p id="desk-search-empty" class="hint" hidden>Keine Schreibtische passen zur Suche.</p>
-      </div>
-
-      <div id="free-view" hidden>
-        <h2>Freie Zimmer am gewählten Tag</h2>
-        <fieldset>
-          <legend>Nach Ausstattung filtern</legend>
-          <div id="free-filters" class="plan-toolbar"></div>
-        </fieldset>
-        <div class="table-wrap">
-          <table id="free-rooms-table">
-            <caption class="visually-hidden">Freie Zimmer mit verfügbaren Schreibtischen</caption>
-            <thead>
-              <tr>
-                <th scope="col">Zimmer</th>
-                <th scope="col">Bereich</th>
-                <th scope="col">Freie Schreibtische</th>
-                <th scope="col">Verfügbar</th>
-                <th scope="col">Aktion</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p id="free-rooms-empty" class="hint" hidden>Keine freien Zimmer mit den gewählten Kriterien gefunden.</p>
       </div>
     </div>
   </main>
@@ -209,8 +198,7 @@
         <legend>Anwesenheitsanzeige</legend>
         <div class="checkbox-row">
           <input type="checkbox" id="auto-presence">
-          <label for="auto-presence">Mich am Buchungstag automatisch als anwesend anzeigen
-            <span class="hint">(Privacy by default: standardmäßig aus)</span></label>
+          <label for="auto-presence">Mich am Buchungstag automatisch als anwesend anzeigen</label>
         </div>
         <div class="field" id="auto-presence-time-box" hidden>
           <label for="auto-presence-time">Ab Uhrzeit</label>
@@ -226,6 +214,6 @@
   </dialog>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/booking.js?v=0.8"></script>
+  <script type="module" src="/js/booking.js?v=0.9"></script>
 </body>
 </html>

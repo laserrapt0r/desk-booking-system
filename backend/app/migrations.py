@@ -129,6 +129,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # Feedback-Meldungen, dynamische Symbol-Legende.
         ],
     ),
+    (
+        "0.9",
+        [
+            # Keine Schemaänderungen. Neu in 0.9: Ausstattungsfilter in der
+            # Schreibtisch-Liste (Ansicht "Freie Zimmer" entfällt im Frontend;
+            # die API /api/free-rooms bleibt bestehen).
+        ],
+    ),
 ]
 
 

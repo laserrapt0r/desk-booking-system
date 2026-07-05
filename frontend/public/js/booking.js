@@ -1,6 +1,6 @@
 /* Buchungsseite: Raumplan (SVG, zoombar) mit Zimmern, Gängen, Monitoren und
-   Höhenverstellbar-Icons, Listenansicht, Liste freier Zimmer (filterbar) sowie
-   Buchungsdialog inkl. Buchung für Dritte. */
+   Höhenverstellbar-Icons, durchsuch- und filterbare Schreibtisch-Liste sowie
+   Buchungsdialog (Zeitraumwahl) inkl. Buchung für Dritte. */
 import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, todayIso, addDaysIso } from "./common.js";
 import { elementShape, deskVisual, deskFeatureText, roomPolygon } from "./plan-render.js";
@@ -9,8 +9,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
 const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz" };
 
-// Filter-Beschriftungen (überschreiben den reinen Parameternamen)
-const FILTER_LABELS = { "Höhenverstellbar": "Schreibtisch höhenverstellbar" };
 
 let me;
 let rooms = [];
@@ -18,7 +16,6 @@ let currentRoom = null;
 let availability = {};
 let selectedDesk = null;
 let selectedUser = null;
-let paramDefs = [];
 let planView = null;   // Kamera des Buchungsplans (viewBox {x,y,w,h})
 let roomNumbers = [];  // Autocomplete-Quelle
 
@@ -497,13 +494,20 @@ function showDeskInPlan(desk) {
   centerPlanOnZimmer(zimmer);
 }
 
-/** Suchfilter der Schreibtisch-Liste: blendet nicht passende Zeilen aus. */
+/** Such- und Ausstattungsfilter der Schreibtisch-Liste: Die Suche greift nur
+ *  auf Schreibtisch und Raum; die Checkboxen filtern nach Ausstattung. */
 function applyDeskSearch() {
   const query = el("desk-search").value.trim().toLowerCase();
+  const needMin2 = el("filter-min2").checked;
+  const needDock = el("filter-dock").checked;
+  const needHeight = el("filter-height").checked;
   const rows = el("desk-table").querySelectorAll("tbody tr");
   let visible = 0;
   rows.forEach((row) => {
-    const match = !query || (row.dataset.search || "").includes(query);
+    const match = (!query || (row.dataset.search || "").includes(query))
+      && (!needMin2 || row.dataset.min2 === "1")
+      && (!needDock || row.dataset.dock === "1")
+      && (!needHeight || row.dataset.height === "1");
     row.hidden = !match;
     if (match) visible += 1;
   });
@@ -528,9 +532,12 @@ function renderList() {
       <td>${escapeHtml(paramsText(desk.params))}</td>
       <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
       <td></td>`;
-    // Suchtext der Zeile (für das Filterfeld)
-    row.dataset.search = [desk.name, typeHint, zimmer, paramsText(desk.params), stateLabel]
-      .join(" ").toLowerCase();
+    // Suchtext (nur Schreibtisch + Raum) und Ausstattungs-Flags für die Filter
+    const params = desk.params || {};
+    row.dataset.search = `${desk.name} ${zimmer}`.toLowerCase();
+    row.dataset.min2 = Number(params["Anzahl Bildschirme"] || 0) >= 2 ? "1" : "0";
+    row.dataset.dock = params["Dockingstation"] === "true" ? "1" : "0";
+    row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
     const actions = row.lastElementChild;
     const details = document.createElement("button");
     details.type = "button";
@@ -547,119 +554,6 @@ function renderList() {
     tbody.appendChild(row);
   }
   applyDeskSearch();
-}
-
-/* ---------- Liste freier Zimmer (filterbar) ---------- */
-
-function filterLabel(def) {
-  return FILTER_LABELS[def.name] || def.name;
-}
-
-function renderFilterControls() {
-  const box = el("free-filters");
-  box.innerHTML = "";
-  for (const def of paramDefs) {
-    const fieldId = `filter-${def.id}`;
-    const wrap = document.createElement("div");
-    if (def.name === "Anzahl Bildschirme") {
-      // Statt Zahleneingabe: einfache Checkbox „Mindestens zwei Bildschirme"
-      wrap.className = "checkbox-row";
-      wrap.innerHTML = `
-        <input type="checkbox" id="${fieldId}" data-filter-name="${escapeHtml(def.name)}" data-filter-type="min2">
-        <label for="${fieldId}">Mindestens zwei Bildschirme</label>`;
-    } else if (def.value_type === "bool") {
-      wrap.className = "checkbox-row";
-      wrap.innerHTML = `
-        <input type="checkbox" id="${fieldId}" data-filter-name="${escapeHtml(def.name)}" data-filter-type="bool">
-        <label for="${fieldId}">${escapeHtml(filterLabel(def))}</label>`;
-    } else if (def.value_type === "int") {
-      wrap.className = "field";
-      wrap.innerHTML = `
-        <label for="${fieldId}">${escapeHtml(filterLabel(def))} (mind.)</label>
-        <input type="number" id="${fieldId}" min="0" class="w-6"
-               data-filter-name="${escapeHtml(def.name)}" data-filter-type="int">`;
-    } else {
-      wrap.className = "field";
-      wrap.innerHTML = `
-        <label for="${fieldId}">${escapeHtml(filterLabel(def))}</label>
-        <input type="text" id="${fieldId}" class="w-10"
-               data-filter-name="${escapeHtml(def.name)}" data-filter-type="text">`;
-    }
-    box.appendChild(wrap);
-  }
-  box.querySelectorAll("[data-filter-name]").forEach((input) =>
-    input.addEventListener("change", loadFreeRooms));
-}
-
-function activeFilters() {
-  const filters = [];
-  for (const input of el("free-filters").querySelectorAll("[data-filter-name]")) {
-    const name = input.dataset.filterName;
-    const type = input.dataset.filterType;
-    if (type === "min2") {
-      if (input.checked) filters.push(`${name}=2`);
-    } else if (type === "bool") {
-      if (input.checked) filters.push(`${name}=true`);
-    } else if (input.value.trim() !== "" && input.value !== "0") {
-      filters.push(`${name}=${input.value.trim()}`);
-    }
-  }
-  return filters;
-}
-
-async function loadFreeRooms() {
-  // Zeitfenster wird erst im Buchungsdialog gewählt – hier zählt der ganze Tag
-  const params = new URLSearchParams({ date: el("booking-date").value });
-  for (const filter of activeFilters()) params.append("filter", filter);
-  const tbody = el("free-rooms-table").querySelector("tbody");
-  try {
-    const data = await api(`/api/free-rooms?${params}`);
-    tbody.innerHTML = "";
-    el("free-rooms-empty").hidden = data.rooms.length > 0;
-    for (const entry of data.rooms) {
-      const row = document.createElement("tr");
-      row.innerHTML = `
-        <th scope="row">${escapeHtml(entry.zimmer)}${entry.room_number ? ` <span class="badge blue">Raum ${escapeHtml(entry.room_number)}</span>` : ""}</th>
-        <td>${escapeHtml(entry.area_name)} (${escapeHtml(entry.area_number)})</td>
-        <td>${entry.desks_free} von ${entry.desks_total}</td>
-        <td>${entry.free_desks.map((d) => `${escapeHtml(d.name)}${deskFeatureText(d) ? ` <span class="hint">(${escapeHtml(deskFeatureText(d))})</span>` : ""}`).join("<br>")}</td>
-        <td></td>`;
-      const actions = row.lastElementChild;
-
-      // In den Bereich wechseln, Availability laden und das Zimmer zentrieren
-      const goToArea = async (openFirst) => {
-        const area = rooms.find((r) => r.id === entry.area_id);
-        if (!area) return;
-        currentRoom = area;
-        planView = null;  // Kamera an den Zielbereich anpassen
-        renderRoomTabs();
-        setView("plan");
-        await loadAvailability();
-        const firstFree = entry.free_desks[0];
-        const deskObj = firstFree && area.desks.find((d) => d.id === firstFree.id);
-        if (deskObj) {
-          centerPlanOnZimmer(zimmerContaining(deskObj.x + deskObj.w / 2, deskObj.y + deskObj.h / 2));
-          if (openFirst) openDialog(deskObj);
-        }
-      };
-
-      const details = document.createElement("button");
-      details.type = "button";
-      details.className = "small";
-      details.textContent = "Details / Buchen";
-      details.addEventListener("click", () => goToArea(true));
-      const toPlan = document.createElement("button");
-      toPlan.type = "button";
-      toPlan.className = "small secondary";
-      toPlan.style.marginLeft = "0.3rem";
-      toPlan.textContent = "Zum Raumplan";
-      toPlan.addEventListener("click", () => goToArea(false));
-      actions.append(details, toPlan);
-      tbody.appendChild(row);
-    }
-  } catch (err) {
-    showStatus(status(), err.message, "error");
-  }
 }
 
 /* ---------- Daten laden / Navigation ---------- */
@@ -692,7 +586,6 @@ function renderAll() {
   el("room-info").textContent = currentRoom
     ? `${currentRoom.name} (Raumnummer ${currentRoom.room_number})${currentRoom.description ? " – " + currentRoom.description : ""}`
     : "";
-  if (!el("free-view").hidden) loadFreeRooms();
 }
 
 async function loadAvailability() {
@@ -935,11 +828,8 @@ function fillHourSelects() {
 function setView(which) {
   el("plan-view").hidden = which !== "plan";
   el("list-view").hidden = which !== "list";
-  el("free-view").hidden = which !== "free";
   el("view-plan").setAttribute("aria-pressed", String(which === "plan"));
   el("view-list").setAttribute("aria-pressed", String(which === "list"));
-  el("view-free").setAttribute("aria-pressed", String(which === "free"));
-  if (which === "free") loadFreeRooms();
 }
 
 function setupControls() {
@@ -956,8 +846,10 @@ function setupControls() {
 
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));
-  el("view-free").addEventListener("click", () => setView("free"));
   el("desk-search").addEventListener("input", applyDeskSearch);
+  for (const id of ["filter-min2", "filter-dock", "filter-height"]) {
+    el(id).addEventListener("change", applyDeskSearch);
+  }
 
   // Zoom des Buchungsplans (viewBox-Kamera)
   const planCenter = () => ({ x: planView.x + planView.w / 2, y: planView.y + planView.h / 2 });
@@ -983,8 +875,7 @@ async function init() {
   setupDialog();
   setupPresence();
   setupRoomAutocomplete();
-  [rooms, paramDefs] = await Promise.all([api("/api/rooms"), api("/api/parameters")]);
-  renderFilterControls();
+  rooms = await api("/api/rooms");
   loadHolidays().then(updateHolidayHint);
   loadTodayBookings();
   loadPresence();
