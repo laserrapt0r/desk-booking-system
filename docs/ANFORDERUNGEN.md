@@ -267,6 +267,9 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V10-02 | Das **Standardverhalten je Objekttyp** ist in der Administration konfigurierbar; der Menüpunkt **„Objekt-Maße" heißt jetzt „Objekte"** und bündelt Maße und Mouseover-Voreinstellungen |
 | V10-03 | Im **Raumeditor** ist je Objekt festlegbar, ob das Mouseover angezeigt wird (**Standard / Anzeigen / Nicht anzeigen**) |
 | V10-04 | Für **Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer** ist im Editor **keine Farbe** wählbar (feste, genormte Symbolik) |
+| V10-05 | **Buchen:** Feste Arbeitsplätze sind im Raumplan **nicht anwählbar** |
+| V10-06 | **Buchen:** Ganztägig belegte Schreibtische sind im Raumplan nur anwählbar, wenn man sie **selbst gebucht** hat oder sie **für die eigene Person** gebucht wurden |
+| V10-07 | **Buchungsdialog:** Die Meldung „Bitte zuerst einen Benutzer auswählen" verschwindet nach der Benutzerwahl; die **Auto-Anwesenheits-Option entfällt** bei Buchungen für andere Personen |
 
 ## 11. Abgrenzung (nicht gefordert)
 

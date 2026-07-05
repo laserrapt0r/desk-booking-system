@@ -432,15 +432,24 @@ function renderPlan() {
 
   for (const desk of currentRoom.desks) {
     const state = deskState(desk);
+    const bookings = availability.bookings?.[desk.id] || [];
+    // Anwählbar nur, wenn buchbar: feste Plätze nie; ganztägig belegte nur,
+    // wenn man selbst gebucht hat oder für einen gebucht wurde (zum Stornieren)
+    const selectable = state !== "assigned"
+      && (state !== "booked" || bookings.some((b) => b.mine));
     const shape = deskVisual(desk, { fill: STATE_COLORS[state] });
-    shape.classList.add("desk-shape");
-    shape.setAttribute("tabindex", "0");
-    shape.setAttribute("role", "button");
     const features = deskFeatureText(desk);
-    shape.setAttribute(
-      "aria-label",
-      `Schreibtisch ${desk.name}, ${STATE_LABELS[state]}${features ? ", " + features : ""}`
-    );
+    const baseLabel = `Schreibtisch ${desk.name}, ${STATE_LABELS[state]}${features ? ", " + features : ""}`;
+    if (selectable) {
+      shape.classList.add("desk-shape");
+      shape.setAttribute("tabindex", "0");
+      shape.setAttribute("role", "button");
+      shape.setAttribute("aria-label", baseLabel);
+    } else {
+      // Nicht anwählbar: kein Klickziel (Pan funktioniert darüber), nur Anzeige
+      shape.setAttribute("role", "img");
+      shape.setAttribute("aria-label", `${baseLabel} – nicht anwählbar`);
+    }
 
     const cx = desk.x + desk.w / 2;
     const cy = desk.y + desk.h / 2;
@@ -460,14 +469,16 @@ function renderPlan() {
     shape.appendChild(name);
     shape.appendChild(stateText);
 
-    const open = () => { hideDeskTooltip(); openDialog(desk); };
-    shape.addEventListener("click", open);
-    shape.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        open();
-      }
-    });
+    if (selectable) {
+      const open = () => { hideDeskTooltip(); openDialog(desk); };
+      shape.addEventListener("click", open);
+      shape.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+    }
     // Tooltip: Buchungen (wer, wann) beim Überfahren mit der Maus
     shape.addEventListener("pointerenter", (event) => {
       const tip = deskTooltip();
@@ -744,6 +755,7 @@ function openDialog(desk) {
   el("user-search").value = "";
   el("extern-name").value = "";
   el("auto-presence").checked = false;  // Privacy by default
+  el("auto-presence-box").hidden = false;  // Standard: Buchung für mich selbst
   el("auto-presence-time-box").hidden = true;
   el("auto-presence-time").value = "8";
   // Zeitraum-Wahl zurücksetzen: Standard "Ganzer Tag" (falls erlaubt)
@@ -801,6 +813,13 @@ function setupDialog() {
     radio.addEventListener("change", () => {
       el("user-search-box").hidden = radio.value !== "user" || !radio.checked;
       el("extern-box").hidden = radio.value !== "extern" || !radio.checked;
+      // Anwesenheitsanzeige gilt nur für die eigene Person
+      const forSelf = document.querySelector('input[name="for-whom"]:checked')?.value === "self";
+      el("auto-presence-box").hidden = !forSelf;
+      if (!forSelf) {
+        el("auto-presence").checked = false;
+        el("auto-presence-time-box").hidden = true;
+      }
     });
   });
 
@@ -824,6 +843,7 @@ function setupDialog() {
           option.addEventListener("click", () => {
             selectedUser = entry;
             el("user-selected").textContent = `Ausgewählt: ${entry.display_name} (${entry.username})`;
+            clearStatus(el("dialog-status"));  // z. B. "Bitte zuerst einen Benutzer auswählen."
           });
           box.appendChild(option);
         });
@@ -849,6 +869,7 @@ function setupDialog() {
       payload.end_hour = interval.to;
     }
     const mode = document.querySelector('input[name="for-whom"]:checked')?.value || "self";
+    if (mode !== "self") payload.auto_presence = false;  // Anwesenheit nur für sich selbst
     if (mode === "user") {
       if (!selectedUser) {
         showStatus(el("dialog-status"), "Bitte zuerst einen Benutzer auswählen.", "error");

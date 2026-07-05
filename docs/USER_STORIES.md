@@ -325,6 +325,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2203 (M)** – Als *Administrator* möchte ich im **Editor je Objekt** bestimmen, ob ein Mouseover erscheint (Standard laut „Objekte", Anzeigen oder Nicht anzeigen).
 
+**US-2204 (M)** – Als *Benutzer* möchte ich im Raumplan **keine festen Arbeitsplätze anwählen** können und **ganztägig belegte** Tische nur dann, wenn ich sie selbst gebucht habe oder sie für mich gebucht wurden (um sie zu stornieren).
+
+**US-2205 (M)** – Als *Buchungsverwalter* möchte ich beim Buchen für andere, dass die Fehlermeldung nach der **Benutzerwahl verschwindet** und die **Auto-Anwesenheits-Option** (gilt nur für mich selbst) **ausgeblendet** wird.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

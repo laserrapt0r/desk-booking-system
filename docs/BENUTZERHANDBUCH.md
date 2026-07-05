@@ -93,7 +93,9 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
   an jedem Tag.
 - Buchungen sind standardmäßig bis zu **4 Wochen** im Voraus möglich (Ihre
   Administration kann das ändern).
-- Tische mit violettem Hintergrund sind **feste Arbeitsplätze** und nicht frei buchbar;
+- Tische mit violettem Hintergrund sind **feste Arbeitsplätze** – sie sind im Raumplan
+  nicht anwählbar; ganztägig belegte Tische lassen sich nur anwählen, wenn Sie sie
+  selbst gebucht haben oder sie für Sie gebucht wurden (z. B. zum Stornieren);
   **Besprechungstische** sind speziell gekennzeichnet und – je nach Konfiguration –
   ebenfalls buchbar.
 

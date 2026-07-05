@@ -18,6 +18,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Anzeigen** oder **Nicht anzeigen** (Feld `hover` im Layout).
 - **Raumeditor:** Für Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer entfällt
   die Farbwahl – diese Symbole tragen eine feste, genormte Farbgebung.
+- **Buchen:** **Feste Arbeitsplätze** sind im Raumplan **nicht mehr anwählbar**;
+  **ganztägig belegte** Schreibtische nur noch, wenn man sie selbst gebucht hat
+  oder sie für einen gebucht wurden (zum Stornieren/Freigeben).
+- **Buchungsdialog:** Die Fehlermeldung „Bitte zuerst einen Benutzer auswählen"
+  verschwindet, sobald ein Benutzer gewählt wird; die Option „Mich am Buchungstag
+  automatisch als anwesend anzeigen" erscheint nur noch bei Buchungen
+  **für die eigene Person**.
 
 ## Version 0.9 (04.07.2026)
 
