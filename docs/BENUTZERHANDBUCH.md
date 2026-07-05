@@ -31,8 +31,8 @@ die Sitzung.
      Tag in welchem Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die
      Farben und Symbole.
    - **Liste alle Schreibtische**: Alle Schreibtische des Bereichs als Tabelle mit Raum
-     (Zimmernummer), Ausstattung und Status – **nach Raum gruppiert** (Räume absteigend
-     sortiert) und praktisch am Smartphone und mit Screenreader.
+     (Zimmernummer), Ausstattung und Status – **nach Raum gruppiert** (Räume aufsteigend nach
+     Raumnummer sortiert) und praktisch am Smartphone und mit Screenreader.
      Das **Suchfeld** filtert nach Schreibtisch oder Raum (z. B. „G1.05"); zusätzlich
      grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und
      **„Schreibtisch höhenverstellbar"** die Liste nach Ausstattung ein.

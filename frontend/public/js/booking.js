@@ -530,7 +530,7 @@ function renderList() {
   tbody.innerHTML = "";
   if (!currentRoom) return;
 
-  // Nach Raum gruppieren; Gruppen absteigend nach Raum sortiert,
+  // Nach Raum gruppieren; Gruppen aufsteigend nach Raumnummer sortiert,
   // Tische innerhalb der Gruppe aufsteigend nach Name
   const groups = new Map();
   for (const desk of currentRoom.desks) {
@@ -538,8 +538,11 @@ function renderList() {
     if (!groups.has(zimmer)) groups.set(zimmer, []);
     groups.get(zimmer).push(desk);
   }
-  const sortedGroups = [...groups.keys()]
-    .sort((a, b) => b.localeCompare(a, "de", { numeric: true }));
+  const sortedGroups = [...groups.keys()].sort((a, b) => {
+    if (!a) return 1;   // Tische ohne Zimmer ("Raum –") ans Ende
+    if (!b) return -1;
+    return a.localeCompare(b, "de", { numeric: true });
+  });
 
   for (const zimmer of sortedGroups) {
     const groupRow = document.createElement("tr");

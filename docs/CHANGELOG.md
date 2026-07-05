@@ -15,7 +15,7 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Buchungsdialog:** Der Zusatz „(Privacy by default: standardmäßig aus)" bei der
   automatischen Anwesenheitsanzeige wurde entfernt; die Option bleibt standardmäßig aus.
 - **Schreibtisch-Liste:** nach **Raum gruppiert** (Gruppenzeile je Raum); Gruppen
-  **absteigend nach Raum** sortiert, Tische je Gruppe aufsteigend nach Name. Such- und
+  **aufsteigend nach Raumnummer** sortiert, Tische je Gruppe aufsteigend nach Name. Such- und
   Ausstattungsfilter blenden leere Gruppen automatisch aus.
 
 ## Version 0.8 (04.07.2026)
