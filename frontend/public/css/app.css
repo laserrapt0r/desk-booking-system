@@ -361,6 +361,14 @@ dialog h2 { margin-top: 0; }
 /* Mini-Icons in der Symbol-Legende (entsprechen den Plan-Symbolen) */
 .legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; }
 
+/* Schreibtisch-Liste: Gruppenzeilen je Raum */
+.desk-group th {
+  background: var(--primary-light);
+  color: var(--text);
+  text-align: left;
+  font-size: 0.95rem;
+}
+
 /* Feedback: Meldungszeilen aufklappbar (Slide) mit dem eingereichten Anliegen */
 .report-row { cursor: pointer; }
 .report-row .report-toggle {

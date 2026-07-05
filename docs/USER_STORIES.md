@@ -309,6 +309,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2102 (M)** – Als *Benutzer* möchte ich, dass das **Suchfeld** der Liste nur nach **Schreibtisch und Raum** filtert und der Buchungsdialog ohne den Zusatz „(Privacy by default: standardmäßig aus)" auskommt.
 
+**US-2103 (M)** – Als *Benutzer* möchte ich die Schreibtisch-Liste **nach Raum gruppiert** sehen (Gruppenzeile je Raum, Räume absteigend sortiert), damit zusammengehörige Tische beieinanderstehen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

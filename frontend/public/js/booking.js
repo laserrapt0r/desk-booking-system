@@ -495,7 +495,8 @@ function showDeskInPlan(desk) {
 }
 
 /** Such- und Ausstattungsfilter der Schreibtisch-Liste: Die Suche greift nur
- *  auf Schreibtisch und Raum; die Checkboxen filtern nach Ausstattung. */
+ *  auf Schreibtisch und Raum; die Checkboxen filtern nach Ausstattung.
+ *  Raum-Gruppenzeilen bleiben nur sichtbar, solange sie sichtbare Tische haben. */
 function applyDeskSearch() {
   const query = el("desk-search").value.trim().toLowerCase();
   const needMin2 = el("filter-min2").checked;
@@ -503,13 +504,23 @@ function applyDeskSearch() {
   const needHeight = el("filter-height").checked;
   const rows = el("desk-table").querySelectorAll("tbody tr");
   let visible = 0;
+  const groupHasVisible = {};
   rows.forEach((row) => {
+    if (row.classList.contains("desk-group")) return;
     const match = (!query || (row.dataset.search || "").includes(query))
       && (!needMin2 || row.dataset.min2 === "1")
       && (!needDock || row.dataset.dock === "1")
       && (!needHeight || row.dataset.height === "1");
     row.hidden = !match;
-    if (match) visible += 1;
+    if (match) {
+      visible += 1;
+      groupHasVisible[row.dataset.group] = true;
+    }
+  });
+  rows.forEach((row) => {
+    if (row.classList.contains("desk-group")) {
+      row.hidden = !groupHasVisible[row.dataset.group];
+    }
   });
   el("desk-search-empty").hidden = visible > 0 || rows.length === 0;
 }
@@ -518,40 +529,62 @@ function renderList() {
   const tbody = el("desk-table").querySelector("tbody");
   tbody.innerHTML = "";
   if (!currentRoom) return;
+
+  // Nach Raum gruppieren; Gruppen absteigend nach Raum sortiert,
+  // Tische innerhalb der Gruppe aufsteigend nach Name
+  const groups = new Map();
   for (const desk of currentRoom.desks) {
-    const state = deskState(desk);
-    const stateLabel = state === "assigned" && desk.assigned_to
-      ? `fest: ${desk.assigned_to}` : STATE_LABELS[state];
-    const badge = state === "free" ? "green" : state === "partial" ? "gray" : state === "assigned" ? "blue" : "red";
-    const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
     const zimmer = deskZimmerLabel(desk);
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
-      <td>${escapeHtml(zimmer || "–")}</td>
-      <td>${escapeHtml(paramsText(desk.params))}</td>
-      <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
-      <td></td>`;
-    // Suchtext (nur Schreibtisch + Raum) und Ausstattungs-Flags für die Filter
-    const params = desk.params || {};
-    row.dataset.search = `${desk.name} ${zimmer}`.toLowerCase();
-    row.dataset.min2 = Number(params["Anzahl Bildschirme"] || 0) >= 2 ? "1" : "0";
-    row.dataset.dock = params["Dockingstation"] === "true" ? "1" : "0";
-    row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
-    const actions = row.lastElementChild;
-    const details = document.createElement("button");
-    details.type = "button";
-    details.className = "small";
-    details.textContent = "Details / Buchen";
-    details.addEventListener("click", () => openDialog(desk));
-    const toPlan = document.createElement("button");
-    toPlan.type = "button";
-    toPlan.className = "small secondary";
-    toPlan.style.marginLeft = "0.3rem";
-    toPlan.textContent = "Zum Raumplan";
-    toPlan.addEventListener("click", () => showDeskInPlan(desk));
-    actions.append(details, toPlan);
-    tbody.appendChild(row);
+    if (!groups.has(zimmer)) groups.set(zimmer, []);
+    groups.get(zimmer).push(desk);
+  }
+  const sortedGroups = [...groups.keys()]
+    .sort((a, b) => b.localeCompare(a, "de", { numeric: true }));
+
+  for (const zimmer of sortedGroups) {
+    const groupRow = document.createElement("tr");
+    groupRow.className = "desk-group";
+    groupRow.dataset.group = zimmer;
+    groupRow.innerHTML = `<th scope="colgroup" colspan="5">Raum ${escapeHtml(zimmer || "–")}</th>`;
+    tbody.appendChild(groupRow);
+
+    const desks = groups.get(zimmer)
+      .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+    for (const desk of desks) {
+      const state = deskState(desk);
+      const stateLabel = state === "assigned" && desk.assigned_to
+        ? `fest: ${desk.assigned_to}` : STATE_LABELS[state];
+      const badge = state === "free" ? "green" : state === "partial" ? "gray" : state === "assigned" ? "blue" : "red";
+      const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
+        <td>${escapeHtml(zimmer || "–")}</td>
+        <td>${escapeHtml(paramsText(desk.params))}</td>
+        <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
+        <td></td>`;
+      // Suchtext (nur Schreibtisch + Raum) und Ausstattungs-Flags für die Filter
+      const params = desk.params || {};
+      row.dataset.group = zimmer;
+      row.dataset.search = `${desk.name} ${zimmer}`.toLowerCase();
+      row.dataset.min2 = Number(params["Anzahl Bildschirme"] || 0) >= 2 ? "1" : "0";
+      row.dataset.dock = params["Dockingstation"] === "true" ? "1" : "0";
+      row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
+      const actions = row.lastElementChild;
+      const details = document.createElement("button");
+      details.type = "button";
+      details.className = "small";
+      details.textContent = "Details / Buchen";
+      details.addEventListener("click", () => openDialog(desk));
+      const toPlan = document.createElement("button");
+      toPlan.type = "button";
+      toPlan.className = "small secondary";
+      toPlan.style.marginLeft = "0.3rem";
+      toPlan.textContent = "Zum Raumplan";
+      toPlan.addEventListener("click", () => showDeskInPlan(desk));
+      actions.append(details, toPlan);
+      tbody.appendChild(row);
+    }
   }
   applyDeskSearch();
 }

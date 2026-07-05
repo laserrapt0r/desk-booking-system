@@ -252,6 +252,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V9-01 | Der Hinweis „(Privacy by default: standardmäßig aus)" im Buchungsdialog **entfällt** (die Option bleibt standardmäßig aus) |
 | V9-02 | Die Ansicht **„Freie Zimmer" entfällt**; stattdessen bietet **„Liste alle Schreibtische"** die Ausstattungsfilter **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und **„Schreibtisch höhenverstellbar"** |
 | V9-03 | Das **Suchfeld** der Schreibtisch-Liste filtert nur nach **Schreibtisch und Raum** (nicht mehr nach Ausstattung/Status) |
+| V9-04 | Die Schreibtisch-Liste ist **nach Raum gruppiert** (Gruppenzeile je Raum); die Gruppen sind **nach Raum absteigend** sortiert, die Tische innerhalb einer Gruppe aufsteigend nach Name |
 
 ## 11. Abgrenzung (nicht gefordert)
 
