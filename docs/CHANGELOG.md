@@ -17,6 +17,11 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Schreibtisch-Liste:** nach **Raum gruppiert** (Gruppenzeile je Raum); Gruppen
   **aufsteigend nach Raumnummer** sortiert, Tische je Gruppe aufsteigend nach Name. Such- und
   Ausstattungsfilter blenden leere Gruppen automatisch aus.
+- **Erste-Hilfe-Symbol:** Das weiße Kreuz wird als Grafik gezeichnet (statt als
+  Textzeichen) und füllt den grünen Kreis jetzt deutlich sichtbar aus – im Plan
+  und in der Legende.
+- **Raumeditor:** Nach dem Einfügen eines neuen Objekts **springt die Ansicht
+  automatisch zu diesem Objekt** (zentriert), sodass man es nicht suchen muss.
 
 ## Version 0.8 (04.07.2026)
 

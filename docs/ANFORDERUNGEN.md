@@ -253,6 +253,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V9-02 | Die Ansicht **„Freie Zimmer" entfällt**; stattdessen bietet **„Liste alle Schreibtische"** die Ausstattungsfilter **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und **„Schreibtisch höhenverstellbar"** |
 | V9-03 | Das **Suchfeld** der Schreibtisch-Liste filtert nur nach **Schreibtisch und Raum** (nicht mehr nach Ausstattung/Status) |
 | V9-04 | Die Schreibtisch-Liste ist **nach Raum gruppiert** (Gruppenzeile je Raum); die Gruppen sind **nach Raumnummer aufsteigend** sortiert, die Tische innerhalb einer Gruppe aufsteigend nach Name |
+| V9-05 | Das **Erste-Hilfe-Symbol** zeigt ein gut erkennbares, den Kreis ausfüllendes weißes Kreuz (Plan und Legende) |
+| V9-06 | **Raumeditor:** Nach dem Einfügen eines neuen Objekts **zentriert die Ansicht automatisch** auf das Objekt |
 
 ## 11. Abgrenzung (nicht gefordert)
 

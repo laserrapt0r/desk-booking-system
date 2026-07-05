@@ -94,6 +94,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 
 ### 4.3 Bedienung
 
+- **Einfügen:** Neue Objekte werden nahe der Bildmitte platziert; die Ansicht
+  **zentriert automatisch** auf das frisch eingefügte Objekt.
 - **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm).
 - **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb); ziehen
   dreht in 15°-Schritten.

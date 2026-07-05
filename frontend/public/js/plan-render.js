@@ -30,13 +30,25 @@ function safetyIcon(element, symbol, bg, fg) {
   group.appendChild(svgEl("circle", {
     cx, cy, r, fill: bg, stroke: "#ffffff", "stroke-width": "2",
   }));
-  const text = svgEl("text", {
-    x: cx, y: cy + r * 0.5, "text-anchor": "middle",
-    // Symbol füllt den Kreis weitgehend aus (gut erkennbar auch bei kleinem Zoom)
-    "font-size": String(r * 1.4), "font-weight": "700", fill: fg, "pointer-events": "none",
-  });
-  text.textContent = symbol;
-  group.appendChild(text);
+  if (symbol === "+") {
+    // Kreuz als Grafik statt Textzeichen: Das +-Glyph ist typografisch klein
+    // und füllte den Kreis nicht – zwei Balken sind deutlich besser erkennbar
+    const arm = r * 0.62;
+    const thickness = Math.max(3, r * 0.42);
+    for (const [x1, y1, x2, y2] of [[cx - arm, cy, cx + arm, cy], [cx, cy - arm, cx, cy + arm]]) {
+      group.appendChild(svgEl("line", {
+        x1, y1, x2, y2, stroke: fg, "stroke-width": thickness, "pointer-events": "none",
+      }));
+    }
+  } else {
+    const text = svgEl("text", {
+      x: cx, y: cy + r * 0.5, "text-anchor": "middle",
+      // Symbol füllt den Kreis weitgehend aus (gut erkennbar auch bei kleinem Zoom)
+      "font-size": String(r * 1.4), "font-weight": "700", fill: fg, "pointer-events": "none",
+    });
+    text.textContent = symbol;
+    group.appendChild(text);
+  }
   if (element.text) {
     const label = svgEl("text", {
       x: cx, y: cy + r + 14, "text-anchor": "middle", "font-size": "11",

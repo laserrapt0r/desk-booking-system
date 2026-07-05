@@ -242,6 +242,27 @@ function viewCenter() {
   return { x: view.x + view.w / 2, y: view.y + view.h / 2 };
 }
 
+/** Zentriert die Ansicht auf ein Objekt (z. B. ein frisch eingefügtes),
+ *  damit man nicht manuell hinscrollen und es suchen muss. */
+function centerViewOn(item) {
+  let cx;
+  let cy;
+  if (item.corners?.length) {
+    const centroid = quadCentroid(item.corners);
+    cx = centroid.x;
+    cy = centroid.y;
+  } else if (item.points?.length) {
+    cx = item.points.reduce((s, p) => s + p.x, 0) / item.points.length;
+    cy = item.points.reduce((s, p) => s + p.y, 0) / item.points.length;
+  } else {
+    cx = item.x + (item.w || 0) / 2;
+    cy = item.y + (item.h || 0) / 2;
+  }
+  view.x = cx - view.w / 2;
+  view.y = cy - view.h / 2;
+  updateView();
+}
+
 /** Verschiebt die Ansicht (Pan). Bei `deselectOnClick` wird ein reiner Klick
  *  (ohne nennenswerte Bewegung) als Abwählen interpretiert. */
 function startPan(event, { deselectOnClick = false } = {}) {
@@ -1436,6 +1457,7 @@ function addObject(type) {
     };
     desks.push(desk);
     select({ kind: "desk", ref: desk });
+    centerViewOn(desk);
   } else if (type === "corridor") {
     // Eigenständiger Viereck-Abschnitt (Anfang links, Ende links, Ende rechts, Anfang rechts)
     const width = defaults.h || 150;
@@ -1451,6 +1473,7 @@ function addObject(type) {
     syncCorridorBBox(element);
     layout.elements.push(element);
     select({ kind: "element", ref: element });
+    centerViewOn(element);
   } else {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type, x, y,
@@ -1462,6 +1485,7 @@ function addObject(type) {
     };
     layout.elements.push(element);
     select({ kind: "element", ref: element });
+    centerViewOn(element);
   }
   markDirty();
 }
