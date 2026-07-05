@@ -254,7 +254,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V9-03 | Das **Suchfeld** der Schreibtisch-Liste filtert nur nach **Schreibtisch und Raum** (nicht mehr nach Ausstattung/Status) |
 | V9-04 | Die Schreibtisch-Liste ist **nach Raum gruppiert** (Gruppenzeile je Raum); die Gruppen sind **nach Raumnummer aufsteigend** sortiert, die Tische innerhalb einer Gruppe aufsteigend nach Name |
 | V9-05 | Das **Erste-Hilfe-Symbol** zeigt ein gut erkennbares, den Kreis ausfüllendes weißes Kreuz (Plan und Legende) |
-| V9-06 | **Raumeditor:** Nach dem Einfügen eines neuen Objekts **zentriert die Ansicht automatisch** auf das Objekt |
+| V9-06 | **Raumeditor:** Nach dem Einfügen eines neuen Objekts **scrollt die Seite zur Zeichenfläche** und die Ansicht **zentriert** auf das Objekt (Zoomstufe bleibt erhalten) |
+| V9-07 | **Raumeditor:** Alle Objekte sind auch über ein **Kontextmenü (Rechtsklick)** hinzufügbar; das Objekt entsteht **an der Stelle des Rechtsklicks** (Platzierungsregeln werden geprüft) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

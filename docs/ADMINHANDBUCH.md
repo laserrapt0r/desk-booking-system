@@ -94,9 +94,12 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
 
 ### 4.3 Bedienung
 
-- **Einfügen:** Nach dem Einfügen scrollt die Seite automatisch zur
-  Zeichenfläche; die Ansicht **zentriert mit moderatem Zoom** auf das frisch
-  eingefügte Objekt.
+- **Einfügen:** Neue Objekte fügen Sie über die **Werkzeugleiste** oder per
+  **Rechtsklick auf die Zeichenfläche** (Kontextmenü) hinzu – beim Rechtsklick
+  entsteht das Objekt **an der Klickstelle** (Platzierungsregeln werden geprüft).
+  Beim Einfügen über die Werkzeugleiste scrollt die Seite automatisch zur
+  Zeichenfläche und die Ansicht zentriert auf das neue Objekt (Zoomstufe
+  bleibt erhalten).
 - **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm).
 - **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb); ziehen
   dreht in 15°-Schritten.

@@ -259,13 +259,7 @@ function centerViewOn(item) {
     cx = item.x + (item.w || 0) / 2;
     cy = item.y + (item.h || 0) / 2;
   }
-  // Moderater Zoom: Ausschnittsbreite relativ zur Objektgröße (Objekt gut
-  // erkennbar, aber mit Umgebung); Seitenverhältnis der Ansicht beibehalten
-  const size = Math.max(item.w || 0, item.h || 0, GRID * 3);
-  const surface = baseSurface();
-  const ratio = view.h / view.w || 0.6;
-  view.w = Math.min(surface.w, Math.max(size * 10, 400));
-  view.h = view.w * ratio;
+  // Aktuelle Zoomstufe beibehalten – nur den Ausschnitt zentrieren
   view.x = cx - view.w / 2;
   view.y = cy - view.h / 2;
   updateView();
@@ -302,6 +296,53 @@ function startPan(event, { deselectOnClick = false } = {}) {
   window.addEventListener("pointerup", up);
 }
 
+/** Kontextmenü (Rechtsklick auf die Zeichenfläche): alle Objekte lassen sich
+ *  auch hierüber hinzufügen – an der Stelle, an der geklickt wurde. */
+function setupContextMenu(svg) {
+  const menu = document.createElement("div");
+  menu.id = "editor-context-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Objekt an dieser Stelle hinzufügen");
+  menu.hidden = true;
+  document.body.appendChild(menu);
+
+  let target = null;  // Plan-Koordinate des Rechtsklicks
+  const title = document.createElement("div");
+  title.className = "context-title";
+  title.textContent = "Hier hinzufügen:";
+  menu.appendChild(title);
+  // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent)
+  for (const paletteButton of document.querySelectorAll("[data-add]")) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.textContent = paletteButton.textContent.replace(/^\+\s*/, "");
+    item.addEventListener("click", () => {
+      menu.hidden = true;
+      if (target) addObject(paletteButton.dataset.add, target);
+    });
+    menu.appendChild(item);
+  }
+
+  const hide = () => { menu.hidden = true; };
+  svg.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    target = svgPoint(event);
+    menu.hidden = false;
+    // Am Bildschirmrand nicht überstehen
+    const rect = menu.getBoundingClientRect();
+    const x = Math.min(event.clientX, window.innerWidth - rect.width - 8);
+    const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(4, x)}px`;
+    menu.style.top = `${Math.max(4, y)}px`;
+  });
+  document.addEventListener("click", hide);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hide();
+  });
+  window.addEventListener("scroll", hide, { passive: true });
+}
+
 function setupNavigation() {
   const svg = el("editor-svg");
   const wrap = svg.parentElement;
@@ -320,6 +361,8 @@ function setupNavigation() {
   svg.addEventListener("auxclick", (event) => {
     if (event.button === 1) event.preventDefault();
   });
+
+  setupContextMenu(svg);
 
   el("zoom-in").addEventListener("click", () => zoomAt(viewCenter(), 1 / 1.25));
   el("zoom-out").addEventListener("click", () => zoomAt(viewCenter(), 1.25));
@@ -1432,11 +1475,13 @@ function findFreeSpotNearViewCenter(w, h) {
   return { x: baseX, y: baseY };
 }
 
-function addObject(type) {
+/** Fügt ein Objekt hinzu. Mit `at` (Plan-Koordinate, z. B. vom Rechtsklick)
+ *  wird es an dieser Stelle platziert, sonst nahe der Bildmitte. */
+function addObject(type, at = null) {
   const defaults = typeDefaults(type);
-  const center = viewCenter();
-  let x = snap(center.x - defaults.w / 2);
-  let y = snap(center.y - defaults.h / 2);
+  const origin = at || viewCenter();
+  let x = snap(origin.x - defaults.w / 2);
+  let y = snap(origin.y - defaults.h / 2);
 
   const isDeskType = type === "desk" || type === "meeting";
   if (isDeskType) {
@@ -1444,17 +1489,34 @@ function addObject(type) {
       showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Tische können nur in Zimmern platziert werden.", "error");
       return;
     }
-    const spot = findFreeSpotInRooms(defaults.w, defaults.h);
-    if (!spot) {
-      showStatus(status(), "Kein freier Platz in den Zimmern gefunden. Bitte Zimmer vergrößern oder Objekte verschieben.", "error");
-      return;
+    if (at) {
+      // Rechtsklick-Position: Platzierungsregeln direkt prüfen
+      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: 0 };
+      if (!centerInAnyRoom(x, y, defaults.w, defaults.h) || overlapsOther(candidate)) {
+        showStatus(status(), "An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen und dürfen nichts überlappen.", "error");
+        return;
+      }
+    } else {
+      const spot = findFreeSpotInRooms(defaults.w, defaults.h);
+      if (!spot) {
+        showStatus(status(), "Kein freier Platz in den Zimmern gefunden. Bitte Zimmer vergrößern oder Objekte verschieben.", "error");
+        return;
+      }
+      x = spot.x;
+      y = spot.y;
     }
-    x = spot.x;
-    y = spot.y;
   } else if (FURNITURE_TYPES.has(type)) {
-    const spot = findFreeSpotNearViewCenter(defaults.w, defaults.h);
-    x = spot.x;
-    y = spot.y;
+    if (at) {
+      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: 0, type };
+      if (overlapsOther(candidate)) {
+        showStatus(status(), "An dieser Stelle nicht möglich: Das Objekt würde andere Einrichtung überlappen.", "error");
+        return;
+      }
+    } else {
+      const spot = findFreeSpotNearViewCenter(defaults.w, defaults.h);
+      x = spot.x;
+      y = spot.y;
+    }
   }
 
   pushUndo();
@@ -1467,7 +1529,7 @@ function addObject(type) {
     };
     desks.push(desk);
     select({ kind: "desk", ref: desk });
-    centerViewOn(desk);
+    if (!at) centerViewOn(desk);
   } else if (type === "corridor") {
     // Eigenständiger Viereck-Abschnitt (Anfang links, Ende links, Ende rechts, Anfang rechts)
     const width = defaults.h || 150;
@@ -1483,7 +1545,7 @@ function addObject(type) {
     syncCorridorBBox(element);
     layout.elements.push(element);
     select({ kind: "element", ref: element });
-    centerViewOn(element);
+    if (!at) centerViewOn(element);
   } else {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type, x, y,
@@ -1495,7 +1557,7 @@ function addObject(type) {
     };
     layout.elements.push(element);
     select({ kind: "element", ref: element });
-    centerViewOn(element);
+    if (!at) centerViewOn(element);
   }
   markDirty();
 }

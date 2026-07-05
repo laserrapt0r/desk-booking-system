@@ -21,8 +21,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Textzeichen) und füllt den grünen Kreis jetzt deutlich sichtbar aus – im Plan
   und in der Legende.
 - **Raumeditor:** Nach dem Einfügen eines neuen Objekts **scrollt die Seite
-  automatisch zur Zeichenfläche** und die Ansicht **zentriert mit moderatem
-  Zoom auf das neue Objekt**, sodass man weder scrollen noch suchen muss.
+  automatisch zur Zeichenfläche** und die Ansicht **zentriert auf das neue
+  Objekt** (die aktuelle Zoomstufe bleibt erhalten), sodass man weder scrollen
+  noch suchen muss.
+- **Raumeditor:** Alle Objekte lassen sich auch über ein **Kontextmenü**
+  (Rechtsklick auf die Zeichenfläche) hinzufügen – das Objekt wird an der
+  **Stelle des Rechtsklicks** platziert; die Platzierungsregeln (Tische nur in
+  Zimmern, keine Überlappung) werden dabei geprüft.
 
 ## Version 0.8 (04.07.2026)
 
