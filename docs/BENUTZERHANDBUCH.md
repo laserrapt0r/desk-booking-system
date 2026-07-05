@@ -28,9 +28,13 @@ die Sitzung.
    - **Raumplan**: Der Plan zeigt die Zimmer entlang des Flurs mit allen Schreibtischen.
      Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = im gewählten Zeitraum belegt
      (der Status steht zusätzlich als Text am Tisch). Mit den **Zoom**-Schaltflächen
-     (oder Strg + Mausrad) vergrößern Sie den Plan.
-   - **Liste**: Alle Schreibtische des Bereichs als Tabelle mit Ausstattung und Status –
-     praktisch am Smartphone und mit Screenreader.
+     (oder Strg + Mausrad) vergrößern Sie den Plan. Wenn Sie mit der Maus **über einen
+     Schreibtisch fahren**, zeigt ein Tooltip, wer ihn am gewählten Tag in welchem
+     Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die Farben und Symbole.
+   - **Liste alle Schreibtische**: Alle Schreibtische des Bereichs als Tabelle mit Raum
+     (Zimmernummer), Ausstattung und Status – praktisch am Smartphone und mit Screenreader.
+     Über das **Suchfeld** filtern Sie die Liste (z. B. nach Raumnummer oder
+     „höhenverstellbar").
    - **Freie Zimmer**: Zeigt alle Zimmer mit freien Schreibtischen am gewählten Tag.
      Über die **Filter** grenzen Sie nach Ausstattung ein (z. B. „Höhenverstellbar",
      „Anzahl Bildschirme mind. 2").
@@ -41,6 +45,10 @@ die Sitzung.
 - **Monitore** werden als kleine Bildschirme auf der Tischplatte dargestellt.
 - **↕ (grün)** = der Tisch ist höhenverstellbar; **↕ durchgestrichen (grau)** = nicht
   höhenverstellbar.
+- **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden.
+- **Grüner Kreis mit +** = Erste-Hilfe-Koffer; **roter Kreis mit F** = Feuerlöscher;
+  **grüner Kreis mit ⚡** = Defibrillator (Defi).
+- Alle Farben und Symbole sind in der **Legende** unter dem Raumplan erklärt.
 
 ### Für andere Personen buchen
 

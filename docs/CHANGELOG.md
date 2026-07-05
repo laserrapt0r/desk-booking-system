@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.7 (04.07.2026)
+
+### Neu
+- **Legende erweitert:** Eine zweite Zeile „Symbole" erklärt die Plan-Icons –
+  Höhenverstellbar (↕), Beamer, Erste-Hilfe-Koffer, Feuerlöscher und Defibrillator –
+  mit denselben Mini-Symbolen wie im Plan.
+- **Tooltip im Raumplan:** Beim Überfahren eines Schreibtischs mit der Maus zeigt
+  ein Tooltip, **wer** ihn am gewählten Tag **in welchem Zeitraum** gebucht hat
+  (bzw. „belegt", wenn die Anzeige der Buchenden deaktiviert ist); bei festen
+  Arbeitsplätzen die zugewiesene Person.
+- **Suchfeld in der Schreibtisch-Liste:** filtert live über Schreibtisch, Raum,
+  Ausstattung und Status.
+
+### Geändert
+- **„Liste alle Zimmer" heißt jetzt „Liste alle Schreibtische"** und zeigt in einer
+  neuen Spalte **„Raum"** die Zimmernummer, in der jeder Schreibtisch steht.
+
 ## Version 0.6 (04.07.2026)
 
 ### Geändert

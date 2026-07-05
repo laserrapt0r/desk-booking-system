@@ -51,6 +51,13 @@ function zimmerContaining(cx, cy) {
   });
 }
 
+/** Raumnummer (ersatzweise Beschriftung) des Zimmers, in dem ein Tisch steht. */
+function deskZimmerLabel(desk) {
+  const zimmer = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
+  if (!zimmer) return "";
+  return (zimmer.room_number || "").trim() || (zimmer.text || "").trim();
+}
+
 function settings() { return me.settings; }
 
 function selectedInterval() {
@@ -310,6 +317,58 @@ function centerPlanOnZimmer(zimmer) {
   updatePlanView();
 }
 
+/* Tooltip beim Überfahren eines Schreibtischs: wer hat wann gebucht */
+
+let tooltipEl = null;
+
+function deskTooltip() {
+  if (!tooltipEl) {
+    tooltipEl = document.createElement("div");
+    tooltipEl.className = "desk-tooltip";
+    tooltipEl.hidden = true;
+    tooltipEl.setAttribute("aria-hidden", "true");  // Screenreader nutzen das aria-label des Tischs
+    document.body.appendChild(tooltipEl);
+  }
+  return tooltipEl;
+}
+
+function deskTooltipHtml(desk) {
+  const state = deskState(desk);
+  const lines = [];
+  if (state === "assigned") {
+    lines.push(`Fester Arbeitsplatz${desk.assigned_to ? `: ${escapeHtml(desk.assigned_to)}` : ""}`);
+  } else {
+    const bookings = availability.bookings?.[desk.id] || [];
+    if (!bookings.length) {
+      lines.push("Keine Buchungen am gewählten Tag.");
+    }
+    for (const b of bookings) {
+      const time = b.is_full_day
+        ? "Ganzer Tag"
+        : `${new Date(b.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}–${new Date(b.end).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+      // Ist "Buchende anzeigen" deaktiviert, liefert die API keinen Namen
+      lines.push(`${time}: ${b.booked_for ? escapeHtml(b.booked_for) : "belegt"}`);
+    }
+  }
+  return `<strong>${escapeHtml(desk.name)}</strong> – ${STATE_LABELS[state]}<br>${lines.join("<br>")}`;
+}
+
+function moveDeskTooltip(event) {
+  const tip = deskTooltip();
+  const pad = 14;
+  const rect = tip.getBoundingClientRect();
+  let x = event.clientX + pad;
+  let y = event.clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = event.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - pad;
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
+}
+
+function hideDeskTooltip() {
+  if (tooltipEl) tooltipEl.hidden = true;
+}
+
 function renderPlan() {
   const svg = el("plan-svg");
   svg.innerHTML = "";
@@ -368,7 +427,7 @@ function renderPlan() {
     shape.appendChild(name);
     shape.appendChild(stateText);
 
-    const open = () => openDialog(desk);
+    const open = () => { hideDeskTooltip(); openDialog(desk); };
     shape.addEventListener("click", open);
     shape.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -376,6 +435,15 @@ function renderPlan() {
         open();
       }
     });
+    // Tooltip: Buchungen (wer, wann) beim Überfahren mit der Maus
+    shape.addEventListener("pointerenter", (event) => {
+      const tip = deskTooltip();
+      tip.innerHTML = deskTooltipHtml(desk);
+      tip.hidden = false;
+      moveDeskTooltip(event);
+    });
+    shape.addEventListener("pointermove", moveDeskTooltip);
+    shape.addEventListener("pointerleave", hideDeskTooltip);
     svg.appendChild(shape);
   }
 }
@@ -420,6 +488,19 @@ function showDeskInPlan(desk) {
   centerPlanOnZimmer(zimmer);
 }
 
+/** Suchfilter der Schreibtisch-Liste: blendet nicht passende Zeilen aus. */
+function applyDeskSearch() {
+  const query = el("desk-search").value.trim().toLowerCase();
+  const rows = el("desk-table").querySelectorAll("tbody tr");
+  let visible = 0;
+  rows.forEach((row) => {
+    const match = !query || (row.dataset.search || "").includes(query);
+    row.hidden = !match;
+    if (match) visible += 1;
+  });
+  el("desk-search-empty").hidden = visible > 0 || rows.length === 0;
+}
+
 function renderList() {
   const tbody = el("desk-table").querySelector("tbody");
   tbody.innerHTML = "";
@@ -430,12 +511,17 @@ function renderList() {
       ? `fest: ${desk.assigned_to}` : STATE_LABELS[state];
     const badge = state === "free" ? "green" : state === "partial" ? "gray" : state === "assigned" ? "blue" : "red";
     const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
+    const zimmer = deskZimmerLabel(desk);
     const row = document.createElement("tr");
     row.innerHTML = `
       <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
+      <td>${escapeHtml(zimmer || "–")}</td>
       <td>${escapeHtml(paramsText(desk.params))}</td>
       <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
       <td></td>`;
+    // Suchtext der Zeile (für das Filterfeld)
+    row.dataset.search = [desk.name, typeHint, zimmer, paramsText(desk.params), stateLabel]
+      .join(" ").toLowerCase();
     const actions = row.lastElementChild;
     const details = document.createElement("button");
     details.type = "button";
@@ -451,6 +537,7 @@ function renderList() {
     actions.append(details, toPlan);
     tbody.appendChild(row);
   }
+  applyDeskSearch();
 }
 
 /* ---------- Liste freier Zimmer (filterbar) ---------- */
@@ -843,6 +930,7 @@ function setupControls() {
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));
   el("view-free").addEventListener("click", () => setView("free"));
+  el("desk-search").addEventListener("input", applyDeskSearch);
 
   // Zoom des Buchungsplans (viewBox-Kamera)
   const planCenter = () => ({ x: planView.x + planView.w / 2, y: planView.y + planView.h / 2 });

@@ -283,6 +283,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1804 (M)** – Als *Benutzer* möchte ich, dass **verbundene Gangabschnitte nahtlos** ineinander übergehen – ohne sichtbare Überlappung und ohne Kerbe mit Freiraum.
 
+## Epic 19: Version 0.7 (Legende, Schreibtisch-Liste, Plan-Tooltip)
+
+**US-1901 (M)** – Als *Benutzer* möchte ich in der **Legende** auch die Plan-Symbole erklärt bekommen: Höhenverstellbar (↕), Beamer, Erste-Hilfe-Koffer, Feuerlöscher und Defibrillator.
+
+**US-1902 (M)** – Als *Benutzer* möchte ich unter **„Liste alle Schreibtische"** alle Schreibtische mit ihrer **Zimmernummer** sehen und die Liste über ein **Suchfeld** filtern (Schreibtisch, Raum, Ausstattung, Status).
+
+**US-1903 (M)** – Als *Benutzer* möchte ich im Raumplan beim **Überfahren eines Schreibtischs** sehen, **wer** ihn am gewählten Tag **in welchem Zeitraum** gebucht hat.
+- AK1: Ist „Buchende anzeigen" deaktiviert, erscheint statt des Namens nur „belegt".
+- AK2: Feste Arbeitsplätze zeigen die zugewiesene Person.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

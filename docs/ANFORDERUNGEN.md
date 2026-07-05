@@ -227,6 +227,15 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V6-05 | **Kompatibilität:** Altformat-Gänge (Polylinie) werden im Buchungsplan weiterhin dargestellt; der Editor zerlegt sie beim Öffnen automatisch in einzelne Abschnitte (Gehrungs-Ecken bleiben gemeinsam) |
 | V6-06 | Gangabschnitte lassen sich per **Rotationsgriff drehen** (um den Mittelpunkt, 15°-Raster) |
 
+## 16. Erweiterungen Version 0.7
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V7-01 | **Legende:** zusätzliche Zeile mit Erklärungen der Plan-Symbole **Höhenverstellbar, Beamer, Erste-Hilfe-Koffer, Feuerlöscher, Defibrillator** (Mini-Icons wie im Plan) |
+| V7-02 | **„Liste alle Zimmer" → „Liste alle Schreibtische"**; die Liste enthält die **Zimmernummern** (Spalte „Raum") |
+| V7-03 | Die Schreibtisch-Liste hat ein **Suchfeld**, das live über Schreibtisch, Raum, Ausstattung und Status filtert |
+| V7-04 | **Raumplan:** Beim **Hovern über einen Schreibtisch** zeigt ein Tooltip, **wer** ihn am gewählten Tag **in welchem Zeitraum** gebucht hat (Name nur, wenn „Buchende anzeigen" aktiv ist; feste Plätze zeigen die zugewiesene Person) |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

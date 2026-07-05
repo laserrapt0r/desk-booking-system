@@ -113,6 +113,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # Editor zerlegt Altformat-Gänge beim Öffnen und speichert neu.
         ],
     ),
+    (
+        "0.7",
+        [
+            # Keine Schemaänderungen. Neu in 0.7: Symbol-Legende, Tooltip mit
+            # Buchungsinfos im Raumplan, "Liste alle Schreibtische" mit
+            # Raum-Spalte und Suchfeld – reine Frontend-Änderungen.
+        ],
+    ),
 ]
 
 

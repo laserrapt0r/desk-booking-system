@@ -358,6 +358,23 @@ dialog h2 { margin-top: 0; }
 .chip.chip-partial { background: #fde68a; }
 .chip.chip-booked { background: #fecaca; }
 .chip.chip-assigned { background: #ddd6fe; }
+/* Mini-Icons in der Symbol-Legende (entsprechen den Plan-Symbolen) */
+.legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; }
+
+/* Tooltip im Buchungsplan: wer hat den Schreibtisch wann gebucht */
+.desk-tooltip {
+  position: fixed;
+  z-index: 60;
+  max-width: 22rem;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
 
 /* Utility-Klassen: Ersatz für style="…"-Attribute, die die CSP (style-src 'self')
    nicht erlaubt. Nur hierüber stylen, nie per Inline-Attribut. */
