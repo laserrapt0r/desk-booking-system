@@ -332,6 +332,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 ## Epic 23: Version 0.11 (Küchen-Objekte, Beamer-Filter, Fehlermeldungs-Kommentare)
 
 **US-2301 (M)** – Als *Administrator* möchte ich im Editor auch **Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank und Spülmaschine** platzieren; im Buchungsplan zeigen sie standardmäßig ein Mouseover.
+- AK1: Die Küchen-Objekte sind wie andere Einrichtung **drehbar** (Rotationsgriff, 15°-Raster) und in der Größe änderbar.
 
 **US-2302 (M)** – Als *Benutzer* möchte ich in der Schreibtisch-Liste nach **„Beamer im Raum"** filtern.
 

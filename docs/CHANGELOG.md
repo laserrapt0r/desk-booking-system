@@ -6,6 +6,11 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 
 ## Version 0.12 (04.07.2026)
 
+### Behoben
+- **Raumeditor:** Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank und
+  Spülmaschine lassen sich jetzt wie andere Einrichtung **drehen**
+  (Rotationsgriff, 15°-Raster).
+
 ### Geändert
 - **Raumeditor – Entwurf & Veröffentlichung:** Der bisherige Knopf „Speichern"
   entfällt. Stattdessen: **„Entwurf speichern"** (sichert den Stand, unter „Buchen"

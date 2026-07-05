@@ -62,6 +62,7 @@ const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "suppl
 const ROTATABLE_TYPES = new Set([
   "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
   "server", "copier", "supply_cabinet",
+  "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
 ]);
 
 /* ---------- Undo ---------- */
