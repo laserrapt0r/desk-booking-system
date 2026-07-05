@@ -20,8 +20,9 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Erste-Hilfe-Symbol:** Das weiße Kreuz wird als Grafik gezeichnet (statt als
   Textzeichen) und füllt den grünen Kreis jetzt deutlich sichtbar aus – im Plan
   und in der Legende.
-- **Raumeditor:** Nach dem Einfügen eines neuen Objekts **springt die Ansicht
-  automatisch zu diesem Objekt** (zentriert), sodass man es nicht suchen muss.
+- **Raumeditor:** Nach dem Einfügen eines neuen Objekts **scrollt die Seite
+  automatisch zur Zeichenfläche** und die Ansicht **zentriert mit moderatem
+  Zoom auf das neue Objekt**, sodass man weder scrollen noch suchen muss.
 
 ## Version 0.8 (04.07.2026)
 

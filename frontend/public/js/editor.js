@@ -243,7 +243,8 @@ function viewCenter() {
 }
 
 /** Zentriert die Ansicht auf ein Objekt (z. B. ein frisch eingefügtes),
- *  damit man nicht manuell hinscrollen und es suchen muss. */
+ *  zoomt moderat heran und scrollt die Seite zur Zeichenfläche –
+ *  damit man nach dem Einfügen weder scrollen noch suchen muss. */
 function centerViewOn(item) {
   let cx;
   let cy;
@@ -258,9 +259,18 @@ function centerViewOn(item) {
     cx = item.x + (item.w || 0) / 2;
     cy = item.y + (item.h || 0) / 2;
   }
+  // Moderater Zoom: Ausschnittsbreite relativ zur Objektgröße (Objekt gut
+  // erkennbar, aber mit Umgebung); Seitenverhältnis der Ansicht beibehalten
+  const size = Math.max(item.w || 0, item.h || 0, GRID * 3);
+  const surface = baseSurface();
+  const ratio = view.h / view.w || 0.6;
+  view.w = Math.min(surface.w, Math.max(size * 10, 400));
+  view.h = view.w * ratio;
   view.x = cx - view.w / 2;
   view.y = cy - view.h / 2;
   updateView();
+  // Die Objektpalette steht oberhalb der Zeichenfläche: automatisch hinscrollen
+  el("editor-svg").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 /** Verschiebt die Ansicht (Pan). Bei `deselectOnClick` wird ein reiner Klick
