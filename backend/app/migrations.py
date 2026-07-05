@@ -121,6 +121,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # Raum-Spalte und Suchfeld – reine Frontend-Änderungen.
         ],
     ),
+    (
+        "0.8",
+        [
+            # Keine Schemaänderungen. Neu in 0.8: Zeitraumwahl erst im
+            # Buchungsdialog (tagesbasierte Zustandsfarben), aufklappbare
+            # Feedback-Meldungen, dynamische Symbol-Legende.
+        ],
+    ),
 ]
 
 

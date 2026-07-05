@@ -76,13 +76,42 @@ async function loadFeatures() {
 
 async function loadMyBugs() {
   const bugs = await api("/api/bugreports/mine");
-  document.getElementById("my-bugs").innerHTML = bugs
-    .map((b) => {
-      const [label, color] = BUG_STATUS[b.status] || [b.status, "gray"];
-      return `<tr><td>${b.created_at}</td><td>${escapeHtml(b.title)}</td>
-        <td><span class="badge ${color}">${label}</span></td></tr>`;
-    })
-    .join("") || '<tr><td colspan="3" class="hint">Keine Meldungen.</td></tr>';
+  const tbody = document.getElementById("my-bugs");
+  tbody.innerHTML = "";
+  if (!bugs.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="hint">Keine Meldungen.</td></tr>';
+    return;
+  }
+  for (const b of bugs) {
+    const [label, color] = BUG_STATUS[b.status] || [b.status, "gray"];
+    const row = document.createElement("tr");
+    row.className = "report-row";
+    row.innerHTML = `<td>${b.created_at}</td>
+      <td><button type="button" class="report-toggle" aria-expanded="false">${escapeHtml(b.title)}</button></td>
+      <td><span class="badge ${color}">${label}</span></td>`;
+    // Aufklappbare Detailzeile mit dem eingereichten Anliegen
+    const detail = document.createElement("tr");
+    detail.className = "report-detail";
+    detail.hidden = true;
+    detail.innerHTML = `<td colspan="3"><div class="report-detail-body">
+        <h4>Fehlerbeschreibung</h4>
+        <p>${b.description ? escapeHtml(b.description) : "–"}</p>
+        ${b.steps ? `<h4>Schritte zum Nachvollziehen</h4><p>${escapeHtml(b.steps)}</p>` : ""}
+      </div></td>`;
+    const body = detail.querySelector(".report-detail-body");
+    row.addEventListener("click", () => {
+      const isOpen = !detail.hidden;
+      row.querySelector(".report-toggle").setAttribute("aria-expanded", String(!isOpen));
+      if (isOpen) {
+        body.classList.remove("open");
+        setTimeout(() => { detail.hidden = true; }, 200);  // Slide-Zu abwarten
+      } else {
+        detail.hidden = false;
+        requestAnimationFrame(() => body.classList.add("open"));
+      }
+    });
+    tbody.append(row, detail);
+  }
 }
 
 async function init() {

@@ -31,8 +31,9 @@ function safetyIcon(element, symbol, bg, fg) {
     cx, cy, r, fill: bg, stroke: "#ffffff", "stroke-width": "2",
   }));
   const text = svgEl("text", {
-    x: cx, y: cy + r * 0.38, "text-anchor": "middle",
-    "font-size": String(r * 1.1), "font-weight": "700", fill: fg, "pointer-events": "none",
+    x: cx, y: cy + r * 0.5, "text-anchor": "middle",
+    // Symbol füllt den Kreis weitgehend aus (gut erkennbar auch bei kleinem Zoom)
+    "font-size": String(r * 1.4), "font-weight": "700", fill: fg, "pointer-events": "none",
   });
   text.textContent = symbol;
   group.appendChild(text);

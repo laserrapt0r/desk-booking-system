@@ -20,17 +20,16 @@ die Sitzung.
 ## 2. Schreibtisch buchen
 
 1. Seite **Buchen** öffnen.
-2. **Datum** wählen.
-3. **Buchungsart** wählen: *Ganzer Tag* oder *Stundenweise* (mit Von/Bis-Uhrzeit) –
-   je nachdem, was in Ihrem System freigeschaltet ist.
-4. Oben den gewünschten **Gang/Bereich** wählen (Registerkarten).
-5. Einen Schreibtisch auswählen – auf drei Wegen:
+2. **Datum** wählen (nur das Datum – den Zeitraum legen Sie erst nach der Tischwahl fest).
+3. Oben den gewünschten **Gang/Bereich** wählen (Registerkarten).
+4. Einen Schreibtisch auswählen – auf drei Wegen:
    - **Raumplan**: Der Plan zeigt die Zimmer entlang des Flurs mit allen Schreibtischen.
-     Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = im gewählten Zeitraum belegt
-     (der Status steht zusätzlich als Text am Tisch). Mit den **Zoom**-Schaltflächen
-     (oder Strg + Mausrad) vergrößern Sie den Plan. Wenn Sie mit der Maus **über einen
-     Schreibtisch fahren**, zeigt ein Tooltip, wer ihn am gewählten Tag in welchem
-     Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die Farben und Symbole.
+     Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = ganztägig belegt,
+     lila = fester Arbeitsplatz (der Status steht zusätzlich als Text am Tisch). Mit den
+     **Zoom**-Schaltflächen (oder Strg + Mausrad) vergrößern Sie den Plan. Wenn Sie mit
+     der Maus **über einen Schreibtisch fahren**, zeigt ein Tooltip, wer ihn am gewählten
+     Tag in welchem Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die
+     Farben und Symbole.
    - **Liste alle Schreibtische**: Alle Schreibtische des Bereichs als Tabelle mit Raum
      (Zimmernummer), Ausstattung und Status – praktisch am Smartphone und mit Screenreader.
      Über das **Suchfeld** filtern Sie die Liste (z. B. nach Raumnummer oder
@@ -38,7 +37,11 @@ die Sitzung.
    - **Freie Zimmer**: Zeigt alle Zimmer mit freien Schreibtischen am gewählten Tag.
      Über die **Filter** grenzen Sie nach Ausstattung ein (z. B. „Höhenverstellbar",
      „Anzahl Bildschirme mind. 2").
-6. Schreibtisch anklicken, Details prüfen und mit **Buchen** bestätigen.
+5. Schreibtisch anklicken. Im Buchungsdialog wählen Sie jetzt den **Zeitraum**:
+   *Ganzer Tag* oder *Zeitspanne* (mit Von/Bis-Uhrzeit) – je nachdem, was in Ihrem
+   System freigeschaltet ist. Der Dialog zeigt außerdem die vorhandenen Buchungen
+   des Tages, sodass Sie freie Zeitfenster direkt sehen.
+6. Details prüfen und mit **Buchen** bestätigen.
 
 ### Symbole im Raumplan
 
@@ -124,6 +127,8 @@ Unter **Feedback** können Sie:
   grün am Listenende.
 - **Fehler melden** mit Beschreibung, Schritten zum Nachvollziehen und angehängten
   **Screenshots**; den Bearbeitungsstatus Ihrer Meldungen sehen Sie darunter.
+  Ein **Klick auf eine Meldungszeile** klappt die eingereichte Beschreibung samt
+  Schritten auf und wieder zu.
 
 ## 5. Barrierefreiheit
 

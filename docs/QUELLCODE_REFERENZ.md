@@ -272,7 +272,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `api.js` | `api(path, opts)` – fetch-Wrapper: JSON, automatischer `X-CSRF-Token`, `ApiError`; `fetchMe()`, `requireSession()` (Redirect zur Login-Seite mit `next`-Parameter, nur relative Ziele), `clearMe()` |
 | `common.js` | `initShell(activeKey)` – Kopfzeile/Navigation/Logout aus `/api/me`; `escapeHtml()`, `showStatus()`/`clearStatus()` (aria-live), Datums-Helfer `fmtDate`, `fmtDateTime`, `todayIso`, `addDaysIso` |
 | `login.js` | Login-Formular, neutrale Fehleranzeige, SSO-Button falls Kerberos aktiv, Open-Redirect-Schutz |
-| `booking.js` | Buchungsseite: Bereichs-Tabs, Datums-/Moduswahl (Tag/Stunden), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; fokussierbare Tische mit aria-Label inkl. Ausstattung, Zustandsfarben **und** Textstatus), Listenansicht, **Liste freier Zimmer** (`loadFreeRooms` mit dynamischen Filtern aus `/api/parameters`, Sprung zum Raumplan), Buchungsdialog (`openDialog`) mit Ausstattung, Tagesbuchungen, Storno, „Buchen für" (selbst/AD-Suche/extern) |
+| `booking.js` | Buchungsseite: Bereichs-Tabs, **Datumswahl** (nur Datum; Zeitraum erst im Dialog), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; fokussierbare Tische mit aria-Label inkl. Ausstattung, tagesbasierte Zustandsfarben grün/gelb/rot/lila via `deskState` **und** Textstatus; Hover-**Tooltip** mit Buchungen des Tages), dynamische **Symbol-Legende** (`updateSymbolLegend`: nur im Bereich vorkommende Symbole), **Liste alle Schreibtische** (Raum-Spalte, Suchfeld `applyDeskSearch`), **Liste freier Zimmer** (`loadFreeRooms` mit dynamischen Filtern aus `/api/parameters`, Sprung zum Raumplan), Buchungsdialog (`openDialog`) mit **Zeitraum-Wahl** (Ganzer Tag/Zeitspanne, `dialogInterval`), Ausstattung, Tagesbuchungen, Storno, „Buchen für" (selbst/AD-Suche/extern) |
 | `mybookings.js` | „Meine Buchungen": Tabelle, Storno mit Bestätigung, Vergangenheits-Toggle (nur bei aktivierter Historie) |
 | `help.js` | Markdown-Viewer: Dokument-Tabs, gerendertes HTML vom Backend |
 | `profil.js` | Kontodaten, Passwortänderung (nur lokale Konten) |
@@ -394,7 +394,8 @@ leer = ohne Raumangabe), `GET /api/room-numbers` (sortierte Liste der vergebenen
 Zimmer-Raumnummern, speist das Autocomplete-`datalist` der Anwesenheitsbuchung;
 UI zeigt zustandsabhängig nur die passende Schaltfläche an), `GET|POST /api/features`,
 `POST|DELETE /api/features/{id}/vote`, `POST /api/bugreports` (multipart, max.
-5 Bilder à 5 MB), `GET /api/bugreports/mine`. — `routers/auth.py`: `POST /auth/password-reset/request`
+5 Bilder à 5 MB), `GET /api/bugreports/mine` (inkl. `description`/`steps` für die
+aufklappbaren Meldungszeilen der Feedback-Seite). — `routers/auth.py`: `POST /auth/password-reset/request`
 (immer generische Antwort) und `/confirm`; Login/Me liefern `must_change_password`;
 `deps.get_current_user` blockiert bei gesetztem Flag alle Pfade außer
 `/api/me` + `/api/me/password` (403 `PASSWORT_AENDERN`, Frontend leitet zur Profilseite).

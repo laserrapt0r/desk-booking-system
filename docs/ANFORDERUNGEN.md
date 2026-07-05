@@ -236,6 +236,15 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V7-03 | Die Schreibtisch-Liste hat ein **Suchfeld**, das live über Schreibtisch, Raum, Ausstattung und Status filtert |
 | V7-04 | **Raumplan:** Beim **Hovern über einen Schreibtisch** zeigt ein Tooltip, **wer** ihn am gewählten Tag **in welchem Zeitraum** gebucht hat (Name nur, wenn „Buchende anzeigen" aktiv ist; feste Plätze zeigen die zugewiesene Person) |
 
+## 17. Erweiterungen Version 0.8
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V8-01 | **Buchen-Übersicht:** Es wird nur das **Datum** gewählt (keine Zeit); Schreibtische zeigen den Tageszustand **grün/gelb/rot/lila** (frei / teilweise belegt / ganztägig belegt / fester Arbeitsplatz) |
+| V8-02 | Der **Zeitraum** (*Ganzer Tag* oder *Zeitspanne* mit Von/Bis) wird erst **nach Anklicken eines Schreibtischs** im Buchungsdialog festgelegt; der Dialog zeigt die vorhandenen Buchungen des Tages |
+| V8-03 | **Feedback:** Unter „Meine Meldungen" ist jede Zeile **anklickbar**; eine aufgleitende Ansicht zeigt die eingereichte Beschreibung samt Schritten |
+| V8-04 | **Legende:** Unter „Symbole" erscheinen nur Symbole, die im angezeigten Bereich vorkommen; die Zeichen füllen ihre Icons gut aus |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

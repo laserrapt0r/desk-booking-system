@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.8 (04.07.2026)
+
+### Geändert
+- **Neuer Buchungsablauf:** In der Buchen-Übersicht wird nur noch das **Datum** gewählt.
+  Die Schreibtische zeigen ihren **Tageszustand**: grün = frei, gelb = im Tagesverlauf
+  teilweise belegt, rot = ganztägig belegt, lila = fester Arbeitsplatz. Erst nach dem
+  Anklicken eines Schreibtischs wird im Buchungsdialog der **Zeitraum** festgelegt –
+  *Ganzer Tag* oder *Zeitspanne* (Von/Bis); der Dialog zeigt dazu die vorhandenen
+  Buchungen des Tages.
+- **Legende:** Unter „Symbole" erscheinen nur noch Symbole, die im angezeigten Bereich
+  tatsächlich vorkommen; „+" (Erste-Hilfe) und „F" (Feuerlöscher) füllen ihre Kreise
+  jetzt besser aus (auch im Plan).
+
+### Neu
+- **Feedback:** Unter „Meine Meldungen" lässt sich jede Zeile **anklicken** – die
+  eingereichte Fehlerbeschreibung samt Schritten klappt mit einer Slide-Animation
+  auf und wieder zu.
+
 ## Version 0.7 (04.07.2026)
 
 ### Neu

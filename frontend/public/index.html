@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buchen – Shared-Desk-Buchung</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.7">
+  <link rel="stylesheet" href="/css/app.css?v=0.8">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -58,21 +58,6 @@
           <span class="hint" id="holiday-hint" aria-live="polite"></span>
         </div>
         <div class="field">
-          <label for="booking-mode">Buchungsart</label>
-          <select id="booking-mode">
-            <option value="day">Ganzer Tag</option>
-            <option value="hours">Stundenweise</option>
-          </select>
-        </div>
-        <div class="field" id="hour-from-field" hidden>
-          <label for="hour-from">Von</label>
-          <select id="hour-from"></select>
-        </div>
-        <div class="field" id="hour-to-field" hidden>
-          <label for="hour-to">Bis</label>
-          <select id="hour-to"></select>
-        </div>
-        <div class="field">
           <span id="view-label" class="block-label">Ansicht</span>
           <div role="group" aria-labelledby="view-label">
             <button type="button" id="view-plan" class="secondary" aria-pressed="true">Raumplan</button>
@@ -106,16 +91,17 @@
           <span class="legend-title">Legende:</span>
           <span><span class="chip chip-free"></span>frei</span>
           <span><span class="chip chip-partial"></span>im Tagesverlauf teilweise belegt</span>
-          <span><span class="chip chip-booked"></span>belegt</span>
+          <span><span class="chip chip-booked"></span>ganztägig belegt</span>
           <span><span class="chip chip-assigned"></span>fester Arbeitsplatz</span>
         </p>
-        <p class="legend" aria-hidden="true">
+        <!-- Es erscheinen nur Symbole, die im angezeigten Bereich auch vorkommen (JS) -->
+        <p class="legend" id="symbol-legend" aria-hidden="true" hidden>
           <span class="legend-title">Symbole:</span>
-          <span><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#ffffff" stroke="#166534" stroke-width="1.5"/><text x="10" y="14.5" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">↕</text></svg>Schreibtisch höhenverstellbar (grau durchgestrichen: nicht höhenverstellbar)</span>
-          <span><svg class="legend-icon" viewBox="0 0 20 20"><rect x="1" y="5.5" width="15" height="9" rx="2" fill="#334155"/><circle cx="12.5" cy="10" r="2.6" fill="#fbbf24"/></svg>Beamer vorhanden</span>
-          <span><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="14.5" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">+</text></svg>Erste-Hilfe-Koffer</span>
-          <span><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="13.8" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">F</text></svg>Feuerlöscher</span>
-          <span><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="13.5" text-anchor="middle" font-size="10" fill="#ffffff">⚡</text></svg>Defibrillator (Defi)</span>
+          <span data-symbol="height" hidden><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#ffffff" stroke="#166534" stroke-width="1.5"/><text x="10" y="14.5" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">↕</text></svg>Schreibtisch höhenverstellbar (grau durchgestrichen: nicht höhenverstellbar)</span>
+          <span data-symbol="beamer" hidden><svg class="legend-icon" viewBox="0 0 20 20"><rect x="1" y="5.5" width="15" height="9" rx="2" fill="#334155"/><circle cx="12.5" cy="10" r="2.6" fill="#fbbf24"/></svg>Beamer vorhanden</span>
+          <span data-symbol="first_aid" hidden><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="15.8" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">+</text></svg>Erste-Hilfe-Koffer</span>
+          <span data-symbol="fire" hidden><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="15" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">F</text></svg>Feuerlöscher</span>
+          <span data-symbol="defi" hidden><svg class="legend-icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/><text x="10" y="13.5" text-anchor="middle" font-size="10" fill="#ffffff">⚡</text></svg>Defibrillator (Defi)</span>
         </p>
       </div>
 
@@ -172,6 +158,26 @@
     <h2 id="dialog-title">Schreibtisch</h2>
     <div id="dialog-body"></div>
     <form id="booking-form">
+      <fieldset id="timeframe-box">
+        <legend>Zeitraum</legend>
+        <div class="plan-toolbar">
+          <div class="field">
+            <label for="booking-mode">Buchungsart</label>
+            <select id="booking-mode">
+              <option value="day">Ganzer Tag</option>
+              <option value="hours">Zeitspanne</option>
+            </select>
+          </div>
+          <div class="field" id="hour-from-field" hidden>
+            <label for="hour-from">Von</label>
+            <select id="hour-from"></select>
+          </div>
+          <div class="field" id="hour-to-field" hidden>
+            <label for="hour-to">Bis</label>
+            <select id="hour-to"></select>
+          </div>
+        </div>
+      </fieldset>
       <fieldset id="for-whom-box" hidden>
         <legend>Buchen für</legend>
         <div class="checkbox-row">
@@ -220,6 +226,6 @@
   </dialog>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/booking.js?v=0.7"></script>
+  <script type="module" src="/js/booking.js?v=0.8"></script>
 </body>
 </html>

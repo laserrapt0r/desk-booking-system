@@ -293,6 +293,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 - AK1: Ist „Buchende anzeigen" deaktiviert, erscheint statt des Namens nur „belegt".
 - AK2: Feste Arbeitsplätze zeigen die zugewiesene Person.
 
+## Epic 20: Version 0.8 (Buchungsablauf & Feedback-Details)
+
+**US-2001 (M)** – Als *Benutzer* möchte ich in der Buchen-Übersicht **nur das Datum** wählen und die Schreibtische als **grün/gelb/rot/lila** (frei / teilweise / ganztägig belegt / fester Platz) sehen.
+
+**US-2002 (M)** – Als *Benutzer* möchte ich **nach dem Anklicken eines Schreibtischs** im Dialog den Zeitraum wählen: **Ganzer Tag oder Zeitspanne** (Von/Bis); die Buchungen des Tages sehe ich dort zur Orientierung.
+
+**US-2003 (M)** – Als *Benutzer* möchte ich unter „Meine Meldungen" eine **Zeile anklicken** und in einer **aufgleitenden Ansicht** mein eingereichtes Anliegen (Beschreibung, Schritte) lesen.
+
+**US-2004 (S)** – Als *Benutzer* möchte ich in der Legende nur **Symbole sehen, die im angezeigten Bereich vorkommen**.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

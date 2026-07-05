@@ -2,12 +2,12 @@
    Höhenverstellbar-Icons, Listenansicht, Liste freier Zimmer (filterbar) sowie
    Buchungsdialog inkl. Buchung für Dritte. */
 import { api } from "./api.js";
-import { initShell, showStatus, clearStatus, escapeHtml, fmtDateTime, todayIso, addDaysIso } from "./common.js";
+import { initShell, showStatus, clearStatus, escapeHtml, todayIso, addDaysIso } from "./common.js";
 import { elementShape, deskVisual, deskFeatureText, roomPolygon } from "./plan-render.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
-const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "belegt", assigned: "fester Arbeitsplatz" };
+const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz" };
 
 // Filter-Beschriftungen (überschreiben den reinen Parameternamen)
 const FILTER_LABELS = { "Höhenverstellbar": "Schreibtisch höhenverstellbar" };
@@ -60,30 +60,39 @@ function deskZimmerLabel(desk) {
 
 function settings() { return me.settings; }
 
-function selectedInterval() {
-  const date = el("booking-date").value;
-  const mode = el("booking-mode").value;
-  if (mode === "day") {
-    return { start: new Date(`${date}T00:00:00`), end: new Date(addDaysIso(date, 1) + "T00:00:00"), fullDay: true };
-  }
-  const from = Number(el("hour-from").value);
-  const to = Number(el("hour-to").value);
+/** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
+function dialogInterval() {
+  if (el("booking-mode").value === "day") return { fullDay: true };
   return {
-    start: new Date(`${date}T${String(from).padStart(2, "0")}:00:00`),
-    end: to === 24 ? new Date(addDaysIso(date, 1) + "T00:00:00") : new Date(`${date}T${String(to).padStart(2, "0")}:00:00`),
     fullDay: false,
-    from, to,
+    from: Number(el("hour-from").value),
+    to: Number(el("hour-to").value),
   };
 }
 
+/** Tagesbasierter Zustand eines Schreibtischs für den gewählten Tag:
+ *  grün = frei, gelb = teilweise belegt, rot = ganztägig belegt,
+ *  lila = fester Arbeitsplatz. */
 function deskState(desk) {
-  if (typeof desk === "object" && desk.assigned_to) return "assigned";
-  const deskId = typeof desk === "object" ? desk.id : desk;
-  const bookings = availability.bookings?.[deskId] || [];
-  const { start, end } = selectedInterval();
-  const overlapping = bookings.filter((b) => new Date(b.start) < end && new Date(b.end) > start);
-  if (overlapping.length) return "booked";
-  return bookings.length ? "partial" : "free";
+  if (desk.assigned_to) return "assigned";
+  const bookings = availability.bookings?.[desk.id] || [];
+  if (!bookings.length) return "free";
+  if (bookings.some((b) => b.is_full_day)) return "booked";
+  // rot nur, wenn Stundenbuchungen das gesamte Buchungsfenster lückenlos abdecken
+  const cfg = settings();
+  const date = el("booking-date").value;
+  const windowStart = new Date(`${date}T00:00:00`);
+  windowStart.setHours(cfg.day_start, 0, 0, 0);
+  const windowEnd = new Date(`${date}T00:00:00`);
+  windowEnd.setHours(cfg.day_end, 0, 0, 0);
+  const sorted = [...bookings].sort((a, b) => new Date(a.start) - new Date(b.start));
+  let cursor = windowStart;
+  for (const b of sorted) {
+    if (new Date(b.start) > cursor) break;  // Lücke im Tagesverlauf
+    const end = new Date(b.end);
+    if (end > cursor) cursor = end;
+  }
+  return cursor >= windowEnd ? "booked" : "partial";
 }
 
 /* ---------- Feiertage & Arbeitstag-Vorauswahl ---------- */
@@ -599,12 +608,8 @@ function activeFilters() {
 }
 
 async function loadFreeRooms() {
-  const interval = selectedInterval();
+  // Zeitfenster wird erst im Buchungsdialog gewählt – hier zählt der ganze Tag
   const params = new URLSearchParams({ date: el("booking-date").value });
-  if (!interval.fullDay) {
-    params.set("start_hour", interval.from);
-    params.set("end_hour", interval.to);
-  }
   for (const filter of activeFilters()) params.append("filter", filter);
   const tbody = el("free-rooms-table").querySelector("tbody");
   try {
@@ -659,9 +664,31 @@ async function loadFreeRooms() {
 
 /* ---------- Daten laden / Navigation ---------- */
 
+/** Symbol-Legende: nur Symbole zeigen, die im angezeigten Bereich vorkommen. */
+function updateSymbolLegend() {
+  const elements = currentRoom?.layout?.elements || [];
+  const desks = currentRoom?.desks || [];
+  const present = {
+    height: desks.some((d) => ["true", "false"].includes(d.params?.["Höhenverstellbar"])),
+    beamer: elements.some((e) => e.type === "room" && e.beamer),
+    first_aid: elements.some((e) => e.type === "first_aid"),
+    fire: elements.some((e) => e.type === "fire_extinguisher"),
+    defi: elements.some((e) => e.type === "defibrillator"),
+  };
+  const row = el("symbol-legend");
+  let any = false;
+  row.querySelectorAll("[data-symbol]").forEach((span) => {
+    const show = Boolean(present[span.dataset.symbol]);
+    span.hidden = !show;
+    if (show) any = true;
+  });
+  row.hidden = !any;
+}
+
 function renderAll() {
   renderPlan();
   renderList();
+  updateSymbolLegend();
   el("room-info").textContent = currentRoom
     ? `${currentRoom.name} (Raumnummer ${currentRoom.room_number})${currentRoom.description ? " – " + currentRoom.description : ""}`
     : "";
@@ -729,15 +756,10 @@ function openDialog(desk) {
   const params = Object.entries(desk.params || {})
     .map(([k, v]) => `<li>${escapeHtml(k)}: ${v === "true" ? "ja" : v === "false" ? "nein" : escapeHtml(v)}</li>`)
     .join("");
-  const { start, end, fullDay } = selectedInterval();
-  const range = fullDay
-    ? `${el("booking-date").value.split("-").reverse().join(".")} (ganzer Tag)`
-    : `${fmtDateTime(start.toISOString())} – ${end.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
   el("dialog-body").innerHTML = `
     ${params ? `<h3>Ausstattung</h3><ul>${params}</ul>` : ""}
-    <h3>Buchungen am gewählten Tag</h3>
-    ${bookingListHtml(desk.id)}
-    <p><strong>Gewählter Zeitraum:</strong> ${range}</p>`;
+    <h3>Buchungen am ${el("booking-date").value.split("-").reverse().join(".")}</h3>
+    ${bookingListHtml(desk.id)}`;
 
   el("dialog-body").querySelectorAll("[data-cancel]").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -764,6 +786,10 @@ function openDialog(desk) {
   el("auto-presence").checked = false;  // Privacy by default
   el("auto-presence-time-box").hidden = true;
   el("auto-presence-time").value = "8";
+  // Zeitraum-Wahl zurücksetzen: Standard "Ganzer Tag" (falls erlaubt)
+  const modeSelect = el("booking-mode");
+  modeSelect.value = settings().allow_daily ? "day" : "hours";
+  syncDialogHourFields();
   clearStatus(el("dialog-status"));
 
   const state = deskState(desk);
@@ -776,8 +802,30 @@ function openDialog(desk) {
   dialog.showModal();
 }
 
+/** Von/Bis-Felder im Dialog nur bei Buchungsart "Zeitspanne" zeigen. */
+function syncDialogHourFields() {
+  const hourly = el("booking-mode").value === "hours";
+  el("hour-from-field").hidden = !hourly;
+  el("hour-to-field").hidden = !hourly;
+}
+
 function setupDialog() {
   el("dialog-close").addEventListener("click", () => el("desk-dialog").close());
+
+  // Zeitraum-Wahl (Ganzer Tag / Zeitspanne) – erst nach Auswahl eines Tischs im Dialog
+  const cfg = settings();
+  const modeSelect = el("booking-mode");
+  if (!cfg.allow_daily) {
+    modeSelect.querySelector('option[value="day"]').remove();
+    modeSelect.value = "hours";
+  }
+  if (!cfg.allow_hourly) {
+    modeSelect.querySelector('option[value="hours"]')?.remove();
+    modeSelect.value = "day";
+  }
+  modeSelect.addEventListener("change", syncDialogHourFields);
+  fillHourSelects();
+  syncDialogHourFields();
 
   // Auto-Anwesenheit: Uhrzeitwahl (Default 8 Uhr), nur sichtbar wenn aktiviert
   const timeSelect = el("auto-presence-time");
@@ -828,7 +876,7 @@ function setupDialog() {
 
   el("booking-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const interval = selectedInterval();
+    const interval = dialogInterval();
     const payload = {
       desk_id: selectedDesk.id,
       date: el("booking-date").value,
@@ -905,27 +953,6 @@ function setupControls() {
     updateHolidayHint();
     loadAvailability();
   });
-
-  const modeSelect = el("booking-mode");
-  if (!cfg.allow_daily) {
-    modeSelect.querySelector('option[value="day"]').remove();
-    modeSelect.value = "hours";
-  }
-  if (!cfg.allow_hourly) {
-    modeSelect.querySelector('option[value="hours"]')?.remove();
-    modeSelect.value = "day";
-  }
-  const syncHourFields = () => {
-    const hourly = modeSelect.value === "hours";
-    el("hour-from-field").hidden = !hourly;
-    el("hour-to-field").hidden = !hourly;
-    renderAll();
-  };
-  modeSelect.addEventListener("change", syncHourFields);
-  fillHourSelects();
-  el("hour-from").addEventListener("change", renderAll);
-  el("hour-to").addEventListener("change", renderAll);
-  syncHourFields();
 
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));

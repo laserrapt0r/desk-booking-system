@@ -236,6 +236,7 @@ def my_bugreports(db: Session = Depends(get_db), user: User = Depends(get_curren
     ).all()
     return [
         {"id": r.id, "title": r.title, "status": r.status,
+         "description": r.description or "", "steps": r.steps or "",
          "created_at": r.created_at.strftime("%d.%m.%Y %H:%M")}
         for r in reports
     ]
