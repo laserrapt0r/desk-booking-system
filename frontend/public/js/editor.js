@@ -1198,6 +1198,14 @@ function renderProps(rebuild = true) {
     html += `<div class="field"><label for="prop-name">Name</label>
       <input type="text" id="prop-name" value="${escapeHtml(item.name)}" required></div>`;
   } else {
+    if (isRoom) {
+      // Wichtigstes Zimmer-Feld zuerst: die Raumnummer
+      html += `<div class="field">
+        <label for="prop-room-number">Raumnummer</label>
+        <input type="text" id="prop-room-number" value="${escapeHtml(item.room_number || "")}"
+               maxlength="64" placeholder="z. B. 1.014">
+      </div>`;
+    }
     html += `<div class="field"><label for="prop-text">Beschriftung</label>
       <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}"></div>`;
   }
@@ -1238,11 +1246,6 @@ function renderProps(rebuild = true) {
 
   if (isRoom) {
     html += `
-      <div class="field">
-        <label for="prop-room-number">Raumnummer</label>
-        <input type="text" id="prop-room-number" value="${escapeHtml(item.room_number || "")}"
-               maxlength="64" placeholder="z. B. 1.014">
-      </div>
       <div class="checkbox-row">
         <input type="checkbox" id="prop-beamer" ${item.beamer ? "checked" : ""}>
         <label for="prop-beamer">Beamer vorhanden</label>

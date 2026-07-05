@@ -315,6 +315,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2105 (M)** – Als *Administrator* möchte ich im Editor neue Objekte auch per **Kontextmenü (Rechtsklick)** an der Klickstelle hinzufügen; beim Einfügen über die Werkzeugleiste **scrollt die Seite automatisch zur Zeichenfläche** und zentriert auf das Objekt (Zoomstufe bleibt erhalten).
 
+**US-2106 (M)** – Als *Administrator* möchte ich die **Raumnummer** in den Zimmer-Eigenschaften **ganz oben** eingeben; als *Benutzer* möchte ich über den Filter **„Einzelbüro"** nur Schreibtische sehen, die **alleine in einem Zimmer** stehen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

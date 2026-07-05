@@ -502,6 +502,7 @@ function applyDeskSearch() {
   const needMin2 = el("filter-min2").checked;
   const needDock = el("filter-dock").checked;
   const needHeight = el("filter-height").checked;
+  const needSingle = el("filter-single").checked;
   const rows = el("desk-table").querySelectorAll("tbody tr");
   let visible = 0;
   const groupHasVisible = {};
@@ -510,7 +511,8 @@ function applyDeskSearch() {
     const match = (!query || (row.dataset.search || "").includes(query))
       && (!needMin2 || row.dataset.min2 === "1")
       && (!needDock || row.dataset.dock === "1")
-      && (!needHeight || row.dataset.height === "1");
+      && (!needHeight || row.dataset.height === "1")
+      && (!needSingle || row.dataset.single === "1");
     row.hidden = !match;
     if (match) {
       visible += 1;
@@ -573,6 +575,8 @@ function renderList() {
       row.dataset.min2 = Number(params["Anzahl Bildschirme"] || 0) >= 2 ? "1" : "0";
       row.dataset.dock = params["Dockingstation"] === "true" ? "1" : "0";
       row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
+      // Einzelbüro: der Tisch steht alleine in seinem Zimmer
+      row.dataset.single = zimmer && groups.get(zimmer).length === 1 ? "1" : "0";
       const actions = row.lastElementChild;
       const details = document.createElement("button");
       details.type = "button";
@@ -883,7 +887,7 @@ function setupControls() {
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));
   el("desk-search").addEventListener("input", applyDeskSearch);
-  for (const id of ["filter-min2", "filter-dock", "filter-height"]) {
+  for (const id of ["filter-min2", "filter-dock", "filter-height", "filter-single"]) {
     el(id).addEventListener("change", applyDeskSearch);
   }
 

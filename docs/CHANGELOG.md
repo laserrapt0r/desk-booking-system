@@ -28,6 +28,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   (Rechtsklick auf die Zeichenfläche) hinzufügen – das Objekt wird an der
   **Stelle des Rechtsklicks** platziert; die Platzierungsregeln (Tische nur in
   Zimmern, keine Überlappung) werden dabei geprüft.
+- **Raumeditor:** In den Zimmer-Eigenschaften steht die **Raumnummer** jetzt
+  **ganz oben** (über der Beschriftung).
+- **Schreibtisch-Liste:** neuer Filter **„Einzelbüro"** – zeigt nur
+  Schreibtische, die alleine in einem Zimmer stehen.
 
 ## Version 0.8 (04.07.2026)
 

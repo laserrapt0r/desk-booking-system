@@ -34,8 +34,9 @@ die Sitzung.
      (Zimmernummer), Ausstattung und Status – **nach Raum gruppiert** (Räume aufsteigend nach
      Raumnummer sortiert) und praktisch am Smartphone und mit Screenreader.
      Das **Suchfeld** filtert nach Schreibtisch oder Raum (z. B. „G1.05"); zusätzlich
-     grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"** und
-     **„Schreibtisch höhenverstellbar"** die Liste nach Ausstattung ein.
+     grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"**,
+     **„Schreibtisch höhenverstellbar"** und **„Einzelbüro"** (Tisch steht alleine in
+     einem Zimmer) die Liste ein.
 5. Schreibtisch anklicken. Im Buchungsdialog wählen Sie jetzt den **Zeitraum**:
    *Ganzer Tag* oder *Zeitspanne* (mit Von/Bis-Uhrzeit) – je nachdem, was in Ihrem
    System freigeschaltet ist. Der Dialog zeigt außerdem die vorhandenen Buchungen
