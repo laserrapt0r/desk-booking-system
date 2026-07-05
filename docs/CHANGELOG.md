@@ -16,6 +16,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Raumeditor:** In den Objekt-Eigenschaften lässt sich je Objekt festlegen, ob
   das Mouseover angezeigt wird: **Standard** (laut „Objekte"-Einstellung),
   **Anzeigen** oder **Nicht anzeigen** (Feld `hover` im Layout).
+- **Raumeditor:** Für Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer entfällt
+  die Farbwahl – diese Symbole tragen eine feste, genormte Farbgebung.
 
 ## Version 0.9 (04.07.2026)
 

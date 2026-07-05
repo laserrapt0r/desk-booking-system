@@ -1241,8 +1241,13 @@ function renderProps(rebuild = true) {
     html += numField("prop-h", isRoom ? "Wandlänge vertikal (m)" : "Tiefe (m)", toM(item.h));
     if (!isRoom) html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 15);
   }
-  html += `<div class="field"><label for="prop-color">Farbe</label>
-    <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;
+  // Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe) haben eine feste,
+  // genormte Symbolik – keine Farbwahl
+  const SAFETY_TYPES = new Set(["fire_extinguisher", "defibrillator", "first_aid"]);
+  if (isDesk || !SAFETY_TYPES.has(item.type)) {
+    html += `<div class="field"><label for="prop-color">Farbe</label>
+      <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;
+  }
 
   if (!isDesk) {
     // Mouseover im Buchungsplan: Standard laut Administration ("Objekte"),

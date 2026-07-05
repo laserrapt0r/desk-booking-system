@@ -266,6 +266,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V10-01 | **Buchungsplan:** Beim Hovern über Layout-Objekte erscheint ein **Mouseover mit dem Objektnamen**; standardmäßig für **Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server und Spind-Schrank** aktiv |
 | V10-02 | Das **Standardverhalten je Objekttyp** ist in der Administration konfigurierbar; der Menüpunkt **„Objekt-Maße" heißt jetzt „Objekte"** und bündelt Maße und Mouseover-Voreinstellungen |
 | V10-03 | Im **Raumeditor** ist je Objekt festlegbar, ob das Mouseover angezeigt wird (**Standard / Anzeigen / Nicht anzeigen**) |
+| V10-04 | Für **Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer** ist im Editor **keine Farbe** wählbar (feste, genormte Symbolik) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

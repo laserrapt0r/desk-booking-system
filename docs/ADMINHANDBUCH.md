@@ -75,7 +75,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
-Für jedes Objekt lässt sich eine **Farbe** festlegen; die voreingestellten Maße neuer
+Für jedes Objekt lässt sich eine **Farbe** festlegen (ausgenommen Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer – sie tragen eine feste, genormte Symbolik); die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
