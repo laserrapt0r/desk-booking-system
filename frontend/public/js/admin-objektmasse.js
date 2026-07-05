@@ -1,4 +1,4 @@
-/* Admin: Voreingestellte Maße (Länge × Breite) aller einfügbaren Editor-Objekte. */
+/* Admin: Objekte – voreingestellte Maße (Länge × Breite) und Mouseover-Defaults. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus } from "./common.js";
@@ -15,6 +15,16 @@ const OBJECT_LABELS = {
   first_aid: "Erste-Hilfe-Koffer", label: "Beschriftung",
 };
 
+// Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
+const NO_HOVER = new Set(["desk", "meeting"]);
+
+const HOVER_DEFAULTS = {
+  room: false, corridor: false, wall: false, door: false, window: false,
+  cabinet: false, locker: true, supply_cabinet: false, copier: true, server: true,
+  stairs: false, fire_extinguisher: true, defibrillator: true, first_aid: true,
+  label: false,
+};
+
 const FACTORY_DEFAULTS = {
   room: { w: 300, h: 400 }, desk: { w: 140, h: 80 }, meeting: { w: 220, h: 120 },
   corridor: { w: 300, h: 100 }, wall: { w: 200, h: 12 }, door: { w: 90, h: 12 },
@@ -24,11 +34,16 @@ const FACTORY_DEFAULTS = {
   defibrillator: { w: 30, h: 30 }, first_aid: { w: 30, h: 30 }, label: { w: 160, h: 30 },
 };
 
-function renderSizes(sizes) {
+function renderSizes(sizes, hover) {
   const body = document.getElementById("object-sizes-body");
   body.innerHTML = "";
   for (const [type, label] of Object.entries(OBJECT_LABELS)) {
     const dims = sizes[type] || FACTORY_DEFAULTS[type] || { w: 100, h: 100 };
+    const hoverCell = NO_HOVER.has(type)
+      ? '<span class="hint">– (zeigt Buchungen)</span>'
+      : `<input type="checkbox" id="obj-hover-${type}" data-obj-hover="${type}"
+                ${(hover[type] ?? HOVER_DEFAULTS[type]) ? "checked" : ""}
+                aria-label="${label}: Mouseover im Buchungsplan anzeigen">`;
     const row = document.createElement("tr");
     row.innerHTML = `
       <th scope="row"><label for="obj-w-${type}">${label}</label></th>
@@ -37,9 +52,18 @@ function renderSizes(sizes) {
                  aria-label="${label}: Länge in Zentimetern"></td>
       <td><input type="number" id="obj-h-${type}" min="1" max="2000" required
                  data-obj-h="${type}" value="${dims.h}" class="w-6"
-                 aria-label="${label}: Breite/Tiefe in Zentimetern"></td>`;
+                 aria-label="${label}: Breite/Tiefe in Zentimetern"></td>
+      <td>${hoverCell}</td>`;
     body.appendChild(row);
   }
+}
+
+function collectHover() {
+  const result = {};
+  for (const input of document.querySelectorAll("[data-obj-hover]")) {
+    result[input.dataset.objHover] = input.checked;
+  }
+  return result;
 }
 
 function collectSizes() {
@@ -56,23 +80,26 @@ function collectSizes() {
 async function init() {
   await initAdmin("objekte", "admin.settings");
   const settings = await api("/api/admin/settings");
-  renderSizes(settings["editor.object_sizes"] || {});
+  renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {});
 
   document.getElementById("sizes-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
       await api("/api/admin/settings", {
         method: "PUT",
-        body: { "editor.object_sizes": collectSizes() },
+        body: {
+          "editor.object_sizes": collectSizes(),
+          "editor.object_hover": collectHover(),
+        },
       });
-      showStatus(status, "Objekt-Maße gespeichert.", "success");
+      showStatus(status, "Objekt-Einstellungen gespeichert.", "success");
     } catch (err) {
       showStatus(status, err.message, "error");
     }
   });
 
   document.getElementById("sizes-reset").addEventListener("click", () => {
-    renderSizes(FACTORY_DEFAULTS);
+    renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS);
     showStatus(status, "Standardwerte eingetragen – zum Übernehmen bitte speichern.", "info");
   });
 }

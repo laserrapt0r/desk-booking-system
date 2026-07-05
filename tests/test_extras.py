@@ -231,9 +231,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.9"
+    assert health["version"] == "0.10"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.9"
+    assert me["app_version"] == "0.10"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -340,6 +340,38 @@ def test_corridor_quad_corners_roundtrip(admin, test_room):
     room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
     sex = next(e for e in room["layout"]["elements"] if e["id"] == "seg-test")
     assert sex["corners"] == corners
+
+
+def test_object_hover_setting_and_element_override(admin, normal_user, test_room):
+    """Mouseover-Defaults (editor.object_hover) sind konfigurierbar und landen in
+    /api/me; das Element-Feld "hover" überlebt Speichern und Export."""
+    # Default: Erste-Hilfe an, Wand aus
+    me = normal_user["client"].get("/api/me").json()
+    hover = me["settings"]["object_hover"]
+    assert hover["first_aid"] is True
+    assert hover["wall"] is False
+
+    # Default umkonfigurieren und wieder zurück
+    changed = dict(hover, wall=True)
+    assert admin.put("/api/admin/settings", json={"editor.object_hover": changed}).status_code == 200
+    try:
+        me = normal_user["client"].get("/api/me").json()
+        assert me["settings"]["object_hover"]["wall"] is True
+    finally:
+        admin.put("/api/admin/settings", json={"editor.object_hover": hover})
+
+    # Element-Override "hover" bleibt beim Speichern und im Export erhalten
+    layout = dict(test_room["layout"])
+    layout["elements"] = layout["elements"] + [{
+        "id": "hov-test", "type": "first_aid", "x": 50, "y": 470, "w": 30, "h": 30,
+        "rotation": 0, "text": "", "color": "", "hover": "off",
+    }]
+    saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
+        "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    element = next(e for e in saved.json()["layout"]["elements"] if e["id"] == "hov-test")
+    assert element["hover"] == "off"
 
 
 def test_new_element_types_accepted(admin, test_room):

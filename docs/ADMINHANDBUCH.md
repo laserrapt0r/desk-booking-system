@@ -76,7 +76,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
 Für jedes Objekt lässt sich eine **Farbe** festlegen; die voreingestellten Maße neuer
-Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
+Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
 - **Zimmer**: Je Zimmer geben Sie eine **Raumnummer** ein (erscheint im Plan und in der
@@ -136,6 +136,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekt-Maße*.
   (der Mauszeiger wird dort zur Hand); Schaltflächen +/−/„Einpassen".
 - **Flure (Gänge)** bilden an ihren Eckpunkten einen **Winkel** und gehen bis an die
   Wand ins Eck (kein Bogen).
+- **Mouseover je Objekt:** In den Objekt-Eigenschaften wählen Sie unter
+  **„Mouseover im Buchungsplan"** zwischen *Standard* (laut Menüpunkt „Objekte"),
+  *Anzeigen* und *Nicht anzeigen*.
 - **Löschen:** ausgewähltes Objekt mit der **Entf-Taste** oder der Schaltfläche entfernen.
 - **Rückgängig:** **Strg+Z** oder Schaltfläche „↶ Rückgängig" (bis zu 60 Schritte).
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten verschieben
@@ -161,9 +164,13 @@ Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import ak
 Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exportdateien
 (Version 1) werden automatisch übernommen.
 
-## 4a. Objekt-Maße
+## 4a. Objekte (Maße & Mouseover)
 
-Unter dem eigenen Menüpunkt **Objekt-Maße** legen Sie die voreingestellten Maße
+Unter dem Menüpunkt **Objekte** (vorher „Objekt-Maße") legen Sie je Objekttyp zwei
+Voreinstellungen fest: das **Standardverhalten des Mouseovers** im Buchungsplan
+(Checkbox „Mouseover im Buchungsplan"; standardmäßig aktiv für Feuerlöscher,
+Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server und Spind-Schrank – Schreibtische
+zeigen stattdessen immer ihre Buchungen) sowie die voreingestellten Maße
 (Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte fest –
 vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim Einfügen
 eines Objekts im grafischen Editor werden diese Maße zunächst angewendet; bestehende

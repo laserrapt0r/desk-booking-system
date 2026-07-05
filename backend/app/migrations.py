@@ -137,6 +137,15 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # die API /api/free-rooms bleibt bestehen).
         ],
     ),
+    (
+        "0.10",
+        [
+            # Keine Schemaänderungen. Neu in 0.10: Mouseover-Tooltips für
+            # Layout-Objekte im Buchungsplan; Standardverhalten je Objekttyp
+            # als Einstellung editor.object_hover (Key-Value, kein Schema),
+            # Override je Objekt im Layout-JSON (Feld "hover").
+        ],
+    ),
 ]
 
 

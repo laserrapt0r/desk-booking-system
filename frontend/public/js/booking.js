@@ -3,7 +3,7 @@
    Buchungsdialog (Zeitraumwahl) inkl. Buchung für Dritte. */
 import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, todayIso, addDaysIso } from "./common.js";
-import { elementShape, deskVisual, deskFeatureText, roomPolygon } from "./plan-render.js";
+import { elementShape, deskVisual, deskFeatureText, roomPolygon, TYPE_LABELS } from "./plan-render.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
@@ -375,6 +375,29 @@ function hideDeskTooltip() {
   if (tooltipEl) tooltipEl.hidden = true;
 }
 
+/** Zeigt ein Layout-Objekt ein Mouseover? Objekt-Einstellung ("on"/"off")
+ *  übersteuert das Standardverhalten aus Administration → Objekte. */
+function elementHoverEnabled(element) {
+  if (element.hover === "on") return true;
+  if (element.hover === "off") return false;
+  return Boolean(settings().object_hover?.[element.type]);
+}
+
+function attachElementTooltip(shape, element) {
+  const label = TYPE_LABELS[element.type] || element.type;
+  const text = element.text && element.text !== label
+    ? `${escapeHtml(label)} – ${escapeHtml(element.text)}`
+    : escapeHtml(label);
+  shape.addEventListener("pointerenter", (event) => {
+    const tip = deskTooltip();
+    tip.innerHTML = text;
+    tip.hidden = false;
+    moveDeskTooltip(event);
+  });
+  shape.addEventListener("pointermove", moveDeskTooltip);
+  shape.addEventListener("pointerleave", hideDeskTooltip);
+}
+
 function renderPlan() {
   const svg = el("plan-svg");
   svg.innerHTML = "";
@@ -401,7 +424,11 @@ function renderPlan() {
 
   const order = { room: 0, corridor: 1 };
   const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
-  for (const element of sorted) svg.appendChild(elementShape(element));
+  for (const element of sorted) {
+    const shape = elementShape(element);
+    if (elementHoverEnabled(element)) attachElementTooltip(shape, element);
+    svg.appendChild(shape);
+  }
 
   for (const desk of currentRoom.desks) {
     const state = deskState(desk);

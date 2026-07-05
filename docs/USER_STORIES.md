@@ -317,6 +317,14 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2106 (M)** – Als *Administrator* möchte ich die **Raumnummer** in den Zimmer-Eigenschaften **ganz oben** eingeben; als *Benutzer* möchte ich über den Filter **„Einzelbüro"** nur Schreibtische sehen, die **alleine in einem Zimmer** stehen.
 
+## Epic 22: Version 0.10 (Mouseover für Plan-Objekte)
+
+**US-2201 (M)** – Als *Benutzer* möchte ich im Buchungsplan beim **Hovern über Feuerlöscher, Defi, Erste-Hilfe-Koffer, Kopierer, Server oder Spind-Schrank** ein kleines Mouseover mit dem Objektnamen sehen.
+
+**US-2202 (M)** – Als *Administrator* möchte ich unter **Administration → Objekte** (vorher „Objekt-Maße") je Objekttyp das **Standardverhalten des Mouseovers** festlegen.
+
+**US-2203 (M)** – Als *Administrator* möchte ich im **Editor je Objekt** bestimmen, ob ein Mouseover erscheint (Standard laut „Objekte", Anzeigen oder Nicht anzeigen).
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

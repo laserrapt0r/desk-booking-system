@@ -75,6 +75,25 @@ DEFAULTS: dict[str, Any] = {
         "first_aid": {"w": 30, "h": 30},
         "label": {"w": 160, "h": 30},
     },
+    # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
+    # (Tooltip mit dem Objektnamen; im Editor je Objekt übersteuerbar)
+    "editor.object_hover": {
+        "room": False,
+        "corridor": False,
+        "wall": False,
+        "door": False,
+        "window": False,
+        "cabinet": False,
+        "locker": True,
+        "supply_cabinet": False,
+        "copier": True,
+        "server": True,
+        "stairs": False,
+        "fire_extinguisher": True,
+        "defibrillator": True,
+        "first_aid": True,
+        "label": False,
+    },
 }
 
 SECRET_KEYS = {"ldap.bind_password", "mail.password"}
@@ -99,6 +118,22 @@ def _sanitize_object_sizes(value: dict) -> dict:
     return result
 
 
+def _sanitize_object_hover(value: dict) -> dict:
+    """Validiert die Mouseover-Defaults: nur bekannte Typen, Werte als Bool."""
+    allowed = set(DEFAULTS["editor.object_hover"].keys())
+    result = {key: bool(val) for key, val in value.items() if key in allowed}
+    for key, default in DEFAULTS["editor.object_hover"].items():
+        result.setdefault(key, default)
+    return result
+
+
+# Dict-Einstellungen mit eigener Validierung/Default-Ergänzung
+_DICT_SANITIZERS = {
+    "editor.object_sizes": _sanitize_object_sizes,
+    "editor.object_hover": _sanitize_object_hover,
+}
+
+
 def get(db: Session, key: str) -> Any:
     row = db.get(Setting, key)
     if row is None:
@@ -108,8 +143,9 @@ def get(db: Session, key: str) -> Any:
     except (ValueError, TypeError):
         return DEFAULTS.get(key)
     # Dict-Einstellungen mit dem Default mergen (neu hinzugekommene Schlüssel ergänzen)
-    if key == "editor.object_sizes" and isinstance(value, dict):
-        return _sanitize_object_sizes(value)
+    sanitizer = _DICT_SANITIZERS.get(key)
+    if sanitizer and isinstance(value, dict):
+        return sanitizer(value)
     return value
 
 
@@ -121,8 +157,9 @@ def get_all(db: Session) -> dict[str, Any]:
                 loaded = json.loads(row.value)
             except (ValueError, TypeError):
                 continue
-            if row.key == "editor.object_sizes" and isinstance(loaded, dict):
-                loaded = _sanitize_object_sizes(loaded)
+            sanitizer = _DICT_SANITIZERS.get(row.key)
+            if sanitizer and isinstance(loaded, dict):
+                loaded = sanitizer(loaded)
             values[row.key] = loaded
     return values
 
@@ -141,7 +178,8 @@ def set_value(db: Session, key: str, value: Any) -> None:
     elif isinstance(default, dict):
         if not isinstance(value, dict):
             raise ValueError("Objekt (dict) erwartet")
-        value = _sanitize_object_sizes(value) if key == "editor.object_sizes" else dict(value)
+        sanitizer = _DICT_SANITIZERS.get(key)
+        value = sanitizer(value) if sanitizer else dict(value)
     row = db.get(Setting, key)
     if row is None:
         db.add(Setting(key=key, value=json.dumps(value)))

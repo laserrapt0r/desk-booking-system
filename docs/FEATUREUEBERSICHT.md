@@ -24,7 +24,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 
 | Bereich | Funktionen |
 |---|---|
-| **Buchen** | Interaktiver, zoombarer Gebäudeplan mit Tageszustand je Schreibtisch (frei / teilweise / ganztägig belegt / fester Platz) und Buchungs-Tooltip beim Überfahren; Zeitraumwahl (ganzer Tag oder Zeitspanne) im Buchungsdialog nach der Tischwahl; Schreibtisch-Liste mit Zimmernummern, Suche (Schreibtisch/Raum) und Ausstattungsfiltern (mind. zwei Bildschirme, Dockingstation, höhenverstellbar); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung) |
+| **Buchen** | Interaktiver, zoombarer Gebäudeplan mit Tageszustand je Schreibtisch (frei / teilweise / ganztägig belegt / fester Platz) und Buchungs-Tooltip beim Überfahren (Objekte wie Feuerlöscher, Defi, Erste-Hilfe, Kopierer, Server oder Spinde zeigen ihren Namen als konfigurierbares Mouseover); Zeitraumwahl (ganzer Tag oder Zeitspanne) im Buchungsdialog nach der Tischwahl; Schreibtisch-Liste mit Zimmernummern, Suche (Schreibtisch/Raum) und Ausstattungsfiltern (mind. zwei Bildschirme, Dockingstation, höhenverstellbar); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung) |
 | **Kalender** | Vorauswahl des nächsten Arbeitstags; bundesweite und bayerische Feiertage (inkl. Mariä Himmelfahrt, Augsburger Friedensfest) werden angezeigt, Buchung bleibt an jedem Tag möglich; Standard-Buchungshorizont 4 Wochen (konfigurierbar) |
 | **Startseite** | Heutige Reservierungen mit Freigabe-Möglichkeit; An-/Abwesend-Buchung mit optionaler Raumnummer; Anwesenheitsliste aller eingebuchten Personen |
 | **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbol für höhenverstellbare Tische; Besprechungstische, Beamer-Kennzeichnung je Zimmer |

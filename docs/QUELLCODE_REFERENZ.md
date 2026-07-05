@@ -171,8 +171,9 @@ Erstbefüllung bei leerer Datenbank:
 
 ### 3.12 `roomio.py` (JSON-Export/-Import & Geometrie)
 - Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
-  (inkl. `points` für Flur-Polylinien im Altformat und `corners` für die ab 0.6
-  eigenständigen Viereck-Gangabschnitte)/`ExportDesk`, `ExportParameter`, `Point`.
+  (inkl. `points` für Flur-Polylinien im Altformat, `corners` für die ab 0.6
+  eigenständigen Viereck-Gangabschnitte und `hover` für den Mouseover-Override
+  je Objekt)/`ExportDesk`, `ExportParameter`, `Point`.
   Formatkennung `shared-desk-buchung/rooms`, **Version 2**
   (`SUPPORTED_VERSIONS = (1, 2)`).
 - `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).
@@ -273,7 +274,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `api.js` | `api(path, opts)` – fetch-Wrapper: JSON, automatischer `X-CSRF-Token`, `ApiError`; `fetchMe()`, `requireSession()` (Redirect zur Login-Seite mit `next`-Parameter, nur relative Ziele), `clearMe()` |
 | `common.js` | `initShell(activeKey)` – Kopfzeile/Navigation/Logout aus `/api/me`; `escapeHtml()`, `showStatus()`/`clearStatus()` (aria-live), Datums-Helfer `fmtDate`, `fmtDateTime`, `todayIso`, `addDaysIso` |
 | `login.js` | Login-Formular, neutrale Fehleranzeige, SSO-Button falls Kerberos aktiv, Open-Redirect-Schutz |
-| `booking.js` | Buchungsseite: Bereichs-Tabs, **Datumswahl** (nur Datum; Zeitraum erst im Dialog), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; fokussierbare Tische mit aria-Label inkl. Ausstattung, tagesbasierte Zustandsfarben grün/gelb/rot/lila via `deskState` **und** Textstatus; Hover-**Tooltip** mit Buchungen des Tages), dynamische **Symbol-Legende** (`updateSymbolLegend`), **Liste alle Schreibtische** (Raum-Spalte; Suche nur Schreibtisch/Raum plus Ausstattungsfilter „mind. zwei Bildschirme“/„Dockingstation“/„höhenverstellbar“, `applyDeskSearch`), Buchungsdialog (`openDialog`) mit **Zeitraum-Wahl** (Ganzer Tag/Zeitspanne, `dialogInterval`), Ausstattung, Tagesbuchungen, Storno, „Buchen für“ (selbst/AD-Suche/extern) |
+| `booking.js` | Buchungsseite: Bereichs-Tabs, **Datumswahl** (nur Datum; Zeitraum erst im Dialog), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; fokussierbare Tische mit aria-Label inkl. Ausstattung, tagesbasierte Zustandsfarben grün/gelb/rot/lila via `deskState` **und** Textstatus; Hover-**Tooltip** mit Buchungen des Tages; **Objekt-Mouseover** mit Typnamen via `elementHoverEnabled`/`attachElementTooltip`, Standard aus `settings.object_hover`), dynamische **Symbol-Legende** (`updateSymbolLegend`), **Liste alle Schreibtische** (Raum-Spalte; Suche nur Schreibtisch/Raum plus Ausstattungsfilter „mind. zwei Bildschirme“/„Dockingstation“/„höhenverstellbar“, `applyDeskSearch`), Buchungsdialog (`openDialog`) mit **Zeitraum-Wahl** (Ganzer Tag/Zeitspanne, `dialogInterval`), Ausstattung, Tagesbuchungen, Storno, „Buchen für“ (selbst/AD-Suche/extern) |
 | `mybookings.js` | „Meine Buchungen": Tabelle, Storno mit Bestätigung, Vergangenheits-Toggle (nur bei aktivierter Historie) |
 | `help.js` | Markdown-Viewer: Dokument-Tabs, gerendertes HTML vom Backend |
 | `profil.js` | Kontodaten, Passwortänderung (nur lokale Konten) |
@@ -450,8 +451,9 @@ Binärwerte zu Hex), Fallback auf `username` (= UPN aus `ldap.attr_upn`, `_login
 (nur `type="room"`), im Plan (`plan-render.js`) und in `free-rooms` (`room_number`) sowie
 im Editor je Zimmer pflegbar; Gang-UI zeigt „Kennung" statt „Raumnummer". **Default-Maße
 aller Objekte**: dict-Setting `editor.object_sizes` (`{typ: {w, h}}`, `_sanitize_object_sizes`
-merged fehlende Typen), eigener Admin-Menüpunkt **Objekt-Maße**
-(`admin/objektmasse.html` + `admin-objektmasse.js`, inkl. „Auf Standardwerte
+merged fehlende Typen), Einstellung `editor.object_hover` (Mouseover-Defaults
+je Objekttyp, gleiche Merge-Logik), eigener Admin-Menüpunkt **Objekte**
+(`admin/objektmasse.html` + `admin-objektmasse.js`: Maße und Mouseover, inkl. „Auf Standardwerte
 zurücksetzen"); `editor.js::typeDefaults` liest daraus. **Editor-Pan**: `startPan()`
 für mittlere Maustaste (überall) und linke Maustaste auf freier Fläche
 (`.pan-surface`, Cursor `grab`/`grabbing`); Flur-Ecken `stroke-linejoin="miter"` (Winkel

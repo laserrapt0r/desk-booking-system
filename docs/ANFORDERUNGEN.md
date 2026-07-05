@@ -259,6 +259,14 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V9-08 | **Raumeditor:** In den Zimmer-Eigenschaften steht die **Raumnummer ganz oben** (über der Beschriftung) |
 | V9-09 | Die Schreibtisch-Liste hat einen Filter **„Einzelbüro"**: zeigt nur Schreibtische, die **alleine in einem Zimmer** stehen |
 
+## 19. Erweiterungen Version 0.10
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V10-01 | **Buchungsplan:** Beim Hovern über Layout-Objekte erscheint ein **Mouseover mit dem Objektnamen**; standardmäßig für **Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server und Spind-Schrank** aktiv |
+| V10-02 | Das **Standardverhalten je Objekttyp** ist in der Administration konfigurierbar; der Menüpunkt **„Objekt-Maße" heißt jetzt „Objekte"** und bündelt Maße und Mouseover-Voreinstellungen |
+| V10-03 | Im **Raumeditor** ist je Objekt festlegbar, ob das Mouseover angezeigt wird (**Standard / Anzeigen / Nicht anzeigen**) |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

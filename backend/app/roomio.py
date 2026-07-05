@@ -70,6 +70,8 @@ class ExportElement(BaseModel):
     # Gangabschnitte (ab 0.6): vier Eckpunkte als freies Viereck (auch trapezförmig);
     # jeder Abschnitt ist ein eigenes Element und wird über gemeinsame Ecken angekoppelt
     corners: list[Point] = []
+    # Mouseover im Buchungsplan: "" = Standard (Einstellung "Objekte"), "on"/"off" = Override
+    hover: Literal["", "on", "off"] = ""
     # Zimmer: Beamer vorhanden
     beamer: bool = False
     # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)

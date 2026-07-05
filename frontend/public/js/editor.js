@@ -1244,6 +1244,19 @@ function renderProps(rebuild = true) {
   html += `<div class="field"><label for="prop-color">Farbe</label>
     <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;
 
+  if (!isDesk) {
+    // Mouseover im Buchungsplan: Standard laut Administration ("Objekte"),
+    // je Objekt übersteuerbar
+    html += `<div class="field">
+      <label for="prop-hover">Mouseover im Buchungsplan</label>
+      <select id="prop-hover">
+        <option value=""${!item.hover ? " selected" : ""}>Standard (laut „Objekte")</option>
+        <option value="on"${item.hover === "on" ? " selected" : ""}>Anzeigen</option>
+        <option value="off"${item.hover === "off" ? " selected" : ""}>Nicht anzeigen</option>
+      </select>
+    </div>`;
+  }
+
   if (isRoom) {
     html += `
       <div class="checkbox-row">
@@ -1339,6 +1352,7 @@ function renderProps(rebuild = true) {
   });
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
   bind("prop-color", (c, input) => { c.color = input.value; });
+  bind("prop-hover", (c, input) => { c.hover = input.value; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });

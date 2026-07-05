@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.10 (04.07.2026)
+
+### Neu
+- **Mouseover für Plan-Objekte:** Im Buchungsplan zeigt ein kleines Mouseover den
+  Objektnamen (z. B. Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Kopierer,
+  Server, Spind-Schrank) – standardmäßig für genau diese sechs Typen aktiv.
+- **Administration → Objekte** (vorher „Objekt-Maße"): Neben den voreingestellten
+  Maßen wird dort jetzt je Objekttyp das **Standardverhalten des Mouseovers**
+  konfiguriert (Checkbox „Mouseover im Buchungsplan").
+- **Raumeditor:** In den Objekt-Eigenschaften lässt sich je Objekt festlegen, ob
+  das Mouseover angezeigt wird: **Standard** (laut „Objekte"-Einstellung),
+  **Anzeigen** oder **Nicht anzeigen** (Feld `hover` im Layout).
+
 ## Version 0.9 (04.07.2026)
 
 ### Geändert

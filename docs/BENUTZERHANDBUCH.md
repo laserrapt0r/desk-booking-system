@@ -51,6 +51,9 @@ die Sitzung.
 - **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden.
 - **Grüner Kreis mit +** = Erste-Hilfe-Koffer; **roter Kreis mit F** = Feuerlöscher;
   **grüner Kreis mit ⚡** = Defibrillator (Defi).
+- Wenn Sie mit der Maus **über ein Objekt** fahren (z. B. Feuerlöscher, Defi,
+  Erste-Hilfe-Koffer, Kopierer, Server oder Spind-Schrank), zeigt ein kleines
+  Mouseover den Objektnamen (welche Objekte das tun, legt Ihre Administration fest).
 - Alle Farben und Symbole sind in der **Legende** unter dem Raumplan erklärt.
 
 ### Für andere Personen buchen
