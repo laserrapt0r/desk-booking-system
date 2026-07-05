@@ -231,9 +231,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.11"
+    assert health["version"] == "0.12"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.11"
+    assert me["app_version"] == "0.12"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -340,6 +340,41 @@ def test_corridor_quad_corners_roundtrip(admin, test_room):
     room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
     sex = next(e for e in room["layout"]["elements"] if e["id"] == "seg-test")
     assert sex["corners"] == corners
+
+
+def test_editor_draft_workflow(admin, test_room):
+    """Entwurf speichern: Buchen zeigt weiter den veröffentlichten Stand;
+    Veröffentlichen übernimmt und löscht den Entwurf; Verwerfen stellt zurück."""
+    layout = dict(test_room["layout"])
+    draft_layout = dict(layout)
+    draft_layout["elements"] = layout["elements"] + [{
+        "id": "draft-el", "type": "cabinet", "x": 600, "y": 60, "w": 120, "h": 45,
+        "rotation": 0, "text": "", "color": "#a16207",
+    }]
+    payload = {"layout": draft_layout, "desks": [dict(d) for d in test_room["desks"]],
+               "room_params": {}}
+    assert admin.put(f"/api/admin/rooms/{test_room['id']}/draft", json=payload).status_code == 200
+
+    # Admin sieht den Entwurf; das veröffentlichte Layout bleibt unverändert
+    data = admin.get(f"/api/admin/rooms/{test_room['id']}").json()
+    assert data["has_draft"] is True
+    assert any(e["id"] == "draft-el" for e in data["draft"]["layout"]["elements"])
+    assert not any(e["id"] == "draft-el" for e in data["layout"]["elements"])
+
+    # Buchungsansicht (alle Nutzer) zeigt den Entwurf nicht
+    public = next(r for r in admin.get("/api/rooms").json() if r["id"] == test_room["id"])
+    assert not any(e.get("id") == "draft-el" for e in public["layout"]["elements"])
+
+    # Veröffentlichen übernimmt den Stand und löscht den Entwurf
+    assert admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json=payload).status_code == 200
+    data = admin.get(f"/api/admin/rooms/{test_room['id']}").json()
+    assert data["has_draft"] is False
+    assert any(e["id"] == "draft-el" for e in data["layout"]["elements"])
+
+    # Entwurf erneut anlegen und verwerfen (letzten veröffentlichten Stand behalten)
+    assert admin.put(f"/api/admin/rooms/{test_room['id']}/draft", json=payload).status_code == 200
+    assert admin.delete(f"/api/admin/rooms/{test_room['id']}/draft").status_code == 200
+    assert admin.get(f"/api/admin/rooms/{test_room['id']}").json()["has_draft"] is False
 
 
 def test_bugreport_admin_comments(admin, normal_user):

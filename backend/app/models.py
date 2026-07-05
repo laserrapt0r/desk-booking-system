@@ -136,6 +136,8 @@ class Room(Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     # Layout: {"width": int, "height": int, "elements": [{id,type,x,y,w,h,rotation,text,color,points,beamer}]}
     layout: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # Unveröffentlichter Editor-Entwurf ({layout, desks, room_params}); None = keiner
+    draft: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     floor: Mapped["Floor | None"] = relationship(lazy="selectin")

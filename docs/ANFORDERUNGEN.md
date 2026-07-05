@@ -280,6 +280,15 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V11-03 | Die Schreibtisch-Liste hat einen Filter **„Beamer im Raum"** (basierend auf der Zimmer-Eigenschaft „Beamer vorhanden" aus dem Editor) |
 | V11-04 | **Fehlermeldungen:** Administratoren können neben der Statusänderung **Kommentare hinzufügen** (Verlauf); die meldende Person sieht die Rückmeldungen unter „Meine Meldungen" |
 
+## 21. Erweiterungen Version 0.12
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V12-01 | **Raumeditor:** Knopf **„Entwurf speichern"** sichert den aktuellen Stand als Entwurf – unter „Buchen" für Nutzer **nicht sichtbar** |
+| V12-02 | Knopf **„Entwurf veröffentlichen"** schaltet den aktuellen Stand live (für Nutzer sichtbar); der bisherige Knopf „Speichern" **entfällt** |
+| V12-03 | Knopf **„Letzten Entwurf wiederherstellen"** stellt den zuletzt veröffentlichten Stand wieder her und **verwirft** Entwurf und aktuelle Bearbeitung |
+| V12-04 | Beim Öffnen des Editors wird ein vorhandener **Entwurf automatisch geladen** (mit Hinweis); die Buchungsseite zeigt stets nur den veröffentlichten Stand |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

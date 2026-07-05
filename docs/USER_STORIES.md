@@ -339,6 +339,15 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2304 (S)** – Als *Administrator* möchte ich unter „Standorte" die Anzahl der **Bereiche** je Stockwerk sehen (einheitliche Benennung statt „Gänge").
 
+## Epic 24: Version 0.12 (Editor-Entwürfe)
+
+**US-2401 (M)** – Als *Administrator* möchte ich im Editor einen **Entwurf speichern**, der unter „Buchen" **nicht sichtbar** ist, um Umbauten vorzubereiten.
+
+**US-2402 (M)** – Als *Administrator* möchte ich einen Entwurf **veröffentlichen**; erst dann sehen die Nutzer den neuen Stand. Der bisherige „Speichern"-Knopf entfällt.
+
+**US-2403 (M)** – Als *Administrator* möchte ich mit **„Letzten Entwurf wiederherstellen"** den zuletzt veröffentlichten Stand zurückholen; Entwurf und aktuelle Bearbeitung werden verworfen.
+- AK1: Beim Öffnen des Editors wird ein vorhandener Entwurf automatisch geladen (mit Hinweis).
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

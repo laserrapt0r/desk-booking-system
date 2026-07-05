@@ -95,7 +95,7 @@ Konstanten: `APP_NAME`, `DATABASE_URL`, `SECRET_KEY`, `INITIAL_ADMIN_PASSWORD`,
 | `role_permissions` | `RolePermission` | Berechtigungs-Strings je Rolle |
 | `user_roles` | – | m:n Benutzer↔Rollen |
 | `ad_group_mappings` | `AdGroupMapping` | `group_dn` (DN oder CN) → `role_id` |
-| `rooms` | `Room` | `name`, `room_number` (unique), `description`, `layout` (JSONB, s. Abschnitt 7), `is_active` |
+| `rooms` | `Room` | `name`, `room_number` (unique), `description`, `layout` (JSONB, s. Abschnitt 7), `draft` (JSONB: unveröffentlichter Editor-Entwurf `{layout, desks, room_params}`), `is_active` |
 | `desks` | `Desk` | `room_id`, `name` (unique je Raum), Geometrie `x,y,w,h,rotation`, `color`, `is_active` |
 | `parameter_definitions` | `ParameterDefinition` | Katalog: `name`, `applies_to` (`desk`/`room`/`both`), `value_type` (`int`/`bool`/`text`) |
 | `parameter_values` | `ParameterValue` | Wert je Definition und Desk **oder** Raum |

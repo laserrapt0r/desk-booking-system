@@ -147,10 +147,14 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   (Shift = größere Schritte); alle Werte sind auch als Zahlen editierbar.
 - **Größe & Position:** Größenänderungen verschieben auch **rotierte Objekte nicht** –
   die (in Objektrichtung) obere linke Ecke bleibt als Anker stehen.
-- **Aktionen:** Die Knöpfe **„↶ Rückgängig"**, **„Speichern"** und **„Verwerfen und
-  zurück zur Bereichsliste"** stehen in einer eigenen Leiste direkt oberhalb der
-  Zeichenfläche. „Verwerfen …" verwirft alle ungespeicherten Änderungen (nach
-  Rückfrage) und kehrt zur Bereichsliste zurück.
+- **Aktionen (Entwurf & Veröffentlichung):** Direkt oberhalb der Zeichenfläche stehen
+  **„↶ Rückgängig"**, **„Entwurf speichern"** (sichert den Stand als Entwurf – unter
+  „Buchen" noch nicht sichtbar), **„Entwurf veröffentlichen"** (schaltet den Stand für
+  alle Nutzer live; beim Löschen bebuchter Tische erscheint weiterhin die Warnung),
+  **„Letzten Entwurf wiederherstellen"** (verwirft Entwurf und aktuelle Bearbeitung und
+  stellt den zuletzt veröffentlichten Stand wieder her) sowie **„Verwerfen und zurück
+  zur Bereichsliste"**. Ein gespeicherter Entwurf wird beim nächsten Öffnen des Editors
+  automatisch geladen (mit Hinweis).
 
 ### 4.4 Schreibtische
 

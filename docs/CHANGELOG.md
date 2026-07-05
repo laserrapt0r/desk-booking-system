@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.12 (04.07.2026)
+
+### Geändert
+- **Raumeditor – Entwurf & Veröffentlichung:** Der bisherige Knopf „Speichern"
+  entfällt. Stattdessen: **„Entwurf speichern"** (sichert den Stand, unter „Buchen"
+  für Nutzer noch nicht sichtbar), **„Entwurf veröffentlichen"** (schaltet den Stand
+  live; inklusive der bekannten Warnung beim Löschen bebuchter Tische) und
+  **„Letzten Entwurf wiederherstellen"** (verwirft Entwurf und aktuelle Bearbeitung,
+  stellt den zuletzt veröffentlichten Stand wieder her). Beim Öffnen des Editors
+  wird ein vorhandener Entwurf automatisch geladen (mit Hinweis). Neue Spalte
+  `rooms.draft` (automatische Migration).
+
 ## Version 0.11 (04.07.2026)
 
 ### Neu

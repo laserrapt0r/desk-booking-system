@@ -381,6 +381,9 @@ def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
         "location": r.floor.location.name if r.floor and r.floor.location else "",
         "floor": r.floor.name if r.floor else "",
         "layout": r.layout or {"width": 1000, "height": 600, "elements": []},
+        # Unveröffentlichter Entwurf (nur für den Editor relevant)
+        "draft": r.draft if include_desks else None,
+        "has_draft": bool(r.draft),
         "params": room_params(db, r.id),
         "desk_count": len([d for d in r.desks if d.is_active]),
     }
@@ -498,6 +501,35 @@ def _apply_param_values(db: Session, values: dict[str, str], *, desk_id: int | N
             db.add(ParameterValue(definition_id=definition.id, desk_id=desk_id, room_id=room_id, value=value))
 
 
+@router.put("/rooms/{room_id}/draft")
+def save_draft(room_id: int, payload: LayoutPayload, db: Session = Depends(get_db),
+               _: User = Depends(require_perms("admin.rooms"))):
+    """Speichert den Editor-Stand als unveröffentlichten Entwurf. Die Buchungsseite
+    zeigt weiterhin den zuletzt veröffentlichten Stand."""
+    room = db.get(Room, room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="Raum nicht gefunden.")
+    new_layout = payload.layout.model_dump()
+    desks = [d.model_dump() for d in payload.desks]
+    # Platzierungsregeln auch für Entwürfe (konsistente Daten)
+    placement_errors = roomio.validate_furniture(new_layout, desks)
+    if placement_errors:
+        raise HTTPException(status_code=422, detail=" ".join(placement_errors[:3]))
+    room.draft = {"layout": new_layout, "desks": desks, "room_params": payload.room_params}
+    return {"ok": True}
+
+
+@router.delete("/rooms/{room_id}/draft")
+def discard_draft(room_id: int, db: Session = Depends(get_db),
+                  _: User = Depends(require_perms("admin.rooms"))):
+    """Verwirft den Entwurf; es gilt wieder der zuletzt veröffentlichte Stand."""
+    room = db.get(Room, room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="Raum nicht gefunden.")
+    room.draft = None
+    return {"ok": True}
+
+
 @router.put("/rooms/{room_id}/layout")
 def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
@@ -515,6 +547,7 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
         raise HTTPException(status_code=422, detail=" ".join(placement_errors[:3]))
 
     room.layout = new_layout
+    room.draft = None  # Veröffentlichen löst den Entwurf ab
 
     sent_ids = {d.id for d in payload.desks if d.id}
     notices: list[str] = []

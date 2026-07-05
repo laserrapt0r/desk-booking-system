@@ -159,6 +159,13 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             )""",
         ],
     ),
+    (
+        "0.12",
+        [
+            # Editor-Entwürfe: unveröffentlichter Stand je Bereich
+            "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS draft JSONB",
+        ],
+    ),
 ]
 
 

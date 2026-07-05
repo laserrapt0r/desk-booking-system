@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raumeditor – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.11">
+  <link rel="stylesheet" href="/css/app.css?v=0.12">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -62,7 +62,9 @@
 
       <div class="editor-toolbar" role="toolbar" aria-label="Editor-Aktionen">
         <button type="button" class="secondary" id="undo-btn" disabled>↶ Rückgängig (Strg+Z)</button>
-        <button type="button" id="save-btn">Speichern</button>
+        <button type="button" class="secondary" id="draft-btn">Entwurf speichern</button>
+        <button type="button" id="publish-btn">Entwurf veröffentlichen</button>
+        <button type="button" class="secondary" id="restore-btn">Letzten Entwurf wiederherstellen</button>
         <button type="button" class="secondary" id="discard-btn">Verwerfen und zurück zur Bereichsliste</button>
       </div>
 
@@ -84,6 +86,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/editor.js?v=0.11"></script>
+  <script type="module" src="/js/editor.js?v=0.12"></script>
 </body>
 </html>
