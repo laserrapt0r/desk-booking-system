@@ -37,7 +37,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 |---|---|
 | **Gebäudestruktur** | Mehrere **Standorte** (optional mit Adresse) → frei benennbare, sortierbare **Stockwerke** → **Gänge** mit Zimmern; Reihenfolgen frei wählbar |
 | **Grafischer Editor** | Grundrisse maßstabsgetreu zeichnen (1 m-Raster): Zimmer mit ziehbaren Wänden (Snap-in), Flure auch ums Eck, Schreibtische, Besprechungstische, Schränke, Spinde, Kopierer, Büromittelschränke, Server, Treppenhäuser, Türen, Fenster sowie Sicherheits-Icons (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer); Drag & Drop, Drehen, Größe ziehen, Zoom, Undo, Entf-Taste; Farben und Default-Maße konfigurierbar |
-| **Feste Arbeitsplätze** | Schreibtische dauerhaft einzelnen Personen (lokal oder AD) zuweisen – diese Plätze sind von der freien Buchung ausgenommen |
+| **Feste Arbeitsplätze** | Schreibtische dauerhaft einzelnen Personen (lokal oder AD) zuweisen – diese Plätze sind von der freien Buchung ausgenommen und im Raumplan nicht anwählbar |
 | **Benutzer & Rechte** | Rollen mit granularen Berechtigungen; automatische Rechtevergabe über AD-Gruppen; lokale Konten mit Passwort-Regeln („Änderung beim nächsten Login") |
 | **Anbindung** | Active Directory (LDAP) vollständig über die Oberfläche konfigurierbar inkl. Attribut-Zuordnung (UID, Vor-/Nachname, Anzeigename, E-Mail) und Verbindungstest; Windows-SSO (Kerberos); Mailserver mit Client-Zertifikat |
 | **Buchungsübersicht** | Alle Buchungen aller Personen mit einstellbarer Datumsspanne (Rückblick bis 30 Tage); Administratoren können jede Buchung aufheben; Buchungen werden 30 Tage nach ihrem Ende automatisch endgültig gelöscht |
