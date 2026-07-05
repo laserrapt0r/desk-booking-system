@@ -97,6 +97,8 @@ async function loadMyBugs() {
         <h4>Fehlerbeschreibung</h4>
         <p>${b.description ? escapeHtml(b.description) : "–"}</p>
         ${b.steps ? `<h4>Schritte zum Nachvollziehen</h4><p>${escapeHtml(b.steps)}</p>` : ""}
+        ${(b.comments || []).length ? `<h4>Rückmeldungen der Administration</h4>${b.comments.map((c) =>
+          `<p><span class="hint">${c.created_at}:</span> ${escapeHtml(c.text)}</p>`).join("")}` : ""}
       </div></td>`;
     const body = detail.querySelector(".report-detail-body");
     row.addEventListener("click", () => {

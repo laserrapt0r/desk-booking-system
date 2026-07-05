@@ -231,9 +231,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.10"
+    assert health["version"] == "0.11"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.10"
+    assert me["app_version"] == "0.11"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -342,6 +342,33 @@ def test_corridor_quad_corners_roundtrip(admin, test_room):
     assert sex["corners"] == corners
 
 
+def test_bugreport_admin_comments(admin, normal_user):
+    """Admins können Fehlermeldungen kommentieren; die meldende Person sieht
+    die Kommentare unter ihren Meldungen."""
+    client = normal_user["client"]
+    created = client.request("POST", "/api/bugreports", data={
+        "title": "Kommentar-Testmeldung", "description": "Beschreibung", "steps": "",
+    })
+    assert created.status_code == 201, created.text
+    report_id = created.json()["id"]
+    try:
+        # Kommentar hinzufügen (nur Admin), leerer Text wird abgelehnt
+        assert client.post(f"/api/admin/bugreports/{report_id}/comments",
+                           json={"text": "Hallo"}).status_code == 403
+        assert admin.post(f"/api/admin/bugreports/{report_id}/comments",
+                          json={"text": ""}).status_code == 422
+        assert admin.post(f"/api/admin/bugreports/{report_id}/comments",
+                          json={"text": "Wir schauen uns das an."}).status_code == 201
+
+        # Admin-Liste und Melder-Ansicht enthalten den Kommentar
+        report = next(r for r in admin.get("/api/admin/bugreports").json() if r["id"] == report_id)
+        assert report["comments"][0]["text"] == "Wir schauen uns das an."
+        mine = next(r for r in client.get("/api/bugreports/mine").json() if r["id"] == report_id)
+        assert mine["comments"][0]["text"] == "Wir schauen uns das an."
+    finally:
+        admin.delete(f"/api/admin/bugreports/{report_id}")
+
+
 def test_object_hover_setting_and_element_override(admin, normal_user, test_room):
     """Mouseover-Defaults (editor.object_hover) sind konfigurierbar und landen in
     /api/me; das Element-Feld "hover" überlebt Speichern und Export."""
@@ -383,6 +410,11 @@ def test_new_element_types_accepted(admin, test_room):
         {"id": "few", "type": "fire_extinguisher", "x": 50, "y": 460, "w": 26, "h": 26, "rotation": 0, "text": "", "color": ""},
         {"id": "def", "type": "defibrillator", "x": 90, "y": 460, "w": 30, "h": 30, "rotation": 0, "text": "", "color": ""},
         {"id": "erh", "type": "first_aid", "x": 130, "y": 460, "w": 30, "h": 30, "rotation": 0, "text": "", "color": ""},
+        {"id": "wsp", "type": "water_dispenser", "x": 170, "y": 460, "w": 35, "h": 35, "rotation": 0, "text": "", "color": ""},
+        {"id": "kue", "type": "kitchen", "x": 220, "y": 460, "w": 240, "h": 60, "rotation": 0, "text": "", "color": ""},
+        {"id": "kaf", "type": "coffee_machine", "x": 250, "y": 470, "w": 35, "h": 30, "rotation": 0, "text": "", "color": ""},
+        {"id": "khl", "type": "fridge", "x": 480, "y": 460, "w": 60, "h": 65, "rotation": 0, "text": "", "color": ""},
+        {"id": "spm", "type": "dishwasher", "x": 560, "y": 460, "w": 60, "h": 60, "rotation": 0, "text": "", "color": ""},
     ]
     saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
         "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},

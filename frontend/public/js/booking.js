@@ -541,6 +541,7 @@ function applyDeskSearch() {
   const needDock = el("filter-dock").checked;
   const needHeight = el("filter-height").checked;
   const needSingle = el("filter-single").checked;
+  const needBeamer = el("filter-beamer").checked;
   const rows = el("desk-table").querySelectorAll("tbody tr");
   let visible = 0;
   const groupHasVisible = {};
@@ -550,7 +551,8 @@ function applyDeskSearch() {
       && (!needMin2 || row.dataset.min2 === "1")
       && (!needDock || row.dataset.dock === "1")
       && (!needHeight || row.dataset.height === "1")
-      && (!needSingle || row.dataset.single === "1");
+      && (!needSingle || row.dataset.single === "1")
+      && (!needBeamer || row.dataset.beamer === "1");
     row.hidden = !match;
     if (match) {
       visible += 1;
@@ -573,8 +575,12 @@ function renderList() {
   // Nach Raum gruppieren; Gruppen aufsteigend nach Raumnummer sortiert,
   // Tische innerhalb der Gruppe aufsteigend nach Name
   const groups = new Map();
+  const zimmerOf = new Map();  // Tisch -> Zimmer-Element (für Beamer-Filter)
   for (const desk of currentRoom.desks) {
-    const zimmer = deskZimmerLabel(desk);
+    const zimmerEl = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
+    zimmerOf.set(desk, zimmerEl || null);
+    const zimmer = zimmerEl
+      ? ((zimmerEl.room_number || "").trim() || (zimmerEl.text || "").trim()) : "";
     if (!groups.has(zimmer)) groups.set(zimmer, []);
     groups.get(zimmer).push(desk);
   }
@@ -615,6 +621,8 @@ function renderList() {
       row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
       // Einzelbüro: der Tisch steht alleine in seinem Zimmer
       row.dataset.single = zimmer && groups.get(zimmer).length === 1 ? "1" : "0";
+      // Beamer: Eigenschaft des Zimmers, in dem der Tisch steht
+      row.dataset.beamer = zimmerOf.get(desk)?.beamer ? "1" : "0";
       const actions = row.lastElementChild;
       const details = document.createElement("button");
       details.type = "button";
@@ -935,7 +943,7 @@ function setupControls() {
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));
   el("desk-search").addEventListener("input", applyDeskSearch);
-  for (const id of ["filter-min2", "filter-dock", "filter-height", "filter-single"]) {
+  for (const id of ["filter-min2", "filter-dock", "filter-height", "filter-single", "filter-beamer"]) {
     el(id).addEventListener("change", applyDeskSearch);
   }
 

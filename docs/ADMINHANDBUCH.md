@@ -74,7 +74,9 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
-Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Beschriftung**.
+Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Beschriftung**. Die
+Küchen-Objekte sind frei platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile).
 Für jedes Objekt lässt sich eine **Farbe** festlegen (ausgenommen Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer – sie tragen eine feste, genormte Symbolik); die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
@@ -216,8 +218,10 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 ## 6b. Fehlermeldungen
 
 Unter *Fehlermeldungen* sehen Sie alle Meldungen der Benutzer mit Beschreibung,
-Schritten zum Nachvollziehen und angehängten Screenshots. Den **Status** stellen Sie je
-Meldung um: **neu → in Bearbeitung → behoben**. Featurewünsche verwalten Sie direkt auf
+Schritten zum Nachvollziehen und angehängten Screenshots. Zusätzlich können Sie je
+Meldung **Kommentare hinzufügen** (Verlauf mit Zeitstempel und Autor) – die meldende
+Person sieht diese Rückmeldungen unter Feedback → „Meine Meldungen". Den **Status**
+stellen Sie je Meldung um: **neu → in Bearbeitung → behoben**. Featurewünsche verwalten Sie direkt auf
 der *Feedback*-Seite (als umgesetzt markieren bzw. löschen).
 
 ## 7. LDAP / Active Directory & SSO

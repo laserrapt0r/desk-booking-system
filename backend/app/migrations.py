@@ -146,6 +146,19 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # Override je Objekt im Layout-JSON (Feld "hover").
         ],
     ),
+    (
+        "0.11",
+        [
+            # Kommentare der Administration zu Fehlermeldungen
+            """CREATE TABLE IF NOT EXISTS bug_report_comments (
+                id SERIAL PRIMARY KEY,
+                report_id INTEGER NOT NULL REFERENCES bug_reports(id) ON DELETE CASCADE,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                text TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )""",
+        ],
+    ),
 ]
 
 

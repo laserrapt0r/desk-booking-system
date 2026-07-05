@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.11 (04.07.2026)
+
+### Neu
+- **Neue Editor-Objekte:** Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank
+  und Spülmaschine – mit eigener Darstellung, Default-Maßen und Mouseover
+  (standardmäßig an); frei platzierbar (z. B. Kaffeemaschine auf der Küchenzeile).
+- **Filter „Beamer im Raum":** Die Schreibtisch-Liste filtert nach der
+  Zimmer-Eigenschaft „Beamer vorhanden" (gepflegt im Editor je Zimmer).
+- **Fehlermeldungen: Kommentare.** Administratoren können zu jeder Fehlermeldung
+  Kommentare hinzufügen (Verlauf mit Zeitstempel und Autor); die meldende Person
+  sieht die Rückmeldungen unter „Meine Meldungen" in der aufklappbaren Detailzeile.
+  Neue Tabelle `bug_report_comments` (automatische Migration).
+
+### Geändert
+- **Administration → Standorte:** Stockwerke zeigen „n Bereiche" (statt „n Gänge");
+  die Erklärung spricht nur noch von „Bereichen".
+
 ## Version 0.10 (04.07.2026)
 
 ### Neu

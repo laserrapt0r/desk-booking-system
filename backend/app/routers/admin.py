@@ -19,6 +19,7 @@ from ..models import (
     AdGroupMapping,
     Booking,
     BugReport,
+    BugReportComment,
     Desk,
     FeatureRequest,
     Floor,
@@ -908,6 +909,12 @@ def list_bugreports(db: Session = Depends(get_db), _: User = Depends(require_per
             "created_by": r.user.display_name if r.user else "Unbekannt",
             "created_at": r.created_at.strftime("%d.%m.%Y %H:%M"),
             "images": [{"id": img.id, "filename": img.filename} for img in r.images],
+            "comments": [
+                {"id": c.id, "text": c.text,
+                 "author": c.user.display_name if c.user else "Unbekannt",
+                 "created_at": c.created_at.strftime("%d.%m.%Y %H:%M")}
+                for c in r.comments
+            ],
         }
         for r in reports
     ]
@@ -915,6 +922,22 @@ def list_bugreports(db: Session = Depends(get_db), _: User = Depends(require_per
 
 class BugStatusPayload(BaseModel):
     status: str = Field(pattern="^(new|in_progress|resolved)$")
+
+
+class BugCommentPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+@router.post("/bugreports/{report_id}/comments", status_code=201)
+def add_bugreport_comment(report_id: int, payload: BugCommentPayload,
+                          db: Session = Depends(get_db),
+                          actor: User = Depends(require_perms("admin.settings"))):
+    """Kommentar der Administration zu einer Fehlermeldung (Verlauf)."""
+    report = db.get(BugReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Fehlermeldung nicht gefunden.")
+    db.add(BugReportComment(report_id=report.id, user_id=actor.id, text=payload.text.strip()))
+    return {"ok": True}
 
 
 @router.put("/bugreports/{report_id}")

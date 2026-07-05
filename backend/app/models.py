@@ -312,6 +312,25 @@ class BugReport(Base):
     images: Mapped[list["BugReportImage"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin"
     )
+    comments: Mapped[list["BugReportComment"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin",
+        order_by="BugReportComment.created_at",
+    )
+
+
+class BugReportComment(Base):
+    """Kommentar der Administration zu einer Fehlermeldung (Verlauf)."""
+    __tablename__ = "bug_report_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("bug_reports.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    user: Mapped["User | None"] = relationship(lazy="joined")
 
 
 class BugReportImage(Base):

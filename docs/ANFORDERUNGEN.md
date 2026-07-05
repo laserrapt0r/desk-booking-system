@@ -271,6 +271,15 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V10-06 | **Buchen:** Ganztägig belegte Schreibtische sind im Raumplan nur anwählbar, wenn man sie **selbst gebucht** hat oder sie **für die eigene Person** gebucht wurden |
 | V10-07 | **Buchungsdialog:** Die Meldung „Bitte zuerst einen Benutzer auswählen" verschwindet nach der Benutzerwahl; die **Auto-Anwesenheits-Option entfällt** bei Buchungen für andere Personen |
 
+## 20. Erweiterungen Version 0.11
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V11-01 | **Administration → Standorte:** Stockwerke zeigen **„n Bereiche"** (statt „n Gänge"); in Überschrift/Erklärung steht nur **„Bereiche"** |
+| V11-02 | Neue Editor-Objekte: **Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine** (eigene Darstellung, Default-Maße, Mouseover-Default an; frei platzierbar) |
+| V11-03 | Die Schreibtisch-Liste hat einen Filter **„Beamer im Raum"** (basierend auf der Zimmer-Eigenschaft „Beamer vorhanden" aus dem Editor) |
+| V11-04 | **Fehlermeldungen:** Administratoren können neben der Statusänderung **Kommentare hinzufügen** (Verlauf); die meldende Person sieht die Rückmeldungen unter „Meine Meldungen" |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

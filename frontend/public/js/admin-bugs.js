@@ -1,4 +1,4 @@
-/* Admin: Fehlermeldungen einsehen, Status pflegen (neu / in Bearbeitung / behoben). */
+/* Admin: Fehlermeldungen einsehen, Status pflegen und Kommentare hinzufügen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
@@ -32,7 +32,16 @@ async function load() {
       </div>
       ${report.description ? `<p><strong>Beschreibung:</strong><br>${escapeHtml(report.description).replaceAll("\n", "<br>")}</p>` : ""}
       ${report.steps ? `<p><strong>Schritte zum Nachvollziehen:</strong><br>${escapeHtml(report.steps).replaceAll("\n", "<br>")}</p>` : ""}
-      ${images ? `<div>${images}</div>` : ""}`;
+      ${images ? `<div>${images}</div>` : ""}
+      <h3>Kommentare</h3>
+      ${report.comments.length ? `<ul class="plain-list">${report.comments.map((c) =>
+        `<li class="hint">${c.created_at} – ${escapeHtml(c.author)}:<br>${escapeHtml(c.text).replaceAll("\n", "<br>")}</li>`).join("")}</ul>`
+        : '<p class="hint">Noch keine Kommentare.</p>'}
+      <div class="field">
+        <label for="comment-${report.id}">Kommentar hinzufügen <span class="hint">(auch für die meldende Person sichtbar)</span></label>
+        <textarea id="comment-${report.id}" rows="2" maxlength="8000"></textarea>
+      </div>
+      <button type="button" class="small secondary" data-comment="${report.id}">Kommentar speichern</button>`;
     box.appendChild(card);
   }
 
@@ -43,6 +52,25 @@ async function load() {
           method: "PUT", body: { status: select.value },
         });
         showStatus(status, "Status aktualisiert.", "success");
+      } catch (err) {
+        showStatus(status, err.message, "error");
+      }
+    });
+  });
+  box.querySelectorAll("[data-comment]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const textarea = document.getElementById(`comment-${button.dataset.comment}`);
+      const text = textarea.value.trim();
+      if (!text) {
+        showStatus(status, "Bitte zuerst einen Kommentartext eingeben.", "error");
+        return;
+      }
+      try {
+        await api(`/api/admin/bugreports/${button.dataset.comment}/comments`, {
+          method: "POST", body: { text },
+        });
+        showStatus(status, "Kommentar gespeichert.", "success");
+        await load();
       } catch (err) {
         showStatus(status, err.message, "error");
       }

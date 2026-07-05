@@ -35,8 +35,8 @@ die Sitzung.
      Raumnummer sortiert) und praktisch am Smartphone und mit Screenreader.
      Das **Suchfeld** filtert nach Schreibtisch oder Raum (z. B. „G1.05"); zusätzlich
      grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"**,
-     **„Schreibtisch höhenverstellbar"** und **„Einzelbüro"** (Tisch steht alleine in
-     einem Zimmer) die Liste ein.
+     **„Schreibtisch höhenverstellbar"**, **„Einzelbüro"** (Tisch steht alleine in
+     einem Zimmer) und **„Beamer im Raum"** die Liste ein.
 5. Schreibtisch anklicken. Im Buchungsdialog wählen Sie jetzt den **Zeitraum**:
    *Ganzer Tag* oder *Zeitspanne* (mit Von/Bis-Uhrzeit) – je nachdem, was in Ihrem
    System freigeschaltet ist. Der Dialog zeigt außerdem die vorhandenen Buchungen
@@ -133,7 +133,8 @@ Unter **Feedback** können Sie:
 - **Fehler melden** mit Beschreibung, Schritten zum Nachvollziehen und angehängten
   **Screenshots**; den Bearbeitungsstatus Ihrer Meldungen sehen Sie darunter.
   Ein **Klick auf eine Meldungszeile** klappt die eingereichte Beschreibung samt
-  Schritten auf und wieder zu.
+  Schritten auf und wieder zu – dort erscheinen auch die **Rückmeldungen der
+  Administration** zu Ihrer Meldung.
 
 ## 5. Barrierefreiheit
 

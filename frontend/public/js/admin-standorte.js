@@ -38,7 +38,7 @@ async function load() {
       const item = document.createElement("li");
       item.style.cssText = "display:flex;gap:0.5rem;align-items:center;padding:0.3rem 0;border-bottom:1px solid var(--border)";
       item.innerHTML = `
-        <span>${escapeHtml(floor.name)} <span class="hint">(${floor.room_count} Gänge)</span></span>
+        <span>${escapeHtml(floor.name)} <span class="hint">(${floor.room_count} Bereiche)</span></span>
         <span class="flex-spacer"></span>
         <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="Stockwerk nach oben">▲</button>
         <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="Stockwerk nach unten">▼</button>

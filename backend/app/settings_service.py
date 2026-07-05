@@ -74,6 +74,11 @@ DEFAULTS: dict[str, Any] = {
         "defibrillator": {"w": 30, "h": 30},
         "first_aid": {"w": 30, "h": 30},
         "label": {"w": 160, "h": 30},
+        "water_dispenser": {"w": 35, "h": 35},
+        "kitchen": {"w": 240, "h": 60},
+        "coffee_machine": {"w": 35, "h": 30},
+        "fridge": {"w": 60, "h": 65},
+        "dishwasher": {"w": 60, "h": 60},
     },
     # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
     # (Tooltip mit dem Objektnamen; im Editor je Objekt übersteuerbar)
@@ -93,6 +98,11 @@ DEFAULTS: dict[str, Any] = {
         "defibrillator": True,
         "first_aid": True,
         "label": False,
+        "water_dispenser": True,
+        "kitchen": True,
+        "coffee_machine": True,
+        "fridge": True,
+        "dishwasher": True,
     },
 }
 

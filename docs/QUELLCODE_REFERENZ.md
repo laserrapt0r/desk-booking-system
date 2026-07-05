@@ -103,6 +103,7 @@ Konstanten: `APP_NAME`, `DATABASE_URL`, `SECRET_KEY`, `INITIAL_ADMIN_PASSWORD`,
 | `settings` | `Setting` | Key-Value (JSON-kodiert) |
 | `sessions` | `SessionRecord` | `token_hash` (SHA-256 des Cookies), `csrf_token`, `expires_at` |
 | `login_failures` | `LoginFailure` | Fehlversuche je `u:<name>` und `ip:<addr>` |
+| `bug_report_comments` | `BugReportComment` | Admin-Kommentare je Fehlermeldung (Verlauf; `report_id` CASCADE, `user_id` SET NULL) |
 
 ### 3.4 `security.py`
 - `PERMISSIONS` – Berechtigungskatalog:
@@ -396,8 +397,9 @@ leer = ohne Raumangabe), `GET /api/room-numbers` (sortierte Liste der vergebenen
 Zimmer-Raumnummern, speist das Autocomplete-`datalist` der Anwesenheitsbuchung;
 UI zeigt zustandsabhängig nur die passende Schaltfläche an), `GET|POST /api/features`,
 `POST|DELETE /api/features/{id}/vote`, `POST /api/bugreports` (multipart, max.
-5 Bilder à 5 MB), `GET /api/bugreports/mine` (inkl. `description`/`steps` für die
-aufklappbaren Meldungszeilen der Feedback-Seite). — `routers/auth.py`: `POST /auth/password-reset/request`
+5 Bilder à 5 MB), `GET /api/bugreports/mine` (inkl. `description`/`steps`/`comments`
+für die aufklappbaren Meldungszeilen der Feedback-Seite; Kommentare stammen von
+`POST /api/admin/bugreports/{id}/comments`). — `routers/auth.py`: `POST /auth/password-reset/request`
 (immer generische Antwort) und `/confirm`; Login/Me liefern `must_change_password`;
 `deps.get_current_user` blockiert bei gesetztem Flag alle Pfade außer
 `/api/me` + `/api/me/password` (403 `PASSWORT_AENDERN`, Frontend leitet zur Profilseite).

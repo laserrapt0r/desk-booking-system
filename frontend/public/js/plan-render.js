@@ -10,6 +10,8 @@ export const ELEMENT_COLORS = {
   label: "#374151", zone: "#f1f5f9",
   server: "#1e293b", copier: "#6b7280", supply_cabinet: "#7c6f5a",
   fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
+  water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
+  fridge: "#f1f5f9", dishwasher: "#e2e8f0",
 };
 
 export const TYPE_LABELS = {
@@ -19,6 +21,8 @@ export const TYPE_LABELS = {
   server: "Server", copier: "Kopierer", supply_cabinet: "Büromittelschrank",
   fire_extinguisher: "Feuerlöscher", defibrillator: "Defibrillator (Defi)",
   first_aid: "Erste-Hilfe-Koffer",
+  water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
+  coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
 };
 
 /* Kleine Sicherheits-/Geräte-Icons (wandmontiert, feste Symbolik) */
@@ -334,6 +338,87 @@ export function elementShape(element) {
       text.textContent = element.text;
       group.appendChild(text);
     }
+    return group;
+  }
+
+  if (element.type === "water_dispenser") {
+    // Wasserspender: heller Korpus mit blauer "Flasche"
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "4", fill: color, stroke: "#60a5fa", "stroke-width": "2",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx, cy: element.y + element.h * 0.35, r: Math.min(element.w, element.h) * 0.26,
+      fill: "#3b82f6", opacity: "0.85", "pointer-events": "none",
+    }));
+    return group;
+  }
+  if (element.type === "kitchen") {
+    // Küchenzeile: Arbeitsplatte mit Spüle und zwei Kochfeldern
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "3", fill: color, stroke: "#78716c", "stroke-width": "2",
+    }));
+    const sinkW = Math.min(element.w * 0.25, 60);
+    group.appendChild(svgEl("rect", {
+      x: element.x + element.w * 0.08, y: element.y + element.h * 0.22,
+      width: sinkW, height: element.h * 0.56, rx: "6",
+      fill: "#cbd5e1", stroke: "#64748b", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    const hobR = Math.min(element.h * 0.2, 12);
+    for (const fx of [0.62, 0.82]) {
+      group.appendChild(svgEl("circle", {
+        cx: element.x + element.w * fx, cy, r: hobR,
+        fill: "#1f2937", "pointer-events": "none",
+      }));
+    }
+    return group;
+  }
+  if (element.type === "coffee_machine") {
+    // Kaffeemaschine: dunkles Gehäuse mit heller Tasse
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "5", fill: color, stroke: "#1c1917", "stroke-width": "1.5",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx, cy: element.y + element.h * 0.62, r: Math.min(element.w, element.h) * 0.22,
+      fill: "#fef3c7", stroke: "#92400e", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    return group;
+  }
+  if (element.type === "fridge") {
+    // Kühlschrank: heller Korpus mit Türfuge und Griff
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "4", fill: color, stroke: "#475569", "stroke-width": "2",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: element.x, y1: element.y + element.h * 0.33,
+      x2: element.x + element.w, y2: element.y + element.h * 0.33,
+      stroke: "#94a3b8", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: element.x + element.w * 0.82, y1: element.y + element.h * 0.08,
+      x2: element.x + element.w * 0.82, y2: element.y + element.h * 0.28,
+      stroke: "#475569", "stroke-width": "3", "pointer-events": "none",
+    }));
+    return group;
+  }
+  if (element.type === "dishwasher") {
+    // Spülmaschine: Front mit runder Tür
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "4", fill: color, stroke: "#64748b", "stroke-width": "2",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx, cy: cy + element.h * 0.06, r: Math.min(element.w, element.h) * 0.3,
+      fill: "none", stroke: "#64748b", "stroke-width": "2", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: element.x + element.w * 0.15, y1: element.y + element.h * 0.14,
+      x2: element.x + element.w * 0.85, y2: element.y + element.h * 0.14,
+      stroke: "#64748b", "stroke-width": "2", "pointer-events": "none",
+    }));
     return group;
   }
 

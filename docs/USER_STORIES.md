@@ -329,6 +329,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2205 (M)** – Als *Buchungsverwalter* möchte ich beim Buchen für andere, dass die Fehlermeldung nach der **Benutzerwahl verschwindet** und die **Auto-Anwesenheits-Option** (gilt nur für mich selbst) **ausgeblendet** wird.
 
+## Epic 23: Version 0.11 (Küchen-Objekte, Beamer-Filter, Fehlermeldungs-Kommentare)
+
+**US-2301 (M)** – Als *Administrator* möchte ich im Editor auch **Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank und Spülmaschine** platzieren; im Buchungsplan zeigen sie standardmäßig ein Mouseover.
+
+**US-2302 (M)** – Als *Benutzer* möchte ich in der Schreibtisch-Liste nach **„Beamer im Raum"** filtern.
+
+**US-2303 (M)** – Als *Administrator* möchte ich zu einer **Fehlermeldung Kommentare** hinzufügen (Verlauf mit Zeitstempel); als *meldende Person* sehe ich diese Rückmeldungen unter „Meine Meldungen".
+
+**US-2304 (S)** – Als *Administrator* möchte ich unter „Standorte" die Anzahl der **Bereiche** je Stockwerk sehen (einheitliche Benennung statt „Gänge").
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

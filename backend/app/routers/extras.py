@@ -237,6 +237,11 @@ def my_bugreports(db: Session = Depends(get_db), user: User = Depends(get_curren
     return [
         {"id": r.id, "title": r.title, "status": r.status,
          "description": r.description or "", "steps": r.steps or "",
-         "created_at": r.created_at.strftime("%d.%m.%Y %H:%M")}
+         "created_at": r.created_at.strftime("%d.%m.%Y %H:%M"),
+         # Rückmeldungen der Administration (Verlauf)
+         "comments": [
+             {"text": c.text, "created_at": c.created_at.strftime("%d.%m.%Y %H:%M")}
+             for c in r.comments
+         ]}
         for r in reports
     ]
