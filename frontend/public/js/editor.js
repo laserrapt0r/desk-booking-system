@@ -21,8 +21,7 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
-  roomPolygon,
-} from "./plan-render.js";
+  roomPolygon,, roomLabelAnchor } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
 const GRID = 10;      // Raster 10 cm
@@ -42,6 +41,7 @@ let selectedCorridorVertex = null;  // Index des gewählten Gang-Eckpunkts (für
 let keyCounter = 0;
 let dirty = false;
 let worldTransform = new DOMMatrix();  // Drehung der Ansicht (Welt→Anzeige)
+let selectedWallIndex = null;          // angeklickte Zimmerwand (Inline-Längenfeld)
 let view = { x: 0, y: 0, w: 1000, h: 600 }; // Kamera (viewBox)
 let undoStack = [];
 
@@ -230,6 +230,7 @@ function updateView() {
 }
 
 function zoomAt(point, factor) {
+  hideWallEditor();
   // factor < 1 = hineinzoomen (Ausschnitt wird kleiner)
   const surface = baseSurface();
   const newW = Math.min(surface.w * 8, Math.max(surface.w / 16, view.w * factor));
@@ -276,6 +277,7 @@ function centerViewOn(item) {
  *  (ohne nennenswerte Bewegung) als Abwählen interpretiert. */
 function startPan(event, { deselectOnClick = false } = {}) {
   event.preventDefault();
+  hideWallEditor();
   const svg = el("editor-svg");
   const startView = { ...view };
   const startClient = { x: event.clientX, y: event.clientY };
@@ -420,6 +422,11 @@ function setupNavigation() {
   el("rotate-left").addEventListener("click", () => rotateView(-15));
   el("rotate-right").addEventListener("click", () => rotateView(15));
   el("rotate-reset").addEventListener("click", resetViewRotation);
+  // Winkel frei eingeben (beliebige Gradzahl)
+  el("rotate-level").addEventListener("change", () => {
+    const target = Number(el("rotate-level").value) || 0;
+    rotateView(target - currentViewAngle());
+  });
   el("zoom-reset").addEventListener("click", fitView);
 }
 
@@ -492,22 +499,11 @@ function makeInteractive(shape, item, kind) {
 
   enableMoveDrag(shape, item, kind);
   shape.addEventListener("keydown", (event) => {
-    // Pfeiltasten: 0,1 m; mit Shift feine Schritte von 0,01 m
-    const step = event.shiftKey ? 1 : GRID;
-    let dx = 0;
-    let dy = 0;
-    if (event.key === "ArrowLeft") dx = -step;
-    else if (event.key === "ArrowRight") dx = step;
-    else if (event.key === "ArrowUp") dy = -step;
-    else if (event.key === "ArrowDown") dy = step;
-    else if (event.key === "Enter" || event.key === " ") {
+    // Pfeiltasten behandelt der globale Editor-Handler (siehe init)
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       select({ kind, ref: item });
-      return;
-    } else return;
-    event.preventDefault();
-    pushUndo();
-    moveItem(item, kind, dx, dy);
+    }
   });
 }
 
@@ -839,12 +835,13 @@ function currentViewAngle() {
 }
 
 function updateRotationLabel() {
-  const label = el("rotate-level");
-  if (label) label.textContent = `${Math.round(((currentViewAngle() % 360) + 360) % 360)}°`;
+  const input = el("rotate-level");
+  if (input) input.value = Math.round(((currentViewAngle() % 360) + 360) % 360);
 }
 
 /** Dreht die Ansicht um delta Grad um die aktuelle Bildmitte. */
 function rotateView(delta) {
+  hideWallEditor();
   const center = viewCenter();
   worldTransform = new DOMMatrix()
     .translateSelf(center.x, center.y)
@@ -928,6 +925,82 @@ function enableMoveDrag(shape, item, kind) {
   });
 }
 
+/* ---------- Inline-Längenfeld für angeklickte Zimmerwände ---------- */
+
+let wallEditorEl = null;
+
+function hideWallEditor() {
+  if (wallEditorEl) wallEditorEl.hidden = true;
+}
+
+/** Weltpunkt → Bildschirmkoordinaten (inkl. Ansicht-Drehung und Zoom). */
+function worldToScreen(point) {
+  const svg = el("editor-svg");
+  const rotated = worldTransform.transformPoint(new DOMPoint(point.x, point.y));
+  const screen = new DOMPoint(rotated.x, rotated.y).matrixTransform(svg.getScreenCTM());
+  return { x: screen.x, y: screen.y };
+}
+
+/** Wandlänge anwenden: verschiebt die Folge-Ecken; die schließende Wand gleicht aus. */
+function applyWallLength(item, index, meters) {
+  const corners = roomCorners(item);
+  const a = corners[index];
+  const b = corners[(index + 1) % corners.length];
+  const current = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const target = Math.max(0.2, meters) * SCALE;
+  pushUndo();
+  if (!roomPolygon(item)) item.points = roomCorners(item);
+  if (index === item.points.length - 1) return;  // schließende Wand ergibt sich
+  const factor = target / current;
+  const moved = {
+    x: Math.round(a.x + (b.x - a.x) * factor),
+    y: Math.round(a.y + (b.y - a.y) * factor),
+  };
+  const dx = moved.x - item.points[index + 1].x;
+  const dy = moved.y - item.points[index + 1].y;
+  for (let k = index + 1; k < item.points.length; k += 1) {
+    item.points[k] = { x: item.points[k].x + dx, y: item.points[k].y + dy };
+  }
+  syncRoomBBox(item);
+  markDirty(); render(); renderProps();
+}
+
+/** Kleines schwebendes Feld an der angeklickten Wand: Länge in Metern eingeben.
+ *  Verschwindet, sobald die Wand abgewählt wird. */
+function showWallEditor(item, index) {
+  if (!wallEditorEl) {
+    wallEditorEl = document.createElement("div");
+    wallEditorEl.id = "wall-editor";
+    wallEditorEl.innerHTML = `
+      <label for="wall-editor-input">Wand <span id="wall-editor-nr"></span> (m)</label>
+      <input type="number" id="wall-editor-input" step="0.1" min="0.2">`;
+    document.body.appendChild(wallEditorEl);
+    wallEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
+  }
+  const corners = roomCorners(item);
+  const a = corners[index];
+  const b = corners[(index + 1) % corners.length];
+  const isClosing = index === corners.length - 1;
+  const input = wallEditorEl.querySelector("#wall-editor-input");
+  wallEditorEl.querySelector("#wall-editor-nr").textContent = String(index + 1)
+    + (isClosing ? " – schließend, ergibt sich" : "");
+  input.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
+  input.disabled = isClosing;
+  input.onchange = () => {
+    applyWallLength(item, index, Number(input.value));
+    if (!wallEditorEl.hidden) showWallEditor(item, index);  // neu positionieren
+  };
+  input.onkeydown = (event) => {
+    if (event.key === "Escape") { selectedWallIndex = null; hideWallEditor(); render(); }
+  };
+  const mid = worldToScreen(midPt(a, b));
+  wallEditorEl.style.left = `${Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
+  wallEditorEl.style.top = `${Math.max(4, mid.y + 12)}px`;
+  wallEditorEl.hidden = false;
+  input.focus();
+  input.select();
+}
+
 /* ---------- Auswahl-Griffe (Rotation, Größe, Wände, Flur-Eckpunkte) ---------- */
 
 function handleCircle(svg, x, y, title, className = "handle") {
@@ -1008,16 +1081,17 @@ function renderHandles(svg) {
       line.setAttribute("x2", hx); line.setAttribute("y2", hy);
       line.setAttribute("class", "handle-line");
       svg.appendChild(line);
-      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (rastet alle 15° ein)", "handle rotate");
+      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (frei; mit Shift 15°-Raster)", "handle rotate");
       rotateHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
         const startCorners = quad.map((p) => ({ ...p }));
         const startPos = svgPoint(event);
         const startAngle = Math.atan2(startPos.y - centroid.y, startPos.x - centroid.x);
-        startDrag(event, (pos) => {
-          const angle = Math.atan2(pos.y - centroid.y, pos.x - centroid.x) - startAngle;
-          const snapped = (Math.round(((angle * 180) / Math.PI) / 15) * 15 * Math.PI) / 180;
+        startDrag(event, (pos, evt) => {
+          const degrees = (Math.atan2(pos.y - centroid.y, pos.x - centroid.x) - startAngle) * 180 / Math.PI;
+          const snappedDeg = evt?.shiftKey ? Math.round(degrees / 15) * 15 : Math.round(degrees);
+          const snapped = (snappedDeg * Math.PI) / 180;
           const cos = Math.cos(snapped);
           const sin = Math.sin(snapped);
           item.corners = startCorners.map((p) => ({
@@ -1033,30 +1107,68 @@ function renderHandles(svg) {
   }
 
   if (item.type === "room" && kind === "element") {
-    const isPolygon = Boolean(roomPolygon(item));
-
-    // Wand-Griffe (Kanten ziehen) nur bei Rechteck-Zimmern; Polygone werden
-    // vollständig über ihre Eckgriffe geformt
-    if (!isPolygon) {
-      const edges = [
-        { key: "n", x: item.x + item.w / 2, y: item.y, cursor: "ns-resize" },
-        { key: "s", x: item.x + item.w / 2, y: item.y + item.h, cursor: "ns-resize" },
-        { key: "w", x: item.x, y: item.y + item.h / 2, cursor: "ew-resize" },
-        { key: "e", x: item.x + item.w, y: item.y + item.h / 2, cursor: "ew-resize" },
-      ];
-      for (const edge of edges) {
-        const handle = handleCircle(svg, edge.x, edge.y, "Wand ziehen (rastet an Kanten ein)", "handle edge");
-        handle.style.cursor = edge.cursor;
-        handle.addEventListener("pointerdown", (event) => {
-          if (event.button !== 0) return;
-          pushUndo();
-          startDrag(event, (pos) => {
-            dragRoomEdge(item, edge.key, pos);
-            markDirty(); render(); renderProps(false);
-          });
-        });
+    // Wand-Griffe für ALLE Zimmerformen: Ziehen verschiebt die ganze Wand
+    // senkrecht (Größe ändern an der Kante); ein Klick ohne Ziehen wählt die
+    // Wand aus und öffnet das Inline-Längenfeld
+    const wallCorners = roomCorners(item);
+    const centroid = quadCentroid(wallCorners);
+    wallCorners.forEach((a, i) => {
+      const b = wallCorners[(i + 1) % wallCorners.length];
+      const mid = midPt(a, b);
+      const along = unitVec(b.x - a.x, b.y - a.y);
+      let n = { x: -along.y, y: along.x };
+      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+      // Gewählte Wand hervorheben
+      if (i === selectedWallIndex) {
+        const mark = document.createElementNS(SVG_NS, "line");
+        mark.setAttribute("x1", a.x); mark.setAttribute("y1", a.y);
+        mark.setAttribute("x2", b.x); mark.setAttribute("y2", b.y);
+        mark.setAttribute("class", "wall-selected");
+        svg.appendChild(mark);
       }
-    }
+      const handle = handleCircle(svg, mid.x, mid.y,
+        "Wand senkrecht verschieben / anklicken für Längeneingabe", "handle edge");
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        if (!roomPolygon(item)) item.points = roomCorners(item);
+        const startA = { ...item.points[i] };
+        const startB = { ...item.points[(i + 1) % item.points.length] };
+        const startMid = midPt(startA, startB);
+        let moved = false;
+        startDrag(event, (pos) => {
+          const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          if (dist !== 0) moved = true;
+          item.points[i] = movePt(startA, n, dist);
+          item.points[(i + 1) % item.points.length] = movePt(startB, n, dist);
+          syncRoomBBox(item);
+          markDirty(); render(); renderProps(false);
+        }, () => {
+          if (!moved) {
+            // Klick: Wand auswählen und Längenfeld anzeigen
+            selectedWallIndex = i;
+            render();
+            showWallEditor(item, i);
+          } else {
+            renderProps();
+          }
+        });
+      });
+    });
+
+    // Beschriftungsblock (Name/Raumnummer/m²): frei verschiebbar
+    const labelAnchor = roomLabelAnchor(item);
+    const labelHandle = handleCircle(svg, labelAnchor.x, labelAnchor.y - 18,
+      "Beschriftung verschieben", "handle label-handle");
+    labelHandle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pushUndo();
+      startDrag(event, (pos) => {
+        item.label_x = snap(pos.x);
+        item.label_y = snap(pos.y) + 18;
+        markDirty(); render();
+      }, () => renderProps(false));
+    });
 
     // Eck-Griffe: Ecken ziehen formt das Zimmer (auch trapezförmig).
     // Snap: 90°-Winkel zu den Nachbarecken sowie Wände anderer Zimmer und Gänge.
@@ -1108,13 +1220,13 @@ function renderHandles(svg) {
     line.setAttribute("x2", hx); line.setAttribute("y2", hy);
     line.setAttribute("class", "handle-line");
     svg.appendChild(line);
-    const handle = handleCircle(svg, hx, hy, "Drehen (rastet alle 15° ein)", "handle rotate");
+    const handle = handleCircle(svg, hx, hy, "Drehen (frei; mit Shift 15°-Raster)", "handle rotate");
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
-      startDrag(event, (pos) => {
+      startDrag(event, (pos, evt) => {
         const angle = (Math.atan2(pos.y - cy, pos.x - cx) * 180) / Math.PI + 90;
-        const snapped = Math.round(angle / 15) * 15;
+        const snapped = evt?.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
         const candidate = { ...item, rotation: ((snapped % 360) + 360) % 360 };
         if (!placementValid(candidate, kind, item)) return;
         item.rotation = candidate.rotation;
@@ -1258,8 +1370,12 @@ function dragRoomEdge(item, edgeKey, pos) {
 /* ---------- Auswahl & Eigenschaften-Panel ---------- */
 
 function select(sel) {
-  // Eckpunkt-Merker zurücksetzen, wenn ein anderes Element gewählt wird
-  if (!sel || sel.ref !== selected?.ref) selectedCorridorVertex = null;
+  // Eckpunkt-/Wand-Merker zurücksetzen, wenn ein anderes Element gewählt wird
+  if (!sel || sel.ref !== selected?.ref) {
+    selectedCorridorVertex = null;
+    selectedWallIndex = null;
+    hideWallEditor();
+  }
   selected = sel;
   render();
   renderProps();
@@ -1368,7 +1484,7 @@ function renderProps(rebuild = true) {
     html += numField("prop-y", "Y-Position (m)", toM(item.y));
     html += numField("prop-w", "Länge (m)", toM(item.w));
     html += numField("prop-h", "Tiefe (m)", toM(item.h));
-    html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 15);
+    html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 1);
   }
   // Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe) haben eine feste,
   // genormte Symbolik – keine Farbwahl
@@ -1761,6 +1877,7 @@ function addObject(type, at = null) {
         { x, y }, { x: x + defaults.w, y },
         { x: x + defaults.w, y: y + defaults.h }, { x, y: y + defaults.h },
       ].map((c) => rotatePointAround(c, center, insertRotation));
+      element.label_rotation = insertRotation;
       syncRoomBBox(element);
     }
     layout.elements.push(element);
@@ -1947,6 +2064,16 @@ async function init() {
 
   window.addEventListener("keydown", (event) => {
     if (isEditingText()) return;
+    // Pfeiltasten verschieben das ausgewählte Objekt (0,1 m; Shift: 0,01 m) –
+    // unabhängig vom Fokus, damit die Seite nicht scrollt
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[event.key] && selected) {
+      event.preventDefault();
+      const step = event.shiftKey ? 1 : GRID;
+      pushUndo();
+      moveItem(selected.ref, selected.kind, arrows[event.key][0] * step, arrows[event.key][1] * step);
+      return;
+    }
     if (event.key === "Delete") {
       event.preventDefault();
       deleteSelected();

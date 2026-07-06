@@ -106,13 +106,17 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Zeichenfläche und die Ansicht zentriert auf das neue Objekt (Zoomstufe
   bleibt erhalten).
 - **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm).
-- **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb); ziehen
-  dreht in 15°-Schritten.
+- **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
+  Ziehen dreht **gradgenau**, mit gedrückter **Shift-Taste** rastet die Drehung im
+  15°-Raster ein.
 - **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
-- **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen Griffe an den vier Wänden. Ziehen
-  einer Wand ändert die Wandlänge; sie **rastet** am Raster, an den Wänden benachbarter
-  Zimmer und an **Gangkanten ein** (Snap-in). Die Wandlängen lassen sich zusätzlich exakt
-  in Metern eingeben.
+- **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen **Kantengriffe an allen Wänden**
+  (auch bei Polygon-Zimmern): Ziehen verschiebt die ganze Wand senkrecht (Größe an der
+  Kante ändern). Ein **Klick ohne Ziehen** wählt die Wand aus (Hervorhebung) und öffnet
+  ein **kleines Feld direkt an der Wand**, in das Sie die Länge in Metern eintragen –
+  beim Abwählen verschwindet es. Alle Wandlängen stehen zusätzlich in den Eigenschaften.
+- **Zimmer-Beschriftung:** Name, Raumnummer und m²-Angabe rotieren mit dem Zimmer und
+  lassen sich über den gelben Griff **frei verschieben**.
 - **Zimmerecken (Trapez):** Zusätzlich hat jedes Zimmer **Eckgriffe** (grün). Ziehen einer
   Ecke formt das Zimmer frei – auch **trapezförmig**. Die Ecken rasten auf **90°-Winkel**
   (zu den Nachbarecken) sowie an Wänden anderer Zimmer und an Gangkanten ein. Beim ersten

@@ -304,6 +304,10 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-07 | Statt Länge/Breite werden bei Zimmern die **Längen der einzelnen Wandabschnitte** konfiguriert (die letzte Wand schließt das Zimmer) |
 | V13-08 | **Gangabschnitte** werden immer **unterhalb aller anderen Objekte** dargestellt |
 | V13-09 | Bei **gedrehter Ansicht** werden neue Objekte (Gangabschnitte, Zimmer, Tische usw.) **um den Drehwinkel gedreht eingefügt** (realitätsnahes Platzieren) |
+| V13-10 | Zimmer sind **an den Kanten** (ganze Wand senkrecht verschieben) **und** an den Ecken in der Größe veränderbar – für alle Zimmerformen |
+| V13-11 | Die **Rotation ist frei** (gradgenau) einstellbar; mit **Shift** rastet sie im 15°-Raster ein; der Ansichtswinkel ist numerisch eingebbar |
+| V13-12 | Die **Zimmer-Beschriftung** (Name, Raumnummer, m²) **rotiert mit** und ist über einen Griff **frei verschiebbar** |
+| V13-13 | Ein **Klick auf eine Wand** öffnet ein **kleines Eingabefeld an der Wand** für die Länge in Metern; beim Abwählen verschwindet es |
 
 ## 11. Abgrenzung (nicht gefordert)
 

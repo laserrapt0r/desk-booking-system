@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raumeditor – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.13">
+  <link rel="stylesheet" href="/css/app.css?v=0.13.1">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -58,7 +58,7 @@
           <span class="block-label">Drehung</span>
           <div role="group" aria-label="Ansicht drehen">
             <button type="button" class="secondary small" id="rotate-left" aria-label="Ansicht nach links drehen">↺</button>
-            <span id="rotate-level" aria-live="polite">0°</span>
+            <input type="number" id="rotate-level" class="w-6" value="0" step="1" aria-label="Drehwinkel der Ansicht in Grad">
             <button type="button" class="secondary small" id="rotate-right" aria-label="Ansicht nach rechts drehen">↻</button>
             <button type="button" class="secondary small" id="rotate-reset">Zurücksetzen</button>
           </div>
@@ -100,6 +100,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/editor.js?v=0.13"></script>
+  <script type="module" src="/js/editor.js?v=0.13.1"></script>
 </body>
 </html>

@@ -26,9 +26,25 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Länge jedes Wandabschnitts** einzeln in Metern konfiguriert; die letzte Wand
   schließt das Zimmer und ergibt sich aus den übrigen.
 
+### Behoben
+- **Zimmer-Kantengriffe:** Zimmer lassen sich wieder **an den Wänden (Kanten) in der
+  Größe ändern** – jetzt für alle Zimmerformen (auch Polygone): Der Kantengriff
+  verschiebt die ganze Wand senkrecht.
+- **Tastatur-Verschieben** funktioniert zuverlässig (globaler Editor-Handler statt
+  fokusabhängigem Element-Handler – die Seite scrollt nicht mehr).
+
 ### Geändert
 - **Tastatur:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m**
   (vorher Shift = größere Schritte).
+- **Freie Rotation:** Objekte drehen jetzt **gradgenau** (1°-Schritte); mit
+  **Shift** rastet die Drehung im 15°-Raster ein. Der **Ansichtswinkel** ist als
+  Zahl frei eingebbar (zusätzlich zu ↺/↻).
+- **Zimmer-Beschriftung (Name, Raumnummer, m²):** rotiert mit dem Zimmer mit
+  (bei gedreht eingefügten Zimmern) und ist über einen eigenen **Griff frei
+  verschiebbar**; die Position wird gespeichert.
+- **Wandlängen direkt am Plan:** Ein **Klick auf einen Wand-Kantengriff** wählt die
+  Wand aus (Hervorhebung) und öffnet ein **kleines Eingabefeld an der Wand**, in das
+  die Länge in Metern eingetragen wird; beim Abwählen verschwindet es wieder.
 - **Zeichenreihenfolge:** Gangabschnitte liegen jetzt **immer unterhalb** aller
   anderen Objekte (Editor und Buchungsplan).
 

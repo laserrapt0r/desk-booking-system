@@ -361,6 +361,30 @@ dialog h2 { margin-top: 0; }
 /* Mini-Icons in der Symbol-Legende (entsprechen den Plan-Symbolen) */
 .legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; }
 
+/* Inline-Längenfeld für angeklickte Zimmerwände */
+#wall-editor {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+}
+#wall-editor input { width: 5.5rem; }
+.wall-selected {
+  stroke: var(--primary);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.handle.label-handle { fill: #fef9c3; cursor: move; }
+
 /* Editor-Kontextmenü: Objekt per Rechtsklick an der Klickstelle hinzufügen */
 #editor-context-menu {
   position: fixed;

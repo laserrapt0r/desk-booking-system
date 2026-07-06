@@ -83,6 +83,11 @@ class ExportElement(BaseModel):
     show_area: bool = True
     # Zimmer: Raumnummer (Raumnummern gehören an Zimmer, nicht an Gänge)
     room_number: str = Field(default="", max_length=64)
+    # Zimmer: frei verschieb- und rotierbarer Beschriftungsblock (Name/Nr./m²);
+    # None = automatische Position
+    label_x: float | None = None
+    label_y: float | None = None
+    label_rotation: float = 0
 
 
 class ExportLayout(BaseModel):

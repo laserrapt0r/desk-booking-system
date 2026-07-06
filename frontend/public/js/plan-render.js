@@ -128,6 +128,22 @@ export function roomPolygon(element) {
   return element.points?.length >= 3 ? element.points : null;
 }
 
+/** Anker des Zimmer-Beschriftungsblocks (Name/Raumnummer/m²):
+ *  gespeicherte Position oder automatisch (Rechteck: oben Mitte, Polygon: Schwerpunkt). */
+export function roomLabelAnchor(element) {
+  if (element.label_x != null && element.label_y != null) {
+    return { x: element.label_x, y: element.label_y };
+  }
+  const polygon = roomPolygon(element);
+  if (polygon) {
+    return {
+      x: polygon.reduce((s, p) => s + p.x, 0) / polygon.length,
+      y: polygon.reduce((s, p) => s + p.y, 0) / polygon.length - 10,
+    };
+  }
+  return { x: element.x + element.w / 2, y: element.y + 24 };
+}
+
 /** Fläche eines Zimmers in px² – Rechteck oder Polygon (Shoelace-Formel). */
 export function roomArea(element) {
   const polygon = roomPolygon(element);
@@ -217,38 +233,45 @@ export function elementShape(element) {
         fill: color, stroke: "#334155", "stroke-width": "8",
       }));
     }
-    let textY = element.y + 24;
+    // Beschriftungsblock: frei positionierbar (label_x/label_y) und rotierbar
+    // (label_rotation), damit er auch bei gedrehten/L-förmigen Zimmern im
+    // Zimmer liegt und mitrotiert
+    const anchor = roomLabelAnchor(element);
+    const labels = svgEl("g", element.label_rotation
+      ? { transform: `rotate(${element.label_rotation} ${anchor.x} ${anchor.y})` } : {});
+    group.appendChild(labels);
+    let textY = anchor.y;
     if (element.text) {
       const text = svgEl("text", {
-        x: element.x + element.w / 2, y: textY,
+        x: anchor.x, y: textY,
         "text-anchor": "middle", "font-size": "15", "font-weight": "600",
         fill: "#334155", "pointer-events": "none",
       });
       text.textContent = element.text;
-      group.appendChild(text);
+      labels.appendChild(text);
       textY += 18;
     }
     if (element.room_number) {
       // Raumnummer des Zimmers (Raumnummern gehören an Zimmer, nicht an Gänge)
       const nr = svgEl("text", {
-        x: element.x + element.w / 2, y: textY,
+        x: anchor.x, y: textY,
         "text-anchor": "middle", "font-size": "13", "font-weight": "700",
         fill: "#1d4ed8", "pointer-events": "none",
       });
       nr.textContent = `Raum ${element.room_number}`;
-      group.appendChild(nr);
+      labels.appendChild(nr);
       textY += 16;
     }
     if (element.show_area !== false) {
       // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer; Polygone via Shoelace
       const area = Math.round((roomArea(element) / 10000) * 10) / 10;
       const areaText = svgEl("text", {
-        x: element.x + element.w / 2, y: textY,
+        x: anchor.x, y: textY,
         "text-anchor": "middle", "font-size": "12",
         fill: "#64748b", "pointer-events": "none",
       });
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
-      group.appendChild(areaText);
+      labels.appendChild(areaText);
     }
     if (element.beamer) {
       // Beamer-Symbol oben rechts im Zimmer
