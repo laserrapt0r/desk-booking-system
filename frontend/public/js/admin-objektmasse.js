@@ -31,7 +31,7 @@ const HOVER_DEFAULTS = {
 
 const FACTORY_DEFAULTS = {
   room: { w: 300, h: 400 }, desk: { w: 140, h: 80 }, meeting: { w: 220, h: 120 },
-  corridor: { w: 300, h: 100 }, wall: { w: 200, h: 12 }, door: { w: 90, h: 12 },
+  corridor: { w: 300, h: 100 }, wall: { w: 200, h: 8 }, door: { w: 90, h: 12 },
   window: { w: 160, h: 12 }, cabinet: { w: 120, h: 45 }, locker: { w: 120, h: 50 },
   supply_cabinet: { w: 120, h: 50 }, copier: { w: 100, h: 60 }, server: { w: 80, h: 120 },
   stairs: { w: 250, h: 300 }, fire_extinguisher: { w: 26, h: 26 },

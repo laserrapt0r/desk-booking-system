@@ -310,6 +310,9 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-13 | Ein **Klick auf eine Wand** öffnet ein **kleines Eingabefeld an der Wand** für die Länge in Metern; beim Abwählen verschwindet es |
 | V13-14 | Bei **gedrehter Ansicht** arbeiten **Zoom (am Mauszeiger)**, **Tastatur-Verschieben (Bildschirm-Richtung)** und **Auswahlrahmen** korrekt (mitrotierend) |
 | V13-15 | **Treppenhaus** zeigt keine Beschriftung „Treppenhaus", sondern einen **mittigen Richtungspfeil**; die **Richtung (hinauf/hinab)** ist einstellbar |
+| V13-16 | Das Objekt **Wand** hat dieselbe **Standardfarbe und Standarddicke** wie die Wände von Zimmern |
+| V13-17 | Eine **manuell platzierte Zimmer-Beschriftung** wandert beim Verschieben des Zimmers **automatisch mit** |
+| V13-18 | Eine **Tür**, die über einer Wand (freistehend oder Zimmerwand) platziert wird, übernimmt automatisch die **Wanddicke** und liegt **deckend** auf der Wand; die Ausrichtung **links/rechts bleibt unverändert** |
 
 ## 11. Abgrenzung (nicht gefordert)
 

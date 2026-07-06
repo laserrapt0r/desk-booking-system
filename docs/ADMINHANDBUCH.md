@@ -105,7 +105,10 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Beim Einfügen über die Werkzeugleiste scrollt die Seite automatisch zur
   Zeichenfläche und die Ansicht zentriert auf das neue Objekt (Zoomstufe
   bleibt erhalten).
-- **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm).
+- **Verschieben:** Objekt anklicken und ziehen (Raster 10 cm). **Türen** docken beim
+  Loslassen an der nächstgelegenen Wand an: Sie übernehmen die **Wanddicke**, richten
+  sich parallel aus und liegen deckend auf der Wand; die Position entlang der Wand
+  bleibt erhalten.
 - **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
   Ziehen dreht **gradgenau**, mit gedrückter **Shift-Taste** rastet die Drehung im
   15°-Raster ein.

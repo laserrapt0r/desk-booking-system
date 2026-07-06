@@ -262,6 +262,65 @@ function viewCenter() {
   return { x: view.x + view.w / 2, y: view.y + view.h / 2 };
 }
 
+/** Bildmitte in WELT-Koordinaten (berücksichtigt die Ansicht-Drehung). */
+function worldViewCenter() {
+  const c = viewCenter();
+  const w = worldTransform.inverse().transformPoint(new DOMPoint(c.x, c.y));
+  return { x: w.x, y: w.y };
+}
+
+/** Nächstes Wandsegment (freistehende Wand oder Zimmerwand) zu einem Punkt.
+ *  Liefert Mittellinien-Endpunkte, Dicke und den projizierten Punkt. */
+function nearestWallSegment(pos, tolerance = 40) {
+  let best = null;
+  const consider = (a, b, thickness) => {
+    const cp = closestPointOnSegment(a, b, pos);
+    const dist = Math.hypot(cp.x - pos.x, cp.y - pos.y);
+    if (dist <= tolerance && (!best || dist < best.dist)) {
+      best = { a, b, thickness, point: cp, dist };
+    }
+  };
+  for (const wall of layout.elements.filter((e) => e.type === "wall")) {
+    const cx = wall.x + wall.w / 2;
+    const cy = wall.y + wall.h / 2;
+    consider(
+      rotatePointAround({ x: wall.x, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+      rotatePointAround({ x: wall.x + wall.w, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+      wall.h || 8,
+    );
+  }
+  // Zimmerwände (Wandstärke der Zimmer: 8 px Rahmenlinie)
+  for (const roomEl of roomsOf()) {
+    const corners = roomCorners(roomEl);
+    corners.forEach((a, i) => consider(a, corners[(i + 1) % corners.length], 8));
+  }
+  return best;
+}
+
+/** Dockt eine Tür an die nächstgelegene Wand an: Dicke = Wanddicke, parallel
+ *  ausgerichtet und deckend auf der Wand-Mittellinie (steht vorne/hinten nicht
+ *  über); die Position entlang der Wand (links/rechts) bleibt erhalten. */
+function snapDoorToWall(door) {
+  const center = { x: door.x + door.w / 2, y: door.y + door.h / 2 };
+  const wall = nearestWallSegment(center);
+  if (!wall) return false;
+  const angle = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI;
+  door.h = Math.max(4, Math.round(wall.thickness));
+  door.rotation = ((Math.round(angle) % 360) + 360) % 360;
+  door.x = Math.round(wall.point.x - door.w / 2);
+  door.y = Math.round(wall.point.y - door.h / 2);
+  return true;
+}
+
+/** Verschiebt den gespeicherten Beschriftungs-Anker eines Zimmers mit,
+ *  wenn das Zimmer selbst verschoben wird. */
+function shiftRoomLabel(item, dx, dy) {
+  if (item.type === "room" && item.label_x != null && item.label_y != null) {
+    item.label_x += dx;
+    item.label_y += dy;
+  }
+}
+
 /** Zentriert die Ansicht auf ein Objekt (z. B. ein frisch eingefügtes),
  *  zoomt moderat heran und scrollt die Seite zur Zeichenfläche –
  *  damit man nach dem Einfügen weder scrollen noch suchen muss. */
@@ -532,6 +591,7 @@ function moveItem(item, kind, dx, dy) {
   }
   if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
     item.points = item.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    shiftRoomLabel(item, dx, dy);
     if (item.type === "room") syncRoomBBox(item);
     markDirty(); render(); renderProps(false);
     return;
@@ -540,6 +600,7 @@ function moveItem(item, kind, dx, dy) {
   if (!placementValid(candidate, kind, item)) return;
   item.x = candidate.x;
   item.y = candidate.y;
+  shiftRoomLabel(item, dx, dy);
   markDirty(); render(); renderProps(false);
 }
 
@@ -915,16 +976,28 @@ function enableMoveDrag(shape, item, kind) {
     if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
       // Polylinien-Flure und Polygon-Zimmer: alle Punkte gemeinsam verschieben
       const startPoints = item.points.map((p) => ({ ...p }));
+      const startLabel = { x: item.label_x, y: item.label_y };
       startDrag(event, (pos) => {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
         item.points = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
+          item.label_x = startLabel.x + dx;
+          item.label_y = startLabel.y + dy;
+        }
         if (item.type === "room") syncRoomBBox(item);
         markDirty(); render(); renderProps(false);
       });
       return;
     }
     const start = { x: item.x, y: item.y };
+    const startLabel = { x: item.label_x, y: item.label_y };
+    const applyLabel = () => {
+      if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
+        item.label_x = startLabel.x + (item.x - start.x);
+        item.label_y = startLabel.y + (item.y - start.y);
+      }
+    };
     let lastValid = { x: item.x, y: item.y };
     startDrag(event, (pos) => {
       const candidate = { ...item };
@@ -935,14 +1008,18 @@ function enableMoveDrag(shape, item, kind) {
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen
       item.x = candidate.x;
       item.y = candidate.y;
+      applyLabel();
       item._invalid = !valid;
       markDirty(); render(); renderProps(false);
     }, () => {
       if (item._invalid) {
         item.x = lastValid.x;
         item.y = lastValid.y;
+        applyLabel();
       }
       delete item._invalid;
+      // Türen docken an der nächstgelegenen Wand an (Dicke, Ausrichtung, deckend)
+      if (item.type === "door" && snapDoorToWall(item)) markDirty();
       render(); renderProps(false);
     });
   });
@@ -1284,8 +1361,13 @@ function renderHandles(svg) {
       });
     });
 
-    // Größen-Ziehgriff an der Ecke (arbeitet in Objekt-Koordinaten, rotationsbewusst)
-    const resize = handleCircle(svg, box[2], box[3], "Größe ändern", "handle resize");
+    // Größen-Ziehgriff an der ECHTEN Objektecke (unten rechts, um die
+    // Objekt-Rotation gedreht) – nicht am Welt-Hüllrechteck, das bei
+    // gedrehten Objekten/Ansichten daneben läge
+    const resizeCorner = rotatePointAround(
+      { x: item.x + item.w, y: item.y + item.h },
+      { x: cx, y: cy }, item.rotation || 0);
+    const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern", "handle resize");
     resize.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
@@ -1634,18 +1716,20 @@ function renderProps(rebuild = true) {
   bind("prop-text", (c, input) => { c.text = input.value; });
   bind("prop-x", (c, input) => {
     const newX = toPx(Number(input.value));
+    const dx = newX - c.x;
     if (roomPolygon(c)) {
-      const dx = newX - c.x;
       c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y }));
     }
+    shiftRoomLabel(c, dx, 0);
     c.x = newX;
   });
   bind("prop-y", (c, input) => {
     const newY = toPx(Number(input.value));
+    const dy = newY - c.y;
     if (roomPolygon(c)) {
-      const dy = newY - c.y;
       c.points = c.points.map((p) => ({ x: p.x, y: p.y + dy }));
     }
+    shiftRoomLabel(c, 0, dy);
     c.y = newY;
   });
   bind("prop-w", (c, input) => {
@@ -1817,7 +1901,7 @@ function findFreeSpotInRooms(w, h) {
 }
 
 function findFreeSpotNearViewCenter(w, h) {
-  const center = viewCenter();
+  const center = worldViewCenter();
   const baseX = snap(center.x - w / 2);
   const baseY = snap(center.y - h / 2);
   for (let ring = 0; ring < 60; ring += 1) {
@@ -1851,8 +1935,7 @@ function rotatePointAround(point, center, degrees) {
  *  eingefügt (sie erscheinen auf dem Bildschirm achsenparallel). */
 function addObject(type, at = null) {
   const defaults = typeDefaults(type);
-  const origin = at || (worldTransform.isIdentity ? viewCenter()
-    : (() => { const c = viewCenter(); const w = worldTransform.inverse().transformPoint(new DOMPoint(c.x, c.y)); return { x: w.x, y: w.y }; })());
+  const origin = at || worldViewCenter();
   let x = snap(origin.x - defaults.w / 2);
   let y = snap(origin.y - defaults.h / 2);
   // Gegendrehung zum Ansichtswinkel: Objekt erscheint bildschirm-gerade
@@ -1932,6 +2015,7 @@ function addObject(type, at = null) {
         : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };
+    if (type === "door") snapDoorToWall(element);
     if (type === "room" && insertRotation) {
       // Zimmer haben keine Rotation – gedreht als geschlossenes Polygon einfügen
       const center = { x: x + defaults.w / 2, y: y + defaults.h / 2 };
@@ -1968,6 +2052,7 @@ function normalizeForSave() {
       if (element.corners?.length) {
         element.corners = element.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
       }
+      shiftRoomLabel(element, dx, dy);
     }
     for (const desk of desks) {
       desk.x += dx;

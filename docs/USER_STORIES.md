@@ -373,6 +373,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2510 (M)** – Als *Administrator* möchte ich beim **Treppenhaus** statt der Beschriftung einen **Richtungspfeil** sehen und die Richtung (**hinauf/hinab**) einstellen.
 
+**US-2511 (M)** – Als *Administrator* möchte ich, dass eine **Tür**, die ich auf eine Wand ziehe, automatisch die **Wanddicke** übernimmt und **deckend** auf der Wand liegt (nicht vorne/hinten übersteht); ihre Position **entlang der Wand** bleibt erhalten. Neue **Wände** sehen aus wie Zimmerwände (Farbe/Dicke).
+
+**US-2512 (M)** – Als *Administrator* möchte ich, dass eine **manuell platzierte Zimmer-Beschriftung** beim Verschieben des Zimmers **mitwandert**.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

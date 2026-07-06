@@ -32,6 +32,14 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **hinauf ↑** oder **hinab ↓**.
 
 ### Behoben
+- **Zimmer-Beschriftung wandert mit:** Nach dem manuellen Verschieben der
+  Beschriftung folgt sie jetzt wieder automatisch, wenn das **Zimmer selbst
+  verschoben** wird (Maus, Tastatur, X/Y-Felder, Speichern-Normalisierung).
+- **Größen-Ziehgriff** sitzt jetzt an der **echten Objektecke** (um die
+  Objekt-Rotation gedreht) statt am Welt-Hüllrechteck – korrekt auch bei
+  gedrehter Ansicht und gedrehten Objekten.
+- **Einfügen bei gedrehter Ansicht:** Auch Schränke & Co. (freie-Platz-Suche)
+  landen jetzt an der tatsächlichen Bildmitte.
 - **Gedrehte Ansicht – Zoom, Tastatur, Auswahlrahmen:** Bei gedrehter Editor-Ansicht
   wird jetzt **korrekt am Mauszeiger gezoomt** (Zoom/Fit rechnen im Anzeige-Raum),
   das **Verschieben mit den Pfeiltasten folgt der Bildschirm-Richtung** (das Delta
@@ -45,6 +53,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   fokusabhängigem Element-Handler – die Seite scrollt nicht mehr).
 
 ### Geändert
+- **Wand:** Neue Wände haben dieselbe **Standardfarbe und -dicke wie Zimmerwände**
+  (Anthrazit, 8 cm); bestehende Wände behalten ihre Werte.
+- **Tür an Wand:** Wird eine Tür auf eine Wand (freistehende Wand oder Zimmerwand)
+  gezogen, übernimmt sie automatisch die **Wanddicke**, richtet sich **parallel**
+  aus und liegt **deckend** auf der Wand (steht vorne/hinten nicht über); die
+  Position entlang der Wand (links/rechts) bleibt unverändert.
 - **Tastatur:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m**
   (vorher Shift = größere Schritte).
 - **Freie Rotation:** Objekte drehen jetzt **gradgenau** (1°-Schritte); mit

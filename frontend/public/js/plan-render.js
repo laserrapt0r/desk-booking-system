@@ -5,7 +5,7 @@
 export const SVG_NS = "http://www.w3.org/2000/svg";
 
 export const ELEMENT_COLORS = {
-  room: "#f8fafc", wall: "#4b5563", corridor: "#e5e7eb", door: "#b45309",
+  room: "#f8fafc", wall: "#334155", corridor: "#e5e7eb", door: "#b45309",
   window: "#7dd3fc", cabinet: "#a16207", locker: "#94a3b8", stairs: "#cbd5e1",
   label: "#374151", zone: "#f1f5f9",
   server: "#1e293b", copier: "#6b7280", supply_cabinet: "#7c6f5a",

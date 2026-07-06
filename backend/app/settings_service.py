@@ -61,7 +61,7 @@ DEFAULTS: dict[str, Any] = {
         "desk": {"w": 140, "h": 80},
         "meeting": {"w": 220, "h": 120},
         "corridor": {"w": 300, "h": 100},
-        "wall": {"w": 200, "h": 12},
+        "wall": {"w": 200, "h": 8},
         "door": {"w": 90, "h": 12},
         "window": {"w": 160, "h": 12},
         "cabinet": {"w": 120, "h": 45},
