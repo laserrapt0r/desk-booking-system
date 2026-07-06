@@ -21,7 +21,7 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
-  roomPolygon,, roomLabelAnchor } from "./plan-render.js";
+  roomPolygon, roomLabelAnchor } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
 const GRID = 10;      // Raster 10 cm

@@ -376,6 +376,8 @@ dialog h2 { margin-top: 0; }
   font-size: 0.85rem;
 }
 #wall-editor input { width: 5.5rem; }
+/* Ansichtswinkel-Feld: ID-Regel überstimmt input[type=number]{width:100%} */
+#rotate-level { width: 4rem; text-align: center; }
 .wall-selected {
   stroke: var(--primary);
   stroke-width: 6;
