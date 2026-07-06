@@ -24,10 +24,10 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 
 | Bereich | Funktionen |
 |---|---|
-| **Buchen** | Interaktiver, zoombarer Gebäudeplan mit Tageszustand je Schreibtisch (frei / teilweise / ganztägig belegt / fester Platz) und Buchungs-Tooltip beim Überfahren (Objekte wie Feuerlöscher, Defi, Erste-Hilfe, Kopierer, Server oder Spinde zeigen ihren Namen als konfigurierbares Mouseover); Zeitraumwahl (ganzer Tag oder Zeitspanne) im Buchungsdialog nach der Tischwahl; Schreibtisch-Liste mit Zimmernummern, Suche (Schreibtisch/Raum) und Ausstattungsfiltern (mind. zwei Bildschirme, Dockingstation, höhenverstellbar); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung) |
+| **Buchen** | Interaktiver, zoombarer Gebäudeplan mit Tageszustand je Schreibtisch (frei / teilweise / ganztägig belegt / fester Platz) und Buchungs-Tooltip beim Überfahren (Objekte wie Feuerlöscher, Defi, Erste-Hilfe, Kopierer, Server oder Spinde zeigen ihren Namen als konfigurierbares Mouseover); Zeitraumwahl (ganzer Tag oder Zeitspanne) im Buchungsdialog nach der Tischwahl; Schreibtisch-Liste **nach Raum gruppiert** (aufsteigend nach Raumnummer) mit Suche (Schreibtisch/Raum) und Ausstattungsfiltern (mind. zwei Bildschirme, Dockingstation, höhenverstellbar, Einzelbüro, Beamer im Raum, Webcam); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung) |
 | **Kalender** | Vorauswahl des nächsten Arbeitstags; bundesweite und bayerische Feiertage (inkl. Mariä Himmelfahrt, Augsburger Friedensfest) werden angezeigt, Buchung bleibt an jedem Tag möglich; Standard-Buchungshorizont 4 Wochen (konfigurierbar) |
 | **Startseite** | Heutige Reservierungen mit Freigabe-Möglichkeit; An-/Abwesend-Buchung mit optionaler Raumnummer; Anwesenheitsliste aller eingebuchten Personen |
-| **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbol für höhenverstellbare Tische; Besprechungstische, Beamer-Kennzeichnung je Zimmer |
+| **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbole für höhenverstellbare Tische und Webcams; Besprechungstische, Beamer-Kennzeichnung je Zimmer; dynamische Legende (zeigt nur, was im Plan vorkommt) |
 | **Selbstverwaltung** | „Meine Buchungen" mit Stornierung; Profil mit Passwort-Änderung; Passwort-vergessen-Funktion per E-Mail |
 | **Mitgestaltung** | Featurewünsche mit Abstimmung (👍, eine Stimme pro Person, zurücknehmbar); Fehlermeldungen mit Screenshots direkt aus der Anwendung |
 
@@ -36,7 +36,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 | Bereich | Funktionen |
 |---|---|
 | **Gebäudestruktur** | Mehrere **Standorte** (optional mit Adresse) → frei benennbare, sortierbare **Stockwerke** → **Gänge** mit Zimmern; Reihenfolgen frei wählbar |
-| **Grafischer Editor** | Grundrisse maßstabsgetreu zeichnen (1 m-Raster): Zimmer mit ziehbaren Wänden (Snap-in), Flure auch ums Eck, Schreibtische, Besprechungstische, Schränke, Spinde, Kopierer, Büromittelschränke, Server, Treppenhäuser, Türen, Fenster sowie Sicherheits-Icons (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer); Drag & Drop, Drehen, Größe ziehen, Zoom, Undo, Entf-Taste; Farben und Default-Maße konfigurierbar |
+| **Grafischer Editor** | Grundrisse maßstabsgetreu zeichnen: Zimmer mit frei vielen Ecken (auch L-förmig) und einstellbaren Wandabschnitt-Längen, trapezfähige Gangabschnitte, Schreibtische, Besprechungstische, Schränke, Spinde, Kopierer, Büromittelschränke, Server, Treppenhäuser (mit Richtungspfeil), Türen, Fenster, Küchenzeile mit Geräten (Kaffeemaschine, Kühlschrank, Spülmaschine, Wasserspender), Damen-/Herren-WC, Aktenvernichter sowie Sicherheits-Icons (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer); Drag & Drop mit feinem 1-cm-Raster, **bündiges Andocken** (Wände/Gangabschnitte magnetisch, Türen/Fenster übernehmen die Wanddicke), freie Rotation, **drehbare Ansicht** für schräge Gebäudeteile, Größe ziehen, Zoom, Undo, Entf-Taste, Einfügen per Kontextmenü; Farben und Default-Maße konfigurierbar; **Entwurfs-Workflow** (Entwurf speichern, veröffentlichen, wiederherstellen – Änderungen erst nach Veröffentlichung sichtbar) |
 | **Feste Arbeitsplätze** | Schreibtische dauerhaft einzelnen Personen (lokal oder AD) zuweisen – diese Plätze sind von der freien Buchung ausgenommen und im Raumplan nicht anwählbar |
 | **Benutzer & Rechte** | Rollen mit granularen Berechtigungen; automatische Rechtevergabe über AD-Gruppen; lokale Konten mit Passwort-Regeln („Änderung beim nächsten Login") |
 | **Anbindung** | Active Directory (LDAP) vollständig über die Oberfläche konfigurierbar inkl. Attribut-Zuordnung (UID, Vor-/Nachname, Anzeigename, E-Mail) und Verbindungstest; Windows-SSO (Kerberos); Mailserver mit Client-Zertifikat |
@@ -63,6 +63,6 @@ Unterstützung, Listenansichten als Alternative zum Grafikplan, Status nie nur �
 
 ## Qualitätssicherung
 
-Über 70 automatisierte End-to-End-Tests decken Buchungslogik, Rechteprüfung,
+Über 90 automatisierte End-to-End-Tests decken Buchungslogik, Rechteprüfung,
 Sicherheitsmechanismen und Administration ab; vollständige technische Dokumentation
 (Anforderungen, User Stories, Quellcode-Referenz, Betriebshandbuch) liegt im Repository.

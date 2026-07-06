@@ -364,18 +364,19 @@ function wallSnapDelta(wall, candX, candY) {
   return flushSnapDelta(wallEndpoints(wall, candX, candY), flushSnapTargets(wall));
 }
 
-/** Dockt eine Tür an die nächstgelegene Wand an: Dicke = Wanddicke, parallel
- *  ausgerichtet und deckend auf der Wand-Mittellinie (steht vorne/hinten nicht
- *  über); die Position entlang der Wand (links/rechts) bleibt erhalten. */
-function snapDoorToWall(door) {
-  const center = { x: door.x + door.w / 2, y: door.y + door.h / 2 };
+/** Dockt eine Wandöffnung (Tür oder Fenster) an die nächstgelegene Wand an:
+ *  Dicke = Wanddicke, parallel ausgerichtet und deckend auf der
+ *  Wand-Mittellinie (steht vorne/hinten nicht über); die Position entlang
+ *  der Wand (links/rechts) bleibt erhalten. */
+function snapOpeningToWall(opening) {
+  const center = { x: opening.x + opening.w / 2, y: opening.y + opening.h / 2 };
   const wall = nearestWallSegment(center);
   if (!wall) return false;
   const angle = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI;
-  door.h = Math.max(4, Math.round(wall.thickness));
-  door.rotation = ((Math.round(angle) % 360) + 360) % 360;
-  door.x = Math.round(wall.point.x - door.w / 2);
-  door.y = Math.round(wall.point.y - door.h / 2);
+  opening.h = Math.max(4, Math.round(wall.thickness));
+  opening.rotation = ((Math.round(angle) % 360) + 360) % 360;
+  opening.x = Math.round(wall.point.x - opening.w / 2);
+  opening.y = Math.round(wall.point.y - opening.h / 2);
   return true;
 }
 
@@ -1102,8 +1103,11 @@ function enableMoveDrag(shape, item, kind) {
         applyLabel();
       }
       delete item._invalid;
-      // Türen docken an der nächstgelegenen Wand an (Dicke, Ausrichtung, deckend)
-      if (item.type === "door" && snapDoorToWall(item)) markDirty();
+      // Türen und Fenster docken an der nächstgelegenen Wand an
+      // (Dicke, Ausrichtung, deckend)
+      if ((item.type === "door" || item.type === "window") && snapOpeningToWall(item)) {
+        markDirty();
+      }
       render(); renderProps(false);
     });
   });
@@ -2099,7 +2103,7 @@ function addObject(type, at = null) {
         : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };
-    if (type === "door") snapDoorToWall(element);
+    if (type === "door" || type === "window") snapOpeningToWall(element);
     if (type === "room" && insertRotation) {
       // Zimmer haben keine Rotation – gedreht als geschlossenes Polygon einfügen
       const center = { x: x + defaults.w / 2, y: y + defaults.h / 2 };

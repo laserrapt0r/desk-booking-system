@@ -34,7 +34,7 @@ im grafischen Editor der Administration.
 - [Adminhandbuch](docs/ADMINHANDBUCH.md) – Administration in der Anwendung (im System nur für Admins)
 - [Betriebshandbuch](docs/BETRIEB.md) – technischer Betrieb (bewusst **nicht** in der Anwendung abrufbar)
 - [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
-- [Tests](tests/README.md) – 60+ End-to-End-Tests
+- [Tests](tests/README.md) – 90+ End-to-End-Tests
 
 ## Wichtige Merkmale
 

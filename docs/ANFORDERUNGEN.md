@@ -312,7 +312,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-15 | **Treppenhaus** zeigt keine Beschriftung „Treppenhaus", sondern einen **mittigen Richtungspfeil**; die **Richtung (hinauf/hinab)** ist einstellbar |
 | V13-16 | Das Objekt **Wand** hat dieselbe **Standardfarbe und Standarddicke** wie die Wände von Zimmern |
 | V13-17 | Eine **manuell platzierte Zimmer-Beschriftung** wandert beim Verschieben des Zimmers **automatisch mit** |
-| V13-18 | Eine **Tür**, die über einer Wand (freistehend oder Zimmerwand) platziert wird, übernimmt automatisch die **Wanddicke** und liegt **deckend** auf der Wand; die Ausrichtung **links/rechts bleibt unverändert** |
+| V13-18 | Eine **Tür oder ein Fenster**, die/das über einer Wand (freistehend oder Zimmerwand) platziert wird, übernimmt automatisch die **Wanddicke** und liegt **deckend** auf der Wand; die Ausrichtung **links/rechts bleibt unverändert** |
 | V13-19 | **Wände und Gangabschnitte snappen bündig aneinander**, wenn sie nahe aneinandergeschoben werden (magnetisch, Ecke-an-Ecke bevorzugt, T-Stöße möglich; auch untereinander, an Zimmerwänden und bei gedrehten Elementen) |
 | V13-20 | Der Editor verwendet ein **globales 1-cm-Raster** beim Verschieben (statt 10 cm), damit auch **gedrehte Elemente** bündig zusammenpassen; Pfeiltasten weiterhin 10 cm (Shift: 1 cm) |
 | V13-21 | Der Bereichsname des Raumplans („Raumplan …") wird **nicht als nativer Browser-Tooltip** angezeigt und überblendet damit **keine eigenen Tooltips** (Schreibtisch-Belegung, Objekt-Mouseover); der Name bleibt für Screenreader erhalten |

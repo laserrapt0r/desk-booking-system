@@ -67,9 +67,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Die Pfeiltasten verschieben weiterhin in 10-cm-Schritten (mit Shift 1 cm).
 - **Wand:** Neue Wände haben dieselbe **Standardfarbe und -dicke wie Zimmerwände**
   (Anthrazit, 8 cm); bestehende Wände behalten ihre Werte.
-- **Tür an Wand:** Wird eine Tür auf eine Wand (freistehende Wand oder Zimmerwand)
-  gezogen, übernimmt sie automatisch die **Wanddicke**, richtet sich **parallel**
-  aus und liegt **deckend** auf der Wand (steht vorne/hinten nicht über); die
+- **Tür/Fenster an Wand:** Wird eine Tür oder ein Fenster auf eine Wand
+  (freistehende Wand oder Zimmerwand) gezogen, übernimmt sie/es automatisch die
+  **Wanddicke**, richtet sich **parallel** aus und liegt **deckend** auf der Wand
+  (steht vorne/hinten nicht über); die
   Position entlang der Wand (links/rechts) bleibt unverändert.
 - **Tastatur:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m**
   (vorher Shift = größere Schritte).
