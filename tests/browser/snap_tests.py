@@ -21,6 +21,10 @@ Abgedeckte Fälle (jeweils Messung in Weltkoordinaten, Toleranz < 0,8 px = 1 cm)
      Zimmer-Wandstrichs (Umriss + halbe Strichstärke), nicht in Strichmitte
   F  Gang-ECKGRIFF an Zimmerecke -> Ecke rastet auf der ÄUSSEREN Ecke des
      Wandstrichs ein (bis ans äußere Ende der Ecke)
+  G  Zimmer an Zimmer  -> Umriss auf Umriss (die Wandstriche ÜBERLAGERN sich
+     zu einer gemeinsamen Wand)
+  H  Zimmer an Gang    -> sichtbarer Außenrand des Zimmer-Wandstrichs dockt
+     an der Gangkante an
 """
 import json
 import os
@@ -365,6 +369,73 @@ def scenario_f(d):
                         f"(Umriss-Ecke waere {d_inner:.2f})")
 
 
+def room_rect(d, index=-1):
+    return d.ev(f"""(() => {{
+      const svg = document.getElementById('editor-svg');
+      const m = svg.querySelector('g').getScreenCTM();
+      const rooms = [...svg.querySelectorAll('rect')]
+        .filter(r => r.getAttribute('stroke-width') === '8');
+      const r = rooms.at({index});
+      const x = parseFloat(r.getAttribute('x')), y = parseFloat(r.getAttribute('y'));
+      const w = parseFloat(r.getAttribute('width')), h = parseFloat(r.getAttribute('height'));
+      const toScr = (px,py) => ({{x: m.a*px + m.c*py + m.e, y: m.b*px + m.d*py + m.f}});
+      return {{x, y, w, h, scale: Math.hypot(m.a, m.b), gripScr: toScr(x + w*0.3, y + h*0.3)}};
+    }})()""")
+
+
+def scenario_g(d):
+    """Zimmer an Zimmer: Umriss rastet auf Umriss ein - die mittig gezeichneten
+    Wandstriche ueberlagern sich zu einer gemeinsamen Wand."""
+    d.fresh_editor()
+    d.add("room")
+    d.set_prop("prop-x", "1"); d.set_prop("prop-y", "12")
+    d.deselect()
+    d.add("room")
+    d.set_prop("prop-x", "7"); d.set_prop("prop-y", "12.4")
+    d.deselect()
+    r1 = room_rect(d, -2)
+    r2 = room_rect(d, -1)
+    scale = r2["scale"]
+    # r2 so ziehen, dass seine linke Kante ~8 Welt-px rechts von r1s rechter Kante liegt
+    dx = ((r1["x"] + r1["w"] + 8) - r2["x"]) * scale
+    dy = ((r1["y"] + 5) - r2["y"]) * scale
+    d.drag(r2["gripScr"]["x"], r2["gripScr"]["y"],
+           r2["gripScr"]["x"] + dx, r2["gripScr"]["y"] + dy)
+    r1 = room_rect(d, -2); r2 = room_rect(d, -1)
+    gap = abs(r2["x"] - (r1["x"] + r1["w"]))
+    return gap < 0.8, f"Umriss-Abstand (Waende ueberlagert): {gap:.2f} px"
+
+
+def scenario_h(d):
+    """Zimmer an Gang: der sichtbare Aussenrand des Zimmer-Wandstrichs dockt
+    an der Gangkante an (Umriss + halbe Wandstaerke)."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    top = min(p["y"] for p in c["quad"]); cx = sum(p["x"] for p in c["quad"]) / 4
+    d.add("room")
+    d.set_prop("prop-x", round((cx - 200) / 100, 2))
+    d.deselect()
+    r = room_rect(d, -1)
+    # Zimmer mit 1,5 m Abstand ueber dem Gang platzieren (sichtbar im Ausschnitt)
+    d.click(r["gripScr"]["x"], r["gripScr"]["y"])
+    time.sleep(0.3)
+    d.set_prop("prop-y", round((top - 150 - r["h"]) / 100, 2))
+    d.deselect()
+    r = room_rect(d, -1)
+    scale = r["scale"]
+    # Zimmer nach unten ziehen: Unterkante des Umrisses ~10 px vor der Gangkante
+    dy = ((top - 10) - (r["y"] + r["h"])) * scale
+    d.drag(r["gripScr"]["x"], r["gripScr"]["y"], r["gripScr"]["x"], r["gripScr"]["y"] + dy)
+    r = room_rect(d, -1); c = d.corridor()
+    corr_top = min(p["y"] for p in c["quad"])
+    outer = r["y"] + r["h"] + 4  # sichtbarer Aussenrand des Wandstrichs
+    gap_outer = abs(outer - corr_top)
+    gap_outline = abs((r["y"] + r["h"]) - corr_top)
+    return gap_outer < 0.8, (f"Zimmerwand-Aussenrand <-> Gangkante: {gap_outer:.2f} px "
+                             f"(Umriss waere {gap_outline:.2f})")
+
+
 def main():
     profile = f"/tmp/snap-tests-profile-{PORT}"
     subprocess.run(["rm", "-rf", profile])
@@ -381,7 +452,9 @@ def main():
                          ("C Wand->Wand Ecke-an-Ecke (33 Grad)", scenario_c),
                          ("D Gang-Kantengriff->Wand", scenario_d),
                          ("E Gang-Kantengriff->Zimmerwand-Aussenrand", scenario_e),
-                         ("F Gang-Eckgriff->aeussere Zimmerecke", scenario_f)]:
+                         ("F Gang-Eckgriff->aeussere Zimmerecke", scenario_f),
+                         ("G Zimmer->Zimmer (Waende ueberlagern)", scenario_g),
+                         ("H Zimmer->Gang (Aussenrand)", scenario_h)]:
             try:
                 ok, detail = fn(d)
             except Exception as exc:  # Szenario-Fehler klar ausweisen

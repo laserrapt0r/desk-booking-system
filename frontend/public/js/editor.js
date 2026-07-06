@@ -340,7 +340,12 @@ function wallOutlineCorners(wall, x = wall.x, y = wall.y) {
  *  „an der Wand" ist für Gänge daher der äußere Rand des Strichs
  *  (Umriss + halbe Wandstärke nach außen, Ecken gemitert). */
 function roomOuterCorners(room) {
-  const corners = roomCorners(room);
+  return outerOutline(roomCorners(room));
+}
+
+/** Außenrand zu einem (geschlossenen) Umriss-Polygon: jede Kante um die halbe
+ *  Wandstärke nach außen versetzt, Ecken gemitert. */
+function outerOutline(corners) {
   let area = 0;
   for (let i = 0; i < corners.length; i += 1) {
     const a = corners[i];
@@ -480,6 +485,37 @@ function wallSnapDelta(wall, candX, candY) {
   // Gleiche Rangfolge wie in flushSnapDelta (sehr nahe Ecken gewinnen immer)
   if (byCenter && byOutline) return snapRank(byCenter) <= snapRank(byOutline) ? byCenter : byOutline;
   return byCenter || byOutline;
+}
+
+/** Magnet für gezogene Zimmer (candCorners = Kandidaten-Umriss): An andere
+ *  Zimmer stößt der UMRISS (die mittig gezeichneten Wandstriche überlagern
+ *  sich zu einer gemeinsamen Wand) und an freistehende Wände deren
+ *  Mittellinie; an Gangkanten dockt dagegen der sichtbare AUSSENRAND des
+ *  eigenen Wandstrichs an. */
+function roomSnapDelta(room, candCorners) {
+  const centerSegs = [];
+  const corridorSegs = [];
+  for (const other of layout.elements) {
+    if (other === room) continue;
+    if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => centerSegs.push([a, corners[(i + 1) % corners.length]]));
+    } else if (other.type === "wall") {
+      centerSegs.push(wallEndpoints(other));
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => corridorSegs.push([a, quad[(i + 1) % quad.length]]));
+    }
+  }
+  const mySegs = candCorners.map((p, i) => [p, candCorners[(i + 1) % candCorners.length]]);
+  const byCenter = flushSnapDelta(candCorners, centerSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), mySegs);
+  const myOuter = outerOutline(candCorners);
+  const myOuterSegs = myOuter.map((p, i) => [p, myOuter[(i + 1) % myOuter.length]]);
+  const byOuter = flushSnapDelta(myOuter, corridorSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), myOuterSegs);
+  if (byCenter && byOuter) return snapRank(byCenter) <= snapRank(byOuter) ? byCenter : byOuter;
+  return byCenter || byOuter;
 }
 
 /** Dockt eine Wandöffnung (Tür oder Fenster) an die nächstgelegene Wand an:
@@ -1186,8 +1222,16 @@ function enableMoveDrag(shape, item, kind) {
       const startPoints = item.points.map((p) => ({ ...p }));
       const startLabel = { x: item.label_x, y: item.label_y };
       startDrag(event, (pos) => {
-        const dx = snap(pos.x - origin.x);
-        const dy = snap(pos.y - origin.y);
+        let dx = snap(pos.x - origin.x);
+        let dy = snap(pos.y - origin.y);
+        if (item.type === "room") {
+          const cand = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+          const flush = roomSnapDelta(item, cand);
+          if (flush) {
+            dx = Math.round(dx + flush.dx);
+            dy = Math.round(dy + flush.dy);
+          }
+        }
         item.points = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
           item.label_x = startLabel.x + dx;
@@ -1215,6 +1259,18 @@ function enableMoveDrag(shape, item, kind) {
       // Wände rasten bündig an anderen Wänden/Zimmerwänden ein (Endpunkt-Magnet)
       if (item.type === "wall") {
         const flush = wallSnapDelta(item, candidate.x, candidate.y);
+        if (flush) {
+          candidate.x = Math.round(candidate.x + flush.dx);
+          candidate.y = Math.round(candidate.y + flush.dy);
+        }
+      }
+      // Zimmer: an andere Zimmer (Wände überlagern sich), Wände und Gangkanten
+      if (item.type === "room") {
+        const shifted = roomCorners(item).map((p) => ({
+          x: p.x + candidate.x - item.x,
+          y: p.y + candidate.y - item.y,
+        }));
+        const flush = roomSnapDelta(item, shifted);
         if (flush) {
           candidate.x = Math.round(candidate.x + flush.dx);
           candidate.y = Math.round(candidate.y + flush.dy);

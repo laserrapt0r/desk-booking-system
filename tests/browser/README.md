@@ -32,6 +32,8 @@ Umgebungsvariablen: `TEST_BASE_URL`, `CHROMIUM`, `TEST_ADMIN_USER`,
 | D | **Kantengriff** eines Gangabschnitts zur Wand ziehen (Länge ändern) | Verschobene Endkante legt sich exakt auf die **Wand-Außenkante** |
 | E | **Kantengriff** eines Gangabschnitts zu einer **Zimmerwand** ziehen | Kante liegt am **sichtbaren Außenrand des Wandstrichs** (Umriss + halbe Wandstärke), nicht in der Strichmitte |
 | F | **Eckgriff** eines Gangabschnitts zu einer **Zimmerecke** ziehen | Ecke rastet auf der **äußeren Ecke des Wandstrichs** ein (gemitert, „bis ans äußere Ende der Ecke") |
+| G | **Zimmer verschieben**, nahe einem anderen Zimmer loslassen | Umriss rastet auf Umriss ein – die **Wandstriche überlagern sich** zu einer gemeinsamen Wand |
+| H | **Zimmer verschieben**, nahe einem Gangabschnitt loslassen | Sichtbarer **Außenrand** des Zimmer-Wandstrichs dockt an der Gangkante an |
 
 Die Tests laufen im Editor von Bereich 1, speichern/veröffentlichen nichts und
 hinterlassen daher keine Änderungen (Verlassen-Dialoge werden automatisch

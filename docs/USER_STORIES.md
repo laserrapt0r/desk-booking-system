@@ -387,6 +387,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2517 (M)** – Als *Administrator* möchte ich, dass Gänge und Wände beim Snapping an der **Wand-Außenkante** (der dem Gang zugewandten Seite) abschließen – nicht an der Wandmitte – und dass bei mehreren Zielen in Reichweite das **nächstgelegene** gewählt wird, damit der Magnet vorhersehbar dorthin snappt, wo ich hinziele. Die Snapping-Szenarien sind durch **automatisierte Browser-Tests** abgesichert.
 
+**US-2518 (M)** – Als *Administrator* möchte ich, dass auch **Zimmer magnetisch snappen**: an **andere Zimmer** so, dass sich die **Wände überlagern** (eine gemeinsame Wand statt doppelter Striche), an **Gangabschnitte** mit dem sichtbaren **Außenrand** des Wandstrichs und an freistehende Wände.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

@@ -34,9 +34,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   eine Objekt-Beschriftung über den Drehgriff gedreht wird, zeigt eine kleine
   Einblendung neben dem Mauszeiger den **aktuellen Winkel in Grad**; sie
   verschwindet beim Loslassen der Maustaste.
-- **Wände und Gangabschnitte snappen bündig:** Wird eine Wand oder ein
-  **Gangabschnitt** nahe an eine andere Wand, einen anderen Gangabschnitt oder
-  eine Zimmerwand geschoben, rastet das Element **magnetisch bündig** ein –
+- **Wände, Gangabschnitte und Zimmer snappen bündig:** Wird eine Wand, ein
+  **Gangabschnitt** oder ein **Zimmer** nahe an eine andere Wand, einen
+  Gangabschnitt oder ein anderes Zimmer geschoben, rastet das Element
+  **magnetisch bündig** ein – Zimmer an Zimmer so, dass sich die
+  **Wandstriche zu einer gemeinsamen Wand überlagern** (Umriss auf Umriss),
+  Zimmer an Gängen mit dem **sichtbaren Außenrand** des Wandstrichs –
   **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Ende auf Linie) sind ebenfalls
   möglich. Auch die **Eck- und Kantengriffe** von Gangabschnitten rasten beim
   Ziehen bündig ein – die verschobene **Endkante legt sich exakt durch nahe
