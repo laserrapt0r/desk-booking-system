@@ -45,15 +45,18 @@ ELEMENT_TYPES = (
     "fire_extinguisher", "defibrillator", "first_aid",
     # Küche & Versorgung (frei platzierbar, z. B. Kaffeemaschine auf der Küchenzeile)
     "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
+    # Sanitär-Piktogramme und Aktenvernichter
+    "wc_women", "wc_men", "shredder",
 )
 
 # Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind
 # wandmontiert und ausgenommen)
-FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet")
+FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet", "shredder")
 
 FURNITURE_LABELS = {
     "cabinet": "Schrank", "locker": "Spind", "server": "Server",
     "copier": "Kopierer", "supply_cabinet": "Büromittelschrank",
+    "shredder": "Aktenvernichter",
 }
 
 

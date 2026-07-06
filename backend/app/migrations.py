@@ -166,6 +166,15 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS draft JSONB",
         ],
     ),
+    (
+        "0.13",
+        [
+            # Ausstattungsmerkmal "Webcam" für Bestandsdatenbanken nachrüsten
+            "INSERT INTO parameter_definitions (name, applies_to, value_type) "
+            "SELECT 'Webcam', 'desk', 'bool' WHERE NOT EXISTS "
+            "(SELECT 1 FROM parameter_definitions WHERE name = 'Webcam')",
+        ],
+    ),
 ]
 
 

@@ -41,6 +41,7 @@ let selected = null;   // {kind:"element"|"desk", ref}
 let selectedCorridorVertex = null;  // Index des gewählten Gang-Eckpunkts (für Abzweig)
 let keyCounter = 0;
 let dirty = false;
+let worldTransform = new DOMMatrix();  // Drehung der Ansicht (Welt→Anzeige)
 let view = { x: 0, y: 0, w: 1000, h: 600 }; // Kamera (viewBox)
 let undoStack = [];
 
@@ -58,11 +59,12 @@ function typeDefaults(type) {
   return { w: dims.w || 100, h: dims.h || 100, color: ELEMENT_COLORS[type] || "#e5e7eb" };
 }
 
-const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet"]);
+const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet", "shredder"]);
 const ROTATABLE_TYPES = new Set([
   "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
   "server", "copier", "supply_cabinet",
   "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
+  "wc_women", "wc_men", "shredder",
 ]);
 
 /* ---------- Undo ---------- */
@@ -261,8 +263,10 @@ function centerViewOn(item) {
     cy = item.y + (item.h || 0) / 2;
   }
   // Aktuelle Zoomstufe beibehalten – nur den Ausschnitt zentrieren
-  view.x = cx - view.w / 2;
-  view.y = cy - view.h / 2;
+  // (bei gedrehter Ansicht auf die Anzeigeposition des Objekts)
+  const shown = worldTransform.transformPoint(new DOMPoint(cx, cy));
+  view.x = shown.x - view.w / 2;
+  view.y = shown.y - view.h / 2;
   updateView();
   // Die Objektpalette steht oberhalb der Zeichenfläche: automatisch hinscrollen
   el("editor-svg").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -299,6 +303,24 @@ function startPan(event, { deselectOnClick = false } = {}) {
 
 /** Kontextmenü (Rechtsklick auf die Zeichenfläche): alle Objekte lassen sich
  *  auch hierüber hinzufügen – an der Stelle, an der geklickt wurde. */
+/** Nächste Zimmerwand (Kante) zu einem Punkt – für "Eckpunkt hinzufügen". */
+function nearestRoomEdge(pos, tolerance) {
+  let best = null;
+  for (const roomEl of roomsOf()) {
+    const corners = roomCorners(roomEl);
+    for (let i = 0; i < corners.length; i += 1) {
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      const cp = closestPointOnSegment(a, b, pos);
+      const dist = Math.hypot(cp.x - pos.x, cp.y - pos.y);
+      if (dist <= tolerance && (!best || dist < best.dist)) {
+        best = { room: roomEl, index: i, point: cp, dist };
+      }
+    }
+  }
+  return best;
+}
+
 function setupContextMenu(svg) {
   const menu = document.createElement("div");
   menu.id = "editor-context-menu";
@@ -308,6 +330,25 @@ function setupContextMenu(svg) {
   document.body.appendChild(menu);
 
   let target = null;  // Plan-Koordinate des Rechtsklicks
+  let edgeTarget = null;  // nächstgelegene Zimmerwand (für neuen Eckpunkt)
+  // Spezial-Eintrag: neuen Eckpunkt in eine Zimmerwand einfügen
+  const vertexItem = document.createElement("button");
+  vertexItem.type = "button";
+  vertexItem.setAttribute("role", "menuitem");
+  vertexItem.hidden = true;
+  vertexItem.addEventListener("click", () => {
+    menu.hidden = true;
+    if (!edgeTarget) return;
+    const { room: roomEl, index, point } = edgeTarget;
+    pushUndo();
+    if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
+    roomEl.points.splice(index + 1, 0, { x: snap(point.x), y: snap(point.y) });
+    syncRoomBBox(roomEl);
+    markDirty();
+    select({ kind: "element", ref: roomEl });
+  });
+  menu.appendChild(vertexItem);
+
   const title = document.createElement("div");
   title.className = "context-title";
   title.textContent = "Hier hinzufügen:";
@@ -329,6 +370,15 @@ function setupContextMenu(svg) {
   svg.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     target = svgPoint(event);
+    // Nahe einer Zimmerwand? Dann "Eckpunkt hinzufügen" anbieten
+    edgeTarget = nearestRoomEdge(target, Math.max(12, view.w / 60));
+    if (edgeTarget) {
+      const label = edgeTarget.room.room_number || edgeTarget.room.text || "Zimmer";
+      vertexItem.textContent = `Eckpunkt hinzufügen (${label})`;
+      vertexItem.hidden = false;
+    } else {
+      vertexItem.hidden = true;
+    }
     menu.hidden = false;
     // Am Bildschirmrand nicht überstehen
     const rect = menu.getBoundingClientRect();
@@ -367,6 +417,9 @@ function setupNavigation() {
 
   el("zoom-in").addEventListener("click", () => zoomAt(viewCenter(), 1 / 1.25));
   el("zoom-out").addEventListener("click", () => zoomAt(viewCenter(), 1.25));
+  el("rotate-left").addEventListener("click", () => rotateView(-15));
+  el("rotate-right").addEventListener("click", () => rotateView(15));
+  el("rotate-reset").addEventListener("click", resetViewRotation);
   el("zoom-reset").addEventListener("click", fitView);
 }
 
@@ -384,6 +437,10 @@ function render() {
       <path d="M ${SCALE} 0 L 0 0 0 ${SCALE}" fill="none" stroke="#e2e8f0" stroke-width="1"/>
     </pattern>`;
   svg.appendChild(defs);
+  // Weltgruppe: trägt die (optionale) Drehung der Ansicht
+  const world = document.createElementNS(SVG_NS, "g");
+  world.setAttribute("transform", worldTransform.toString());
+  svg.appendChild(world);
   const bg = document.createElementNS(SVG_NS, "rect");
   bg.setAttribute("x", surface.x);
   bg.setAttribute("y", surface.y);
@@ -391,7 +448,7 @@ function render() {
   bg.setAttribute("height", surface.h);
   bg.setAttribute("fill", "#fafaf9");
   bg.setAttribute("stroke", "#d1d5db");
-  svg.appendChild(bg);
+  world.appendChild(bg);
   const grid = document.createElementNS(SVG_NS, "rect");
   grid.setAttribute("x", surface.x);
   grid.setAttribute("y", surface.y);
@@ -404,23 +461,23 @@ function render() {
   grid.addEventListener("pointerdown", (event) => {
     if (event.button === 0) startPan(event, { deselectOnClick: true });
   });
-  svg.appendChild(grid);
+  world.appendChild(grid);
 
-  // Reihenfolge: Zimmer → Flure → sonstige Elemente → Tische
-  const order = { room: 0, corridor: 1 };
+  // Reihenfolge: Gangabschnitte immer zuunterst → Zimmer → sonstige → Tische
+  const order = { corridor: 0, room: 1 };
   const sortedElements = [...layout.elements]
     .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sortedElements) {
     const shape = elementShape(element);
     makeInteractive(shape, element, "element");
-    svg.appendChild(shape);
+    world.appendChild(shape);
   }
   for (const desk of desks) {
     const shape = deskVisual(desk, { fill: desk.is_active === false ? "#e5e7eb" : desk.color });
     makeInteractive(shape, desk, "desk");
-    svg.appendChild(shape);
+    world.appendChild(shape);
   }
-  renderHandles(svg);
+  renderHandles(world);
 }
 
 function makeInteractive(shape, item, kind) {
@@ -435,7 +492,8 @@ function makeInteractive(shape, item, kind) {
 
   enableMoveDrag(shape, item, kind);
   shape.addEventListener("keydown", (event) => {
-    const step = event.shiftKey ? GRID * 5 : GRID;
+    // Pfeiltasten: 0,1 m; mit Shift feine Schritte von 0,01 m
+    const step = event.shiftKey ? 1 : GRID;
     let dx = 0;
     let dy = 0;
     if (event.key === "ArrowLeft") dx = -step;
@@ -769,7 +827,38 @@ function svgPoint(event) {
   const point = svg.createSVGPoint();
   point.x = event.clientX;
   point.y = event.clientY;
-  return point.matrixTransform(svg.getScreenCTM().inverse());
+  const p = point.matrixTransform(svg.getScreenCTM().inverse());
+  // Ansicht kann gedreht sein: zurück in Welt-Koordinaten
+  const world = worldTransform.inverse().transformPoint(new DOMPoint(p.x, p.y));
+  return { x: world.x, y: world.y };
+}
+
+/** Aktueller Drehwinkel der Ansicht in Grad. */
+function currentViewAngle() {
+  return (Math.atan2(worldTransform.b, worldTransform.a) * 180) / Math.PI;
+}
+
+function updateRotationLabel() {
+  const label = el("rotate-level");
+  if (label) label.textContent = `${Math.round(((currentViewAngle() % 360) + 360) % 360)}°`;
+}
+
+/** Dreht die Ansicht um delta Grad um die aktuelle Bildmitte. */
+function rotateView(delta) {
+  const center = viewCenter();
+  worldTransform = new DOMMatrix()
+    .translateSelf(center.x, center.y)
+    .rotateSelf(delta)
+    .translateSelf(-center.x, -center.y)
+    .multiplySelf(worldTransform);
+  render();
+  updateRotationLabel();
+}
+
+function resetViewRotation() {
+  worldTransform = new DOMMatrix();
+  render();
+  updateRotationLabel();
 }
 
 function startDrag(event, onMove, onEnd) {
@@ -987,6 +1076,19 @@ function renderHandles(svg) {
           markDirty(); render(); renderProps(false);
         });
       });
+      // Rechtsklick auf den Eckgriff: Ecke entfernen (Zimmer bleibt geschlossen)
+      handle.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!roomPolygon(item) || item.points.length <= 3) {
+          showStatus(status(), "Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen.", "error");
+          return;
+        }
+        pushUndo();
+        item.points.splice(index, 1);
+        syncRoomBBox(item);
+        markDirty(); render(); renderProps();
+      });
     });
   }
 
@@ -1191,6 +1293,14 @@ function renderProps(rebuild = true) {
     if (hInput) hInput.value = toM(item.type === "corridor" ? corridorWidth(item) : item.h);
     const rotInput = el("prop-rotation");
     if (rotInput) rotInput.value = item.rotation || 0;
+    if (item.type === "room") {
+      const corners = roomCorners(item);
+      corners.forEach((a, i) => {
+        const b = corners[(i + 1) % corners.length];
+        const wallInput = el(`prop-wall-${i}`);
+        if (wallInput) wallInput.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
+      });
+    }
     return;
   }
 
@@ -1228,19 +1338,37 @@ function renderProps(rebuild = true) {
       <p class="hint">Angefügte Abschnitte teilen sich die Kante mit dem bestehenden –
         die Verbindung ist nahtlos, bleibt aber trennbar (Abschnitt wählen und löschen
         oder abkoppeln).</p>`;
-  } else if (isPolygonRoom) {
-    // Polygon-Zimmer (z. B. Trapez): Form über die Eckgriffe im Plan
+  } else if (isRoom) {
     html += numField("prop-x", "X-Position (m)", toM(item.x));
     html += numField("prop-y", "Y-Position (m)", toM(item.y));
-    html += `<p class="hint">Freie Form: Ziehen Sie die <strong>Eckgriffe</strong> im Plan
-        (rasten auf 90° sowie an Wänden und Gängen ein).</p>
-      <button type="button" class="secondary small" id="prop-rectify">In Rechteckform umwandeln</button>`;
+    // Wandabschnitte einzeln konfigurieren (statt Länge/Breite); die letzte Wand
+    // schließt das Zimmer und ergibt sich aus den übrigen (immer geschlossen)
+    const wallCorners = roomCorners(item);
+    html += `<p class="hint"><strong>Wandabschnitte:</strong> Länge je Wand in Metern.
+        Eine Änderung verschiebt die folgenden Ecken mit; die letzte Wand schließt das
+        Zimmer. Neue Ecke: <strong>Rechtsklick auf eine Wand</strong>; Ecke entfernen:
+        <strong>Rechtsklick auf den Eckgriff</strong>. Eckgriffe rasten auf 90° sowie an
+        Wänden und Gängen ein.</p>`;
+    for (let i = 0; i < wallCorners.length; i += 1) {
+      const a = wallCorners[i];
+      const b = wallCorners[(i + 1) % wallCorners.length];
+      const len = toM(Math.hypot(b.x - a.x, b.y - a.y));
+      if (i === wallCorners.length - 1) {
+        html += `<div class="field"><label for="prop-wall-${i}">Wand ${i + 1} (m, schließend)</label>
+          <input type="number" id="prop-wall-${i}" value="${len}" disabled></div>`;
+      } else {
+        html += numField(`prop-wall-${i}`, `Wand ${i + 1} (m)`, len);
+      }
+    }
+    if (isPolygonRoom) {
+      html += `<button type="button" class="secondary small" id="prop-rectify">In Rechteckform umwandeln</button>`;
+    }
   } else {
     html += numField("prop-x", "X-Position (m)", toM(item.x));
     html += numField("prop-y", "Y-Position (m)", toM(item.y));
-    html += numField("prop-w", isRoom ? "Wandlänge horizontal (m)" : "Länge (m)", toM(item.w));
-    html += numField("prop-h", isRoom ? "Wandlänge vertikal (m)" : "Tiefe (m)", toM(item.h));
-    if (!isRoom) html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 15);
+    html += numField("prop-w", "Länge (m)", toM(item.w));
+    html += numField("prop-h", "Tiefe (m)", toM(item.h));
+    html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 15);
   }
   // Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe) haben eine feste,
   // genormte Symbolik – keine Farbwahl
@@ -1383,6 +1511,34 @@ function renderProps(rebuild = true) {
       markDirty(); render();
     });
   }
+  if (isRoom) {
+    roomCorners(item).forEach((_, i) => {
+      const input = el(`prop-wall-${i}`);
+      if (!input || input.disabled) return;
+      input.addEventListener("change", () => {
+        const corners = roomCorners(item);
+        const a = corners[i];
+        const b = corners[(i + 1) % corners.length];
+        const current = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const target = Math.max(0.2, Number(input.value)) * SCALE;
+        pushUndo();
+        if (!roomPolygon(item)) item.points = roomCorners(item);
+        const factor = target / current;
+        const moved = {
+          x: Math.round(a.x + (b.x - a.x) * factor),
+          y: Math.round(a.y + (b.y - a.y) * factor),
+        };
+        const dx = moved.x - item.points[i + 1].x;
+        const dy = moved.y - item.points[i + 1].y;
+        // Folge-Ecken mitverschieben; die schließende Wand gleicht aus
+        for (let k = i + 1; k < item.points.length; k += 1) {
+          item.points[k] = { x: item.points[k].x + dx, y: item.points[k].y + dy };
+        }
+        syncRoomBBox(item);
+        markDirty(); render(); renderProps();
+      });
+    });
+  }
   el("prop-rectify")?.addEventListener("click", () => {
     // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln
     pushUndo();
@@ -1498,13 +1654,31 @@ function findFreeSpotNearViewCenter(w, h) {
   return { x: baseX, y: baseY };
 }
 
+/** Dreht einen Punkt um ein Zentrum (Grad). */
+function rotatePointAround(point, center, degrees) {
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  return {
+    x: Math.round(center.x + dx * cos - dy * sin),
+    y: Math.round(center.y + dx * sin + dy * cos),
+  };
+}
+
 /** Fügt ein Objekt hinzu. Mit `at` (Plan-Koordinate, z. B. vom Rechtsklick)
- *  wird es an dieser Stelle platziert, sonst nahe der Bildmitte. */
+ *  wird es an dieser Stelle platziert, sonst nahe der Bildmitte.
+ *  Ist die Ansicht gedreht, werden neue Objekte passend zum Drehwinkel
+ *  eingefügt (sie erscheinen auf dem Bildschirm achsenparallel). */
 function addObject(type, at = null) {
   const defaults = typeDefaults(type);
-  const origin = at || viewCenter();
+  const origin = at || (worldTransform.isIdentity ? viewCenter()
+    : (() => { const c = viewCenter(); const w = worldTransform.inverse().transformPoint(new DOMPoint(c.x, c.y)); return { x: w.x, y: w.y }; })());
   let x = snap(origin.x - defaults.w / 2);
   let y = snap(origin.y - defaults.h / 2);
+  // Gegendrehung zum Ansichtswinkel: Objekt erscheint bildschirm-gerade
+  const insertRotation = ((Math.round(-currentViewAngle()) % 360) + 360) % 360;
 
   const isDeskType = type === "desk" || type === "meeting";
   if (isDeskType) {
@@ -1547,7 +1721,7 @@ function addObject(type, at = null) {
     const desk = {
       id: null, name: nextDeskName(), desk_type: type === "meeting" ? "meeting" : "desk",
       x, y, w: defaults.w, h: defaults.h,
-      rotation: 0, color: type === "meeting" ? "#c7d2fe" : "#d9c8a9",
+      rotation: insertRotation, color: type === "meeting" ? "#c7d2fe" : "#d9c8a9",
       is_active: true, assigned_username: "", params: {}, _key: `new-${keyCounter++}`,
     };
     desks.push(desk);
@@ -1557,13 +1731,14 @@ function addObject(type, at = null) {
     // Eigenständiger Viereck-Abschnitt (Anfang links, Ende links, Ende rechts, Anfang rechts)
     const width = defaults.h || 150;
     const length = 300;
+    const center = { x: x + length / 2, y: y + width / 2 };
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type,
       x: 0, y: 0, w: 0, h: 0, rotation: 0, text: "", color: defaults.color,
       corners: [
         { x, y }, { x: x + length, y },
         { x: x + length, y: y + width }, { x, y: y + width },
-      ],
+      ].map((c) => (insertRotation ? rotatePointAround(c, center, insertRotation) : c)),
     };
     syncCorridorBBox(element);
     layout.elements.push(element);
@@ -1572,12 +1747,22 @@ function addObject(type, at = null) {
   } else {
     const element = {
       id: `el-${keyCounter++}-${desks.length}-${layout.elements.length}`, type, x, y,
-      w: defaults.w, h: defaults.h, rotation: 0,
+      w: defaults.w, h: defaults.h,
+      rotation: type === "room" ? 0 : insertRotation,
       text: type === "label" ? "Beschriftung"
         : type === "room" ? `Zimmer ${roomsOf().length + 1}`
         : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };
+    if (type === "room" && insertRotation) {
+      // Zimmer haben keine Rotation – gedreht als geschlossenes Polygon einfügen
+      const center = { x: x + defaults.w / 2, y: y + defaults.h / 2 };
+      element.points = [
+        { x, y }, { x: x + defaults.w, y },
+        { x: x + defaults.w, y: y + defaults.h }, { x, y: y + defaults.h },
+      ].map((c) => rotatePointAround(c, center, insertRotation));
+      syncRoomBBox(element);
+    }
     layout.elements.push(element);
     select({ kind: "element", ref: element });
     if (!at) centerViewOn(element);
@@ -1719,6 +1904,8 @@ function applyRoom(data) {
   undoStack = [];
   updateUndoButton();
   selected = null;
+  worldTransform = new DOMMatrix();
+  updateRotationLabel();
   fitView();
   render();
   renderProps();

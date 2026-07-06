@@ -36,7 +36,7 @@ die Sitzung.
      Das **Suchfeld** filtert nach Schreibtisch oder Raum (z. B. „G1.05"); zusätzlich
      grenzen die Checkboxen **„Mindestens zwei Bildschirme"**, **„Dockingstation"**,
      **„Schreibtisch höhenverstellbar"**, **„Einzelbüro"** (Tisch steht alleine in
-     einem Zimmer) und **„Beamer im Raum"** die Liste ein.
+     einem Zimmer), **„Beamer im Raum"** und **„Webcam"** die Liste ein.
 5. Schreibtisch anklicken. Im Buchungsdialog wählen Sie jetzt den **Zeitraum**:
    *Ganzer Tag* oder *Zeitspanne* (mit Von/Bis-Uhrzeit) – je nachdem, was in Ihrem
    System freigeschaltet ist. Der Dialog zeigt außerdem die vorhandenen Buchungen
@@ -48,6 +48,7 @@ die Sitzung.
 - **Monitore** werden als kleine Bildschirme auf der Tischplatte dargestellt.
 - **↕ (grün)** = der Tisch ist höhenverstellbar; **↕ durchgestrichen (grau)** = nicht
   höhenverstellbar.
+- **Kamera-Linse (petrol)** = der Tisch hat eine **Webcam**.
 - **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden.
 - **Grüner Kreis mit +** = Erste-Hilfe-Koffer; **roter Kreis mit F** = Feuerlöscher;
   **grüner Kreis mit ⚡** = Defibrillator (Defi).

@@ -351,6 +351,22 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-2403 (M)** – Als *Administrator* möchte ich mit **„Letzten Entwurf wiederherstellen"** den zuletzt veröffentlichten Stand zurückholen; Entwurf und aktuelle Bearbeitung werden verworfen.
 - AK1: Beim Öffnen des Editors wird ein vorhandener Entwurf automatisch geladen (mit Hinweis).
 
+## Epic 25: Version 0.13 (Webcam, Drehung, freie Zimmerformen)
+
+**US-2501 (M)** – Als *Benutzer* möchte ich sehen und filtern, ob ein Schreibtisch eine **Webcam** hat (Icon am Tisch, Eintrag in der Legende, Filter in der Liste).
+
+**US-2502 (M)** – Als *Administrator* möchte ich Objekte mit den **Pfeiltasten um 0,1 m** verschieben, mit **Shift um 0,01 m** (Feinjustage).
+
+**US-2503 (M)** – Als *Administrator* möchte ich **Damen-/Herren-WC-Piktogramme** und einen **Aktenvernichter** im Editor platzieren.
+
+**US-2504 (M)** – Als *Administrator* möchte ich die **Ansicht frei drehen** (Schaltflächen, 15°-Schritte) und dass **neue Objekte passend zum Drehwinkel** eingefügt werden, um schräge Gebäudeteile realitätsnah abzubilden.
+
+**US-2505 (M)** – Als *Administrator* möchte ich Zimmern per **Rechtsklick auf eine Wand** neue **Eckpunkte** hinzufügen und sie am Eckgriff wieder entfernen; Zimmer bleiben **immer geschlossen** und die **m²-Anzeige** stimmt weiterhin (auch bei L-Formen).
+
+**US-2506 (M)** – Als *Administrator* möchte ich die **Länge jedes Wandabschnitts** eines Zimmers einzeln in Metern festlegen; die letzte Wand schließt das Zimmer.
+
+**US-2507 (S)** – Als *Benutzer* möchte ich, dass **Gangabschnitte stets unter allen anderen Objekten** liegen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

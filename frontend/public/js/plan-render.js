@@ -12,6 +12,7 @@ export const ELEMENT_COLORS = {
   fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
   water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
   fridge: "#f1f5f9", dishwasher: "#e2e8f0",
+  wc_women: "#1d4ed8", wc_men: "#1d4ed8", shredder: "#52525b",
 };
 
 export const TYPE_LABELS = {
@@ -23,7 +24,59 @@ export const TYPE_LABELS = {
   first_aid: "Erste-Hilfe-Koffer",
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
+  wc_women: "Damen-WC", wc_men: "Herren-WC", shredder: "Aktenvernichter",
 };
+
+/* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
+function wcIcon(element, female) {
+  const group = svgEl("g");
+  const s = Math.max(20, Math.min(element.w, element.h));
+  const x = element.x + element.w / 2 - s / 2;
+  const y = element.y + element.h / 2 - s / 2;
+  const cx = x + s / 2;
+  group.appendChild(svgEl("rect", {
+    x, y, width: s, height: s, rx: s * 0.12,
+    fill: element.color || "#1d4ed8", stroke: "#ffffff", "stroke-width": "2",
+  }));
+  // Kopf
+  group.appendChild(svgEl("circle", {
+    cx, cy: y + s * 0.22, r: s * 0.10, fill: "#ffffff", "pointer-events": "none",
+  }));
+  if (female) {
+    // Kleid als Dreieck + Beine
+    group.appendChild(svgEl("path", {
+      d: `M ${cx} ${y + s * 0.34} L ${cx - s * 0.20} ${y + s * 0.68} H ${cx + s * 0.20} Z`,
+      fill: "#ffffff", "pointer-events": "none",
+    }));
+    for (const dx of [-0.07, 0.07]) {
+      group.appendChild(svgEl("line", {
+        x1: cx + s * dx, y1: y + s * 0.68, x2: cx + s * dx, y2: y + s * 0.86,
+        stroke: "#ffffff", "stroke-width": s * 0.07, "pointer-events": "none",
+      }));
+    }
+  } else {
+    // Rumpf + Beine
+    group.appendChild(svgEl("rect", {
+      x: cx - s * 0.13, y: y + s * 0.34, width: s * 0.26, height: s * 0.30,
+      rx: s * 0.05, fill: "#ffffff", "pointer-events": "none",
+    }));
+    for (const dx of [-0.07, 0.07]) {
+      group.appendChild(svgEl("line", {
+        x1: cx + s * dx, y1: y + s * 0.64, x2: cx + s * dx, y2: y + s * 0.86,
+        stroke: "#ffffff", "stroke-width": s * 0.08, "pointer-events": "none",
+      }));
+    }
+  }
+  if (element.text) {
+    const label = svgEl("text", {
+      x: cx, y: y + s + 13, "text-anchor": "middle", "font-size": "11",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text;
+    group.appendChild(label);
+  }
+  return group;
+}
 
 /* Kleine Sicherheits-/Geräte-Icons (wandmontiert, feste Symbolik) */
 function safetyIcon(element, symbol, bg, fg) {
@@ -341,6 +394,33 @@ export function elementShape(element) {
     return group;
   }
 
+  if (element.type === "wc_women" || element.type === "wc_men") {
+    const icon = wcIcon(element, element.type === "wc_women");
+    if (element.rotation) {
+      icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+    }
+    return icon;
+  }
+  if (element.type === "shredder") {
+    // Aktenvernichter: dunkles Gehäuse mit Einwurfschlitz und Papierstreifen
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "5", fill: color, stroke: "#27272a", "stroke-width": "1.5",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: element.x + element.w * 0.18, y1: element.y + element.h * 0.22,
+      x2: element.x + element.w * 0.82, y2: element.y + element.h * 0.22,
+      stroke: "#fafafa", "stroke-width": "2.5", "pointer-events": "none",
+    }));
+    for (const fx of [0.3, 0.45, 0.6, 0.7]) {
+      group.appendChild(svgEl("line", {
+        x1: element.x + element.w * fx, y1: element.y + element.h * 0.38,
+        x2: element.x + element.w * fx, y2: element.y + element.h * 0.72,
+        stroke: "#a1a1aa", "stroke-width": "1.5", "pointer-events": "none",
+      }));
+    }
+    return group;
+  }
   if (element.type === "water_dispenser") {
     // Wasserspender: heller Korpus mit blauer "Flasche"
     group.appendChild(svgEl("rect", {
@@ -453,9 +533,25 @@ export function deskFeatureText(desk) {
   const parts = [];
   const monitors = parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10);
   if (monitors > 0) parts.push(`${monitors} Bildschirm${monitors > 1 ? "e" : ""}`);
+  // Webcam-Icon (Linse), wenn das Merkmal gesetzt ist
+  if (desk.params?.["Webcam"] === "true") {
+    const wx = desk.x + desk.w - 13;
+    const wy = desk.y + desk.h - 13;
+    group.appendChild(svgEl("circle", {
+      cx: wx, cy: wy, r: "9", fill: "#ffffff", stroke: "#0f766e",
+      "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx: wx, cy: wy, r: "4.5", fill: "#0f766e", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx: wx - 1.5, cy: wy - 1.5, r: "1.3", fill: "#99f6e4", "pointer-events": "none",
+    }));
+  }
   const hv = desk.params?.["Höhenverstellbar"];
   if (hv === "true") parts.push("höhenverstellbar");
   else if (hv === "false") parts.push("nicht höhenverstellbar");
+  if (desk.params?.["Webcam"] === "true") parts.push("Webcam");
   return parts.join(", ");
 }
 
@@ -514,6 +610,21 @@ export function deskVisual(desk, { fill } = {}) {
   }
 
   // Icon: höhenverstellbar (↕ grün) bzw. nicht höhenverstellbar (↕ grau, durchgestrichen)
+  // Webcam-Icon (Linse), wenn das Merkmal gesetzt ist
+  if (desk.params?.["Webcam"] === "true") {
+    const wx = desk.x + desk.w - 13;
+    const wy = desk.y + desk.h - 13;
+    group.appendChild(svgEl("circle", {
+      cx: wx, cy: wy, r: "9", fill: "#ffffff", stroke: "#0f766e",
+      "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx: wx, cy: wy, r: "4.5", fill: "#0f766e", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx: wx - 1.5, cy: wy - 1.5, r: "1.3", fill: "#99f6e4", "pointer-events": "none",
+    }));
+  }
   const hv = desk.params?.["Höhenverstellbar"];
   if (hv === "true" || hv === "false") {
     const ix = desk.x + 13;

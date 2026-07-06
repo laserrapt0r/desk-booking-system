@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raumeditor – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.12.1">
+  <link rel="stylesheet" href="/css/app.css?v=0.13">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -38,6 +38,9 @@
         <button type="button" class="secondary" data-add="coffee_machine">+ Kaffeemaschine</button>
         <button type="button" class="secondary" data-add="fridge">+ Kühlschrank</button>
         <button type="button" class="secondary" data-add="dishwasher">+ Spülmaschine</button>
+        <button type="button" class="secondary" data-add="wc_women">+ Damen-WC</button>
+        <button type="button" class="secondary" data-add="wc_men">+ Herren-WC</button>
+        <button type="button" class="secondary" data-add="shredder">+ Aktenvernichter</button>
         <button type="button" class="secondary" data-add="label">+ Beschriftung</button>
       </div>
 
@@ -51,10 +54,21 @@
             <button type="button" class="secondary small" id="zoom-reset">Einpassen</button>
           </div>
         </div>
+        <div class="field">
+          <span class="block-label">Drehung</span>
+          <div role="group" aria-label="Ansicht drehen">
+            <button type="button" class="secondary small" id="rotate-left" aria-label="Ansicht nach links drehen">↺</button>
+            <span id="rotate-level" aria-live="polite">0°</span>
+            <button type="button" class="secondary small" id="rotate-right" aria-label="Ansicht nach rechts drehen">↻</button>
+            <button type="button" class="secondary small" id="rotate-reset">Zurücksetzen</button>
+          </div>
+        </div>
         <p class="hint self-center">Maßstab: 1&nbsp;m = 100&nbsp;px. Die Grundfläche wächst und schrumpft
           automatisch mit dem Inhalt – Objekte lassen sich in alle Richtungen platzieren.
           <strong>Mausrad</strong> = Zoom, <strong>mittlere Maustaste</strong> = Ansicht verschieben,
-          <strong>Entf</strong> = ausgewähltes Objekt löschen, <strong>Strg+Z</strong> = Rückgängig.
+          <strong>Entf</strong> = ausgewähltes Objekt löschen, <strong>Strg+Z</strong> = Rückgängig,
+          <strong>Pfeiltasten</strong> = 0,1&nbsp;m verschieben (mit <strong>Shift</strong> 0,01&nbsp;m).
+          Bei gedrehter Ansicht werden neue Objekte passend zum Drehwinkel eingefügt.
           Ausgewählte Objekte haben Griffe zum <strong>Drehen</strong> (Kreis oberhalb) und für die
           <strong>Größe</strong> (Ecke); Zimmerwände lassen sich an den Kantengriffen ziehen (Snap-in).
           Tische nur in Zimmern; Tische, Schränke und Spinde ohne Überlappung.</p>
@@ -86,6 +100,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/editor.js?v=0.12.1"></script>
+  <script type="module" src="/js/editor.js?v=0.13"></script>
 </body>
 </html>

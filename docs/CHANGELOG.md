@@ -4,6 +4,34 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.13 (04.07.2026)
+
+### Neu
+- **Webcam:** Neues Ausstattungsmerkmal je Schreibtisch (Ja/Nein) mit Icon auf dem
+  Tisch, Eintrag in der Symbol-Legende und Filter **„Webcam"** in der
+  Schreibtisch-Liste (Migration ergänzt den Parameter in Bestandsdatenbanken).
+- **Neue Editor-Objekte:** **Damen-WC** und **Herren-WC** (in Deutschland übliche
+  Piktogramme, weiß auf blauem Quadrat) sowie **Aktenvernichter** (unterliegt der
+  Überlappungsprüfung wie Schränke).
+- **Ansicht drehbar:** Der Editor lässt sich über Schaltflächen (↺/↻, Zurücksetzen)
+  in 15°-Schritten frei drehen; die Gradzahl wird angezeigt. **Neue Objekte werden
+  passend zum Drehwinkel eingefügt** (erscheinen bildschirm-gerade) – so lassen sich
+  real schräg stehende Gebäudeteile naturgetreu abbilden.
+- **Zimmer mit beliebig vielen Ecken:** Rechtsklick auf eine Zimmerwand fügt dort
+  einen **neuen Eckpunkt** ein, Rechtsklick auf einen Eckgriff **entfernt** ihn
+  (mindestens drei Ecken – Zimmer bleiben immer geschlossen, keine offenen Wände).
+  Damit sind auch Zimmer „ums Eck" (L-Form) möglich; die m²-Berechnung
+  berücksichtigt weiterhin die tatsächliche Form.
+- **Wandabschnitte statt Länge/Breite:** In den Zimmer-Eigenschaften wird die
+  **Länge jedes Wandabschnitts** einzeln in Metern konfiguriert; die letzte Wand
+  schließt das Zimmer und ergibt sich aus den übrigen.
+
+### Geändert
+- **Tastatur:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m**
+  (vorher Shift = größere Schritte).
+- **Zeichenreihenfolge:** Gangabschnitte liegen jetzt **immer unterhalb** aller
+  anderen Objekte (Editor und Buchungsplan).
+
 ## Version 0.12 (04.07.2026)
 
 ### Behoben

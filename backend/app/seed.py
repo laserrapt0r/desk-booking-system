@@ -160,6 +160,7 @@ def seed(db: Session) -> None:
         ("Anzahl Bildschirme", "desk", "int"),
         ("Dockingstation", "desk", "bool"),
         ("Höhenverstellbar", "desk", "bool"),
+        ("Webcam", "desk", "bool"),
     ]:
         d = ParameterDefinition(name=name, applies_to=applies_to, value_type=value_type)
         db.add(d)

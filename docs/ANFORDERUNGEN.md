@@ -291,6 +291,20 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V12-05 | Fehlen beim **Veröffentlichen** Schreibtische/Besprechungstische mit **bestehenden Buchungen** (heute/zukünftig), erscheint eine **Rückfrage**; erst nach Bestätigung werden die Tische **inklusive ihrer Buchungen gelöscht**. „Entwurf speichern" löscht nie Tische oder Buchungen |
 | V12-06 | Auch **Wasserspender, Küchenzeile, Kaffeemaschine, Kühlschrank und Spülmaschine** sind im Editor **drehbar** (Rotationsgriff, 15°-Raster) |
 
+## 22. Erweiterungen Version 0.13
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V13-01 | Je Schreibtisch ist festlegbar, ob eine **Webcam** vorhanden ist; dazu gibt es einen **Filter** in der Schreibtisch-Liste und ein **Icon am Tisch**, das in der **Legende** erklärt wird |
+| V13-02 | **Tastatur im Editor:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m** |
+| V13-03 | Neue Editor-Objekte: **Damen-WC und Herren-WC** (in Deutschland übliche Piktogramme) |
+| V13-04 | Neues Editor-Objekt **Aktenvernichter** |
+| V13-05 | Die **Editor-Ansicht lässt sich über Schaltflächen frei drehen** (15°-Schritte, Anzeige des Winkels, Zurücksetzen) |
+| V13-06 | **Zimmer** können per **Rechtsklick auf eine Wand** zusätzliche **Eckpunkte** erhalten und per Rechtsklick auf den Eckgriff wieder verlieren (mind. 3 Ecken); Zimmer sind **immer geschlossen** (keine fehlenden Wände) – auch Formen „ums Eck" sind möglich; die **Flächenberechnung** bleibt korrekt |
+| V13-07 | Statt Länge/Breite werden bei Zimmern die **Längen der einzelnen Wandabschnitte** konfiguriert (die letzte Wand schließt das Zimmer) |
+| V13-08 | **Gangabschnitte** werden immer **unterhalb aller anderen Objekte** dargestellt |
+| V13-09 | Bei **gedrehter Ansicht** werden neue Objekte (Gangabschnitte, Zimmer, Tische usw.) **um den Drehwinkel gedreht eingefügt** (realitätsnahes Platzieren) |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

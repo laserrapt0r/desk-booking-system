@@ -422,7 +422,8 @@ function renderPlan() {
   floor.classList.add("pan-surface");
   svg.appendChild(floor);
 
-  const order = { room: 0, corridor: 1 };
+  // Gangabschnitte immer zuunterst, dann Zimmer, dann alles andere
+  const order = { corridor: 0, room: 1 };
   const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sorted) {
     const shape = elementShape(element);
@@ -542,6 +543,7 @@ function applyDeskSearch() {
   const needHeight = el("filter-height").checked;
   const needSingle = el("filter-single").checked;
   const needBeamer = el("filter-beamer").checked;
+  const needWebcam = el("filter-webcam").checked;
   const rows = el("desk-table").querySelectorAll("tbody tr");
   let visible = 0;
   const groupHasVisible = {};
@@ -552,7 +554,8 @@ function applyDeskSearch() {
       && (!needDock || row.dataset.dock === "1")
       && (!needHeight || row.dataset.height === "1")
       && (!needSingle || row.dataset.single === "1")
-      && (!needBeamer || row.dataset.beamer === "1");
+      && (!needBeamer || row.dataset.beamer === "1")
+      && (!needWebcam || row.dataset.webcam === "1");
     row.hidden = !match;
     if (match) {
       visible += 1;
@@ -623,6 +626,7 @@ function renderList() {
       row.dataset.single = zimmer && groups.get(zimmer).length === 1 ? "1" : "0";
       // Beamer: Eigenschaft des Zimmers, in dem der Tisch steht
       row.dataset.beamer = zimmerOf.get(desk)?.beamer ? "1" : "0";
+      row.dataset.webcam = params["Webcam"] === "true" ? "1" : "0";
       const actions = row.lastElementChild;
       const details = document.createElement("button");
       details.type = "button";
@@ -650,6 +654,7 @@ function updateSymbolLegend() {
   const desks = currentRoom?.desks || [];
   const present = {
     height: desks.some((d) => ["true", "false"].includes(d.params?.["Höhenverstellbar"])),
+    webcam: desks.some((d) => d.params?.["Webcam"] === "true"),
     beamer: elements.some((e) => e.type === "room" && e.beamer),
     first_aid: elements.some((e) => e.type === "first_aid"),
     fire: elements.some((e) => e.type === "fire_extinguisher"),
@@ -943,7 +948,7 @@ function setupControls() {
   el("view-plan").addEventListener("click", () => setView("plan"));
   el("view-list").addEventListener("click", () => setView("list"));
   el("desk-search").addEventListener("input", applyDeskSearch);
-  for (const id of ["filter-min2", "filter-dock", "filter-height", "filter-single", "filter-beamer"]) {
+  for (const id of ["filter-min2", "filter-dock", "filter-height", "filter-single", "filter-beamer", "filter-webcam"]) {
     el(id).addEventListener("change", applyDeskSearch);
   }
 

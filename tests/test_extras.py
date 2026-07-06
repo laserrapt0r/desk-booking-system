@@ -231,9 +231,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.12"
+    assert health["version"] == "0.13"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.12"
+    assert me["app_version"] == "0.13"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -340,6 +340,15 @@ def test_corridor_quad_corners_roundtrip(admin, test_room):
     room = next(r for r in export["rooms"] if r["room_number"] == test_room["room_number"])
     sex = next(e for e in room["layout"]["elements"] if e["id"] == "seg-test")
     assert sex["corners"] == corners
+
+
+def test_webcam_parameter_available(admin):
+    """Das Ausstattungsmerkmal Webcam existiert (Seed bzw. Migration 0.13)."""
+    params = admin.get("/api/parameters").json()
+    webcam = next((p for p in params if p["name"] == "Webcam"), None)
+    assert webcam is not None
+    assert webcam["applies_to"] == "desk"
+    assert webcam["value_type"] == "bool"
 
 
 def test_editor_draft_workflow(admin, test_room):
@@ -450,6 +459,9 @@ def test_new_element_types_accepted(admin, test_room):
         {"id": "kaf", "type": "coffee_machine", "x": 250, "y": 470, "w": 35, "h": 30, "rotation": 0, "text": "", "color": ""},
         {"id": "khl", "type": "fridge", "x": 480, "y": 460, "w": 60, "h": 65, "rotation": 0, "text": "", "color": ""},
         {"id": "spm", "type": "dishwasher", "x": 560, "y": 460, "w": 60, "h": 60, "rotation": 0, "text": "", "color": ""},
+        {"id": "wcd", "type": "wc_women", "x": 640, "y": 460, "w": 40, "h": 40, "rotation": 0, "text": "", "color": ""},
+        {"id": "wch", "type": "wc_men", "x": 690, "y": 460, "w": 40, "h": 40, "rotation": 0, "text": "", "color": ""},
+        {"id": "akv", "type": "shredder", "x": 640, "y": 520, "w": 40, "h": 35, "rotation": 45, "text": "", "color": ""},
     ]
     saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={
         "layout": layout, "desks": [dict(d) for d in test_room["desks"]], "room_params": {},

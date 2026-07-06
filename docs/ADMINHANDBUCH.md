@@ -75,8 +75,11 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
-Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Beschriftung**. Die
-Küchen-Objekte sind frei platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile).
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC
+(übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
+platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter
+unterliegt wie Schränke der Überlappungsprüfung. Gangabschnitte liegen in der
+Darstellung immer unter allen anderen Objekten.
 Für jedes Objekt lässt sich eine **Farbe** festlegen (ausgenommen Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer – sie tragen eine feste, genormte Symbolik); die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
@@ -143,8 +146,21 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   *Anzeigen* und *Nicht anzeigen*.
 - **Löschen:** ausgewähltes Objekt mit der **Entf-Taste** oder der Schaltfläche entfernen.
 - **Rückgängig:** **Strg+Z** oder Schaltfläche „↶ Rückgängig" (bis zu 60 Schritte).
-- **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten verschieben
-  (Shift = größere Schritte); alle Werte sind auch als Zahlen editierbar.
+- **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten um **0,1 m**
+  verschieben, mit **Shift um 0,01 m** (Feinjustage); alle Werte sind auch als
+  Zahlen editierbar.
+- **Ansicht drehen:** Über die Schaltflächen **↺/↻** dreht sich die Ansicht in
+  15°-Schritten (Anzeige des Winkels, „Zurücksetzen" stellt 0° her). Bei gedrehter
+  Ansicht werden **neue Objekte passend zum Drehwinkel eingefügt** – so lassen sich
+  real schräg stehende Gebäudeteile naturgetreu zeichnen.
+- **Zimmer-Ecken:** **Rechtsklick auf eine Zimmerwand** fügt dort einen neuen
+  **Eckpunkt** ein (auch L-förmige Zimmer „ums Eck" sind möglich); **Rechtsklick auf
+  einen Eckgriff** entfernt die Ecke (mindestens drei Ecken). Zimmer sind immer
+  geschlossen – es entstehen keine offenen Wandabschnitte; die m²-Anzeige folgt der
+  tatsächlichen Form.
+- **Wandabschnitte:** In den Zimmer-Eigenschaften wird die **Länge jedes
+  Wandabschnitts** einzeln in Metern festgelegt (statt Länge/Breite); die letzte
+  Wand schließt das Zimmer und ergibt sich aus den übrigen.
 - **Größe & Position:** Größenänderungen verschieben auch **rotierte Objekte nicht** –
   die (in Objektrichtung) obere linke Ecke bleibt als Anker stehen.
 - **Aktionen (Entwurf & Veröffentlichung):** Direkt oberhalb der Zeichenfläche stehen

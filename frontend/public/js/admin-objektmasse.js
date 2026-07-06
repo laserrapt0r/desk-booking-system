@@ -15,6 +15,7 @@ const OBJECT_LABELS = {
   first_aid: "Erste-Hilfe-Koffer", label: "Beschriftung",
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
+  wc_women: "Damen-WC", wc_men: "Herren-WC", shredder: "Aktenvernichter",
 };
 
 // Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
@@ -25,7 +26,7 @@ const HOVER_DEFAULTS = {
   cabinet: false, locker: true, supply_cabinet: false, copier: true, server: true,
   stairs: false, fire_extinguisher: true, defibrillator: true, first_aid: true,
   label: false, water_dispenser: true, kitchen: true, coffee_machine: true,
-  fridge: true, dishwasher: true,
+  fridge: true, dishwasher: true, wc_women: true, wc_men: true, shredder: true,
 };
 
 const FACTORY_DEFAULTS = {
@@ -37,6 +38,7 @@ const FACTORY_DEFAULTS = {
   defibrillator: { w: 30, h: 30 }, first_aid: { w: 30, h: 30 }, label: { w: 160, h: 30 },
   water_dispenser: { w: 35, h: 35 }, kitchen: { w: 240, h: 60 },
   coffee_machine: { w: 35, h: 30 }, fridge: { w: 60, h: 65 }, dishwasher: { w: 60, h: 60 },
+  wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, shredder: { w: 40, h: 35 },
 };
 
 function renderSizes(sizes, hover) {

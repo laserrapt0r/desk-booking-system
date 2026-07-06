@@ -79,6 +79,9 @@ DEFAULTS: dict[str, Any] = {
         "coffee_machine": {"w": 35, "h": 30},
         "fridge": {"w": 60, "h": 65},
         "dishwasher": {"w": 60, "h": 60},
+        "wc_women": {"w": 40, "h": 40},
+        "wc_men": {"w": 40, "h": 40},
+        "shredder": {"w": 40, "h": 35},
     },
     # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
     # (Tooltip mit dem Objektnamen; im Editor je Objekt übersteuerbar)
@@ -103,6 +106,9 @@ DEFAULTS: dict[str, Any] = {
         "coffee_machine": True,
         "fridge": True,
         "dishwasher": True,
+        "wc_women": True,
+        "wc_men": True,
+        "shredder": True,
     },
 }
 
