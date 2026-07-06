@@ -216,23 +216,39 @@ function baseSurface() {
   };
 }
 
+/** Grundfläche im ANZEIGE-Raum (nach Ansicht-Drehung): Hüllrechteck der vier
+ *  durch worldTransform abgebildeten Ecken. Der viewBox (`view`) lebt im
+ *  Anzeige-Raum – Fit/Zoom müssen hierauf basieren, nicht auf den
+ *  Welt-Koordinaten der Objekte. */
+function displaySurface() {
+  const s = baseSurface();
+  const pts = [
+    { x: s.x, y: s.y }, { x: s.x + s.w, y: s.y },
+    { x: s.x + s.w, y: s.y + s.h }, { x: s.x, y: s.y + s.h },
+  ].map((p) => worldTransform.transformPoint(new DOMPoint(p.x, p.y)));
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { x: minX, y: minY, w: Math.max(...xs) - minX, h: Math.max(...ys) - minY };
+}
+
 function fitView() {
-  const surface = baseSurface();
-  view = { ...surface };
+  view = { ...displaySurface() };
   updateView();
 }
 
 function updateView() {
   const svg = el("editor-svg");
   svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
-  const percent = Math.round((baseSurface().w / view.w) * 100);
+  const percent = Math.round((displaySurface().w / view.w) * 100);
   el("zoom-level").textContent = `${percent} %`;
 }
 
 function zoomAt(point, factor) {
   hideWallEditor();
-  // factor < 1 = hineinzoomen (Ausschnitt wird kleiner)
-  const surface = baseSurface();
+  // point ist im ANZEIGE-Raum (viewBox). factor < 1 = hineinzoomen.
+  const surface = displaySurface();
   const newW = Math.min(surface.w * 8, Math.max(surface.w / 16, view.w * factor));
   const scale = newW / view.w;
   view.x = point.x - (point.x - view.x) * scale;
@@ -400,10 +416,11 @@ function setupNavigation() {
   const svg = el("editor-svg");
   const wrap = svg.parentElement;
 
-  // Zoom mit dem Mausrad (um die Zeigerposition)
+  // Zoom mit dem Mausrad (um die Zeigerposition; Anzeige-Raum, damit die
+  // Vergrößerung auch bei gedrehter Ansicht am Cursor bleibt)
   wrap.addEventListener("wheel", (event) => {
     event.preventDefault();
-    zoomAt(svgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
+    zoomAt(displayPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
 
   // Ansicht verschieben mit der mittleren Maustaste (überall)
@@ -495,7 +512,6 @@ function makeInteractive(shape, item, kind) {
     ? `Schreibtisch ${item.name}`
     : `${TYPE_LABELS[item.type] || item.type}${item.text ? " " + item.text : ""}`;
   shape.setAttribute("aria-label", label);
-  if (selected && selected.ref === item) shape.classList.add("el-selected");
 
   enableMoveDrag(shape, item, kind);
   shape.addEventListener("keydown", (event) => {
@@ -818,13 +834,20 @@ function branchCorridorAt(item, cornerIndex) {
 
 /* ---------- Drag-Infrastruktur ---------- */
 
-function svgPoint(event) {
+/** Zeiger → ANZEIGE-Raum (viewBox-Koordinaten, ohne Ansicht-Drehung).
+ *  Für Kamera-Operationen (Zoom/Pan), die auf `view` arbeiten. */
+function displayPoint(event) {
   const svg = el("editor-svg");
   const point = svg.createSVGPoint();
   point.x = event.clientX;
   point.y = event.clientY;
-  const p = point.matrixTransform(svg.getScreenCTM().inverse());
-  // Ansicht kann gedreht sein: zurück in Welt-Koordinaten
+  return point.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+/** Zeiger → WELT-Koordinaten (inkl. Rück-Drehung der Ansicht).
+ *  Für Objekt-Interaktion (Ziehen, Griffe, Treffer). */
+function svgPoint(event) {
+  const p = displayPoint(event);
   const world = worldTransform.inverse().transformPoint(new DOMPoint(p.x, p.y));
   return { x: world.x, y: world.y };
 }
@@ -1021,6 +1044,33 @@ function renderHandles(svg) {
   const item = selected.ref;
   const kind = selected.kind;
   const invalid = item._invalid;
+
+  // Auswahl-Rahmen als SVG in der Weltgruppe (dreht mit der Ansicht mit –
+  // eine CSS-outline wäre bildschirm-achsenparallel und bei Drehung falsch)
+  if (kind === "desk" || kind === "element") {
+    let outline;
+    if (item.type === "room") {
+      outline = document.createElementNS(SVG_NS, "polygon");
+      outline.setAttribute("points", roomCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
+    } else if (item.type === "corridor" && item.corners?.length) {
+      outline = document.createElementNS(SVG_NS, "polygon");
+      outline.setAttribute("points", item.corners.map((p) => `${p.x},${p.y}`).join(" "));
+    } else {
+      // Rechteck des Objekts, um seinen Mittelpunkt gedreht (hugt das Objekt)
+      outline = document.createElementNS(SVG_NS, "rect");
+      outline.setAttribute("x", item.x);
+      outline.setAttribute("y", item.y);
+      outline.setAttribute("width", item.w);
+      outline.setAttribute("height", item.h);
+      if (item.rotation) {
+        const rcx = item.x + item.w / 2;
+        const rcy = item.y + item.h / 2;
+        outline.setAttribute("transform", `rotate(${item.rotation} ${rcx} ${rcy})`);
+      }
+    }
+    outline.setAttribute("class", "sel-outline");
+    svg.appendChild(outline);
+  }
 
   if (item.type === "corridor" && kind === "element") {
     const quad = corridorQuad(item);
@@ -1507,6 +1557,17 @@ function renderProps(rebuild = true) {
     </div>`;
   }
 
+  if (item.type === "stairs") {
+    // Treppenhaus: Richtung des Pfeils (rauf/runter)
+    html += `<div class="field">
+      <label for="prop-direction">Treppenrichtung</label>
+      <select id="prop-direction">
+        <option value=""${item.direction !== "down" ? " selected" : ""}>Hinauf ↑</option>
+        <option value="down"${item.direction === "down" ? " selected" : ""}>Hinab ↓</option>
+      </select>
+    </div>`;
+  }
+
   if (isRoom) {
     html += `
       <div class="checkbox-row">
@@ -1603,6 +1664,7 @@ function renderProps(rebuild = true) {
   bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
   bind("prop-color", (c, input) => { c.color = input.value; });
   bind("prop-hover", (c, input) => { c.hover = input.value; });
+  bind("prop-direction", (c, input) => { c.direction = input.value; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
@@ -2070,8 +2132,16 @@ async function init() {
     if (arrows[event.key] && selected) {
       event.preventDefault();
       const step = event.shiftKey ? 1 : GRID;
+      // Bildschirm-Richtung in Welt-Koordinaten drehen: bei gedrehter Ansicht
+      // soll "Pfeil rechts" das Objekt nach rechts IM BILD verschieben
+      const [sx, sy] = arrows[event.key];
+      const rad = (-currentViewAngle() * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const dx = Math.round((sx * cos - sy * sin) * step);
+      const dy = Math.round((sx * sin + sy * cos) * step);
       pushUndo();
-      moveItem(selected.ref, selected.kind, arrows[event.key][0] * step, arrows[event.key][1] * step);
+      moveItem(selected.ref, selected.kind, dx, dy);
       return;
     }
     if (event.key === "Delete") {

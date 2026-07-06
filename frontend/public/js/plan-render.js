@@ -383,12 +383,31 @@ export function elementShape(element) {
         stroke: "#64748b", "stroke-width": "2", "pointer-events": "none",
       }));
     }
-    const text = svgEl("text", {
-      x: cx, y: element.y - 6, "text-anchor": "middle", "font-size": "13",
-      fill: "#334155", "pointer-events": "none",
-    });
-    text.textContent = element.text || "Treppenhaus";
-    group.appendChild(text);
+    // Mittiger Richtungspfeil (rauf/runter) statt Beschriftung "Treppenhaus"
+    const down = element.direction === "down";
+    const pad = Math.min(element.h * 0.18, 22);
+    const topY = element.y + pad;
+    const botY = element.y + element.h - pad;
+    const tipY = down ? botY : topY;
+    const tailY = down ? topY : botY;
+    const head = Math.max(8, Math.min(element.w, element.h) * 0.16);
+    group.appendChild(svgEl("line", {
+      x1: cx, y1: tailY, x2: cx, y2: tipY,
+      stroke: "#1e293b", "stroke-width": "3.5", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("polyline", {
+      points: `${cx - head},${tipY + (down ? -head : head)} ${cx},${tipY} ${cx + head},${tipY + (down ? -head : head)}`,
+      fill: "none", stroke: "#1e293b", "stroke-width": "3.5",
+      "stroke-linejoin": "round", "stroke-linecap": "round", "pointer-events": "none",
+    }));
+    if (element.text) {
+      const text = svgEl("text", {
+        x: cx, y: element.y - 6, "text-anchor": "middle", "font-size": "13",
+        fill: "#334155", "pointer-events": "none",
+      });
+      text.textContent = element.text;
+      group.appendChild(text);
+    }
     return group;
   }
 

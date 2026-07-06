@@ -154,9 +154,14 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   verschieben, mit **Shift um 0,01 m** (Feinjustage); alle Werte sind auch als
   Zahlen editierbar.
 - **Ansicht drehen:** Über die Schaltflächen **↺/↻** dreht sich die Ansicht in
-  15°-Schritten (Anzeige des Winkels, „Zurücksetzen" stellt 0° her). Bei gedrehter
-  Ansicht werden **neue Objekte passend zum Drehwinkel eingefügt** – so lassen sich
-  real schräg stehende Gebäudeteile naturgetreu zeichnen.
+  15°-Schritten; der Winkel ist auch **als Zahl frei eingebbar** („Zurücksetzen"
+  stellt 0° her). Bei gedrehter Ansicht werden **neue Objekte passend zum Drehwinkel
+  eingefügt**, es wird **am Mauszeiger korrekt gezoomt**, und das **Verschieben mit
+  den Pfeiltasten folgt der Bildschirm-Richtung** – so lassen sich real schräg
+  stehende Gebäudeteile naturgetreu zeichnen.
+- **Treppenhaus:** Das Objekt zeigt einen **mittigen Richtungspfeil** (keine
+  Beschriftung „Treppenhaus"). Über die Eigenschaft **Treppenrichtung** wählen Sie
+  **Hinauf ↑** oder **Hinab ↓**.
 - **Zimmer-Ecken:** **Rechtsklick auf eine Zimmerwand** fügt dort einen neuen
   **Eckpunkt** ein (auch L-förmige Zimmer „ums Eck" sind möglich); **Rechtsklick auf
   einen Eckgriff** entfernt die Ecke (mindestens drei Ecken). Zimmer sind immer

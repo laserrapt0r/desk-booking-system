@@ -369,6 +369,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2508 (M)** – Als *Administrator* möchte ich Zimmer **an den Kanten und Ecken** in der Größe ändern, Objekte **gradgenau drehen** (Shift = 15°-Raster), die **Zimmer-Beschriftung frei verschieben** (sie rotiert mit dem Zimmer) und per **Klick auf eine Wand** deren Länge in einem kleinen Feld direkt am Plan eintragen.
 
+**US-2509 (M)** – Als *Administrator* möchte ich, dass bei **gedrehter Ansicht** Zoom (am Mauszeiger), Tastatur-Verschieben (in Bildschirm-Richtung) und der Auswahlrahmen korrekt funktionieren.
+
+**US-2510 (M)** – Als *Administrator* möchte ich beim **Treppenhaus** statt der Beschriftung einen **Richtungspfeil** sehen und die Richtung (**hinauf/hinab**) einstellen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

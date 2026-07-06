@@ -77,6 +77,8 @@ class ExportElement(BaseModel):
     corners: list[Point] = []
     # Mouseover im Buchungsplan: "" = Standard (Einstellung "Objekte"), "on"/"off" = Override
     hover: Literal["", "on", "off"] = ""
+    # Treppenhaus: Richtung des Pfeils ("" = rauf, "down" = runter)
+    direction: Literal["", "up", "down"] = ""
     # Zimmer: Beamer vorhanden
     beamer: bool = False
     # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)

@@ -308,6 +308,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-11 | Die **Rotation ist frei** (gradgenau) einstellbar; mit **Shift** rastet sie im 15°-Raster ein; der Ansichtswinkel ist numerisch eingebbar |
 | V13-12 | Die **Zimmer-Beschriftung** (Name, Raumnummer, m²) **rotiert mit** und ist über einen Griff **frei verschiebbar** |
 | V13-13 | Ein **Klick auf eine Wand** öffnet ein **kleines Eingabefeld an der Wand** für die Länge in Metern; beim Abwählen verschwindet es |
+| V13-14 | Bei **gedrehter Ansicht** arbeiten **Zoom (am Mauszeiger)**, **Tastatur-Verschieben (Bildschirm-Richtung)** und **Auswahlrahmen** korrekt (mitrotierend) |
+| V13-15 | **Treppenhaus** zeigt keine Beschriftung „Treppenhaus", sondern einen **mittigen Richtungspfeil**; die **Richtung (hinauf/hinab)** ist einstellbar |
 
 ## 11. Abgrenzung (nicht gefordert)
 

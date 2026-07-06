@@ -26,7 +26,18 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Länge jedes Wandabschnitts** einzeln in Metern konfiguriert; die letzte Wand
   schließt das Zimmer und ergibt sich aus den übrigen.
 
+### Neu
+- **Treppenhaus:** Statt der Beschriftung „Treppenhaus" zeigt das Objekt jetzt einen
+  **mittigen Richtungspfeil**; über die Eigenschaft **Treppenrichtung** wählen Sie
+  **hinauf ↑** oder **hinab ↓**.
+
 ### Behoben
+- **Gedrehte Ansicht – Zoom, Tastatur, Auswahlrahmen:** Bei gedrehter Editor-Ansicht
+  wird jetzt **korrekt am Mauszeiger gezoomt** (Zoom/Fit rechnen im Anzeige-Raum),
+  das **Verschieben mit den Pfeiltasten folgt der Bildschirm-Richtung** (das Delta
+  wird um den Ansichtswinkel gedreht – „Pfeil rechts" bewegt nach rechts im Bild),
+  und der **Auswahlrahmen** wird als SVG in der gedrehten Ebene gezeichnet und
+  **rotiert korrekt mit** (vorher eine bildschirm-feste CSS-Outline).
 - **Zimmer-Kantengriffe:** Zimmer lassen sich wieder **an den Wänden (Kanten) in der
   Größe ändern** – jetzt für alle Zimmerformen (auch Polygone): Der Kantengriff
   verschiebt die ganze Wand senkrecht.

@@ -510,7 +510,9 @@ button.vote-active { background: var(--primary-light); border-color: var(--prima
 .editor-svg.panning, .editor-svg.panning .pan-surface { cursor: grabbing; }
 .editor-props .field { margin-bottom: 0.55rem; }
 .editor-toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
-.el-selected { outline: 2px dashed var(--primary); outline-offset: 2px; }
+/* Auswahl-Hervorhebung wird als SVG (.sel-outline) in der Weltgruppe gezeichnet,
+   damit sie bei gedrehter Ansicht korrekt mitrotiert. */
+.sel-outline { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 
 /* Editor-Griffe: Drehen, Größe, Wände, Gang-Eckpunkte */
 .handle { fill: #ffffff; stroke: var(--primary); stroke-width: 2; cursor: grab; }
