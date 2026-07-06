@@ -381,6 +381,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2514 (M)** – Als *Benutzer* möchte ich, dass die **Tooltips im Raumplan** (Belegung eines Schreibtischs, Objektnamen) **nicht vom Bereichsnamen-Tooltip** („Raumplan …") **überblendet** werden.
 
+**US-2515 (M)** – Als *Administrator* möchte ich, dass der **Büromittelschrank** nur dann einen Text zeigt, wenn ich eine **Beschriftung** eingegeben habe, und dass ich die Beschriftungen von **Büromittelschränken und Spinden frei verschieben und drehen** kann.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

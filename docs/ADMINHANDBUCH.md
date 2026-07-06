@@ -112,6 +112,10 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Loslassen an der nächstgelegenen Wand an: Sie übernehmen die **Wanddicke**, richten
   sich parallel aus und liegen deckend auf der Wand; die Position entlang der Wand
   bleibt erhalten.
+- **Objekt-Beschriftungen:** Büromittelschränke und Spinde zeigen ihre Beschriftung
+  nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
+  freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);
+  beim Verschieben des Objekts wandert sie mit.
 - **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
   Ziehen dreht **gradgenau**, mit gedrückter **Shift-Taste** rastet die Drehung im
   15°-Raster ein.

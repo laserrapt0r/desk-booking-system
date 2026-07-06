@@ -316,6 +316,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-19 | **Wände und Gangabschnitte snappen bündig aneinander**, wenn sie nahe aneinandergeschoben werden (magnetisch, Ecke-an-Ecke bevorzugt, T-Stöße möglich; auch untereinander, an Zimmerwänden und bei gedrehten Elementen); ebenso rasten die **Eckgriffe von Gangabschnitten** beim Ziehen bündig an Wand-Enden und -Linien ein, sodass **Ganglängen exakt mit Wänden abschließen** |
 | V13-20 | Der Editor verwendet ein **globales 1-cm-Raster** beim Verschieben (statt 10 cm), damit auch **gedrehte Elemente** bündig zusammenpassen; Pfeiltasten weiterhin 10 cm (Shift: 1 cm) |
 | V13-21 | Der Bereichsname des Raumplans („Raumplan …") wird **nicht als nativer Browser-Tooltip** angezeigt und überblendet damit **keine eigenen Tooltips** (Schreibtisch-Belegung, Objekt-Mouseover); der Name bleibt für Screenreader erhalten |
+| V13-22 | Der **Büromittelschrank** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Büromittel"-Text); die Beschriftungen von **Büromittelschrank und Spind** sind **frei verschiebbar und drehbar** und wandern beim Verschieben des Objekts mit |
 
 ## 11. Abgrenzung (nicht gefordert)
 

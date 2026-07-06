@@ -64,6 +64,11 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   fokusabhängigem Element-Handler – die Seite scrollt nicht mehr).
 
 ### Geändert
+- **Objekt-Beschriftungen (Büromittelschrank, Spind):** Der Büromittelschrank zeigt
+  **keinen festen Text „Büromittel"** mehr – eine Beschriftung erscheint nur, wenn
+  sie eingegeben wurde. Beschriftungen von Büromittelschränken und Spinden lassen
+  sich jetzt **frei verschieben** (gelber Griff) und **frei drehen** (Drehgriff am
+  Anker, Shift = 15°-Raster); sie wandern beim Verschieben des Objekts mit.
 - **Globales 1-cm-Raster:** Objekte rasten beim Verschieben jetzt auf ein **1-cm-Raster**
   (vorher 10 cm). Hintergrund: Bei **gedrehten** Elementen liegen die Endpunkte nie auf
   einem 10-cm-Raster – Wände und Zimmer ließen sich so nicht bündig zusammensetzen.

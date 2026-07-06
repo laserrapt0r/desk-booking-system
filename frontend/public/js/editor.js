@@ -21,7 +21,7 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
-  roomPolygon, roomLabelAnchor } from "./plan-render.js";
+  roomPolygon, roomLabelAnchor, elementLabelAnchor } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
 const GRID = 10;      // Tastatur-Schritt 10 cm (Shift: 1 cm)
@@ -63,6 +63,8 @@ function typeDefaults(type) {
 }
 
 const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet", "shredder"]);
+// Objekte mit frei verschieb-/drehbarer Beschriftung (label_x/label_y/label_rotation)
+const FREE_LABEL_TYPES = new Set(["supply_cabinet", "locker"]);
 const ROTATABLE_TYPES = new Set([
   "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
   "server", "copier", "supply_cabinet",
@@ -380,10 +382,12 @@ function snapOpeningToWall(opening) {
   return true;
 }
 
-/** Verschiebt den gespeicherten Beschriftungs-Anker eines Zimmers mit,
- *  wenn das Zimmer selbst verschoben wird. */
+/** Verschiebt den gespeicherten Beschriftungs-Anker eines Zimmers oder
+ *  Objekts (Büromittelschrank, Spind) mit, wenn das Element selbst
+ *  verschoben wird. */
 function shiftRoomLabel(item, dx, dy) {
-  if (item.type === "room" && item.label_x != null && item.label_y != null) {
+  if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
+      && item.label_x != null && item.label_y != null) {
     item.label_x += dx;
     item.label_y += dy;
   }
@@ -1078,7 +1082,8 @@ function enableMoveDrag(shape, item, kind) {
     const start = { x: item.x, y: item.y };
     const startLabel = { x: item.label_x, y: item.label_y };
     const applyLabel = () => {
-      if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
+      if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
+          && startLabel.x != null && startLabel.y != null) {
         item.label_x = startLabel.x + (item.x - start.x);
         item.label_y = startLabel.y + (item.y - start.y);
       }
@@ -1490,6 +1495,37 @@ function renderHandles(svg) {
         markDirty(); render(); renderProps(true);
       });
     });
+
+    // Frei verschieb- und drehbare Beschriftung (Büromittelschrank, Spind):
+    // gelber Griff verschiebt den Anker, kleiner Drehgriff rotiert um ihn
+    if (FREE_LABEL_TYPES.has(item.type) && item.text) {
+      const anchor = elementLabelAnchor(item);
+      const labelHandle = handleCircle(svg, anchor.x, anchor.y - 14,
+        "Beschriftung verschieben", "handle label-handle");
+      labelHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        startDrag(event, (pos) => {
+          item.label_x = snap(pos.x);
+          item.label_y = snap(pos.y) + 14;
+          markDirty(); render();
+        }, () => renderProps(false));
+      });
+      const rotPos = rotatePointAround(
+        { x: anchor.x + 28, y: anchor.y }, anchor, item.label_rotation || 0);
+      const labelRotate = handleCircle(svg, rotPos.x, rotPos.y,
+        "Beschriftung drehen (frei; mit Shift 15°-Raster)", "handle rotate");
+      labelRotate.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        startDrag(event, (pos, evt) => {
+          const angle = (Math.atan2(pos.y - anchor.y, pos.x - anchor.x) * 180) / Math.PI;
+          const snapped = evt?.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
+          item.label_rotation = ((snapped % 360) + 360) % 360;
+          markDirty(); render();
+        }, () => renderProps(false));
+      });
+    }
   }
 
   if (invalid) {

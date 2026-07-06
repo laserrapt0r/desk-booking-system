@@ -213,6 +213,34 @@ export function corridorPoints(element) {
   ];
 }
 
+/** Anker der frei platzierbaren Element-Beschriftung (Weltkoordinaten). */
+export function elementLabelAnchor(element) {
+  if (element.label_x != null && element.label_y != null) {
+    return { x: element.label_x, y: element.label_y };
+  }
+  return { x: element.x + element.w / 2, y: element.y - 5 };
+}
+
+/* Beschriftung für Objekte (nur wenn Text eingegeben): frei verschiebbar
+   (label_x/label_y in Weltkoordinaten – die Objekt-Rotation der Gruppe wird
+   neutralisiert) und um label_rotation um den Anker drehbar. */
+function elementTextLabel(element, fontSize = 11) {
+  if (!element.text) return null;
+  const a = elementLabelAnchor(element);
+  const cx = element.x + element.w / 2;
+  const cy = element.y + element.h / 2;
+  const transforms = [];
+  if (element.rotation) transforms.push(`rotate(${-element.rotation} ${cx} ${cy})`);
+  if (element.label_rotation) transforms.push(`rotate(${element.label_rotation} ${a.x} ${a.y})`);
+  const label = svgEl("text", {
+    x: a.x, y: a.y, "text-anchor": "middle", "font-size": String(fontSize),
+    fill: "#334155", "pointer-events": "none",
+    ...(transforms.length ? { transform: transforms.join(" ") } : {}),
+  });
+  label.textContent = element.text;
+  return label;
+}
+
 /** Visuelle Darstellung eines Layout-Elements (ohne Interaktion). */
 export function elementShape(element) {
   const group = svgEl("g");
@@ -407,12 +435,8 @@ export function elementShape(element) {
         cx: gx, cy, r: "2", fill: "#1f2937", "pointer-events": "none",
       }));
     }
-    const label = svgEl("text", {
-      x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "11",
-      fill: "#334155", "pointer-events": "none",
-    });
-    label.textContent = element.text || "Büromittel";
-    group.appendChild(label);
+    const label = elementTextLabel(element);
+    if (label) group.appendChild(label);
     return group;
   }
 
@@ -472,14 +496,8 @@ export function elementShape(element) {
         stroke: "#334155", "stroke-width": "1.5", "pointer-events": "none",
       }));
     }
-    if (element.text) {
-      const text = svgEl("text", {
-        x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "12",
-        fill: "#334155", "pointer-events": "none",
-      });
-      text.textContent = element.text;
-      group.appendChild(text);
-    }
+    const lockerLabel = elementTextLabel(element, 12);
+    if (lockerLabel) group.appendChild(lockerLabel);
     return group;
   }
 
