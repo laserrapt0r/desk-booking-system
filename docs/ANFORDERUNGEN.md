@@ -313,6 +313,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-16 | Das Objekt **Wand** hat dieselbe **Standardfarbe und Standarddicke** wie die Wände von Zimmern |
 | V13-17 | Eine **manuell platzierte Zimmer-Beschriftung** wandert beim Verschieben des Zimmers **automatisch mit** |
 | V13-18 | Eine **Tür**, die über einer Wand (freistehend oder Zimmerwand) platziert wird, übernimmt automatisch die **Wanddicke** und liegt **deckend** auf der Wand; die Ausrichtung **links/rechts bleibt unverändert** |
+| V13-19 | **Wände snappen bündig aneinander**, wenn sie nahe aneinandergeschoben werden (magnetisch, Ecke-an-Ecke bevorzugt, T-Stöße möglich; auch an Zimmerwänden und bei gedrehten Wänden) |
+| V13-20 | Der Editor verwendet ein **globales 1-cm-Raster** beim Verschieben (statt 10 cm), damit auch **gedrehte Elemente** bündig zusammenpassen; Pfeiltasten weiterhin 10 cm (Shift: 1 cm) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

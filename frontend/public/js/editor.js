@@ -6,7 +6,7 @@
    - Navigation: Zoom mit dem Mausrad (um den Mauszeiger), Verschieben der Ansicht
      mit der mittleren Maustaste, Zoom-Schaltflächen (+/−/Einpassen)
    - Zimmer (Räume) mit Wänden; Wandlängen numerisch UND durch Ziehen der Wandlinien
-     einstellbar (Snap-in: Raster 10 cm + Kanten anderer Zimmer)
+     einstellbar (Snap-in: 1-cm-Raster + Kanten anderer Zimmer)
    - Drag & Drop; Rotationsgriff (15°-Raster) und Größen-Ziehgriff an jedem drehbaren
      Objekt; Flure (Gänge) als Polylinien mit Eckpunkt-Griffen (auch ums Eck)
    - Platzierungsregeln: Schreibtische nur in Zimmern; Einrichtung (Tische, Schränke,
@@ -24,7 +24,7 @@ import {
   roomPolygon, roomLabelAnchor } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
-const GRID = 10;      // Raster 10 cm
+const GRID = 10;      // Tastatur-Schritt 10 cm (Shift: 1 cm)
 const EDGE_SNAP = 12; // Snap-in-Toleranz an fremde Zimmerkanten (px)
 const SURFACE_PAD = 100; // automatischer Rand der Grundfläche (1 m)
 const UNDO_LIMIT = 60;
@@ -49,7 +49,10 @@ const el = (id) => document.getElementById(id);
 const status = () => el("page-status");
 const toM = (px) => Math.round((px / SCALE) * 100) / 100;
 const toPx = (m) => Math.round(m * SCALE);
-const snap = (value) => Math.round(value / GRID) * GRID;
+// Globales 1-cm-Raster: grob genug gegen Koordinaten-Drift, fein genug,
+// damit auch gedrehte Elemente (deren Endpunkte nie auf einem 10-cm-Raster
+// liegen koennen) buendig zusammenpassen.
+const snap = (value) => Math.round(value);
 const markDirty = () => { dirty = true; };
 
 function typeDefaults(type) {
@@ -295,6 +298,57 @@ function nearestWallSegment(pos, tolerance = 40) {
     corners.forEach((a, i) => consider(a, corners[(i + 1) % corners.length], 8));
   }
   return best;
+}
+
+/** Mittellinien-Endpunkte einer (ggf. rotierten) Wand – optional an einer
+ *  Kandidaten-Position statt der aktuellen. */
+function wallEndpoints(wall, x = wall.x, y = wall.y) {
+  const cx = x + wall.w / 2;
+  const cy = y + wall.h / 2;
+  return [
+    rotatePointAround({ x, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+    rotatePointAround({ x: x + wall.w, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+  ];
+}
+
+/** Magnetisches Bündig-Snapping für Wände: Liegt ein Endpunkt der gezogenen
+ *  Wand nahe an einem Endpunkt (bevorzugt) oder der Mittellinie einer anderen
+ *  Wand bzw. Zimmerwand, wird die Wand exakt dorthin verschoben (nur
+ *  Translation – die Ausrichtung bleibt unverändert). */
+function wallSnapDelta(wall, candX, candY, cornerTolerance = 18, lineTolerance = 10) {
+  const myPoints = wallEndpoints(wall, candX, candY);
+  let bestCorner = null;
+  let bestLine = null;
+  const considerSegment = (a, b) => {
+    // 1. Priorität: Ecke an Ecke (bündige Wandstöße wie im Grundriss üblich)
+    for (const tp of [a, b]) {
+      for (const mp of myPoints) {
+        const dist = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+        if (dist <= cornerTolerance && (!bestCorner || dist < bestCorner.dist)) {
+          bestCorner = { dx: tp.x - mp.x, dy: tp.y - mp.y, dist };
+        }
+      }
+    }
+    // 2. Priorität: Endpunkt auf Wandlinie (T-Stoß)
+    for (const mp of myPoints) {
+      const cp = closestPointOnSegment(a, b, mp);
+      const dist = Math.hypot(cp.x - mp.x, cp.y - mp.y);
+      if (dist <= lineTolerance && (!bestLine || dist < bestLine.dist)) {
+        bestLine = { dx: cp.x - mp.x, dy: cp.y - mp.y, dist };
+      }
+    }
+  };
+  for (const other of layout.elements) {
+    if (other === wall) continue;
+    if (other.type === "wall") {
+      const [a, b] = wallEndpoints(other);
+      considerSegment(a, b);
+    } else if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => considerSegment(a, corners[(i + 1) % corners.length]));
+    }
+  }
+  return bestCorner || bestLine;
 }
 
 /** Dockt eine Tür an die nächstgelegene Wand an: Dicke = Wanddicke, parallel
@@ -1003,6 +1057,14 @@ function enableMoveDrag(shape, item, kind) {
       const candidate = { ...item };
       candidate.x = snap(start.x + pos.x - origin.x);
       candidate.y = snap(start.y + pos.y - origin.y);
+      // Wände rasten bündig an anderen Wänden/Zimmerwänden ein (Endpunkt-Magnet)
+      if (item.type === "wall") {
+        const flush = wallSnapDelta(item, candidate.x, candidate.y);
+        if (flush) {
+          candidate.x = Math.round(candidate.x + flush.dx);
+          candidate.y = Math.round(candidate.y + flush.dy);
+        }
+      }
       const valid = placementValid(candidate, kind, item);
       if (valid) lastValid = { x: candidate.x, y: candidate.y };
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen

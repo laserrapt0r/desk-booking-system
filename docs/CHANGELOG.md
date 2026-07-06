@@ -26,10 +26,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Länge jedes Wandabschnitts** einzeln in Metern konfiguriert; die letzte Wand
   schließt das Zimmer und ergibt sich aus den übrigen.
 
-### Neu
 - **Treppenhaus:** Statt der Beschriftung „Treppenhaus" zeigt das Objekt jetzt einen
   **mittigen Richtungspfeil**; über die Eigenschaft **Treppenrichtung** wählen Sie
   **hinauf ↑** oder **hinab ↓**.
+- **Wände snappen bündig:** Wird eine Wand nahe an das Ende einer anderen Wand oder
+  an eine Zimmerwand geschoben, rastet sie **magnetisch bündig** ein –
+  **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Wandende auf Wandlinie) sind
+  ebenfalls möglich. Funktioniert auch mit gedrehten Wänden.
 
 ### Behoben
 - **Zimmer-Beschriftung wandert mit:** Nach dem manuellen Verschieben der
@@ -53,6 +56,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   fokusabhängigem Element-Handler – die Seite scrollt nicht mehr).
 
 ### Geändert
+- **Globales 1-cm-Raster:** Objekte rasten beim Verschieben jetzt auf ein **1-cm-Raster**
+  (vorher 10 cm). Hintergrund: Bei **gedrehten** Elementen liegen die Endpunkte nie auf
+  einem 10-cm-Raster – Wände und Zimmer ließen sich so nicht bündig zusammensetzen.
+  Die Pfeiltasten verschieben weiterhin in 10-cm-Schritten (mit Shift 1 cm).
 - **Wand:** Neue Wände haben dieselbe **Standardfarbe und -dicke wie Zimmerwände**
   (Anthrazit, 8 cm); bestehende Wände behalten ihre Werte.
 - **Tür an Wand:** Wird eine Tür auf eine Wand (freistehende Wand oder Zimmerwand)

@@ -377,6 +377,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2512 (M)** – Als *Administrator* möchte ich, dass eine **manuell platzierte Zimmer-Beschriftung** beim Verschieben des Zimmers **mitwandert**.
 
+**US-2513 (M)** – Als *Administrator* möchte ich, dass **Wände bündig aneinandersnappen**, wenn ich sie nahe aneinanderschiebe – auch gedrehte Wände und an Zimmerwänden –, damit keine sichtbaren Versätze oder Lücken entstehen. Damit das grundsätzlich möglich ist, rasten Objekte auf ein **feines 1-cm-Raster** statt auf 10 cm.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
