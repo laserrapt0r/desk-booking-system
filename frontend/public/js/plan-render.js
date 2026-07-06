@@ -556,21 +556,6 @@ export function deskFeatureText(desk) {
   const parts = [];
   const monitors = parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10);
   if (monitors > 0) parts.push(`${monitors} Bildschirm${monitors > 1 ? "e" : ""}`);
-  // Webcam-Icon (Linse), wenn das Merkmal gesetzt ist
-  if (desk.params?.["Webcam"] === "true") {
-    const wx = desk.x + desk.w - 13;
-    const wy = desk.y + desk.h - 13;
-    group.appendChild(svgEl("circle", {
-      cx: wx, cy: wy, r: "9", fill: "#ffffff", stroke: "#0f766e",
-      "stroke-width": "1.5", "pointer-events": "none",
-    }));
-    group.appendChild(svgEl("circle", {
-      cx: wx, cy: wy, r: "4.5", fill: "#0f766e", "pointer-events": "none",
-    }));
-    group.appendChild(svgEl("circle", {
-      cx: wx - 1.5, cy: wy - 1.5, r: "1.3", fill: "#99f6e4", "pointer-events": "none",
-    }));
-  }
   const hv = desk.params?.["Höhenverstellbar"];
   if (hv === "true") parts.push("höhenverstellbar");
   else if (hv === "false") parts.push("nicht höhenverstellbar");
