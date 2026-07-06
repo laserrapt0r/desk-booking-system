@@ -362,6 +362,22 @@ dialog h2 { margin-top: 0; }
 .legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; }
 
 /* Inline-Längenfeld für angeklickte Zimmerwände */
+
+/* Live-Grad-Anzeige beim Drehen (Objekt-, Gang- und Beschriftungs-Rotation) */
+#rotate-indicator {
+  position: fixed;
+  z-index: 60;
+  padding: 0.15rem 0.45rem;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#rotate-indicator[hidden] { display: none; }
+
 #wall-editor {
   position: fixed;
   z-index: 70;

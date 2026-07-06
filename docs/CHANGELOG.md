@@ -30,13 +30,20 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Treppenhaus:** Statt der Beschriftung „Treppenhaus" zeigt das Objekt jetzt einen
   **mittigen Richtungspfeil**; über die Eigenschaft **Treppenrichtung** wählen Sie
   **hinauf ↑** oder **hinab ↓**.
+- **Live-Grad-Anzeige beim Drehen:** Während ein Objekt, ein Gangabschnitt oder
+  eine Objekt-Beschriftung über den Drehgriff gedreht wird, zeigt eine kleine
+  Einblendung neben dem Mauszeiger den **aktuellen Winkel in Grad**; sie
+  verschwindet beim Loslassen der Maustaste.
 - **Wände und Gangabschnitte snappen bündig:** Wird eine Wand oder ein
   **Gangabschnitt** nahe an eine andere Wand, einen anderen Gangabschnitt oder
   eine Zimmerwand geschoben, rastet das Element **magnetisch bündig** ein –
   **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Ende auf Linie) sind ebenfalls
-  möglich. Auch die **Eckgriffe** von Gangabschnitten rasten beim Ziehen bündig
-  an Wand-Enden, Wandlinien und Zimmerwänden ein – Ganglängen schließen damit
-  exakt mit Wänden ab. Funktioniert auch mit gedrehten Elementen.
+  möglich. Auch die **Eck- und Kantengriffe** von Gangabschnitten rasten beim
+  Ziehen bündig ein – die verschobene **Endkante legt sich exakt durch nahe
+  Zimmer- und Wand-Ecken**, sodass Ganglängen ohne Versatz mit Zimmern und
+  Wänden abschließen. Der **Fangradius passt sich dem Zoom an** (konstantes
+  Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
+  Funktioniert auch mit gedrehten Elementen.
 
 ### Behoben
 - **Tooltip „Raumplan …" überblendet nicht mehr:** Der Bereichsname des Plans ist

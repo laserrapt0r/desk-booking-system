@@ -313,10 +313,11 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-16 | Das Objekt **Wand** hat dieselbe **Standardfarbe und Standarddicke** wie die Wände von Zimmern |
 | V13-17 | Eine **manuell platzierte Zimmer-Beschriftung** wandert beim Verschieben des Zimmers **automatisch mit** |
 | V13-18 | Eine **Tür oder ein Fenster**, die/das über einer Wand (freistehend oder Zimmerwand) platziert wird, übernimmt automatisch die **Wanddicke** und liegt **deckend** auf der Wand; die Ausrichtung **links/rechts bleibt unverändert** |
-| V13-19 | **Wände und Gangabschnitte snappen bündig aneinander**, wenn sie nahe aneinandergeschoben werden (magnetisch, Ecke-an-Ecke bevorzugt, T-Stöße möglich; auch untereinander, an Zimmerwänden und bei gedrehten Elementen); ebenso rasten die **Eckgriffe von Gangabschnitten** beim Ziehen bündig an Wand-Enden und -Linien ein, sodass **Ganglängen exakt mit Wänden abschließen** |
+| V13-19 | **Wände und Gangabschnitte snappen bündig aneinander**, wenn sie nahe aneinandergeschoben werden (magnetisch, Ecke-an-Ecke bevorzugt, T-Stöße möglich; auch untereinander, an Zimmerwänden und bei gedrehten Elementen); ebenso rasten die **Eck- und Kantengriffe von Gangabschnitten** beim Ziehen bündig an Zimmer-Ecken, Wand-Enden und -Linien ein, sodass **Ganglängen exakt mit Zimmern und Wänden abschließen**; der **Fangradius ist zoom-abhängig** (konstantes Bildschirm-Gefühl) |
 | V13-20 | Der Editor verwendet ein **globales 1-cm-Raster** beim Verschieben (statt 10 cm), damit auch **gedrehte Elemente** bündig zusammenpassen; Pfeiltasten weiterhin 10 cm (Shift: 1 cm) |
 | V13-21 | Der Bereichsname des Raumplans („Raumplan …") wird **nicht als nativer Browser-Tooltip** angezeigt und überblendet damit **keine eigenen Tooltips** (Schreibtisch-Belegung, Objekt-Mouseover); der Name bleibt für Screenreader erhalten |
 | V13-22 | Der **Büromittelschrank** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Büromittel"-Text); die Beschriftungen von **Büromittelschrank und Spind** sind **frei verschiebbar und drehbar** und wandern beim Verschieben des Objekts mit |
+| V13-23 | Während des Drehens (Objekte, Gangabschnitte, Objekt-Beschriftungen) zeigt eine **kleine Einblendung den aktuellen Winkel in Grad**; sie verschwindet beim Loslassen der Maustaste |
 
 ## 11. Abgrenzung (nicht gefordert)
 

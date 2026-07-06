@@ -116,7 +116,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
   freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);
   beim Verschieben des Objekts wandert sie mit.
-- **Drehen:** Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
+- **Drehen:** Während des Drehens zeigt eine kleine Einblendung neben dem
+  Mauszeiger den **aktuellen Winkel in Grad** (verschwindet beim Loslassen).
+  Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
   Ziehen dreht **gradgenau**, mit gedrückter **Shift-Taste** rastet die Drehung im
   15°-Raster ein.
 - **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
@@ -140,7 +142,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Gangabschnitte (nahtloses Ankoppeln) sowie **bündig an Wand-Enden, Wandlinien und
   Zimmerwänden** ein – so schließen Ganglängen ohne Versatz mit Wänden ab.
   **Kantengriffe** verschieben – wie bei
-  Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt symmetrisch.
+  Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt
+  symmetrisch. Auch die verschobene Kante rastet ein: Sie legt sich **exakt durch
+  nahe Zimmer- und Wand-Ecken** (der Fangradius passt sich dem Zoom an).
   Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
   um seinen Mittelpunkt (frei in 1°-Schritten, mit Shift 15°-Raster). Exakte Breiten geben Sie in Metern in den
   Eigenschaften ein.

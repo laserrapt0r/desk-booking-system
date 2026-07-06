@@ -383,6 +383,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2515 (M)** – Als *Administrator* möchte ich, dass der **Büromittelschrank** nur dann einen Text zeigt, wenn ich eine **Beschriftung** eingegeben habe, und dass ich die Beschriftungen von **Büromittelschränken und Spinden frei verschieben und drehen** kann.
 
+**US-2516 (M)** – Als *Administrator* möchte ich beim **Drehen** eines Objekts, Gangabschnitts oder einer Beschriftung den **aktuellen Winkel in Grad** klein neben dem Mauszeiger sehen; die Anzeige verschwindet, sobald ich die Maustaste loslasse. Außerdem sollen **Ganglängen** über die Eck- und Kantengriffe **bündig an Zimmerecken und Wänden einrasten** – mit einem Fangradius, der sich dem Zoom anpasst.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

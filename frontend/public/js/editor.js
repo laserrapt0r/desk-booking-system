@@ -313,6 +313,16 @@ function wallEndpoints(wall, x = wall.x, y = wall.y) {
   ];
 }
 
+/** Snap-Toleranz in Welt-px: konstantes Bildschirm-Gefühl unabhängig vom Zoom.
+ *  Bei herausgezoomter Ansicht (Übersicht) wächst der Fangradius in Weltkoordinaten,
+ *  bei starkem Hineinzoomen schrumpft er – so "fühlt" sich der Magnet immer
+ *  gleich an und greift auch in der eingepassten Gesamtansicht zuverlässig. */
+function snapToleranceWorld(screenPx = 14) {
+  const svg = el("editor-svg");
+  const zoom = (svg?.clientWidth || 1000) / view.w;  // Bildschirm-px je Welt-px
+  return Math.min(80, Math.max(8, screenPx / zoom));
+}
+
 /** Ziel-Segmente für den Bündig-Magneten: Mittellinien freistehender Wände,
  *  Kanten von Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst). */
 function flushSnapTargets(exclude) {
@@ -337,7 +347,8 @@ function flushSnapTargets(exclude) {
  *  bzw. Gang-Ecken an der Kandidaten-Position) nahe an einem Segment-Endpunkt
  *  (bevorzugt) oder auf einer Segment-Linie (T-Stoß), liefert die Funktion die
  *  Verschiebung dorthin (nur Translation – die Ausrichtung bleibt unverändert). */
-function flushSnapDelta(myPoints, targets, cornerTolerance = 18, lineTolerance = 10) {
+function flushSnapDelta(myPoints, targets,
+  cornerTolerance = snapToleranceWorld(14), lineTolerance = snapToleranceWorld(9)) {
   let bestCorner = null;
   let bestLine = null;
   for (const [a, b] of targets) {
@@ -813,7 +824,7 @@ function upgradeCorridors(elements) {
 
 function nearestOtherCorridorCorner(item, pos) {
   let best = null;
-  let bestDist = EDGE_SNAP + 1;
+  let bestDist = Math.max(EDGE_SNAP, snapToleranceWorld(12)) + 1;
   for (const other of layout.elements) {
     if (other === item || other.type !== "corridor") continue;
     for (const p of other.corners || []) {
@@ -1142,6 +1153,28 @@ function worldToScreen(point) {
   return { x: screen.x, y: screen.y };
 }
 
+/* ---------- Live-Grad-Anzeige beim Drehen ---------- */
+
+let rotateIndicatorEl = null;
+
+/** Kleine Grad-Anzeige neben dem Mauszeiger, solange gedreht wird. */
+function showRotateIndicator(worldPoint, degrees) {
+  if (!rotateIndicatorEl) {
+    rotateIndicatorEl = document.createElement("div");
+    rotateIndicatorEl.id = "rotate-indicator";
+    document.body.appendChild(rotateIndicatorEl);
+  }
+  const screen = worldToScreen(worldPoint);
+  rotateIndicatorEl.style.left = `${Math.round(screen.x + 16)}px`;
+  rotateIndicatorEl.style.top = `${Math.round(screen.y - 30)}px`;
+  rotateIndicatorEl.textContent = `${Math.round(degrees)}°`;
+  rotateIndicatorEl.hidden = false;
+}
+
+function hideRotateIndicator() {
+  if (rotateIndicatorEl) rotateIndicatorEl.hidden = true;
+}
+
 /** Wandlänge anwenden: verschiebt die Folge-Ecken; die schließende Wand gleicht aus. */
 function applyWallLength(item, index, meters) {
   const corners = roomCorners(item);
@@ -1288,12 +1321,30 @@ function renderHandles(svg) {
         const startB = { ...b };
         const startMid = { ...mid };
         startDrag(event, (pos) => {
-          const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden oder anderen
+          // Gangabschnitten nahe der verschobenen Kante, wird die Kante exakt
+          // durch diese Ecke gelegt (z. B. Ganglänge schließt mit Zimmerecke ab)
+          const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
+          const tol = snapToleranceWorld(14);
+          let best = null;
+          for (const [ta, tb] of flushSnapTargets(item)) {
+            for (const tp of [ta, tb]) {
+              for (const mp of movedCorners) {
+                const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+                if (d <= tol && (!best || d < best.d)) {
+                  best = { d, dist: (tp.x - startA.x) * n.x + (tp.y - startA.y) * n.y };
+                }
+              }
+            }
+          }
+          if (best) dist = Math.round(best.dist);
           item.corners[i] = movePt(startA, n, dist);
           item.corners[(i + 1) % 4] = movePt(startB, n, dist);
           syncCorridorBBox(item);
+          showRotateIndicator(pos, snappedDeg);
           markDirty(); render(); renderProps(false);
-        }, () => renderProps());
+        }, () => { hideRotateIndicator(); renderProps(); });
       });
     }
     // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster).
@@ -1327,8 +1378,9 @@ function renderHandles(svg) {
             y: Math.round(centroid.y + (p.x - centroid.x) * sin + (p.y - centroid.y) * cos),
           }));
           syncCorridorBBox(item);
+          showRotateIndicator(pos, snappedDeg);
           markDirty(); render(); renderProps(false);
-        }, () => renderProps());
+        }, () => { hideRotateIndicator(); renderProps(); });
       });
     }
     return;
@@ -1458,8 +1510,9 @@ function renderHandles(svg) {
         const candidate = { ...item, rotation: ((snapped % 360) + 360) % 360 };
         if (!placementValid(candidate, kind, item)) return;
         item.rotation = candidate.rotation;
+        showRotateIndicator(pos, item.rotation);
         markDirty(); render(); renderProps(false);
-      });
+      }, () => { hideRotateIndicator(); renderProps(false); });
     });
 
     // Größen-Ziehgriff an der ECHTEN Objektecke (unten rechts, um die
@@ -1522,8 +1575,9 @@ function renderHandles(svg) {
           const angle = (Math.atan2(pos.y - anchor.y, pos.x - anchor.x) * 180) / Math.PI;
           const snapped = evt?.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
           item.label_rotation = ((snapped % 360) + 360) % 360;
+          showRotateIndicator(pos, item.label_rotation);
           markDirty(); render();
-        }, () => renderProps(false));
+        }, () => { hideRotateIndicator(); renderProps(false); });
       });
     }
   }
