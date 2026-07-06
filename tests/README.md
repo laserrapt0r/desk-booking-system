@@ -1,6 +1,8 @@
 # Automatische Tests
 
 End-to-End-Tests der API gegen das laufende Docker-System.
+Zusätzlich gibt es **Browser-Tests** für Editor-Interaktionen (magnetisches
+Snapping per Maus-Drag) unter [`tests/browser/`](browser/README.md).
 
 ## Voraussetzungen
 

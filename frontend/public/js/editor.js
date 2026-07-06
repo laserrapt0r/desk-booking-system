@@ -323,14 +323,15 @@ function snapToleranceWorld(screenPx = 14) {
   return Math.min(80, Math.max(8, screenPx / zoom));
 }
 
-/** Umriss-Ecken einer (ggf. rotierten) Wand – die sichtbaren Außenkanten. */
-function wallOutlineCorners(wall) {
-  const center = { x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 };
+/** Umriss-Ecken einer (ggf. rotierten) Wand – die sichtbaren Außenkanten;
+ *  optional an einer Kandidaten-Position statt der aktuellen. */
+function wallOutlineCorners(wall, x = wall.x, y = wall.y) {
+  const center = { x: x + wall.w / 2, y: y + wall.h / 2 };
   return [
-    { x: wall.x, y: wall.y },
-    { x: wall.x + wall.w, y: wall.y },
-    { x: wall.x + wall.w, y: wall.y + wall.h },
-    { x: wall.x, y: wall.y + wall.h },
+    { x, y },
+    { x: x + wall.w, y },
+    { x: x + wall.w, y: y + wall.h },
+    { x, y: y + wall.h },
   ].map((p) => rotatePointAround(p, center, wall.rotation || 0));
 }
 
@@ -367,33 +368,86 @@ function flushSnapTargets(exclude, wallSurface = "center") {
  *  (bevorzugt) oder auf einer Segment-Linie (T-Stoß), liefert die Funktion die
  *  Verschiebung dorthin (nur Translation – die Ausrichtung bleibt unverändert). */
 function flushSnapDelta(myPoints, targets,
-  cornerTolerance = snapToleranceWorld(14), lineTolerance = snapToleranceWorld(9)) {
-  let bestCorner = null;
-  let bestLine = null;
+  cornerTolerance = snapToleranceWorld(14), lineTolerance = snapToleranceWorld(9),
+  mySegments = null) {
+  // Je Ziel-Segment gewinnt eine nahe ECKE gegen den Linien-Treffer desselben
+  // Segments (bündiger Eckstoß statt T-Stoß kurz vor der Ecke). ÜBER die
+  // Segmente hinweg entscheidet die Distanz, wobei Ecken einen kleinen Bonus
+  // erhalten: Ein bündiger Eckstoß ist meist gemeint, aber eine DEUTLICH
+  // nähere Fläche (z. B. die angepeilte Wand-Außenkante) darf eine entfernte
+  // Fremd-Ecke (z. B. eines Zimmers dahinter) trotzdem schlagen.
+  const cornerBonus = cornerTolerance * 0.15;
+  const rank = (c) => c.dist - (c.corner ? cornerBonus : 0);
+  let best = null;
   for (const [a, b] of targets) {
-    // 1. Priorität: Ecke an Ecke (bündige Stöße wie im Grundriss üblich)
+    let corner = null;
+    let line = null;
+    // Ecke an Ecke
     for (const tp of [a, b]) {
       for (const mp of myPoints) {
         const dist = Math.hypot(tp.x - mp.x, tp.y - mp.y);
-        if (dist <= cornerTolerance && (!bestCorner || dist < bestCorner.dist)) {
-          bestCorner = { dx: tp.x - mp.x, dy: tp.y - mp.y, dist };
+        if (dist <= cornerTolerance && (!corner || dist < corner.dist)) {
+          corner = { dx: tp.x - mp.x, dy: tp.y - mp.y, dist, corner: true };
         }
       }
     }
-    // 2. Priorität: Punkt auf Linie (T-Stoß)
+    // Eigener Punkt auf Ziel-Linie (T-Stoß)
     for (const mp of myPoints) {
       const cp = closestPointOnSegment(a, b, mp);
       const dist = Math.hypot(cp.x - mp.x, cp.y - mp.y);
-      if (dist <= lineTolerance && (!bestLine || dist < bestLine.dist)) {
-        bestLine = { dx: cp.x - mp.x, dy: cp.y - mp.y, dist };
+      if (dist <= lineTolerance && (!line || dist < line.dist)) {
+        line = { dx: cp.x - mp.x, dy: cp.y - mp.y, dist };
       }
     }
+    // Umkehr-Regel: Ziel-Ecke auf eigene Fläche legen (z. B. kurze Gangkante
+    // mitten an einer langen Wand – keine eigene Ecke ist dann in der Nähe)
+    if (mySegments) {
+      for (const tp of [a, b]) {
+        for (const [ma, mb] of mySegments) {
+          const cp = closestPointOnSegment(ma, mb, tp);
+          const dist = Math.hypot(cp.x - tp.x, cp.y - tp.y);
+          if (dist <= lineTolerance && (!line || dist < line.dist)) {
+            line = { dx: tp.x - cp.x, dy: tp.y - cp.y, dist };
+          }
+        }
+      }
+    }
+    const candidate = corner || line;
+    if (candidate && (!best || rank(candidate) < rank(best))) best = candidate;
   }
-  return bestCorner || bestLine;
+  return best;
 }
 
+/** Magnet für gezogene Wände: An andere Wände und Zimmerwände stößt die Wand
+ *  mit ihrer MITTELLINIE (bündiger Wandstoß wie im Grundriss üblich); an
+ *  Gangkanten dockt sie dagegen mit ihrem sichtbaren UMRISS an, damit die
+ *  wandzugewandte Gangkante an der Wand-Außenkante abschließt. */
 function wallSnapDelta(wall, candX, candY) {
-  return flushSnapDelta(wallEndpoints(wall, candX, candY), flushSnapTargets(wall));
+  const centerSegs = [];
+  const corridorSegs = [];
+  for (const other of layout.elements) {
+    if (other === wall) continue;
+    if (other.type === "wall") {
+      centerSegs.push(wallEndpoints(other));
+    } else if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => centerSegs.push([a, corners[(i + 1) % corners.length]]));
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => corridorSegs.push([a, quad[(i + 1) % quad.length]]));
+    }
+  }
+  const byCenter = flushSnapDelta(wallEndpoints(wall, candX, candY), centerSegs);
+  const outline = wallOutlineCorners(wall, candX, candY);
+  const outlineSegs = outline.map((p, i) => [p, outline[(i + 1) % outline.length]]);
+  const byOutline = flushSnapDelta(outline, corridorSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), outlineSegs);
+  // Gleiche Rangfolge wie in flushSnapDelta: Ecken-Treffer bekommen einen
+  // kleinen Bonus gegenüber Linien-Treffern des jeweils anderen Kandidaten
+  const bonus = snapToleranceWorld(14) * 0.15;
+  const rank = (c) => c.dist - (c.corner ? bonus : 0);
+  if (byCenter && byOutline) return rank(byCenter) <= rank(byOutline) ? byCenter : byOutline;
+  return byCenter || byOutline;
 }
 
 /** Dockt eine Wandöffnung (Tür oder Fenster) an die nächstgelegene Wand an:
@@ -1080,7 +1134,9 @@ function enableMoveDrag(shape, item, kind) {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
         let cand = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-        const flush = flushSnapDelta(cand, flushSnapTargets(item, "outline"));
+        const candSegs = cand.map((p, k) => [p, cand[(k + 1) % cand.length]]);
+        const flush = flushSnapDelta(cand, flushSnapTargets(item, "outline"),
+          snapToleranceWorld(14), snapToleranceWorld(9), candSegs);
         if (flush) {
           cand = cand.map((p) => ({
             x: Math.round(p.x + flush.dx),
@@ -1420,6 +1476,13 @@ function renderHandles(svg) {
                 const cp = closestPointOnSegment(ta, tb, mp);
                 const d = Math.hypot(cp.x - mp.x, cp.y - mp.y);
                 if (d <= dragTol) consider(d + 2, cp);
+              }
+              // Umkehr-Regel: Ziel-Ecke liegt mitten vor der bewegten Kante
+              // (z. B. kurze Wand mitten am Gangende)
+              for (const tp of [ta, tb]) {
+                const cp = closestPointOnSegment(movedCorners[0], movedCorners[1], tp);
+                const d = Math.hypot(cp.x - tp.x, cp.y - tp.y);
+                if (d <= dragTol) consider(d + 2, tp);
               }
             }
           }

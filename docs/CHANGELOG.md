@@ -49,10 +49,20 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Gang-Kantengriffe reagierten nicht mehr** (Regression durch die Grad-Anzeige:
   ein Verweis auf eine nicht definierte Variable brach das Ziehen der Kanten ab –
   Länge/Breite von Gangabschnitten ließ sich scheinbar nur stark verzögert ändern).
-- **Gang-Magnet dockt an der Wand-Außenkante an** statt an der Wand-Mittellinie
-  (Wand-an-Wand-Stöße nutzen weiterhin die Mittellinie); Ziellinien parallel zur
+- **Gang-Magnet dockt an der Wand-Außenkante an** statt an der Wand-Mittellinie –
+  in beiden Zugrichtungen: Der Gang rastet an der Wand-Außenkante ein, und eine
+  gezogene **Wand** dockt mit ihrer gangzugewandten Kante an Gangkanten an
+  (Wand-an-Wand-Stöße nutzen weiterhin die Mittellinie). Eine **Umkehr-Regel**
+  deckt den Fall ab, dass die Ziel-Ecke mitten vor der eigenen Fläche liegt
+  (z. B. kurze Gangkante an einer langen Wand). Ziellinien parallel zur
   Zugrichtung werden ignoriert (sie lieferten keine Ausrichtung und verdrängten
-  echte Ziele).
+  echte Ziele). Bei mehreren Zielen in Reichweite gewinnt das **nächstgelegene**;
+  Ecken-Treffer erhalten einen kleinen Bonus (bündiger Eckstoß ist meist gemeint),
+  können eine deutlich nähere Fläche aber nicht mehr verdrängen.
+- **Browser-Testfälle:** Neue automatisierte Tests unter `tests/browser/`
+  (headless Chromium via DevTools-Protokoll) prüfen die vier Snapping-Szenarien
+  Gang→Wand, Wand→Gang, Wand→Wand (Ecke-an-Ecke, gedreht) und
+  Gang-Kantengriff→Wand mit Messung in Weltkoordinaten.
 - **Griff-Klicks:** Die gestrichelte Verbindungslinie zum Rotationsgriff fängt
   keine Klicks mehr ab; bei schmalen Gangabschnitten rückt der Rotationsgriff
   näher ans Zentrum und die Kantengriffe liegen über ihm – beide bleiben greifbar.

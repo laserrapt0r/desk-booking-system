@@ -385,6 +385,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2516 (M)** – Als *Administrator* möchte ich beim **Drehen** eines Objekts, Gangabschnitts oder einer Beschriftung den **aktuellen Winkel in Grad** klein neben dem Mauszeiger sehen; die Anzeige verschwindet, sobald ich die Maustaste loslasse. Außerdem sollen **Ganglängen** über die Eck- und Kantengriffe **bündig an Zimmerecken und Wänden einrasten** – mit einem Fangradius, der sich dem Zoom anpasst.
 
+**US-2517 (M)** – Als *Administrator* möchte ich, dass Gänge und Wände beim Snapping an der **Wand-Außenkante** (der dem Gang zugewandten Seite) abschließen – nicht an der Wandmitte – und dass bei mehreren Zielen in Reichweite das **nächstgelegene** gewählt wird, damit der Magnet vorhersehbar dorthin snappt, wo ich hinziele. Die Snapping-Szenarien sind durch **automatisierte Browser-Tests** abgesichert.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

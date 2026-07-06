@@ -1,0 +1,327 @@
+"""Browser-Testfälle für das Bündig-Snapping im Raumeditor.
+
+Diese Tests steuern einen echten (headless) Chromium über das
+Chrome-DevTools-Protokoll, weil das Snapping reine Editor-Interaktion
+(Maus-Drags) ist und von den API-E2E-Tests nicht erreicht wird.
+
+Voraussetzungen:
+  - laufendes System (docker compose up) unter TEST_BASE_URL
+  - Chromium (Snap: /snap/bin/chromium; überschreibbar via CHROMIUM)
+  - Python-Pakete: requests, websocket-client
+
+Aufruf:
+  python tests/browser/snap_tests.py
+
+Abgedeckte Fälle (jeweils Messung in Weltkoordinaten, Toleranz < 0,8 px = 1 cm):
+  A  Gang verschieben  -> Gangkante rastet an der Wand-AUSSENKANTE ein (nicht Mitte)
+  B  Wand verschieben  -> Wand dockt mit ihrer gangzugewandten Kante an der Gangkante an
+  C  Wand an Wand      -> Endpunkte stoßen Ecke-an-Ecke (Mittellinie), auch gedreht (33°)
+  D  Gang-Kantengriff  -> verschobene Endkante legt sich auf die Wand-Außenkante
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import math
+
+import requests
+import websocket
+
+BASE = os.environ.get("TEST_BASE_URL", "http://localhost:8080")
+CHROMIUM = os.environ.get("CHROMIUM", "/snap/bin/chromium")
+ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
+ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "Bitte-aendern!1")
+PORT = int(os.environ.get("CDP_PORT", "9399"))
+
+
+class Driver:
+    def __init__(self):
+        self._id = 0
+        s = requests.Session()
+        r = s.post(f"{BASE}/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASSWORD})
+        r.raise_for_status()
+        self.cookie = list(s.cookies.get_dict().items())[0]
+        tab = [t for t in requests.get(f"http://localhost:{PORT}/json").json() if t["type"] == "page"][0]
+        self.ws = websocket.create_connection(tab["webSocketDebuggerUrl"], timeout=25)
+        self.cmd("Runtime.enable"); self.cmd("Page.enable"); self.cmd("Network.enable")
+        self.cmd("Emulation.setDeviceMetricsOverride",
+                 {"width": 1400, "height": 950, "deviceScaleFactor": 1, "mobile": False})
+        cn, cv = self.cookie
+        self.cmd("Network.setCookie", {"name": cn, "value": cv, "domain": "localhost",
+                                       "path": "/", "httpOnly": True})
+
+    def cmd(self, method, params=None):
+        self._id += 1
+        want = self._id
+        self.ws.send(json.dumps({"id": want, "method": method, "params": params or {}}))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get("method") == "Page.javascriptDialogOpening":
+                self._id += 1
+                self.ws.send(json.dumps({"id": self._id, "method": "Page.handleJavaScriptDialog",
+                                         "params": {"accept": True}}))
+                continue
+            if r.get("id") == want:
+                return r.get("result", {})
+
+    def ev(self, expr):
+        r = self.cmd("Runtime.evaluate", {"expression": expr, "returnByValue": True})
+        if "exceptionDetails" in r:
+            raise RuntimeError(str(r["exceptionDetails"].get("exception", {}).get("description", "?"))[:300])
+        return r["result"].get("value")
+
+    def fresh_editor(self):
+        self.cmd("Page.navigate", {"url": f"{BASE}/admin/editor.html?id=1"})
+        time.sleep(4)
+        self.ev("document.querySelector('#editor-svg').scrollIntoView({block:'center'})")
+        time.sleep(0.4)
+
+    def mouse(self, t, x, y, clicks=0):
+        self.cmd("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left",
+                                              "clickCount": clicks,
+                                              "buttons": 1 if t in ("mouseMoved", "mousePressed") else 0})
+
+    def click(self, x, y):
+        self.mouse("mousePressed", x, y, 1); time.sleep(0.05)
+        self.mouse("mouseReleased", x, y, 1); time.sleep(0.3)
+
+    def drag(self, x1, y1, x2, y2, steps=12):
+        self.mouse("mousePressed", x1, y1, 1)
+        for i in range(1, steps + 1):
+            self.mouse("mouseMoved", x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
+            time.sleep(0.03)
+        self.mouse("mouseReleased", x2, y2, 1); time.sleep(0.35)
+
+    def add(self, obj_type):
+        b = self.ev(f"(() => {{ const el = document.querySelector('[data-add={obj_type}]');"
+                    f" el.scrollIntoView({{block:'center'}});"
+                    f" const r = el.getBoundingClientRect();"
+                    f" return {{x: r.x + r.width/2, y: r.y + r.height/2}}; }})()")
+        self.click(b["x"], b["y"])
+        self.ev("document.querySelector('#editor-svg').scrollIntoView({block:'center'})")
+        time.sleep(0.4)
+
+    def deselect(self):
+        b = self.ev("(() => { const r = document.getElementById('editor-svg').getBoundingClientRect();"
+                    " return {x: r.x + 15, y: r.y + 15}; })()")
+        self.click(b["x"], b["y"])
+
+    def set_prop(self, input_id, value):
+        self.ev(f"""(() => {{
+          const i = document.getElementById('{input_id}');
+          i.value = {json.dumps(str(value))};
+          i.dispatchEvent(new Event('input', {{bubbles: true}}));
+          i.dispatchEvent(new Event('change', {{bubbles: true}}));
+        }})()""")
+        time.sleep(0.25)
+
+    # --- Geometrie-Abfragen (Weltkoordinaten + Bildschirm) ---
+
+    def wall(self, index=-1):
+        return self.ev(f"""(() => {{
+          const svg = document.getElementById('editor-svg');
+          const m = svg.querySelector('g').getScreenCTM();
+          const walls = [...svg.querySelectorAll('rect')]
+            .filter(r => (r.getAttribute('fill')||'') === '#334155' && parseFloat(r.getAttribute('height')) < 20);
+          const r = walls.at({index});
+          const x = parseFloat(r.getAttribute('x')), y = parseFloat(r.getAttribute('y'));
+          const w = parseFloat(r.getAttribute('width')), h = parseFloat(r.getAttribute('height'));
+          const toScr = (px,py) => ({{x: m.a*px + m.c*py + m.e, y: m.b*px + m.d*py + m.f}});
+          return {{x, y, w, h, scale: Math.hypot(m.a, m.b),
+                   gripScr: toScr(x + w*0.25, y + h/2),
+                   endLeftScr: toScr(x, y + h/2), endRightScr: toScr(x + w, y + h/2)}};
+        }})()""")
+
+    def corridor(self, index=-1):
+        return self.ev(f"""(() => {{
+          const svg = document.getElementById('editor-svg');
+          const m = svg.querySelector('g').getScreenCTM();
+          const polys = [...svg.querySelectorAll('polygon:not(.sel-outline)')]
+            .filter(p => p.points.numberOfItems === 4);
+          const poly = polys.at({index});
+          const quad = [];
+          for (let k = 0; k < 4; k++) {{ const p = poly.points.getItem(k); quad.push({{x: p.x, y: p.y}}); }}
+          const g = quad.reduce((a,p) => ({{x: a.x + p.x/4, y: a.y + p.y/4}}), {{x:0, y:0}});
+          const toScr = (px,py) => ({{x: m.a*px + m.c*py + m.e, y: m.b*px + m.d*py + m.f}});
+          return {{quad, scale: Math.hypot(m.a, m.b), centroidScr: toScr(g.x, g.y)}};
+        }})()""")
+
+
+def scenario_a(d):
+    """Gang verschieben -> Oberkante rastet an der Wand-AUSSENKANTE (Unterkante) ein."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    top = min(p["y"] for p in c["quad"]); cx = sum(p["x"] for p in c["quad"]) / 4
+    d.add("wall")
+    d.set_prop("prop-rotation", "0")
+    d.set_prop("prop-x", round((cx - 300) / 100, 2))
+    d.set_prop("prop-y", round((top - 150) / 100, 2))
+    d.set_prop("prop-w", "6")
+    d.deselect()
+    w = d.wall(); c = d.corridor()
+    dy = ((w["y"] + w["h"] + 14) - min(p["y"] for p in c["quad"])) * c["scale"]
+    d.drag(c["centroidScr"]["x"], c["centroidScr"]["y"],
+           c["centroidScr"]["x"], c["centroidScr"]["y"] + dy)
+    w = d.wall(); c = d.corridor()
+    gap = abs(min(p["y"] for p in c["quad"]) - (w["y"] + w["h"]))
+    return gap < 0.8, f"Gangkante <-> Wand-Aussenkante: {gap:.2f} px"
+
+
+def scenario_b(d):
+    """Wand verschieben -> gangzugewandte Wandkante dockt an der Gangkante an."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    top = min(p["y"] for p in c["quad"]); cx = sum(p["x"] for p in c["quad"]) / 4
+    d.add("wall")
+    d.set_prop("prop-rotation", "0")
+    d.set_prop("prop-x", round((cx - 300) / 100, 2))
+    d.set_prop("prop-y", round((top - 150) / 100, 2))
+    d.set_prop("prop-w", "6")
+    d.deselect()
+    w = d.wall()
+    dy = ((top - 10) - (w["y"] + w["h"])) * w["scale"]
+    d.drag(w["gripScr"]["x"], w["gripScr"]["y"], w["gripScr"]["x"], w["gripScr"]["y"] + dy)
+    w = d.wall(); c = d.corridor()
+    gap = abs((w["y"] + w["h"]) - min(p["y"] for p in c["quad"]))
+    return gap < 0.8, f"Wand-Aussenkante <-> Gangkante: {gap:.2f} px"
+
+
+def scenario_c(d):
+    """Wand an Wand: Endpunkte stossen Ecke-an-Ecke (Mittellinie), zweite Wand 33 Grad gedreht."""
+    d.fresh_editor()
+    d.add("wall")
+    d.set_prop("prop-rotation", "0"); d.set_prop("prop-x", "3"); d.set_prop("prop-y", "4")
+    d.add("wall")
+    d.set_prop("prop-rotation", "33"); d.set_prop("prop-x", "6.5"); d.set_prop("prop-y", "4.8")
+    d.deselect()
+    w1 = d.wall(0)
+    w2 = d.wall(1)
+    scale = w2["scale"]
+
+    # Endpunkte beider Waende ueber die jeweilige Element-CTM (beruecksichtigt Rotation)
+    pts = d.ev("""(() => {
+      const svg = document.getElementById('editor-svg');
+      const walls = [...svg.querySelectorAll('rect')]
+        .filter(r => (r.getAttribute('fill')||'') === '#334155' && parseFloat(r.getAttribute('height')) < 20);
+      const world = svg.querySelector('g').getScreenCTM().inverse();
+      const out = [];
+      for (const r of walls) {
+        const x = parseFloat(r.getAttribute('x')), y = parseFloat(r.getAttribute('y'));
+        const w = parseFloat(r.getAttribute('width')), h = parseFloat(r.getAttribute('height'));
+        const tp = (px,py) => { const q = new DOMPoint(px,py).matrixTransform(r.getScreenCTM()).matrixTransform(world); return {x: q.x, y: q.y}; };
+        out.push([tp(x, y + h/2), tp(x + w, y + h/2)]);
+      }
+      return out;
+    })()""")
+    # w2 (gedreht) am Griffpunkt fassen und Endpunkt auf ~6 px an w1-Endpunkt ziehen
+    grip = d.ev("""(() => {
+      const svg = document.getElementById('editor-svg');
+      const walls = [...svg.querySelectorAll('rect')]
+        .filter(r => (r.getAttribute('fill')||'') === '#334155' && parseFloat(r.getAttribute('height')) < 20);
+      const r = walls.at(-1);
+      const m = r.getScreenCTM();
+      const x = parseFloat(r.getAttribute('x')) + parseFloat(r.getAttribute('width'))*0.25;
+      const y = parseFloat(r.getAttribute('y')) + parseFloat(r.getAttribute('height'))/2;
+      return {x: m.a*x + m.c*y + m.e, y: m.b*x + m.d*y + m.f};
+    })()""")
+    w1_right = pts[-2][1]
+    w2_left = pts[-1][0]
+    dx = ((w1_right["x"] + 6) - w2_left["x"]) * scale
+    dy = ((w1_right["y"] + 5) - w2_left["y"]) * scale
+    d.drag(grip["x"], grip["y"], grip["x"] + dx, grip["y"] + dy)
+    pts = d.ev("""(() => {
+      const svg = document.getElementById('editor-svg');
+      const walls = [...svg.querySelectorAll('rect')]
+        .filter(r => (r.getAttribute('fill')||'') === '#334155' && parseFloat(r.getAttribute('height')) < 20);
+      const world = svg.querySelector('g').getScreenCTM().inverse();
+      const out = [];
+      for (const r of walls) {
+        const x = parseFloat(r.getAttribute('x')), y = parseFloat(r.getAttribute('y'));
+        const w = parseFloat(r.getAttribute('width')), h = parseFloat(r.getAttribute('height'));
+        const tp = (px,py) => { const q = new DOMPoint(px,py).matrixTransform(r.getScreenCTM()).matrixTransform(world); return {x: q.x, y: q.y}; };
+        out.push([tp(x, y + h/2), tp(x + w, y + h/2)]);
+      }
+      return out;
+    })()""")
+    dmin = min(math.hypot(p["x"] - q["x"], p["y"] - q["y"])
+               for p in pts[-2] for q in pts[-1])
+    return dmin < 0.8, f"Wand-Endpunkte Ecke-an-Ecke: {dmin:.2f} px"
+
+
+def scenario_d(d):
+    """Gang-Kantengriff: verschobene Endkante legt sich auf die Wand-Aussenkante."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    top = min(p["y"] for p in c["quad"]); bot = max(p["y"] for p in c["quad"])
+    cx = sum(p["x"] for p in c["quad"]) / 4
+    d.add("wall")
+    d.set_prop("prop-rotation", "0")
+    d.set_prop("prop-x", round((cx - 300) / 100, 2))
+    d.set_prop("prop-y", round((bot + 152) / 100, 2))
+    d.set_prop("prop-w", "6")
+    d.deselect()
+    c = d.corridor()
+    d.click(c["centroidScr"]["x"], c["centroidScr"]["y"])  # Gang selektieren
+    time.sleep(0.3)
+    edges = d.ev("""[...document.querySelectorAll('#editor-svg .handle.edge')].map(h => {
+      const b = h.getBoundingClientRect(); return {x: b.x + b.width/2, y: b.y + b.height/2};
+    })""")
+    assert len(edges) == 4, f"Kantengriffe fehlen: {edges}"
+    bottom_edge = max(edges, key=lambda h: h["y"])
+    w = d.wall()
+    wall_top_scr = d.ev("""(() => {
+      const svg = document.getElementById('editor-svg');
+      const m = svg.querySelector('g').getScreenCTM();
+      const walls = [...svg.querySelectorAll('rect')]
+        .filter(r => (r.getAttribute('fill')||'') === '#334155' && parseFloat(r.getAttribute('height')) < 20);
+      const r = walls.at(-1);
+      const x = parseFloat(r.getAttribute('x')) + parseFloat(r.getAttribute('width'))/2;
+      const y = parseFloat(r.getAttribute('y'));
+      return {x: m.a*x + m.c*y + m.e, y: m.b*x + m.d*y + m.f};
+    })()""")
+    d.drag(bottom_edge["x"], bottom_edge["y"], wall_top_scr["x"], wall_top_scr["y"] - 4)
+    w = d.wall(); c = d.corridor()
+    gap = abs(max(p["y"] for p in c["quad"]) - w["y"])
+    return gap < 0.8, f"Gang-Endkante <-> Wand-Aussenkante: {gap:.2f} px"
+
+
+def main():
+    profile = f"/tmp/snap-tests-profile-{PORT}"
+    subprocess.run(["rm", "-rf", profile])
+    browser = subprocess.Popen(
+        [CHROMIUM, "--headless=new", "--no-sandbox", f"--remote-debugging-port={PORT}",
+         f"--user-data-dir={profile}", "--remote-allow-origins=*", "--window-size=1400,900"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(5)
+    failed = 0
+    try:
+        d = Driver()
+        for name, fn in [("A Gang->Wand (Verschieben)", scenario_a),
+                         ("B Wand->Gang (Verschieben)", scenario_b),
+                         ("C Wand->Wand Ecke-an-Ecke (33 Grad)", scenario_c),
+                         ("D Gang-Kantengriff->Wand", scenario_d)]:
+            try:
+                ok, detail = fn(d)
+            except Exception as exc:  # Szenario-Fehler klar ausweisen
+                ok, detail = False, f"Fehler: {exc}"
+            print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
+            if not ok:
+                failed += 1
+    finally:
+        try:
+            ver = requests.get(f"http://localhost:{PORT}/json/version", timeout=3).json()
+            ws2 = websocket.create_connection(ver["webSocketDebuggerUrl"], timeout=5)
+            ws2.send(json.dumps({"id": 1, "method": "Browser.close"}))
+            time.sleep(1)
+        except Exception:
+            browser.terminate()
+    print(f"\n{'OK' if failed == 0 else str(failed) + ' Szenario(s) fehlgeschlagen'}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
