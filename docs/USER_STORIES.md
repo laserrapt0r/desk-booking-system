@@ -377,7 +377,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2512 (M)** – Als *Administrator* möchte ich, dass eine **manuell platzierte Zimmer-Beschriftung** beim Verschieben des Zimmers **mitwandert**.
 
-**US-2513 (M)** – Als *Administrator* möchte ich, dass **Wände und Gangabschnitte bündig aneinandersnappen**, wenn ich sie nahe aneinanderschiebe – auch untereinander, gedreht und an Zimmerwänden –, damit keine sichtbaren Versätze oder Lücken entstehen. Damit das grundsätzlich möglich ist, rasten Objekte auf ein **feines 1-cm-Raster** statt auf 10 cm.
+**US-2513 (M)** – Als *Administrator* möchte ich, dass **Wände und Gangabschnitte bündig aneinandersnappen**, wenn ich sie nahe aneinanderschiebe – auch untereinander, gedreht und an Zimmerwänden –, damit keine sichtbaren Versätze oder Lücken entstehen; auch beim **Ziehen der Gang-Eckpunkte** (Länge/Breite) rasten die Ecken bündig an Wand-Enden und anderen Gangabschnitten ein. Damit das grundsätzlich möglich ist, rasten Objekte auf ein **feines 1-cm-Raster** statt auf 10 cm.
 
 **US-2514 (M)** – Als *Benutzer* möchte ich, dass die **Tooltips im Raumplan** (Belegung eines Schreibtischs, Objektnamen) **nicht vom Bereichsnamen-Tooltip** („Raumplan …") **überblendet** werden.
 

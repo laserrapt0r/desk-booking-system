@@ -133,10 +133,12 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Vierecke). Jeder Abschnitt lässt sich **einzeln löschen (Entf), ankoppeln und
   abkoppeln** und hat eine **eigene Breite**. **Eckgriffe** formen den Abschnitt frei –
   auch **trapezförmig**; die Ecken rasten **magnetisch exakt** auf die Ecken anderer
-  Gangabschnitte ein (nahtloses Ankoppeln). **Kantengriffe** verschieben – wie bei
+  Gangabschnitte (nahtloses Ankoppeln) sowie **bündig an Wand-Enden, Wandlinien und
+  Zimmerwänden** ein – so schließen Ganglängen ohne Versatz mit Wänden ab.
+  **Kantengriffe** verschieben – wie bei
   Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt symmetrisch.
   Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
-  um seinen Mittelpunkt (15°-Raster). Exakte Breiten geben Sie in Metern in den
+  um seinen Mittelpunkt (frei in 1°-Schritten, mit Shift 15°-Raster). Exakte Breiten geben Sie in Metern in den
   Eigenschaften ein.
   **„Gangabschnitt anfügen (Anfang/Ende)"** erzeugt einen neuen, trennbaren Abschnitt an
   der geteilten Endkante; **„Abzweig ab gewählter Ecke"** (zuerst Ecke anklicken) legt

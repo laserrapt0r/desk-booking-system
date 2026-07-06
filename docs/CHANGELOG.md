@@ -33,7 +33,9 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   **Gangabschnitt** nahe an eine andere Wand, einen anderen Gangabschnitt oder
   eine Zimmerwand geschoben, rastet das Element **magnetisch bündig** ein –
   **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Ende auf Linie) sind ebenfalls
-  möglich. Funktioniert auch mit gedrehten Elementen.
+  möglich. Auch die **Eckgriffe** von Gangabschnitten rasten beim Ziehen bündig
+  an Wand-Enden, Wandlinien und Zimmerwänden ein – Ganglängen schließen damit
+  exakt mit Wänden ab. Funktioniert auch mit gedrehten Elementen.
 
 ### Behoben
 - **Tooltip „Raumplan …" überblendet nicht mehr:** Der Bereichsname des Plans ist

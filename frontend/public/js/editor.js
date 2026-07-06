@@ -821,12 +821,20 @@ function nearestOtherCorridorCorner(item, pos) {
 }
 
 /** Ecke eines Gangabschnitts ziehen: rastet magnetisch exakt auf Ecken anderer
- *  Gangabschnitte (nahtloses Ankoppeln), sonst achsweise an Nachbarecken/Wänden. */
+ *  Gangabschnitte (nahtloses Ankoppeln), dann bündig auf Wand-Enden/-Linien und
+ *  Zimmerwände (gleicher Magnet wie beim Verschieben – so schließen Ganglängen
+ *  exakt mit Wänden ab), sonst achsweise an Nachbarecken/Wänden. */
 function dragCorridorCorner(item, index, pos) {
   const corners = item.corners;
   const magnet = nearestOtherCorridorCorner(item, pos);
+  const flush = magnet ? null : flushSnapDelta([pos], flushSnapTargets(item));
   if (magnet) {
     corners[index] = { x: magnet.x, y: magnet.y };
+  } else if (flush) {
+    corners[index] = {
+      x: Math.round(pos.x + flush.dx),
+      y: Math.round(pos.y + flush.dy),
+    };
   } else {
     const prev = corners[(index + 3) % 4];
     const next = corners[(index + 1) % 4];
