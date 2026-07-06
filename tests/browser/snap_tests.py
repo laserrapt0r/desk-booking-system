@@ -17,6 +17,10 @@ Abgedeckte Fälle (jeweils Messung in Weltkoordinaten, Toleranz < 0,8 px = 1 cm)
   B  Wand verschieben  -> Wand dockt mit ihrer gangzugewandten Kante an der Gangkante an
   C  Wand an Wand      -> Endpunkte stoßen Ecke-an-Ecke (Mittellinie), auch gedreht (33°)
   D  Gang-Kantengriff  -> verschobene Endkante legt sich auf die Wand-Außenkante
+  E  Gang-Kantengriff an ZIMMER -> Kante liegt am sichtbaren Außenrand des
+     Zimmer-Wandstrichs (Umriss + halbe Strichstärke), nicht in Strichmitte
+  F  Gang-ECKGRIFF an Zimmerecke -> Ecke rastet auf der ÄUSSEREN Ecke des
+     Wandstrichs ein (bis ans äußere Ende der Ecke)
 """
 import json
 import os
@@ -289,6 +293,78 @@ def scenario_d(d):
     return gap < 0.8, f"Gang-Endkante <-> Wand-Aussenkante: {gap:.2f} px"
 
 
+def scenario_e(d):
+    """Gang-Kantengriff an ein Zimmer: Kante rastet am sichtbaren Aussenrand
+    des Wandstrichs ein (Umriss + 4 px), nicht auf dem geometrischen Umriss
+    (= Mitte des gezeichneten Strichs)."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    # Unterkante des darüberliegenden Zimmer-Umrisses (G1: Zimmerreihe endet bei y=415)
+    room_bottom = d.ev("""(() => {
+      const rooms = [...document.querySelectorAll('#editor-svg rect')]
+        .filter(r => r.getAttribute('stroke-width') === '8');
+      const r = rooms[0];
+      return parseFloat(r.getAttribute('y')) + parseFloat(r.getAttribute('height'));
+    })()""")
+    outer = room_bottom + 4  # sichtbarer Aussenrand des 8 px breiten Wandstrichs
+    d.click(c["centroidScr"]["x"], c["centroidScr"]["y"])
+    time.sleep(0.3)
+    edges = d.ev("""[...document.querySelectorAll('#editor-svg .handle.edge')].map(h => {
+      const b = h.getBoundingClientRect(); return {x: b.x + b.width/2, y: b.y + b.height/2};
+    })""")
+    assert len(edges) == 4, f"Kantengriffe fehlen: {edges}"
+    top_edge = min(edges, key=lambda h: h["y"])
+    # Zielposition: 4 Welt-px unterhalb des Aussenrands loslassen
+    scale = c["scale"]
+    top_now = min(p["y"] for p in c["quad"])
+    dy = ((outer + 4) - top_now) * scale
+    d.drag(top_edge["x"], top_edge["y"], top_edge["x"], top_edge["y"] + dy)
+    c = d.corridor()
+    top = min(p["y"] for p in c["quad"])
+    gap_outer = abs(top - outer)
+    gap_center = abs(top - room_bottom)
+    return gap_outer < 0.8, (f"Gangkante {top} <-> Zimmerwand-Aussenrand {outer}: "
+                             f"{gap_outer:.2f} px (Umriss/Strichmitte waere {gap_center:.2f})")
+
+
+def scenario_f(d):
+    """Gang-Eckgriff an eine Zimmerecke: rastet auf der AEUSSEREN Ecke des
+    gezeichneten Wandstrichs ein (Umriss-Ecke + halbe Strichstaerke gemitert)."""
+    d.fresh_editor()
+    d.add("corridor"); d.deselect()
+    c = d.corridor()
+    # Zimmerecke unterhalb: Stoss zweier Zimmer der oberen Reihe nahe der Gangmitte
+    target = d.ev("""(() => {
+      const rooms = [...document.querySelectorAll('#editor-svg rect')]
+        .filter(r => r.getAttribute('stroke-width') === '8');
+      const r = rooms[1];  // zweites Zimmer: linke untere Umriss-Ecke
+      return {x: parseFloat(r.getAttribute('x')),
+              y: parseFloat(r.getAttribute('y')) + parseFloat(r.getAttribute('height'))};
+    })()""")
+    outer = {"x": target["x"] - 4, "y": target["y"] + 4}  # aeussere Strich-Ecke (gemitert)
+    d.click(c["centroidScr"]["x"], c["centroidScr"]["y"])
+    time.sleep(0.3)
+    handles = d.ev("""[...document.querySelectorAll('#editor-svg .handle.vertex')].map(h => {
+      const b = h.getBoundingClientRect(); return {x: b.x + b.width/2, y: b.y + b.height/2};
+    })""")
+    assert len(handles) == 4, f"Eckgriffe fehlen: {handles}"
+    scale = c["scale"]
+    target_scr = d.ev(f"""(() => {{
+      const m = document.querySelector('#editor-svg g').getScreenCTM();
+      return {{x: m.a*{outer["x"]} + m.c*{outer["y"]} + m.e,
+               y: m.b*{outer["x"]} + m.d*{outer["y"]} + m.f}};
+    }})()""")
+    grip = min(handles, key=lambda h: math.hypot(h["x"]-target_scr["x"], h["y"]-target_scr["y"]))
+    # ~5 Welt-px neben der aeusseren Ecke loslassen
+    d.drag(grip["x"], grip["y"], target_scr["x"] + 4*scale, target_scr["y"] + 3*scale)
+    c = d.corridor()
+    dmin = min(math.hypot(p["x"]-outer["x"], p["y"]-outer["y"]) for p in c["quad"])
+    d_inner = min(math.hypot(p["x"]-target["x"], p["y"]-target["y"]) for p in c["quad"])
+    return dmin < 0.8, (f"Gang-Ecke <-> aeussere Wandstrich-Ecke: {dmin:.2f} px "
+                        f"(Umriss-Ecke waere {d_inner:.2f})")
+
+
 def main():
     profile = f"/tmp/snap-tests-profile-{PORT}"
     subprocess.run(["rm", "-rf", profile])
@@ -303,7 +379,9 @@ def main():
         for name, fn in [("A Gang->Wand (Verschieben)", scenario_a),
                          ("B Wand->Gang (Verschieben)", scenario_b),
                          ("C Wand->Wand Ecke-an-Ecke (33 Grad)", scenario_c),
-                         ("D Gang-Kantengriff->Wand", scenario_d)]:
+                         ("D Gang-Kantengriff->Wand", scenario_d),
+                         ("E Gang-Kantengriff->Zimmerwand-Aussenrand", scenario_e),
+                         ("F Gang-Eckgriff->aeussere Zimmerecke", scenario_f)]:
             try:
                 ok, detail = fn(d)
             except Exception as exc:  # Szenario-Fehler klar ausweisen

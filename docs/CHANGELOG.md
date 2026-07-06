@@ -56,9 +56,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   deckt den Fall ab, dass die Ziel-Ecke mitten vor der eigenen Fläche liegt
   (z. B. kurze Gangkante an einer langen Wand). Ziellinien parallel zur
   Zugrichtung werden ignoriert (sie lieferten keine Ausrichtung und verdrängten
-  echte Ziele). Bei mehreren Zielen in Reichweite gewinnt das **nächstgelegene**;
-  Ecken-Treffer erhalten einen kleinen Bonus (bündiger Eckstoß ist meist gemeint),
-  können eine deutlich nähere Fläche aber nicht mehr verdrängen.
+  echte Ziele). **Zimmerwände** werden am **sichtbaren Außenrand des Wandstrichs**
+  angedockt (Umriss + halbe Wandstärke, Ecken gemitert – „bis ans äußere Ende
+  der Ecke"), nicht mehr auf dem geometrischen Umriss (= Strichmitte); der
+  Versatz leitet sich aus der tatsächlichen Wandstärke ab. Bei mehreren Zielen
+  in Reichweite gilt zweistufig: **sehr nahe Ecken gewinnen immer** (bündiger
+  Eckstoß), ansonsten das **nächstgelegene** Ziel – eine entfernte Fremd-Ecke
+  kann die angepeilte Fläche nicht mehr verdrängen.
 - **Browser-Testfälle:** Neue automatisierte Tests unter `tests/browser/`
   (headless Chromium via DevTools-Protokoll) prüfen die vier Snapping-Szenarien
   Gang→Wand, Wand→Gang, Wand→Wand (Ecke-an-Ecke, gedreht) und

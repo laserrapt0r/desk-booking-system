@@ -15,6 +15,10 @@ export const ELEMENT_COLORS = {
   wc_women: "#1d4ed8", wc_men: "#1d4ed8", shower: "#1d4ed8", shredder: "#52525b",
 };
 
+/** Strichstärke der Zimmerwände (px = cm); auch Basis für das bündige
+ *  Andocken im Editor (sichtbarer Außenrand = Umriss + halbe Strichstärke). */
+export const ROOM_WALL_STROKE = 8;
+
 export const TYPE_LABELS = {
   room: "Zimmer", wall: "Wand", corridor: "Gangabschnitt", door: "Tür",
   window: "Fenster", cabinet: "Schrank", locker: "Spind-Schrank", stairs: "Treppenhaus",
@@ -300,12 +304,12 @@ export function elementShape(element) {
     if (polygon) {
       group.appendChild(svgEl("polygon", {
         points: polygon.map((p) => `${p.x},${p.y}`).join(" "),
-        fill: color, stroke: "#334155", "stroke-width": "8", "stroke-linejoin": "miter",
+        fill: color, stroke: "#334155", "stroke-width": String(ROOM_WALL_STROKE), "stroke-linejoin": "miter",
       }));
     } else {
       group.appendChild(svgEl("rect", {
         x: element.x, y: element.y, width: element.w, height: element.h,
-        fill: color, stroke: "#334155", "stroke-width": "8",
+        fill: color, stroke: "#334155", "stroke-width": String(ROOM_WALL_STROKE),
       }));
     }
     // Beschriftungsblock: frei positionierbar (label_x/label_y) und rotierbar

@@ -30,6 +30,8 @@ Umgebungsvariablen: `TEST_BASE_URL`, `CHROMIUM`, `TEST_ADMIN_USER`,
 | B | **Wand verschieben**, nahe einem Gangabschnitt loslassen | Wand dockt mit ihrer **gangzugewandten Kante** an der Gangkante an |
 | C | Wand nahe an das **Ende einer anderen (um 33° gedrehten) Wand** schieben | Endpunkte stoßen **Ecke-an-Ecke** (Mittellinie, bündiger Wandstoß) |
 | D | **Kantengriff** eines Gangabschnitts zur Wand ziehen (Länge ändern) | Verschobene Endkante legt sich exakt auf die **Wand-Außenkante** |
+| E | **Kantengriff** eines Gangabschnitts zu einer **Zimmerwand** ziehen | Kante liegt am **sichtbaren Außenrand des Wandstrichs** (Umriss + halbe Wandstärke), nicht in der Strichmitte |
+| F | **Eckgriff** eines Gangabschnitts zu einer **Zimmerecke** ziehen | Ecke rastet auf der **äußeren Ecke des Wandstrichs** ein (gemitert, „bis ans äußere Ende der Ecke") |
 
 Die Tests laufen im Editor von Bereich 1, speichern/veröffentlichen nichts und
 hinterlassen daher keine Änderungen (Verlassen-Dialoge werden automatisch

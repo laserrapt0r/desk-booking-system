@@ -21,7 +21,7 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
-  roomPolygon, roomLabelAnchor, elementLabelAnchor } from "./plan-render.js";
+  roomPolygon, roomLabelAnchor, elementLabelAnchor, ROOM_WALL_STROKE } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
 const GRID = 10;      // Tastatur-Schritt 10 cm (Shift: 1 cm)
@@ -335,6 +335,34 @@ function wallOutlineCorners(wall, x = wall.x, y = wall.y) {
   ].map((p) => rotatePointAround(p, center, wall.rotation || 0));
 }
 
+/** Sichtbarer Außenumriss eines Zimmers: Die Wände werden als Strich der
+ *  Stärke ROOM_WALL_STROKE MITTIG auf dem Umriss-Polygon gezeichnet – bündig
+ *  „an der Wand" ist für Gänge daher der äußere Rand des Strichs
+ *  (Umriss + halbe Wandstärke nach außen, Ecken gemitert). */
+function roomOuterCorners(room) {
+  const corners = roomCorners(room);
+  let area = 0;
+  for (let i = 0; i < corners.length; i += 1) {
+    const a = corners[i];
+    const b = corners[(i + 1) % corners.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  const sign = area > 0 ? 1 : -1;  // Normale zeigt nach außen (y wächst nach unten)
+  const HALF_WALL = ROOM_WALL_STROKE / 2;
+  const normals = corners.map((a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (sign * (b.y - a.y)) / len, y: (sign * (a.x - b.x)) / len };
+  });
+  return corners.map((c, i) => {
+    const n1 = normals[(i - 1 + corners.length) % corners.length];
+    const n2 = normals[i];
+    const dot = Math.max(-0.9, n1.x * n2.x + n1.y * n2.y);
+    const f = HALF_WALL / (1 + dot);
+    return { x: c.x + f * (n1.x + n2.x), y: c.y + f * (n1.y + n2.y) };
+  });
+}
+
 /** Ziel-Segmente für den Bündig-Magneten: freistehende Wände, Kanten von
  *  Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst).
  *  wallSurface: "center" = Wand-Mittellinie (für Wand-an-Wand-Stöße wie im
@@ -356,7 +384,9 @@ function flushSnapTargets(exclude, wallSurface = "center") {
       const quad = other.corners;
       quad.forEach((a, i) => segments.push([a, quad[(i + 1) % quad.length]]));
     } else if (other.type === "room") {
-      const corners = roomCorners(other);
+      // Für Gänge & Co. ("outline") zählt der sichtbare Außenrand des
+      // Wandstrichs, für Wand-an-Zimmer-Stöße ("center") der Umriss selbst
+      const corners = wallSurface === "outline" ? roomOuterCorners(other) : roomCorners(other);
       corners.forEach((a, i) => segments.push([a, corners[(i + 1) % corners.length]]));
     }
   }
@@ -372,12 +402,10 @@ function flushSnapDelta(myPoints, targets,
   mySegments = null) {
   // Je Ziel-Segment gewinnt eine nahe ECKE gegen den Linien-Treffer desselben
   // Segments (bündiger Eckstoß statt T-Stoß kurz vor der Ecke). ÜBER die
-  // Segmente hinweg entscheidet die Distanz, wobei Ecken einen kleinen Bonus
-  // erhalten: Ein bündiger Eckstoß ist meist gemeint, aber eine DEUTLICH
-  // nähere Fläche (z. B. die angepeilte Wand-Außenkante) darf eine entfernte
-  // Fremd-Ecke (z. B. eines Zimmers dahinter) trotzdem schlagen.
-  const cornerBonus = cornerTolerance * 0.15;
-  const rank = (c) => c.dist - (c.corner ? cornerBonus : 0);
+  // Segmente hinweg gilt zweistufig: SEHR nahe Ecken gewinnen immer (der
+  // bündige Eckstoß ist dann klar gemeint), ansonsten zählt schlicht die
+  // Distanz – eine entfernte Fremd-Ecke (z. B. eines Zimmers dahinter) darf
+  // die eigentlich angepeilte, nähere Fläche nicht verdrängen.
   let best = null;
   for (const [a, b] of targets) {
     let corner = null;
@@ -413,9 +441,16 @@ function flushSnapDelta(myPoints, targets,
       }
     }
     const candidate = corner || line;
-    if (candidate && (!best || rank(candidate) < rank(best))) best = candidate;
+    if (candidate && (!best || snapRank(candidate) < snapRank(best))) best = candidate;
   }
   return best;
+}
+
+/** Rangfolge von Snap-Kandidaten: sehr nahe Ecken gewinnen immer (bündiger
+ *  Eckstoß ist dann klar gemeint), ansonsten entscheidet die Distanz. */
+function snapRank(c) {
+  if (c.corner && c.dist <= snapToleranceWorld(5)) return c.dist - 1000000;
+  return c.dist;
 }
 
 /** Magnet für gezogene Wände: An andere Wände und Zimmerwände stößt die Wand
@@ -442,11 +477,8 @@ function wallSnapDelta(wall, candX, candY) {
   const outlineSegs = outline.map((p, i) => [p, outline[(i + 1) % outline.length]]);
   const byOutline = flushSnapDelta(outline, corridorSegs,
     snapToleranceWorld(14), snapToleranceWorld(9), outlineSegs);
-  // Gleiche Rangfolge wie in flushSnapDelta: Ecken-Treffer bekommen einen
-  // kleinen Bonus gegenüber Linien-Treffern des jeweils anderen Kandidaten
-  const bonus = snapToleranceWorld(14) * 0.15;
-  const rank = (c) => c.dist - (c.corner ? bonus : 0);
-  if (byCenter && byOutline) return rank(byCenter) <= rank(byOutline) ? byCenter : byOutline;
+  // Gleiche Rangfolge wie in flushSnapDelta (sehr nahe Ecken gewinnen immer)
+  if (byCenter && byOutline) return snapRank(byCenter) <= snapRank(byOutline) ? byCenter : byOutline;
   return byCenter || byOutline;
 }
 
