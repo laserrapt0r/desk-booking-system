@@ -144,7 +144,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   **Kantengriffe** verschieben – wie bei
   Zimmern – **jede Seite einzeln**; so ändern Sie die Breite einseitig statt
   symmetrisch. Auch die verschobene Kante rastet ein: Sie legt sich **exakt durch
-  nahe Zimmer- und Wand-Ecken** (der Fangradius passt sich dem Zoom an).
+  nahe Zimmer- und Wand-Ecken** bzw. **bündig an die Außenkante von Wänden**
+  (der Fangradius passt sich dem Zoom an).
   Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
   um seinen Mittelpunkt (frei in 1°-Schritten, mit Shift 15°-Raster). Exakte Breiten geben Sie in Metern in den
   Eigenschaften ein.

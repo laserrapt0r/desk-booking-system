@@ -46,6 +46,16 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Funktioniert auch mit gedrehten Elementen.
 
 ### Behoben
+- **Gang-Kantengriffe reagierten nicht mehr** (Regression durch die Grad-Anzeige:
+  ein Verweis auf eine nicht definierte Variable brach das Ziehen der Kanten ab –
+  Länge/Breite von Gangabschnitten ließ sich scheinbar nur stark verzögert ändern).
+- **Gang-Magnet dockt an der Wand-Außenkante an** statt an der Wand-Mittellinie
+  (Wand-an-Wand-Stöße nutzen weiterhin die Mittellinie); Ziellinien parallel zur
+  Zugrichtung werden ignoriert (sie lieferten keine Ausrichtung und verdrängten
+  echte Ziele).
+- **Griff-Klicks:** Die gestrichelte Verbindungslinie zum Rotationsgriff fängt
+  keine Klicks mehr ab; bei schmalen Gangabschnitten rückt der Rotationsgriff
+  näher ans Zentrum und die Kantengriffe liegen über ihm – beide bleiben greifbar.
 - **Tooltip „Raumplan …" überblendet nicht mehr:** Der Bereichsname des Plans ist
   jetzt ein reines `aria-label` (statt SVG-`<title>`). Vorher erschien beim Hovern
   nach kurzer Zeit der native Browser-Tooltip „Raumplan …" und verdeckte die

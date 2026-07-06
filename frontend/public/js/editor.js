@@ -323,15 +323,34 @@ function snapToleranceWorld(screenPx = 14) {
   return Math.min(80, Math.max(8, screenPx / zoom));
 }
 
-/** Ziel-Segmente für den Bündig-Magneten: Mittellinien freistehender Wände,
- *  Kanten von Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst). */
-function flushSnapTargets(exclude) {
+/** Umriss-Ecken einer (ggf. rotierten) Wand – die sichtbaren Außenkanten. */
+function wallOutlineCorners(wall) {
+  const center = { x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 };
+  return [
+    { x: wall.x, y: wall.y },
+    { x: wall.x + wall.w, y: wall.y },
+    { x: wall.x + wall.w, y: wall.y + wall.h },
+    { x: wall.x, y: wall.y + wall.h },
+  ].map((p) => rotatePointAround(p, center, wall.rotation || 0));
+}
+
+/** Ziel-Segmente für den Bündig-Magneten: freistehende Wände, Kanten von
+ *  Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst).
+ *  wallSurface: "center" = Wand-Mittellinie (für Wand-an-Wand-Stöße wie im
+ *  Grundriss üblich), "outline" = sichtbarer Wand-Umriss (Gänge und andere
+ *  Flächen schließen an der Außenkante der Wand ab, nicht an ihrer Mitte). */
+function flushSnapTargets(exclude, wallSurface = "center") {
   const segments = [];
   for (const other of layout.elements) {
     if (other === exclude) continue;
     if (other.type === "wall") {
-      const [a, b] = wallEndpoints(other);
-      segments.push([a, b]);
+      if (wallSurface === "outline") {
+        const o = wallOutlineCorners(other);
+        o.forEach((a, i) => segments.push([a, o[(i + 1) % o.length]]));
+      } else {
+        const [a, b] = wallEndpoints(other);
+        segments.push([a, b]);
+      }
     } else if (other.type === "corridor" && other.corners?.length) {
       const quad = other.corners;
       quad.forEach((a, i) => segments.push([a, quad[(i + 1) % quad.length]]));
@@ -842,7 +861,8 @@ function nearestOtherCorridorCorner(item, pos) {
 function dragCorridorCorner(item, index, pos) {
   const corners = item.corners;
   const magnet = nearestOtherCorridorCorner(item, pos);
-  const flush = magnet ? null : flushSnapDelta([pos], flushSnapTargets(item));
+  const flush = magnet ? null : flushSnapDelta([pos], flushSnapTargets(item, "outline"),
+    snapToleranceWorld(9), snapToleranceWorld(7));
   if (magnet) {
     corners[index] = { x: magnet.x, y: magnet.y };
   } else if (flush) {
@@ -1060,7 +1080,7 @@ function enableMoveDrag(shape, item, kind) {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
         let cand = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-        const flush = flushSnapDelta(cand, flushSnapTargets(item));
+        const flush = flushSnapDelta(cand, flushSnapTargets(item, "outline"));
         if (flush) {
           cand = cand.map((p) => ({
             x: Math.round(p.x + flush.dx),
@@ -1302,57 +1322,20 @@ function renderHandles(svg) {
         }, () => { render(); renderProps(); });
       });
     });
-    // Kanten-Griffe: jede Seite einzeln senkrecht verschieben (wie Zimmerwände);
-    // damit ist die Breite je Abschnitt individuell und einseitig änderbar
-    for (let i = 0; i < 4; i += 1) {
-      const a = quad[i];
-      const b = quad[(i + 1) % 4];
-      const mid = midPt(a, b);
-      const along = unitVec(b.x - a.x, b.y - a.y);
-      let n = { x: -along.y, y: along.x };
-      const centroid = quadCentroid(quad);
-      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
-      const edgeHandle = handleCircle(svg, mid.x, mid.y,
-        "Diese Seite verschieben (nur diese Kante)", "handle edge");
-      edgeHandle.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) return;
-        pushUndo();
-        const startA = { ...a };
-        const startB = { ...b };
-        const startMid = { ...mid };
-        startDrag(event, (pos) => {
-          let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
-          // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden oder anderen
-          // Gangabschnitten nahe der verschobenen Kante, wird die Kante exakt
-          // durch diese Ecke gelegt (z. B. Ganglänge schließt mit Zimmerecke ab)
-          const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
-          const tol = snapToleranceWorld(14);
-          let best = null;
-          for (const [ta, tb] of flushSnapTargets(item)) {
-            for (const tp of [ta, tb]) {
-              for (const mp of movedCorners) {
-                const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
-                if (d <= tol && (!best || d < best.d)) {
-                  best = { d, dist: (tp.x - startA.x) * n.x + (tp.y - startA.y) * n.y };
-                }
-              }
-            }
-          }
-          if (best) dist = Math.round(best.dist);
-          item.corners[i] = movePt(startA, n, dist);
-          item.corners[(i + 1) % 4] = movePt(startB, n, dist);
-          syncCorridorBBox(item);
-          showRotateIndicator(pos, snappedDeg);
-          markDirty(); render(); renderProps(false);
-        }, () => { hideRotateIndicator(); renderProps(); });
-      });
-    }
+    // Rotationsgriff ZUERST zeichnen (liegt unter den Kanten-/Eckgriffen):
+    // bei schmalen Abschnitten überlappen die Griffe auf dem Bildschirm –
+    // die zuletzt gezeichneten Kantengriffe bleiben so greifbar
     // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster).
     // Bewusst nah am Zentrum platziert (fester Abstand), damit der Griff bei
     // langen Abschnitten nicht weit wegwandert.
     {
       const centroid = quadCentroid(quad);
-      const radius = 45;
+      // Abstand so begrenzen, dass der Griff bei schmalen Abschnitten nicht
+      // auf dem Kantengriff der Oberkante liegt (und ihn verdeckt)
+      const spanToTop = Math.hypot(
+        midPt(quad[1], quad[2]).x - midPt(quad[3], quad[0]).x,
+        midPt(quad[1], quad[2]).y - midPt(quad[3], quad[0]).y) / 2;
+      const radius = Math.max(16, Math.min(45, spanToTop - 14));
       const hx = centroid.x;
       const hy = centroid.y - radius;
       const line = document.createElementNS(SVG_NS, "line");
@@ -1381,6 +1364,71 @@ function renderHandles(svg) {
           showRotateIndicator(pos, snappedDeg);
           markDirty(); render(); renderProps(false);
         }, () => { hideRotateIndicator(); renderProps(); });
+      });
+    }
+
+    // Kanten-Griffe: jede Seite einzeln senkrecht verschieben (wie Zimmerwände);
+    // damit ist die Breite je Abschnitt individuell und einseitig änderbar
+    for (let i = 0; i < 4; i += 1) {
+      const a = quad[i];
+      const b = quad[(i + 1) % 4];
+      const mid = midPt(a, b);
+      const along = unitVec(b.x - a.x, b.y - a.y);
+      let n = { x: -along.y, y: along.x };
+      const centroid = quadCentroid(quad);
+      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+      const edgeHandle = handleCircle(svg, mid.x, mid.y,
+        "Diese Seite verschieben (nur diese Kante)", "handle edge");
+      edgeHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const startA = { ...a };
+        const startB = { ...b };
+        const startMid = { ...mid };
+        // Ziele und Fangradius einmal je Drag ermitteln (kein Reflow pro Move)
+        const dragTargets = flushSnapTargets(item, "outline");
+        const dragTol = snapToleranceWorld(8);
+        startDrag(event, (pos) => {
+          let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden (Außenkante) oder
+          // anderen Gangabschnitten nahe der verschobenen Kante, wird die Kante
+          // exakt durch diese Ecke gelegt (Ganglänge schließt bündig ab)
+          const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
+          let best = null;
+          // Versatz entlang der Normalen, der den Zielpunkt auf die Kante legt;
+          // (startB-startA) steht senkrecht auf n, daher genügt startA als Basis
+          const consider = (score, target) => {
+            const t = (target.x - startA.x) * n.x + (target.y - startA.y) * n.y;
+            if (!best || score < best.score) best = { score, t };
+          };
+          for (const [ta, tb] of dragTargets) {
+            // 1. Ecken (bevorzugt): Kante exakt durch die Ziel-Ecke legen
+            for (const tp of [ta, tb]) {
+              for (const mp of movedCorners) {
+                const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+                if (d <= dragTol) consider(d, tp);
+              }
+            }
+            // 2. Linien: Kante bündig an eine Ziel-Kante anlegen
+            //    (z. B. Gang-Oberkante an die Außenkante einer Wand).
+            //    Ziellinien (nahezu) parallel zur Bewegungsrichtung liefern
+            //    keine Ausrichtung (die Ecke gleitet nur an ihnen entlang)
+            //    und wuerden echte Ziele dauerhaft verdraengen
+            const segDir = unitVec(tb.x - ta.x, tb.y - ta.y);
+            if (Math.abs(segDir.x * n.x + segDir.y * n.y) < 0.5) {
+              for (const mp of movedCorners) {
+                const cp = closestPointOnSegment(ta, tb, mp);
+                const d = Math.hypot(cp.x - mp.x, cp.y - mp.y);
+                if (d <= dragTol) consider(d + 2, cp);
+              }
+            }
+          }
+          if (best) dist = Math.round(best.t);
+          item.corners[i] = movePt(startA, n, dist);
+          item.corners[(i + 1) % 4] = movePt(startB, n, dist);
+          syncCorridorBBox(item);
+          markDirty(); render(); renderProps(false);
+        }, () => renderProps());
       });
     }
     return;

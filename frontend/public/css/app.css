@@ -537,7 +537,7 @@ button.vote-active { background: var(--primary-light); border-color: var(--prima
 .handle.vertex { fill: #fef3c7; stroke: var(--warning); }
 .handle.vertex.selected { fill: var(--warning); stroke: #78350f; stroke-width: 3; }
 .handle.corner { fill: #dcfce7; stroke: var(--success); cursor: move; }
-.handle-line { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.handle-line { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
 .invalid-marker {
   fill: rgba(185, 28, 28, 0.15);
   stroke: var(--danger);
