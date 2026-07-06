@@ -81,6 +81,7 @@ DEFAULTS: dict[str, Any] = {
         "dishwasher": {"w": 60, "h": 60},
         "wc_women": {"w": 40, "h": 40},
         "wc_men": {"w": 40, "h": 40},
+        "shower": {"w": 40, "h": 40},
         "shredder": {"w": 40, "h": 35},
     },
     # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
@@ -108,6 +109,7 @@ DEFAULTS: dict[str, Any] = {
         "dishwasher": True,
         "wc_women": True,
         "wc_men": True,
+        "shower": True,
         "shredder": True,
     },
 }

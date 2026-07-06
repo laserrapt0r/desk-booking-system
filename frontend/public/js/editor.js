@@ -67,7 +67,7 @@ const ROTATABLE_TYPES = new Set([
   "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
   "server", "copier", "supply_cabinet",
   "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
-  "wc_women", "wc_men", "shredder",
+  "wc_women", "wc_men", "shower", "shredder",
 ]);
 
 /* ---------- Undo ---------- */

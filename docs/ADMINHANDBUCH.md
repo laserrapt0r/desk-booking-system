@@ -75,7 +75,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
-Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche
 (übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
 platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter
 unterliegt wie Schränke der Überlappungsprüfung. Gangabschnitte liegen in der

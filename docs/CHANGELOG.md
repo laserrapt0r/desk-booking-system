@@ -11,7 +11,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Tisch, Eintrag in der Symbol-Legende und Filter **„Webcam"** in der
   Schreibtisch-Liste (Migration ergänzt den Parameter in Bestandsdatenbanken).
 - **Neue Editor-Objekte:** **Damen-WC** und **Herren-WC** (in Deutschland übliche
-  Piktogramme, weiß auf blauem Quadrat) sowie **Aktenvernichter** (unterliegt der
+  Piktogramme, weiß auf blauem Quadrat), **Dusche** (Brausekopf mit Wasserstrahlen,
+  gleicher Schilder-Stil) sowie **Aktenvernichter** (unterliegt der
   Überlappungsprüfung wie Schränke).
 - **Ansicht drehbar:** Der Editor lässt sich über Schaltflächen (↺/↻, Zurücksetzen)
   in 15°-Schritten frei drehen; die Gradzahl wird angezeigt. **Neue Objekte werden

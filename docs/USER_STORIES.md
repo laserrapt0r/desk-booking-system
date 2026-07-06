@@ -357,7 +357,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2502 (M)** – Als *Administrator* möchte ich Objekte mit den **Pfeiltasten um 0,1 m** verschieben, mit **Shift um 0,01 m** (Feinjustage).
 
-**US-2503 (M)** – Als *Administrator* möchte ich **Damen-/Herren-WC-Piktogramme** und einen **Aktenvernichter** im Editor platzieren.
+**US-2503 (M)** – Als *Administrator* möchte ich **Damen-/Herren-WC-Piktogramme**, ein **Dusche-Piktogramm** und einen **Aktenvernichter** im Editor platzieren.
 
 **US-2504 (M)** – Als *Administrator* möchte ich die **Ansicht frei drehen** (Schaltflächen, 15°-Schritte) und dass **neue Objekte passend zum Drehwinkel** eingefügt werden, um schräge Gebäudeteile realitätsnah abzubilden.
 

@@ -12,7 +12,7 @@ export const ELEMENT_COLORS = {
   fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
   water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
   fridge: "#f1f5f9", dishwasher: "#e2e8f0",
-  wc_women: "#1d4ed8", wc_men: "#1d4ed8", shredder: "#52525b",
+  wc_women: "#1d4ed8", wc_men: "#1d4ed8", shower: "#1d4ed8", shredder: "#52525b",
 };
 
 export const TYPE_LABELS = {
@@ -24,10 +24,57 @@ export const TYPE_LABELS = {
   first_aid: "Erste-Hilfe-Koffer",
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
-  wc_women: "Damen-WC", wc_men: "Herren-WC", shredder: "Aktenvernichter",
+  wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche", shredder: "Aktenvernichter",
 };
 
 /* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
+/* Dusche: weißes Piktogramm (Brausekopf an Wandarm mit Wasserstrahlen)
+   auf blauem Quadrat – im Stil der WC-Schilder. */
+function showerIcon(element) {
+  const group = svgEl("g");
+  const s = Math.max(20, Math.min(element.w, element.h));
+  const x = element.x + element.w / 2 - s / 2;
+  const y = element.y + element.h / 2 - s / 2;
+  group.appendChild(svgEl("rect", {
+    x, y, width: s, height: s, rx: s * 0.12,
+    fill: element.color || "#1d4ed8", stroke: "#ffffff", "stroke-width": "2",
+  }));
+  // Wandarm mit Bogen zum Brausekopf
+  group.appendChild(svgEl("path", {
+    d: `M ${x + s * 0.18} ${y + s * 0.20} H ${x + s * 0.46} Q ${x + s * 0.56} ${y + s * 0.20} ${x + s * 0.56} ${y + s * 0.30} V ${y + s * 0.34}`,
+    fill: "none", stroke: "#ffffff", "stroke-width": s * 0.07,
+    "stroke-linecap": "round", "pointer-events": "none",
+  }));
+  // Brausekopf (breites, flaches Trapez)
+  group.appendChild(svgEl("path", {
+    d: `M ${x + s * 0.44} ${y + s * 0.34} H ${x + s * 0.68} L ${x + s * 0.72} ${y + s * 0.44} H ${x + s * 0.40} Z`,
+    fill: "#ffffff", "pointer-events": "none",
+  }));
+  // Wasserstrahlen (leicht auffächernd)
+  const jets = [
+    [0.46, 0.52, 0.42, 0.80],
+    [0.56, 0.52, 0.55, 0.82],
+    [0.66, 0.52, 0.68, 0.80],
+  ];
+  for (const [x1, y1, x2, y2] of jets) {
+    group.appendChild(svgEl("line", {
+      x1: x + s * x1, y1: y + s * y1, x2: x + s * x2, y2: y + s * y2,
+      stroke: "#ffffff", "stroke-width": s * 0.05,
+      "stroke-linecap": "round", "stroke-dasharray": `${s * 0.10} ${s * 0.07}`,
+      "pointer-events": "none",
+    }));
+  }
+  if (element.text) {
+    const label = svgEl("text", {
+      x: x + s / 2, y: y - 5, "text-anchor": "middle", "font-size": "12",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text;
+    group.appendChild(label);
+  }
+  return group;
+}
+
 function wcIcon(element, female) {
   const group = svgEl("g");
   const s = Math.max(20, Math.min(element.w, element.h));
@@ -438,6 +485,13 @@ export function elementShape(element) {
 
   if (element.type === "wc_women" || element.type === "wc_men") {
     const icon = wcIcon(element, element.type === "wc_women");
+    if (element.rotation) {
+      icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+    }
+    return icon;
+  }
+  if (element.type === "shower") {
+    const icon = showerIcon(element);
     if (element.rotation) {
       icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
     }
