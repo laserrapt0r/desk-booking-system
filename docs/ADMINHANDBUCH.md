@@ -106,9 +106,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Zeichenfläche und die Ansicht zentriert auf das neue Objekt (Zoomstufe
   bleibt erhalten).
 - **Verschieben:** Objekt anklicken und ziehen (globales 1-cm-Raster – so passen auch
-  gedrehte Elemente bündig zusammen). **Wände** rasten beim Verschieben magnetisch
-  bündig an den Enden anderer Wände bzw. an Zimmerwänden ein (Ecke-an-Ecke bevorzugt,
-  T-Stöße möglich). **Türen** docken beim
+  gedrehte Elemente bündig zusammen). **Wände und Gangabschnitte** rasten beim Verschieben
+  magnetisch bündig aneinander, an anderen Wänden bzw. an Zimmerwänden ein
+  (Ecke-an-Ecke bevorzugt, T-Stöße möglich). **Türen** docken beim
   Loslassen an der nächstgelegenen Wand an: Sie übernehmen die **Wanddicke**, richten
   sich parallel aus und liegen deckend auf der Wand; die Position entlang der Wand
   bleibt erhalten.

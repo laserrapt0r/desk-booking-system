@@ -29,12 +29,17 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Treppenhaus:** Statt der Beschriftung „Treppenhaus" zeigt das Objekt jetzt einen
   **mittigen Richtungspfeil**; über die Eigenschaft **Treppenrichtung** wählen Sie
   **hinauf ↑** oder **hinab ↓**.
-- **Wände snappen bündig:** Wird eine Wand nahe an das Ende einer anderen Wand oder
-  an eine Zimmerwand geschoben, rastet sie **magnetisch bündig** ein –
-  **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Wandende auf Wandlinie) sind
-  ebenfalls möglich. Funktioniert auch mit gedrehten Wänden.
+- **Wände und Gangabschnitte snappen bündig:** Wird eine Wand oder ein
+  **Gangabschnitt** nahe an eine andere Wand, einen anderen Gangabschnitt oder
+  eine Zimmerwand geschoben, rastet das Element **magnetisch bündig** ein –
+  **Ecke-an-Ecke** wird bevorzugt, **T-Stöße** (Ende auf Linie) sind ebenfalls
+  möglich. Funktioniert auch mit gedrehten Elementen.
 
 ### Behoben
+- **Tooltip „Raumplan …" überblendet nicht mehr:** Der Bereichsname des Plans ist
+  jetzt ein reines `aria-label` (statt SVG-`<title>`). Vorher erschien beim Hovern
+  nach kurzer Zeit der native Browser-Tooltip „Raumplan …" und verdeckte die
+  eigenen Schreibtisch- und Objekt-Tooltips; der Screenreader-Name bleibt erhalten.
 - **Zimmer-Beschriftung wandert mit:** Nach dem manuellen Verschieben der
   Beschriftung folgt sie jetzt wieder automatisch, wenn das **Zimmer selbst
   verschoben** wird (Maus, Tastatur, X/Y-Felder, Speichern-Normalisierung).

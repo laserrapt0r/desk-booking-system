@@ -311,16 +311,35 @@ function wallEndpoints(wall, x = wall.x, y = wall.y) {
   ];
 }
 
-/** Magnetisches Bündig-Snapping für Wände: Liegt ein Endpunkt der gezogenen
- *  Wand nahe an einem Endpunkt (bevorzugt) oder der Mittellinie einer anderen
- *  Wand bzw. Zimmerwand, wird die Wand exakt dorthin verschoben (nur
- *  Translation – die Ausrichtung bleibt unverändert). */
-function wallSnapDelta(wall, candX, candY, cornerTolerance = 18, lineTolerance = 10) {
-  const myPoints = wallEndpoints(wall, candX, candY);
+/** Ziel-Segmente für den Bündig-Magneten: Mittellinien freistehender Wände,
+ *  Kanten von Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst). */
+function flushSnapTargets(exclude) {
+  const segments = [];
+  for (const other of layout.elements) {
+    if (other === exclude) continue;
+    if (other.type === "wall") {
+      const [a, b] = wallEndpoints(other);
+      segments.push([a, b]);
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => segments.push([a, quad[(i + 1) % quad.length]]));
+    } else if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => segments.push([a, corners[(i + 1) % corners.length]]));
+    }
+  }
+  return segments;
+}
+
+/** Magnetisches Bündig-Snapping: Liegt einer der übergebenen Punkte (Wand-Endpunkte
+ *  bzw. Gang-Ecken an der Kandidaten-Position) nahe an einem Segment-Endpunkt
+ *  (bevorzugt) oder auf einer Segment-Linie (T-Stoß), liefert die Funktion die
+ *  Verschiebung dorthin (nur Translation – die Ausrichtung bleibt unverändert). */
+function flushSnapDelta(myPoints, targets, cornerTolerance = 18, lineTolerance = 10) {
   let bestCorner = null;
   let bestLine = null;
-  const considerSegment = (a, b) => {
-    // 1. Priorität: Ecke an Ecke (bündige Wandstöße wie im Grundriss üblich)
+  for (const [a, b] of targets) {
+    // 1. Priorität: Ecke an Ecke (bündige Stöße wie im Grundriss üblich)
     for (const tp of [a, b]) {
       for (const mp of myPoints) {
         const dist = Math.hypot(tp.x - mp.x, tp.y - mp.y);
@@ -329,7 +348,7 @@ function wallSnapDelta(wall, candX, candY, cornerTolerance = 18, lineTolerance =
         }
       }
     }
-    // 2. Priorität: Endpunkt auf Wandlinie (T-Stoß)
+    // 2. Priorität: Punkt auf Linie (T-Stoß)
     for (const mp of myPoints) {
       const cp = closestPointOnSegment(a, b, mp);
       const dist = Math.hypot(cp.x - mp.x, cp.y - mp.y);
@@ -337,18 +356,12 @@ function wallSnapDelta(wall, candX, candY, cornerTolerance = 18, lineTolerance =
         bestLine = { dx: cp.x - mp.x, dy: cp.y - mp.y, dist };
       }
     }
-  };
-  for (const other of layout.elements) {
-    if (other === wall) continue;
-    if (other.type === "wall") {
-      const [a, b] = wallEndpoints(other);
-      considerSegment(a, b);
-    } else if (other.type === "room") {
-      const corners = roomCorners(other);
-      corners.forEach((a, i) => considerSegment(a, corners[(i + 1) % corners.length]));
-    }
   }
   return bestCorner || bestLine;
+}
+
+function wallSnapDelta(wall, candX, candY) {
+  return flushSnapDelta(wallEndpoints(wall, candX, candY), flushSnapTargets(wall));
 }
 
 /** Dockt eine Tür an die nächstgelegene Wand an: Dicke = Wanddicke, parallel
@@ -1016,12 +1029,21 @@ function enableMoveDrag(shape, item, kind) {
     pushUndo();
     const origin = svgPoint(event);
     if (item.type === "corridor" && item.corners?.length) {
-      // Viereck-Gangabschnitte: alle Ecken gemeinsam verschieben
+      // Viereck-Gangabschnitte: alle Ecken gemeinsam verschieben,
+      // bündig-magnetisch an anderen Gangabschnitten und Wänden
       const startCorners = item.corners.map((p) => ({ ...p }));
       startDrag(event, (pos) => {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
-        item.corners = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        let cand = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        const flush = flushSnapDelta(cand, flushSnapTargets(item));
+        if (flush) {
+          cand = cand.map((p) => ({
+            x: Math.round(p.x + flush.dx),
+            y: Math.round(p.y + flush.dy),
+          }));
+        }
+        item.corners = cand;
         syncCorridorBBox(item);
         markDirty(); render(); renderProps(false);
       });

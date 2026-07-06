@@ -406,11 +406,10 @@ function renderPlan() {
   if (!planView) fitPlanView();
   else updatePlanView();
 
-  // innerHTML="" hat auch das <title>-Element entfernt – neu anlegen (a11y-Name des Plans)
-  const svgTitle = document.createElementNS(SVG_NS, "title");
-  svgTitle.id = "plan-title";
-  svgTitle.textContent = `Raumplan ${currentRoom.name} (${currentRoom.room_number})`;
-  svg.appendChild(svgTitle);
+  // a11y-Name als aria-label statt <title>-Element: ein <title> erzeugt beim
+  // Hovern einen nativen Browser-Tooltip („Raumplan …“), der die eigenen
+  // Schreibtisch-/Objekt-Tooltips nach kurzer Zeit überblendet
+  svg.setAttribute("aria-label", `Raumplan ${currentRoom.name} (${currentRoom.room_number})`);
 
   // Boden; das Verschieben (Pan) fängt der pointerdown-Handler des SVG ab
   const floor = document.createElementNS(SVG_NS, "rect");
