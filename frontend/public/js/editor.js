@@ -1586,7 +1586,7 @@ function renderHandles(svg) {
       line.setAttribute("x2", hx); line.setAttribute("y2", hy);
       line.setAttribute("class", "handle-line");
       svg.appendChild(line);
-      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (frei; mit Shift 15°-Raster)", "handle rotate");
+      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
       rotateHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -1595,7 +1595,9 @@ function renderHandles(svg) {
         const startAngle = Math.atan2(startPos.y - centroid.y, startPos.x - centroid.x);
         startDrag(event, (pos, evt) => {
           const degrees = (Math.atan2(pos.y - centroid.y, pos.x - centroid.x) - startAngle) * 180 / Math.PI;
-          const snappedDeg = evt?.shiftKey ? Math.round(degrees / 15) * 15 : Math.round(degrees);
+          // Standard: 15°-Schritte; Shift/Strg = gradgenau
+          const fine = evt?.shiftKey || evt?.ctrlKey;
+          const snappedDeg = fine ? Math.round(degrees) : Math.round(degrees / 15) * 15;
           const snapped = (snappedDeg * Math.PI) / 180;
           const cos = Math.cos(snapped);
           const sin = Math.sin(snapped);
@@ -1798,13 +1800,15 @@ function renderHandles(svg) {
     line.setAttribute("x2", hx); line.setAttribute("y2", hy);
     line.setAttribute("class", "handle-line");
     svg.appendChild(line);
-    const handle = handleCircle(svg, hx, hy, "Drehen (frei; mit Shift 15°-Raster)", "handle rotate");
+    const handle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
       startDrag(event, (pos, evt) => {
         const angle = (Math.atan2(pos.y - cy, pos.x - cx) * 180) / Math.PI + 90;
-        const snapped = evt?.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
+        // Standard: 15°-Schritte; Shift/Strg = gradgenau
+        const fine = evt?.shiftKey || evt?.ctrlKey;
+        const snapped = fine ? Math.round(angle) : Math.round(angle / 15) * 15;
         const candidate = { ...item, rotation: ((snapped % 360) + 360) % 360 };
         if (!placementValid(candidate, kind, item)) return;
         item.rotation = candidate.rotation;
@@ -1906,13 +1910,15 @@ function renderHandles(svg) {
       const rotPos = rotatePointAround(
         { x: anchor.x + 28, y: anchor.y }, anchor, item.label_rotation || 0);
       const labelRotate = handleCircle(svg, rotPos.x, rotPos.y,
-        "Beschriftung drehen (frei; mit Shift 15°-Raster)", "handle rotate");
+        "Beschriftung drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
       labelRotate.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
         startDrag(event, (pos, evt) => {
           const angle = (Math.atan2(pos.y - anchor.y, pos.x - anchor.x) * 180) / Math.PI;
-          const snapped = evt?.shiftKey ? Math.round(angle / 15) * 15 : Math.round(angle);
+          // Standard: 15°-Schritte; Shift/Strg = gradgenau
+          const fine = evt?.shiftKey || evt?.ctrlKey;
+          const snapped = fine ? Math.round(angle) : Math.round(angle / 15) * 15;
           item.label_rotation = ((snapped % 360) + 360) % 360;
           showRotateIndicator(pos, item.label_rotation);
           markDirty(); render();

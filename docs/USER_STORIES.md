@@ -415,6 +415,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2531 (M)** – Als *Administrator* möchte ich bei **Wänden** die **Länge und die Breite getrennt** per Ziehgriff ändern können (ein Griff am Wandende, einer an der Langseite) – der kombinierte Griff verstellte immer beides zugleich.
 
+**US-2532 (M)** – Als *Administrator* möchte ich, dass sich Objekte standardmäßig in **15-Grad-Sprüngen** drehen und nur mit gedrückter **Shift- oder Strg-Taste gradgenau** – so werden Grundrisse ohne Frickelei sauber ausgerichtet.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

@@ -305,7 +305,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-08 | **Gangabschnitte** werden immer **unterhalb aller anderen Objekte** dargestellt |
 | V13-09 | Bei **gedrehter Ansicht** werden neue Objekte (Gangabschnitte, Zimmer, Tische usw.) **um den Drehwinkel gedreht eingefügt** (realitätsnahes Platzieren) |
 | V13-10 | Zimmer sind **an den Kanten** (ganze Wand senkrecht verschieben) **und** an den Ecken in der Größe veränderbar – für alle Zimmerformen |
-| V13-11 | Die **Rotation ist frei** (gradgenau) einstellbar; mit **Shift** rastet sie im 15°-Raster ein; der Ansichtswinkel ist numerisch eingebbar |
+| V13-11 | Objekte drehen standardmäßig in **15°-Schritten**; mit **Shift oder Strg** ist die Drehung **gradgenau**; der Ansichtswinkel ist numerisch eingebbar |
 | V13-12 | Die **Zimmer-Beschriftung** (Name, Raumnummer, m²) **rotiert mit** und ist über einen Griff **frei verschiebbar** |
 | V13-13 | Ein **Klick auf eine Wand** öffnet ein **kleines Eingabefeld an der Wand** für die Länge in Metern; beim Abwählen verschwindet es |
 | V13-14 | Bei **gedrehter Ansicht** arbeiten **Zoom (am Mauszeiger)**, **Tastatur-Verschieben (Bildschirm-Richtung)** und **Auswahlrahmen** korrekt (mitrotierend) |

@@ -140,7 +140,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   veröffentlichte Layout und einen gespeicherten Entwurf).
 - **Objekt-Beschriftungen:** Büromittelschränke und Spinde zeigen ihre Beschriftung
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
-  freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);
+  freien Verschieben und einen **Drehgriff** daneben (15°-Schritte; mit
+  Shift/Strg gradgenau);
   beim Verschieben des Objekts wandert sie mit.
 - **Wand-Größe:** Wände haben **zwei getrennte Ziehgriffe** – am **Wandende**
   für die **Länge** (zieht entlang der Wand) und an der **Langseite** für die
@@ -149,8 +150,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Drehen:** Während des Drehens zeigt eine kleine Einblendung neben dem
   Mauszeiger den **aktuellen Winkel in Grad** (verschwindet beim Loslassen).
   Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);
-  Ziehen dreht **gradgenau**, mit gedrückter **Shift-Taste** rastet die Drehung im
-  15°-Raster ein.
+  Ziehen dreht in **15°-Schritten**; mit gedrückter **Shift- oder Strg-Taste**
+  dreht es **gradgenau**.
 - **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
 - **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen **Kantengriffe an allen Wänden**
   (auch bei Polygon-Zimmern): Ziehen verschiebt die ganze Wand senkrecht (Größe an der
@@ -177,7 +178,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   nahe Zimmer- und Wand-Ecken** bzw. **bündig an die Außenkante von Wänden**
   (der Fangradius passt sich dem Zoom an).
   Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
-  um seinen Mittelpunkt (frei in 1°-Schritten, mit Shift 15°-Raster). Exakte Breiten geben Sie in Metern in den
+  um seinen Mittelpunkt (15°-Schritte; mit Shift/Strg gradgenau). Exakte Breiten geben Sie in Metern in den
   Eigenschaften ein.
   **„Gangabschnitt anfügen (Anfang/Ende)"** erzeugt einen neuen, trennbaren Abschnitt an
   der geteilten Endkante; **„Abzweig ab gewählter Ecke"** (zuerst Ecke anklicken) legt

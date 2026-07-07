@@ -50,6 +50,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Geändert (Drehen)
+- **15°-Schritte als Standard beim Drehen:** Der Rotationsgriff (Objekte,
+  Gangabschnitte, Objekt-Beschriftungen) rastet jetzt standardmäßig in
+  **15°-Schritten** ein; mit gedrückter **Shift- oder Strg-Taste** dreht er
+  **gradgenau** (vorher umgekehrt: gradgenau als Standard, Shift = Raster).
+
 ### Geändert (Wand-Griffe)
 - **Wände: getrennte Griffe für Länge und Breite.** Der kombinierte
   Größen-Ziehgriff (verstellte immer Länge UND Breite gleichzeitig) entfällt
