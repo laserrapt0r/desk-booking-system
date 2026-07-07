@@ -72,6 +72,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und das **Kontextmenü** „Hier hinzufügen" im Editor sind alphabetisch sortiert.
 
 ### Behoben
+- **Nicht buchbare Schreibtische werden angezeigt:** Deaktivierte („nicht
+  buchbare") Schreibtische und Besprechungstische erscheinen jetzt im
+  Buchungsplan (grau, Status „nicht buchbar", nicht anwählbar) und in der
+  Schreibtisch-Liste (ohne Buchen-Schaltfläche) – vorher fehlten sie komplett.
+  Die Farb-Legende erklärt den neuen Zustand; Buchungsversuche lehnt der
+  Server unverändert ab.
 - **Kollisionsprüfung bei gedrehten Tischen:** Die Überlappungsprüfung
   berücksichtigt jetzt die **tatsächliche Drehung** der Objekte (exakte Prüfung
   über Trennachsen statt achsenparalleler Hüllrechtecke). Vorher wurden bei in

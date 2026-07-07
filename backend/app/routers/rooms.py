@@ -33,6 +33,7 @@ def _desk_public(db: Session, d, show_booker: bool, is_admin: bool) -> dict:
     return {
         "id": d.id,
         "name": d.name,
+        "is_active": d.is_active,
         "desk_type": d.desk_type or "desk",
         "x": d.x, "y": d.y, "w": d.w, "h": d.h,
         "rotation": d.rotation,
@@ -67,10 +68,11 @@ def list_rooms(db: Session = Depends(get_db), user: User = Depends(get_current_u
             "floor": r.floor.name if r.floor else "",
             "layout": r.layout or {"width": 1000, "height": 600, "elements": []},
             "params": room_params(db, r.id),
+            # Auch deaktivierte ("nicht buchbare") Tische mitliefern: Sie werden
+            # im Plan angezeigt, sind aber nicht anwählbar/buchbar
             "desks": [
                 _desk_public(db, d, show_booker, is_admin)
                 for d in sorted(r.desks, key=lambda d: d.name)
-                if d.is_active
             ],
         }
         for r in rooms

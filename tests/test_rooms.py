@@ -105,6 +105,31 @@ def test_editor_layout_save(admin, test_room, suffix):
     }).status_code == 422
 
 
+def test_inactive_desk_visible_but_flagged(admin, test_room):
+    """Deaktivierte (nicht buchbare) Tische werden im Buchungsplan angezeigt:
+    /api/rooms liefert sie mit is_active=false; Buchung wird abgelehnt."""
+    room_id = test_room["id"]
+    desks = [dict(d) for d in test_room["desks"]]
+    desks[1]["is_active"] = False
+    saved = admin.put(f"/api/admin/rooms/{room_id}/layout", json={
+        "layout": test_room["layout"], "desks": desks, "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    rooms = admin.get("/api/rooms").json()
+    mine = next(r for r in rooms if r["id"] == room_id)
+    by_name = {d["name"]: d for d in mine["desks"]}
+    assert by_name[desks[0]["name"]]["is_active"] is True
+    assert by_name[desks[1]["name"]]["is_active"] is False, "inaktiver Tisch muss mitgeliefert werden"
+    # Buchungsversuch auf den inaktiven Tisch wird serverseitig abgelehnt
+    inactive_id = by_name[desks[1]["name"]]["id"]
+    from datetime import date, timedelta
+    day = (date.today() + timedelta(days=1)).isoformat()
+    response = admin.post("/api/bookings", json={
+        "desk_id": inactive_id, "date": day, "full_day": True,
+    })
+    assert response.status_code in (404, 422), response.text
+
+
 def test_apply_room_text_styles(admin, test_room):
     """Standard-Schriftbild (Administration > Objekte) auf alle Zimmer eines
     Bereichs anwenden: schreibt editor.room_text_styles in jedes Zimmer-Element."""

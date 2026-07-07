@@ -355,6 +355,7 @@ dialog h2 { margin-top: 0; }
 }
 /* Zustandsfarben der Schreibtische (Plan + Legende) */
 .chip.chip-free { background: #bbf7d0; }
+.chip-inactive { background: #e2e8f0; }
 .chip.chip-partial { background: #fde68a; }
 .chip.chip-booked { background: #fecaca; }
 .chip.chip-assigned { background: #ddd6fe; }

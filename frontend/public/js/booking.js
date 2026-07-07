@@ -6,8 +6,8 @@ import { initShell, showStatus, clearStatus, escapeHtml, todayIso, addDaysIso } 
 import { elementShape, deskVisual, deskFeatureText, roomPolygon, TYPE_LABELS } from "./plan-render.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe" };
-const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz" };
+const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe", inactive: "#e2e8f0" };
+const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz", inactive: "nicht buchbar" };
 
 
 let me;
@@ -71,6 +71,8 @@ function dialogInterval() {
  *  grün = frei, gelb = teilweise belegt, rot = ganztägig belegt,
  *  lila = fester Arbeitsplatz. */
 function deskState(desk) {
+  // Deaktivierte Tische werden angezeigt, sind aber nicht buchbar
+  if (desk.is_active === false) return "inactive";
   if (desk.assigned_to) return "assigned";
   const bookings = availability.bookings?.[desk.id] || [];
   if (!bookings.length) return "free";
@@ -341,7 +343,9 @@ function deskTooltip() {
 function deskTooltipHtml(desk) {
   const state = deskState(desk);
   const lines = [];
-  if (state === "assigned") {
+  if (state === "inactive") {
+    lines.push("Dieser Schreibtisch ist nicht buchbar.");
+  } else if (state === "assigned") {
     lines.push(`Fester Arbeitsplatz${desk.assigned_to ? `: ${escapeHtml(desk.assigned_to)}` : ""}`);
   } else {
     const bookings = availability.bookings?.[desk.id] || [];
@@ -435,7 +439,7 @@ function renderPlan() {
     const bookings = availability.bookings?.[desk.id] || [];
     // Anwählbar nur, wenn buchbar: feste Plätze nie; ganztägig belegte nur,
     // wenn man selbst gebucht hat oder für einen gebucht wurde (zum Stornieren)
-    const selectable = state !== "assigned"
+    const selectable = state !== "assigned" && state !== "inactive"
       && (state !== "booked" || bookings.some((b) => b.mine));
     const shape = deskVisual(desk, { fill: STATE_COLORS[state] });
     const features = deskFeatureText(desk);
@@ -605,7 +609,9 @@ function renderList() {
       const state = deskState(desk);
       const stateLabel = state === "assigned" && desk.assigned_to
         ? `fest: ${desk.assigned_to}` : STATE_LABELS[state];
-      const badge = state === "free" ? "green" : state === "partial" ? "gray" : state === "assigned" ? "blue" : "red";
+      const badge = state === "free" ? "green"
+        : state === "partial" || state === "inactive" ? "gray"
+        : state === "assigned" ? "blue" : "red";
       const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
       const row = document.createElement("tr");
       row.innerHTML = `
@@ -627,18 +633,22 @@ function renderList() {
       row.dataset.beamer = zimmerOf.get(desk)?.beamer ? "1" : "0";
       row.dataset.webcam = params["Webcam"] === "true" ? "1" : "0";
       const actions = row.lastElementChild;
-      const details = document.createElement("button");
-      details.type = "button";
-      details.className = "small";
-      details.textContent = "Details / Buchen";
-      details.addEventListener("click", () => openDialog(desk));
+      if (state !== "inactive") {
+        // Nicht buchbare Tische: kein Buchen-Knopf (nur Anzeige + "Zum Raumplan")
+        const details = document.createElement("button");
+        details.type = "button";
+        details.className = "small";
+        details.textContent = "Details / Buchen";
+        details.addEventListener("click", () => openDialog(desk));
+        actions.append(details);
+      }
       const toPlan = document.createElement("button");
       toPlan.type = "button";
       toPlan.className = "small secondary";
       toPlan.style.marginLeft = "0.3rem";
       toPlan.textContent = "Zum Raumplan";
       toPlan.addEventListener("click", () => showDeskInPlan(desk));
-      actions.append(details, toPlan);
+      actions.append(toPlan);
       tbody.appendChild(row);
     }
   }
