@@ -323,6 +323,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-26 | Die **Objektliste** in der Administration („Objekte") und das **Kontextmenü** „Hier hinzufügen" im Editor sind **alphabetisch sortiert** |
 | V13-27 | Für die drei **Zimmer-Textausgaben** (Beschriftung, Raumnummer, Fläche) sind **Schriftgröße, Schriftfarbe, Fett und Kursiv je Zimmer** konfigurierbar; die **Standardwerte** stehen in der Administration unter „Objekte" **in der Zeile des Objekts** (Zimmer bzw. Beschriftung) |
 | V13-28 | Das gespeicherte Standard-Schriftbild lässt sich auf **alle Zimmer eines auswählbaren Bereichs** anwenden (Bereichsliste + **Sicherheitsabfrage**; wirkt auf veröffentlichtes Layout und gespeicherten Entwurf) |
+| V13-29 | Der **Parameterkatalog** wird in der Administration unter **„Objekte" beim Objekt Schreibtisch** gepflegt (aufklappbar); es gibt **keine separate Seite „Parameter"** mehr |
 
 ## 11. Abgrenzung (nicht gefordert)
 

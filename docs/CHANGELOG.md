@@ -48,6 +48,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Geändert (Administration)
+- **Parameterkatalog in „Objekte" integriert:** Die separate Seite „Parameter"
+  entfällt. Die Ausstattungsparameter (anlegen/löschen) werden jetzt unter
+  **Administration → Objekte** direkt beim Objekt **Schreibtisch** gepflegt
+  (aufklappbarer Bereich „Parameter…").
+
 ### Neu (Beschriftungen)
 - **Schriftbild für Zimmer-Texte:** Für die drei Textausgaben eines Zimmers
   (**Beschriftung, Raumnummer, Fläche**) sind **Schriftgröße, Schriftfarbe, Fett

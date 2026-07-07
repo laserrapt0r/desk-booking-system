@@ -289,7 +289,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `admin-users.js` | Benutzer-CRUD, Rollen-Checkboxen, Passwort-Reset, Edit-Dialog |
 | `admin-roles.js` | Rollen-CRUD mit Berechtigungskatalog; AD-Gruppen-Mappings |
 | `admin-rooms.js` | Raum-CRUD, Link zum Editor, JSON-Export (Download) und -Import (Upload) |
-| `admin-params.js` | Parameterkatalog (anlegen/löschen) |
+
 | `settings-form.js` | generischer Mechanismus: Felder mit `data-key` ↔ `/api/admin/settings` (`fillSettings`, `collectSettings`, `bindSettingsForm`) |
 | `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen + **Default-Maße** neuer Editor-Objekte |
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
@@ -460,7 +460,7 @@ im Editor je Zimmer pflegbar; Gang-UI zeigt „Kennung" statt „Raumnummer". **
 aller Objekte**: dict-Setting `editor.object_sizes` (`{typ: {w, h}}`, `_sanitize_object_sizes`
 merged fehlende Typen), Einstellung `editor.object_hover` (Mouseover-Defaults
 je Objekttyp, gleiche Merge-Logik), eigener Admin-Menüpunkt **Objekte**
-(`admin/objektmasse.html` + `admin-objektmasse.js`: Maße und Mouseover, inkl. „Auf Standardwerte
+(`admin/objektmasse.html` + `admin-objektmasse.js`: Maße, Mouseover, Standard-Schriftbilder (Beschriftung/Zimmer, in der Objektzeile), Zimmer-Schriftbild auf Bereich anwenden und Parameterkatalog beim Objekt Schreibtisch, inkl. „Auf Standardwerte
 zurücksetzen"); `editor.js::typeDefaults` liest daraus. **Editor-Pan**: `startPan()`
 für mittlere Maustaste (überall) und linke Maustaste auf freier Fläche
 (`.pan-surface`, Cursor `grab`/`grabbing`); Flur-Ecken `stroke-linejoin="miter"` (Winkel

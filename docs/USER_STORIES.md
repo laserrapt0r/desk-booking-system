@@ -399,6 +399,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2523 (M)** – Als *Administrator* möchte ich das Standard-Schriftbild **auf alle Zimmer eines Bereichs** anwenden können: Bereich aus einer **Liste** wählen, **Sicherheitsabfrage** bestätigen – fertig.
 
+**US-2524 (S)** – Als *Administrator* möchte ich den **Parameterkatalog** direkt beim Objekt **Schreibtisch** unter „Objekte" pflegen, statt auf einer separaten Seite.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

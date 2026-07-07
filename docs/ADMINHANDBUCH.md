@@ -254,7 +254,9 @@ kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
 ## 5. Parameterkatalog
 
-Unter *Parameter* pflegen Sie Ausstattungsmerkmale: Name, Geltungsbereich
+Den Parameterkatalog pflegen Sie unter **Objekte** direkt beim Objekt
+**Schreibtisch** (Schaltfläche „Parameter…" klappt den Katalog auf):
+Ausstattungsmerkmale mit Name, Geltungsbereich
 (Schreibtisch/Raum/beides) und Datentyp (Zahl, Ja/Nein, Text). Parameter können hinzugefügt
 und gelöscht werden; die Werte werden im Editor gesetzt. Nach den Merkmalen „Anzahl
 Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die

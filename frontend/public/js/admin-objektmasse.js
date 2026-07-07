@@ -1,8 +1,9 @@
-/* Admin: Objekte – voreingestellte Maße (Länge × Breite), Mouseover-Defaults
-   und Standard-Schriftbilder (Beschriftung, Zimmer-Textausgaben). */
+/* Admin: Objekte – voreingestellte Maße (Länge × Breite), Mouseover-Defaults,
+   Standard-Schriftbilder (Beschriftung, Zimmer-Textausgaben) und der
+   Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus } from "./common.js";
+import { showStatus, escapeHtml } from "./common.js";
 
 const status = document.getElementById("page-status");
 
@@ -86,6 +87,71 @@ function styleCell(type, labelStyle, roomStyles) {
   return '<span class="hint">–</span>';
 }
 
+/* ---------- Parameterkatalog (beim Objekt Schreibtisch) ---------- */
+
+const PARAM_APPLIES = { desk: "Schreibtisch", room: "Raum", both: "Beides" };
+const PARAM_TYPES = { int: "Zahl", bool: "Ja/Nein", text: "Text" };
+
+async function loadParams() {
+  const params = await api("/api/admin/parameters");
+  const tbody = document.getElementById("params-body");
+  tbody.innerHTML = "";
+  for (const param of params) {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <th scope="row">${escapeHtml(param.name)}</th>
+      <td>${PARAM_APPLIES[param.applies_to]}</td>
+      <td>${PARAM_TYPES[param.value_type]}</td>
+      <td></td>`;
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "small danger";
+    deleteButton.textContent = "Löschen";
+    deleteButton.addEventListener("click", async () => {
+      if (!confirm(`Parameter '${param.name}' löschen? Alle zugehörigen Werte werden entfernt.`)) return;
+      try {
+        await api(`/api/admin/parameters/${param.id}`, { method: "DELETE" });
+        showStatus(status, "Parameter gelöscht.", "success");
+        await loadParams();
+      } catch (err) {
+        showStatus(status, err.message, "error");
+      }
+    });
+    row.lastElementChild.appendChild(deleteButton);
+    tbody.appendChild(row);
+  }
+}
+
+function setupParams() {
+  // Auf-/Zuklappen über die Schaltfläche in der Schreibtisch-Zeile
+  const toggle = document.getElementById("params-toggle");
+  const area = document.getElementById("params-row");
+  toggle.addEventListener("click", () => {
+    const open = area.hidden;
+    area.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "Parameter ausblenden" : "Parameter…";
+  });
+  document.getElementById("param-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await api("/api/admin/parameters", {
+        method: "POST",
+        body: {
+          name: document.getElementById("param-name").value.trim(),
+          applies_to: document.getElementById("param-applies").value,
+          value_type: document.getElementById("param-type").value,
+        },
+      });
+      showStatus(status, "Parameter angelegt.", "success");
+      event.target.reset();
+      await loadParams();
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+}
+
 function renderSizes(sizes, hover, labelStyle, roomStyles) {
   const body = document.getElementById("object-sizes-body");
   body.innerHTML = "";
@@ -111,6 +177,61 @@ function renderSizes(sizes, hover, labelStyle, roomStyles) {
       <td>${hoverCell}</td>
       <td>${styleCell(type, labelStyle, roomStyles)}</td>`;
     body.appendChild(row);
+    if (type === "desk") {
+      // Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch
+      const cell = row.querySelector("td:last-child");
+      cell.innerHTML = `<button type="button" class="secondary small" id="params-toggle"
+        aria-expanded="false" aria-controls="params-row">Parameter…</button>`;
+      const paramsRow = document.createElement("tr");
+      paramsRow.id = "params-row";
+      paramsRow.hidden = true;
+      paramsRow.innerHTML = `
+        <td colspan="5">
+          <div class="params-inline">
+            <p class="hint">Parameter beschreiben die Ausstattung von Schreibtischen und
+              Räumen (z.&nbsp;B. Anzahl Bildschirme, Dockingstation). Die Werte werden je
+              Schreibtisch/Raum im grafischen Editor gepflegt.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Gilt für</th>
+                    <th scope="col">Datentyp</th>
+                    <th scope="col">Aktion</th>
+                  </tr>
+                </thead>
+                <tbody id="params-body"></tbody>
+              </table>
+            </div>
+            <div id="param-form-wrap">
+              <h3>Neuen Parameter anlegen</h3>
+              <div class="field">
+                <label for="param-name">Name</label>
+                <input type="text" id="param-name" required maxlength="255" form="param-form">
+              </div>
+              <div class="field">
+                <label for="param-applies">Gilt für</label>
+                <select id="param-applies" form="param-form">
+                  <option value="desk">Schreibtisch</option>
+                  <option value="room">Raum</option>
+                  <option value="both">Beides</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="param-type">Datentyp</label>
+                <select id="param-type" form="param-form">
+                  <option value="int">Zahl</option>
+                  <option value="bool">Ja/Nein</option>
+                  <option value="text">Text</option>
+                </select>
+              </div>
+              <button type="submit" form="param-form">Parameter anlegen</button>
+            </div>
+          </div>
+        </td>`;
+      body.appendChild(paramsRow);
+    }
   }
 }
 
@@ -161,6 +282,8 @@ async function init() {
   const settings = await api("/api/admin/settings");
   renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {},
     settings["editor.label_style"], settings["editor.room_text_styles"]);
+  setupParams();
+  await loadParams();
 
   // Bereichsliste für "Zimmer-Schriftbild auf Bereich anwenden"
   const rooms = await api("/api/admin/rooms");
@@ -205,8 +328,10 @@ async function init() {
     }
   });
 
-  document.getElementById("sizes-reset").addEventListener("click", () => {
+  document.getElementById("sizes-reset").addEventListener("click", async () => {
     renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS, LABEL_STYLE_DEFAULTS, ROOM_TEXT_STYLE_DEFAULTS);
+    setupParams();
+    await loadParams();
     showStatus(status, "Standardwerte eingetragen – zum Übernehmen bitte speichern.", "info");
   });
 }
