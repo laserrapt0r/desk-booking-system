@@ -121,7 +121,11 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   **sichtbaren Außenrand** ab. **Türen und Fenster** docken beim
   Loslassen an der nächstgelegenen Wand an: Sie übernehmen die **Wanddicke**, richten
   sich parallel aus und liegen deckend auf der Wand; die Position entlang der Wand
-  bleibt erhalten.
+  bleibt erhalten. **Umschalt-Taste = Magnet aus:** Solange Shift beim Ziehen
+  gedrückt ist, rastet nichts magnetisch ein (nur das 1-cm-Raster bleibt) – so
+  lassen sich Elemente bewusst knapp neben einer Snap-Position platzieren. Nach
+  dem Loslassen der Taste ist der Magnet beim nächsten Ziehen wieder aktiv;
+  Umschalt+Klick ohne Bewegung wählt weiterhin zur Mehrfachauswahl an/ab.
 - **Eigenschaften bearbeiten:** Beschriftungen (Name, Text, Raumnummer) werden
   **sofort beim Tippen** übernommen; alle übrigen Felder spätestens beim Verlassen
   des Felds oder beim Anklicken eines anderen Objekts – Eingaben gehen nicht verloren.
@@ -166,6 +170,15 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Eckzug wird ein Rechteck automatisch zur freien Form; über **„In Rechteckform
   umwandeln"** (Eigenschaften) kehren Sie zum Rechteck zurück. Die m²-Anzeige und die
   Regel „Tische nur im Zimmer" berücksichtigen die tatsächliche Form.
+- **Eckwinkel fest vorgeben:** Kommt der Mauszeiger in die **Nähe eines Eckgriffs**,
+  öffnet sich automatisch ein **kleines Winkel-Fenster** mit dem aktuellen
+  **Innenwinkel** der Ecke. Geben Sie dort einen **festen Winkel** (1–359°) ein:
+  Die auslaufende Wand dreht sich samt aller Folge-Ecken starr um die Ecke
+  (alle Wandlängen bleiben erhalten), die schließende Wand gleicht aus. Fest
+  vorgegebene Winkel bleiben auch beim **Ziehen anderer Ecken oder Wände**
+  erhalten, werden **mit dem Layout gespeichert** und am Eckgriff **violett**
+  markiert. Mit **„Automatisch"** lösen Sie die Vorgabe wieder – die Ecke ist
+  dann wie gewohnt frei ziehbar.
 - **Gangabschnitte:** Ein Gang besteht aus **eigenständigen Gangabschnitten** (freie
   Vierecke). Jeder Abschnitt lässt sich **einzeln löschen (Entf), ankoppeln und
   abkoppeln** und hat eine **eigene Breite**. **Eckgriffe** formen den Abschnitt frei –

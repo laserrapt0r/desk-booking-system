@@ -19,11 +19,16 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
     && pip install --no-cache-dir --upgrade -r requirements.txt
 
 COPY app ./app
+COPY entrypoint.sh /entrypoint.sh
 
-# UID 1000 = üblicher Host-Benutzer, damit das Bind-Mount ./data/app beschreibbar ist
+# UID 1000 = üblicher Host-Benutzer, damit das Bind-Mount ./data/app beschreibbar ist.
+# Der Entrypoint startet als root, setzt die Rechte auf /data (selbstheilend,
+# falls Docker das Host-Verzeichnis als root angelegt hat) und wechselt dann
+# per setpriv zu appuser.
 RUN useradd --system --create-home --uid 1000 appuser \
-    && mkdir -p /data && chown appuser /data
-USER appuser
+    && mkdir -p /data && chown appuser /data \
+    && chmod +x /entrypoint.sh
 
 EXPOSE 8000
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

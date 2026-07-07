@@ -410,6 +410,25 @@ dialog h2 { margin-top: 0; }
   font-size: 0.85rem;
 }
 #wall-editor input { width: 5.5rem; }
+
+#corner-editor {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+}
+#corner-editor input { width: 5rem; }
+#corner-editor-state { color: var(--text-muted); }
+
+/* Ecken mit fest vorgegebenem Winkel heben sich violett ab */
+.handle.corner.fixed-angle { fill: #ede9fe; stroke: #7c3aed; }
 /* Ansichtswinkel-Feld: ID-Regel überstimmt input[type=number]{width:100%} */
 #rotate-level { width: 4rem; text-align: center; }
 .wall-selected {

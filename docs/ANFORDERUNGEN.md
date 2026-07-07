@@ -333,6 +333,9 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-36 | Der **Kopierer** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Kopierer"-Text) |
 | V13-38 | Wände haben **getrennte Ziehgriffe für Länge** (am Wandende) **und Breite/Dicke** (an der Langseite) statt des kombinierten Größen-Griffs; jeder Griff ändert nur seine Dimension |
 | V13-37 | **Mehrfachauswahl** im Editor per **Strg+Klick** (macOS: Cmd; alternativ **Umschalt+Klick**) zum An-/Abwählen; die Auswahl wird **gemeinsam verschoben** (Maus und Pfeiltasten) und mit Entf gemeinsam gelöscht; die **Eigenschaften sind dabei ausgegraut** (nicht bearbeitbar) |
+| V13-39 | Mit gedrückter **Umschalt-Taste (Shift)** ist der **Magnetismus beim Ziehen abgeschaltet** (Wände, Gangabschnitte, Zimmer, Gang-/Zimmer-Ecken und -Kanten, Tür-/Fenster-Andocken; das 1-cm-Raster bleibt); nach dem **Loslassen** der Taste ist der Magnet beim nächsten Ziehen **automatisch wieder aktiv**; **Umschalt+Klick ohne Bewegung** wählt weiterhin zur Mehrfachauswahl an/ab |
+| V13-40 | Nähert sich der Mauszeiger dem **Eckgriff eines Zimmers**, öffnet sich automatisch ein **kleines Winkel-Fenster** mit dem aktuellen **Innenwinkel**; dort ist ein **fester Winkel** (1–359°) eingebbar (auslaufende Wand dreht starr um die Ecke, Wandlängen bleiben, die schließende Wand gleicht aus); feste Winkel **überstehen das Ziehen** von Ecken/Wänden, werden **gespeichert** und **violett markiert**; **„Automatisch"** löst die Vorgabe wieder |
+| V13-41 | Der Backend-Container **repariert die Rechte des Datenverzeichnisses selbst**: Start kurz als root, `chown` auf UID 1000 für `/data`, danach Wechsel zum unprivilegierten Anwendungsbenutzer (kein manuelles `chown` auf dem Host nötig) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

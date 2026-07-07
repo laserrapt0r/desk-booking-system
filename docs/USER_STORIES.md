@@ -417,6 +417,12 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2532 (M)** – Als *Administrator* möchte ich, dass sich Objekte standardmäßig in **15-Grad-Sprüngen** drehen und nur mit gedrückter **Shift- oder Strg-Taste gradgenau** – so werden Grundrisse ohne Frickelei sauber ausgerichtet.
 
+**US-2533 (M)** – Als *Administrator* möchte ich, dass magnetische Elemente **aufhören magnetisch zu sein, solange ich die Umschalt-Taste gedrückt halte** – erst wenn ich sie loslasse und das Objekt erneut bewege, greift der Magnet wieder. So kann ich Objekte auch bewusst knapp neben einer Snap-Position platzieren.
+
+**US-2534 (M)** – Als *Administrator* möchte ich, dass sich **in der Nähe einer Zimmerecke automatisch ein kleines Fenster öffnet**, in dem ich den **Winkel der Ecke** sehe und **fest vorgeben** kann; über **„Automatisch"** stelle ich den Winkel wieder frei. Feste Winkel sollen auch beim Weiterbearbeiten des Zimmers erhalten bleiben.
+
+**US-2535 (M)** – Als *Betreiber* möchte ich, dass der Backend-Container die **Dateirechte des Datenverzeichnisses beim Start selbst repariert**, damit Uploads und Logs auch dann funktionieren, wenn Docker das Verzeichnis als root angelegt hat – ohne dass ich auf dem Host manuell `chown` ausführen muss.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

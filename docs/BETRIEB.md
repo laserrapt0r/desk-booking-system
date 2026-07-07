@@ -102,10 +102,15 @@ docker compose down && rm -rf ./data && docker compose up -d --build
 
 Das Verzeichnis `./data/app` (im Container `/data`) muss für den
 Container-Benutzer **UID 1000** (appuser) beschreibbar sein – dort liegen
-Keytab, Mail-Zertifikat, Screenshots und die Anwendungs-Logs. Legt Docker das
-Verzeichnis beim ersten Start als root an, schlagen Uploads fehl (der Server
-meldet die Ursache in der Oberfläche und im Log und warnt beim Start).
-Beheben mit:
+Keytab, Mail-Zertifikat, Screenshots und die Anwendungs-Logs.
+
+**Ab Version 0.13 repariert sich das selbst:** Der Backend-Container startet
+kurz als root, setzt per `chown` die Rechte von `/data` auf den
+Anwendungsbenutzer und wechselt dann sofort zu diesem unprivilegierten
+Benutzer (`backend/entrypoint.sh`). Ein manueller Eingriff ist nicht nötig.
+
+Bei älteren Versionen (oder falls das `chown` im Container fehlschlägt –
+der Start protokolliert dann eine Warnung) hilft auf dem Host:
 
 ```bash
 sudo chown -R 1000 ./data/app

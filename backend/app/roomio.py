@@ -119,6 +119,9 @@ class ExportElement(BaseModel):
     italic: bool = False
     # Zimmer: Schriftbild der Textausgaben Beschriftung/Raumnummer/Fläche
     text_styles: RoomTextStyles | None = None
+    # Zimmer: fest vorgegebene Innenwinkel (Grad) je Ecken-Index ("0", "1", …);
+    # nicht enthaltene Ecken sind automatisch (frei ziehbar)
+    corner_angles: dict[str, float] = {}
 
 
 class ExportLayout(BaseModel):

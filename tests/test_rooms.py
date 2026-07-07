@@ -135,6 +135,23 @@ def test_inactive_desk_visible_but_flagged(admin, test_room):
     assert response.status_code in (404, 422), response.text
 
 
+def test_layout_corner_angles_roundtrip(admin, test_room):
+    """Fest vorgegebene Eckwinkel (Editor: Winkel-Fensterchen an Zimmerecken)
+    überstehen das Speichern des Layouts – das Schema-Feld corner_angles darf
+    beim Validieren nicht verworfen werden."""
+    room_id = test_room["id"]
+    room = admin.get(f"/api/admin/rooms/{room_id}").json()
+    zimmer = [e for e in room["layout"]["elements"] if e["type"] == "room"]
+    assert zimmer, "Testraum ohne Zimmer-Element"
+    zimmer[0]["corner_angles"] = {"0": 60.0, "2": 135.5}
+    saved = admin.put(f"/api/admin/rooms/{room_id}/layout", json={
+        "layout": room["layout"], "desks": room["desks"], "room_params": {},
+    })
+    assert saved.status_code == 200, saved.text
+    gespeichert = [e for e in saved.json()["layout"]["elements"] if e["type"] == "room"]
+    assert gespeichert[0]["corner_angles"] == {"0": 60.0, "2": 135.5}
+
+
 def test_apply_room_text_styles(admin, test_room):
     """Standard-Schriftbild (Administration > Objekte) auf alle Zimmer eines
     Bereichs anwenden: schreibt editor.room_text_styles in jedes Zimmer-Element."""

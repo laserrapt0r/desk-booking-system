@@ -692,6 +692,7 @@ function setupContextMenu(svg) {
     pushUndo();
     if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
     roomEl.points.splice(index + 1, 0, { x: snap(point.x), y: snap(point.y) });
+    shiftCornerAngles(roomEl, { inserted: index + 1 });
     syncRoomBBox(roomEl);
     markDirty();
     select({ kind: "element", ref: roomEl });
@@ -1032,11 +1033,12 @@ function nearestOtherCorridorCorner(item, pos) {
  *  Gangabschnitte (nahtloses Ankoppeln), dann bündig auf Wand-Enden/-Linien und
  *  Zimmerwände (gleicher Magnet wie beim Verschieben – so schließen Ganglängen
  *  exakt mit Wänden ab), sonst achsweise an Nachbarecken/Wänden. */
-function dragCorridorCorner(item, index, pos) {
+function dragCorridorCorner(item, index, pos, magnetOff = false) {
   const corners = item.corners;
-  const magnet = nearestOtherCorridorCorner(item, pos);
-  const flush = magnet ? null : flushSnapDelta([pos], flushSnapTargets(item, "outline"),
-    snapToleranceWorld(9), snapToleranceWorld(7));
+  const magnet = magnetOff ? null : nearestOtherCorridorCorner(item, pos);
+  const flush = (magnet || magnetOff) ? null
+    : flushSnapDelta([pos], flushSnapTargets(item, "outline"),
+        snapToleranceWorld(9), snapToleranceWorld(7));
   if (magnet) {
     corners[index] = { x: magnet.x, y: magnet.y };
   } else if (flush) {
@@ -1243,25 +1245,35 @@ function startDrag(event, onMove, onEnd) {
 function enableMoveDrag(shape, item, kind) {
   shape.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return; // mittlere Taste = Ansicht verschieben
-    if (event.ctrlKey || event.metaKey || event.shiftKey) {
-      // Strg+Klick (macOS: Cmd, alternativ Umschalt+Klick): Objekt zur
-      // Mehrfachauswahl hinzufügen bzw. wieder abwählen
+    if (event.ctrlKey || event.metaKey) {
+      // Strg+Klick (macOS: Cmd): Objekt zur Mehrfachauswahl hinzufügen
+      // bzw. wieder abwählen
       event.preventDefault();
       toggleMultiSelect({ kind, ref: item });
       return;
     }
+    // Shift: Klick OHNE Bewegung = Mehrfachauswahl an/abwählen;
+    // Shift+ZIEHEN = verschieben mit ausgeschaltetem Magneten
+    const shiftClick = event.shiftKey;
     if (multiSelection.length > 1 && multiSelection.some((s) => s.ref === item)) {
       // Klick auf ein Objekt der Mehrfachauswahl: ALLE gemeinsam verschieben
       pushUndo();
       const origin = svgPoint(event);
       const starts = multiSelection.map((s) => positionSnapshot(s.ref));
       let lastValid = { dx: 0, dy: 0 };
+      let dragMoved = false;
       startDrag(event, (pos) => {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
+        if (dx || dy) dragMoved = true;
         if (applyMultiDelta(starts, dx, dy)) lastValid = { dx, dy };
         markDirty(); render(); renderProps(false);
       }, () => {
+        if (shiftClick && !dragMoved) {
+          // Umschalt+Klick ohne Bewegung: Objekt aus der Auswahl nehmen
+          toggleMultiSelect({ kind, ref: item });
+          return;
+        }
         if (multiSelection.some((s) => s.ref._invalid)) {
           applyMultiDelta(starts, lastValid.dx, lastValid.dy);
         }
@@ -1270,19 +1282,30 @@ function enableMoveDrag(shape, item, kind) {
       });
       return;
     }
-    select({ kind, ref: item });
+    if (shiftClick) {
+      // Umschalt: Auswahl unverändert lassen – ein Klick ohne Bewegung wählt
+      // beim Loslassen an/ab, Ziehen verschiebt ohne Magnet
+      flushPendingPropEdit();
+    } else {
+      select({ kind, ref: item });
+    }
     pushUndo();
+    let shiftMoved = false;
+    const shiftClickEnd = () => {
+      if (shiftClick && !shiftMoved) toggleMultiSelect({ kind, ref: item });
+    };
     const origin = svgPoint(event);
     if (item.type === "corridor" && item.corners?.length) {
       // Viereck-Gangabschnitte: alle Ecken gemeinsam verschieben,
       // bündig-magnetisch an anderen Gangabschnitten und Wänden
       const startCorners = item.corners.map((p) => ({ ...p }));
-      startDrag(event, (pos) => {
+      startDrag(event, (pos, evt) => {
         const dx = snap(pos.x - origin.x);
         const dy = snap(pos.y - origin.y);
         let cand = startCorners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         const candSegs = cand.map((p, k) => [p, cand[(k + 1) % cand.length]]);
-        const flush = flushSnapDelta(cand, flushSnapTargets(item, "outline"),
+        // Shift gedrückt = Magnet aus (bewusst versatzt platzieren)
+        const flush = evt?.shiftKey ? null : flushSnapDelta(cand, flushSnapTargets(item, "outline"),
           snapToleranceWorld(14), snapToleranceWorld(9), candSegs);
         if (flush) {
           cand = cand.map((p) => ({
@@ -1290,20 +1313,21 @@ function enableMoveDrag(shape, item, kind) {
             y: Math.round(p.y + flush.dy),
           }));
         }
+        if (dx || dy) shiftMoved = true;
         item.corners = cand;
         syncCorridorBBox(item);
         markDirty(); render(); renderProps(false);
-      });
+      }, shiftClickEnd);
       return;
     }
     if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
       // Polylinien-Flure und Polygon-Zimmer: alle Punkte gemeinsam verschieben
       const startPoints = item.points.map((p) => ({ ...p }));
       const startLabel = { x: item.label_x, y: item.label_y };
-      startDrag(event, (pos) => {
+      startDrag(event, (pos, evt) => {
         let dx = snap(pos.x - origin.x);
         let dy = snap(pos.y - origin.y);
-        if (item.type === "room") {
+        if (item.type === "room" && !evt?.shiftKey) {
           const cand = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
           const flush = roomSnapDelta(item, cand);
           if (flush) {
@@ -1311,6 +1335,7 @@ function enableMoveDrag(shape, item, kind) {
             dy = Math.round(dy + flush.dy);
           }
         }
+        if (dx || dy) shiftMoved = true;
         item.points = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
           item.label_x = startLabel.x + dx;
@@ -1318,7 +1343,7 @@ function enableMoveDrag(shape, item, kind) {
         }
         if (item.type === "room") syncRoomBBox(item);
         markDirty(); render(); renderProps(false);
-      });
+      }, shiftClickEnd);
       return;
     }
     const start = { x: item.x, y: item.y };
@@ -1331,12 +1356,15 @@ function enableMoveDrag(shape, item, kind) {
       }
     };
     let lastValid = { x: item.x, y: item.y };
-    startDrag(event, (pos) => {
+    let magnetOff = false;  // Shift beim letzten Move gedrückt (auch fürs Tür-Docking)
+    startDrag(event, (pos, evt) => {
+      magnetOff = Boolean(evt?.shiftKey);
       const candidate = { ...item };
       candidate.x = snap(start.x + pos.x - origin.x);
       candidate.y = snap(start.y + pos.y - origin.y);
       // Wände rasten bündig an anderen Wänden/Zimmerwänden ein (Endpunkt-Magnet)
-      if (item.type === "wall") {
+      // – mit gedrückter Shift-Taste ist der Magnet aus
+      if (item.type === "wall" && !magnetOff) {
         const flush = wallSnapDelta(item, candidate.x, candidate.y);
         if (flush) {
           candidate.x = Math.round(candidate.x + flush.dx);
@@ -1344,7 +1372,7 @@ function enableMoveDrag(shape, item, kind) {
         }
       }
       // Zimmer: an andere Zimmer (Wände überlagern sich), Wände und Gangkanten
-      if (item.type === "room") {
+      if (item.type === "room" && !magnetOff) {
         const shifted = roomCorners(item).map((p) => ({
           x: p.x + candidate.x - item.x,
           y: p.y + candidate.y - item.y,
@@ -1355,6 +1383,7 @@ function enableMoveDrag(shape, item, kind) {
           candidate.y = Math.round(candidate.y + flush.dy);
         }
       }
+      if (candidate.x !== start.x || candidate.y !== start.y) shiftMoved = true;
       const valid = placementValid(candidate, kind, item);
       if (valid) lastValid = { x: candidate.x, y: candidate.y };
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen
@@ -1364,6 +1393,11 @@ function enableMoveDrag(shape, item, kind) {
       item._invalid = !valid;
       markDirty(); render(); renderProps(false);
     }, () => {
+      if (shiftClick && !shiftMoved) {
+        delete item._invalid;
+        shiftClickEnd();
+        return;
+      }
       if (item._invalid) {
         item.x = lastValid.x;
         item.y = lastValid.y;
@@ -1371,8 +1405,9 @@ function enableMoveDrag(shape, item, kind) {
       }
       delete item._invalid;
       // Türen und Fenster docken an der nächstgelegenen Wand an
-      // (Dicke, Ausrichtung, deckend)
-      if ((item.type === "door" || item.type === "window") && snapOpeningToWall(item)) {
+      // (Dicke, Ausrichtung, deckend) – nicht bei gedrückter Shift-Taste
+      if (!magnetOff && (item.type === "door" || item.type === "window")
+          && snapOpeningToWall(item)) {
         markDirty();
       }
       render(); renderProps(false);
@@ -1386,6 +1421,7 @@ let wallEditorEl = null;
 
 function hideWallEditor() {
   if (wallEditorEl) wallEditorEl.hidden = true;
+  hideCornerEditor();
 }
 
 /** Weltpunkt → Bildschirmkoordinaten (inkl. Ansicht-Drehung und Zoom). */
@@ -1438,6 +1474,7 @@ function applyWallLength(item, index, meters) {
   for (let k = index + 1; k < item.points.length; k += 1) {
     item.points[k] = { x: item.points[k].x + dx, y: item.points[k].y + dy };
   }
+  applyFixedCornerAngles(item);
   syncRoomBBox(item);
   markDirty(); render(); renderProps();
 }
@@ -1476,6 +1513,175 @@ function showWallEditor(item, index) {
   wallEditorEl.hidden = false;
   input.focus();
   input.select();
+}
+
+/* ---------- Eckwinkel-Popup für Zimmerecken ---------- */
+
+let cornerEditorEl = null;
+let cornerEditorHideTimer = null;
+
+function hideCornerEditor() {
+  if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+  if (cornerEditorEl) cornerEditorEl.hidden = true;
+}
+
+/** Verzögertes Ausblenden: lässt dem Mauszeiger Zeit, vom Eckgriff in das
+ *  Fensterchen zu wechseln (dort wird der Timer wieder abgebrochen). */
+function scheduleCornerEditorHide() {
+  if (cornerEditorHideTimer) clearTimeout(cornerEditorHideTimer);
+  cornerEditorHideTimer = setTimeout(() => {
+    cornerEditorHideTimer = null;
+    if (cornerEditorEl) cornerEditorEl.hidden = true;
+  }, 350);
+}
+
+/** Umlaufrichtung des Polygons (Vorzeichen der Schuhbandformel). */
+function polygonWinding(points) {
+  let sum = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum >= 0 ? 1 : -1;
+}
+
+/** Vorzeichenbehafteter Winkel (Grad, (-180, 180]) zwischen den Kanten
+ *  Ecke→Vorgänger und Ecke→Nachfolger. */
+function signedCornerAngle(points, index) {
+  const n = points.length;
+  const p = points[index];
+  const prev = points[(index + n - 1) % n];
+  const next = points[(index + 1) % n];
+  const u = { x: prev.x - p.x, y: prev.y - p.y };
+  const v = { x: next.x - p.x, y: next.y - p.y };
+  return (Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y) * 180) / Math.PI;
+}
+
+/** Innenwinkel (0–360°) an einer Zimmerecke, unabhängig von der Umlaufrichtung. */
+function cornerInteriorAngle(points, index) {
+  const w = polygonWinding(points);
+  return (((360 - w * signedCornerAngle(points, index)) % 360) + 360) % 360;
+}
+
+/** Setzt den Innenwinkel an einer Ecke: dreht die auslaufende Wand samt aller
+ *  Folge-Ecken starr um die Ecke (Wandlängen bleiben erhalten); die schließende
+ *  Wand zum Vorgänger gleicht aus – wie bei der Längeneingabe. */
+function applyCornerAngle(item, index, targetDeg) {
+  if (!roomPolygon(item)) item.points = roomCorners(item);
+  const points = item.points;
+  const n = points.length;
+  if (index >= n) return;
+  const p = points[index];
+  const w = polygonWinding(points);
+  const current = signedCornerAngle(points, index);
+  let target = w * (360 - targetDeg);
+  target = (((target + 180) % 360) + 360) % 360 - 180;
+  let delta = target - current;
+  delta = (((delta + 180) % 360) + 360) % 360 - 180;
+  if (Math.abs(delta) < 0.01) return;
+  const rad = (delta * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  for (let k = 1; k <= n - 2; k += 1) {  // alle Ecken außer der Ecke selbst und dem Vorgänger
+    const i = (index + k) % n;
+    const q = points[i];
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    points[i] = {
+      x: Math.round(p.x + dx * cos - dy * sin),
+      y: Math.round(p.y + dx * sin + dy * cos),
+    };
+  }
+  syncRoomBBox(item);
+}
+
+/** Fest vorgegebene Eckwinkel eines Zimmers erneut anwenden (nach dem Ziehen
+ *  einer Ecke oder Wand). Aufsteigend; direkt benachbarte feste Winkel können
+ *  sich im Grenzfall gegenseitig überschreiben (der spätere gewinnt). */
+function applyFixedCornerAngles(item) {
+  const fixed = item?.corner_angles;
+  if (!fixed || item.type !== "room") return false;
+  let changed = false;
+  for (const key of Object.keys(fixed).map(Number).sort((a, b) => a - b)) {
+    const value = Number(fixed[key]);
+    if (!Number.isFinite(value)) continue;
+    applyCornerAngle(item, key, value);
+    changed = true;
+  }
+  return changed;
+}
+
+/** Eckwinkel-Indizes nachziehen, wenn eine Ecke entfernt oder eingefügt wurde. */
+function shiftCornerAngles(item, { removed = null, inserted = null }) {
+  const fixed = item?.corner_angles;
+  if (!fixed) return;
+  const next = {};
+  for (const [key, value] of Object.entries(fixed)) {
+    let idx = Number(key);
+    if (removed != null) {
+      if (idx === removed) continue;
+      if (idx > removed) idx -= 1;
+    }
+    if (inserted != null && idx >= inserted) idx += 1;
+    next[idx] = value;
+  }
+  item.corner_angles = next;
+}
+
+/** Kleines schwebendes Feld nahe einer Zimmerecke: Innenwinkel anzeigen und
+ *  fest vorgeben oder wieder auf Automatisch stellen. Öffnet sich, sobald der
+ *  Mauszeiger in die Nähe des Eckgriffs kommt. */
+function showCornerEditor(item, index) {
+  if (!cornerEditorEl) {
+    cornerEditorEl = document.createElement("div");
+    cornerEditorEl.id = "corner-editor";
+    cornerEditorEl.innerHTML = `
+      <label for="corner-editor-input">Ecke <span id="corner-editor-nr"></span> – Winkel (°)</label>
+      <input type="number" id="corner-editor-input" step="0.1" min="1" max="359">
+      <button type="button" id="corner-editor-auto" class="secondary">Automatisch</button>
+      <span id="corner-editor-state"></span>`;
+    document.body.appendChild(cornerEditorEl);
+    cornerEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
+    cornerEditorEl.addEventListener("pointerenter", () => {
+      if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+    });
+    cornerEditorEl.addEventListener("pointerleave", scheduleCornerEditorHide);
+  }
+  if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+  const points = roomPolygon(item) ? item.points : roomCorners(item);
+  if (index >= points.length) return;
+  const input = cornerEditorEl.querySelector("#corner-editor-input");
+  const state = cornerEditorEl.querySelector("#corner-editor-state");
+  const fixedValue = item.corner_angles ? item.corner_angles[index] : undefined;
+  cornerEditorEl.querySelector("#corner-editor-nr").textContent = String(index + 1);
+  input.value = fixedValue != null
+    ? Number(fixedValue)
+    : Math.round(cornerInteriorAngle(points, index) * 10) / 10;
+  state.textContent = fixedValue != null ? "fest" : "automatisch";
+  input.onchange = () => {
+    const value = Number(input.value);
+    if (!Number.isFinite(value) || value < 1 || value > 359) return;
+    pushUndo();
+    if (!item.corner_angles) item.corner_angles = {};
+    item.corner_angles[index] = value;
+    applyCornerAngle(item, index, value);
+    markDirty(); render(); renderProps(false);
+    showCornerEditor(item, index);  // Zustand und Position aktualisieren
+  };
+  input.onkeydown = (event) => {
+    if (event.key === "Escape") hideCornerEditor();
+  };
+  cornerEditorEl.querySelector("#corner-editor-auto").onclick = () => {
+    pushUndo();
+    if (item.corner_angles) delete item.corner_angles[index];
+    markDirty(); render(); renderProps(false);
+    showCornerEditor(item, index);
+  };
+  const screen = worldToScreen(points[index]);
+  cornerEditorEl.style.left = `${Math.max(4, Math.min(screen.x + 14, window.innerWidth - 300))}px`;
+  cornerEditorEl.style.top = `${Math.max(4, screen.y + 14)}px`;
+  cornerEditorEl.hidden = false;
 }
 
 /* ---------- Auswahl-Griffe (Rotation, Größe, Wände, Flur-Eckpunkte) ---------- */
@@ -1559,8 +1765,8 @@ function renderHandles(svg) {
         if (event.button !== 0) return;
         pushUndo();
         selectedCorridorVertex = index;  // Ecke merken (für Abzweig)
-        startDrag(event, (pos) => {
-          dragCorridorCorner(item, index, pos);
+        startDrag(event, (pos, evt) => {
+          dragCorridorCorner(item, index, pos, Boolean(evt?.shiftKey));
           markDirty(); render(); renderProps(false);
         }, () => { render(); renderProps(); });
       });
@@ -1633,8 +1839,16 @@ function renderHandles(svg) {
         // Ziele und Fangradius einmal je Drag ermitteln (kein Reflow pro Move)
         const dragTargets = flushSnapTargets(item, "outline");
         const dragTol = snapToleranceWorld(8);
-        startDrag(event, (pos) => {
+        startDrag(event, (pos, evt) => {
           let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          if (evt?.shiftKey) {
+            // Shift gedrückt: Magnet aus, Kante folgt exakt der Maus
+            item.corners[i] = movePt(startA, n, dist);
+            item.corners[(i + 1) % 4] = movePt(startB, n, dist);
+            syncCorridorBBox(item);
+            markDirty(); render(); renderProps(false);
+            return;
+          }
           // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden (Außenkante) oder
           // anderen Gangabschnitten nahe der verschobenen Kante, wird die Kante
           // exakt durch diese Ecke gelegt (Ganglänge schließt bündig ab)
@@ -1730,6 +1944,7 @@ function renderHandles(svg) {
             render();
             showWallEditor(item, i);
           } else {
+            if (applyFixedCornerAngles(item)) { markDirty(); render(); }
             renderProps();
           }
         });
@@ -1754,18 +1969,29 @@ function renderHandles(svg) {
     // Snap: 90°-Winkel zu den Nachbarecken sowie Wände anderer Zimmer und Gänge.
     const corners = roomCorners(item);
     corners.forEach((corner, index) => {
+      const fixedAngle = item.corner_angles ? item.corner_angles[index] : undefined;
       const handle = handleCircle(
         svg, corner.x, corner.y,
-        "Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein)", "handle corner",
+        fixedAngle != null
+          ? `Ecke mit festem Winkel ${fixedAngle}° – Mauszeiger hierher für die Winkel-Eingabe`
+          : "Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein) – Mauszeiger hierher für die Winkel-Eingabe",
+        fixedAngle != null ? "handle corner fixed-angle" : "handle corner",
       );
+      // In der Nähe der Ecke öffnet sich das Winkel-Fensterchen
+      handle.addEventListener("pointerenter", () => showCornerEditor(item, index));
+      handle.addEventListener("pointerleave", scheduleCornerEditorHide);
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
+        hideCornerEditor();
         pushUndo();
         // Rechteck beim ersten Eckzug in ein Polygon umwandeln
         if (!roomPolygon(item)) item.points = roomCorners(item);
-        startDrag(event, (pos) => {
-          dragRoomCorner(item, index, pos);
+        startDrag(event, (pos, evt) => {
+          dragRoomCorner(item, index, pos, Boolean(evt?.shiftKey));
           markDirty(); render(); renderProps(false);
+        }, () => {
+          // Fest vorgegebene Eckwinkel bleiben auch nach dem Ziehen erhalten
+          if (applyFixedCornerAngles(item)) { markDirty(); render(); renderProps(false); }
         });
       });
       // Rechtsklick auf den Eckgriff: Ecke entfernen (Zimmer bleibt geschlossen)
@@ -1778,6 +2004,7 @@ function renderHandles(svg) {
         }
         pushUndo();
         item.points.splice(index, 1);
+        shiftCornerAngles(item, { removed: index });
         syncRoomBBox(item);
         markDirty(); render(); renderProps();
       });
@@ -1997,17 +2224,22 @@ function roomCorners(item) {
 
 /** Ecke eines (Polygon-)Zimmers ziehen: rastet auf 90°-Winkel zu den Nachbarecken
  *  sowie an Wänden anderer Zimmer und an Gangkanten ein. */
-function dragRoomCorner(item, index, pos) {
+function dragRoomCorner(item, index, pos, magnetOff = false) {
   const points = item.points;
   const count = points.length;
   const prev = points[(index + count - 1) % count];
   const next = points[(index + 1) % count];
-  const walls = wallSnapCandidates(item);
   // 90°-Snap: Ecke auf die X/Y-Koordinaten der Nachbarecken ziehen
-  // (dadurch werden die angrenzenden Wände achsenparallel)
-  const x = snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]);
-  const y = snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]);
-  points[index] = { x, y };
+  // (dadurch werden die angrenzenden Wände achsenparallel);
+  // mit gedrückter Shift-Taste ist der Magnet aus (nur 1-cm-Raster)
+  if (magnetOff) {
+    points[index] = { x: snap(pos.x), y: snap(pos.y) };
+  } else {
+    const walls = wallSnapCandidates(item);
+    const x = snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]);
+    const y = snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]);
+    points[index] = { x, y };
+  }
   syncRoomBBox(item);
 }
 

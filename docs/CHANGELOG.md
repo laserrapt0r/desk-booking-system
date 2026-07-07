@@ -68,6 +68,33 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   (`sudo chown -R 1000 ./data/app`), schreibt den Fehler ins persistente
   Anwendungs-Log und **warnt bereits beim Start**, wenn /data nicht
   beschreibbar ist.
+- **Datenverzeichnis-Rechte heilen sich selbst:** Der Backend-Container startet
+  jetzt kurz als root, setzt die Rechte des eingebundenen Datenverzeichnisses
+  `./data/app` automatisch auf den Anwendungsbenutzer (UID 1000) und wechselt
+  dann sofort zu diesem unprivilegierten Benutzer (`backend/entrypoint.sh`).
+  Ein manuelles `chown` auf dem Host ist damit nicht mehr nötig – auch nicht
+  nach dem allerersten Start, bei dem Docker das Verzeichnis als root anlegt.
+
+### Neu (Eckwinkel)
+- **Winkel-Fensterchen an Zimmerecken:** Kommt der Mauszeiger in die Nähe eines
+  **Eckgriffs** eines ausgewählten Zimmers, öffnet sich automatisch ein kleines
+  Fenster mit dem aktuellen **Innenwinkel** der Ecke. Dort lässt sich ein
+  **fester Winkel** (1–359°) eingeben: Die auslaufende Wand dreht sich samt
+  aller Folge-Ecken starr um die Ecke (Wandlängen bleiben erhalten), die
+  schließende Wand gleicht aus. Fest vorgegebene Winkel **überstehen das
+  Ziehen** anderer Ecken und Wände (sie werden nach dem Loslassen wieder
+  hergestellt), werden **mit dem Layout gespeichert** und am Eckgriff **violett
+  markiert**. Die Schaltfläche **„Automatisch"** löst die Vorgabe wieder; die
+  Ecke ist dann wie bisher frei.
+
+### Neu (Shift = Magnet aus)
+- **Umschalt-Taste schaltet den Magnetismus ab:** Solange beim Ziehen die
+  **Umschalt-Taste (Shift)** gedrückt ist, rasten magnetische Elemente (Wände,
+  Gangabschnitte, Zimmer, Gang-Ecken/-Kanten, Zimmer-Ecken sowie das Andocken
+  von Türen/Fenstern an Wände) **nicht** ein – nur das globale 1-cm-Raster
+  bleibt aktiv. Nach dem **Loslassen** der Umschalt-Taste ist der Magnet beim
+  nächsten Ziehen automatisch wieder aktiv. **Umschalt+Klick ohne Bewegung**
+  wählt weiterhin Objekte zur Mehrfachauswahl an bzw. ab.
 
 ### Geändert (Drehen)
 - **15°-Schritte als Standard beim Drehen:** Der Rotationsgriff (Objekte,
