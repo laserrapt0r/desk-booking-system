@@ -21,7 +21,8 @@ import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml } from "./common.js";
 import {
   SVG_NS, ELEMENT_COLORS, TYPE_LABELS, elementShape, deskVisual, corridorPoints,
-  roomPolygon, roomLabelAnchor, elementLabelAnchor, ROOM_WALL_STROKE } from "./plan-render.js";
+  roomPolygon, roomLabelAnchor, elementLabelAnchor, ROOM_WALL_STROKE,
+  roomTextStyle } from "./plan-render.js";
 
 const SCALE = 100;    // px pro Meter
 const GRID = 10;      // Tastatur-Schritt 10 cm (Shift: 1 cm)
@@ -2074,6 +2075,25 @@ function renderProps(rebuild = true) {
         <input type="checkbox" id="prop-show-area" ${item.show_area !== false ? "checked" : ""}>
         <label for="prop-show-area">Raumgröße (m²) anzeigen</label>
       </div>`;
+    // Schriftbild der drei Textausgaben (Beschriftung/Raumnummer/Fläche)
+    html += `<h4 class="props-subheading">Schriftbild</h4>`;
+    for (const [key, label] of [["name", "Beschriftung"], ["number", "Raumnummer"], ["area", "Fläche"]]) {
+      const style = roomTextStyle(item, key);
+      html += `
+        <div class="field"><label for="prop-ts-${key}-size">${label}: Schriftgröße</label>
+          <input type="number" id="prop-ts-${key}-size" min="6" max="80" step="1"
+                 value="${style.font_size}" class="w-6"></div>
+        <div class="field"><label for="prop-ts-${key}-color">${label}: Schriftfarbe</label>
+          <input type="color" id="prop-ts-${key}-color" value="${style.color}"></div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="prop-ts-${key}-bold" ${style.bold ? "checked" : ""}>
+          <label for="prop-ts-${key}-bold">${label}: Fett</label>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="prop-ts-${key}-italic" ${style.italic ? "checked" : ""}>
+          <label for="prop-ts-${key}-italic">${label}: Kursiv</label>
+        </div>`;
+    }
   }
 
   if (isDesk) {
@@ -2181,6 +2201,23 @@ function renderProps(rebuild = true) {
   });
   bind("prop-bold", (c, input) => { c.bold = input.checked; });
   bind("prop-italic", (c, input) => { c.italic = input.checked; });
+  // Zimmer: Schriftbild je Textausgabe (liest alle vier Felder der Gruppe)
+  for (const key of ["name", "number", "area"]) {
+    const applyStyle = (c) => {
+      c.text_styles = {
+        ...(item.text_styles || {}),
+        [key]: {
+          font_size: Math.max(6, Math.min(80, Number(el(`prop-ts-${key}-size`)?.value) || 12)),
+          color: el(`prop-ts-${key}-color`)?.value || "",
+          bold: !!el(`prop-ts-${key}-bold`)?.checked,
+          italic: !!el(`prop-ts-${key}-italic`)?.checked,
+        },
+      };
+    };
+    for (const suffix of ["size", "color", "bold", "italic"]) {
+      bind(`prop-ts-${key}-${suffix}`, applyStyle);
+    }
+  }
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
@@ -2454,6 +2491,10 @@ function addObject(type, at = null) {
       element.bold = !!style.bold;
       element.italic = !!style.italic;
       if (!element.color) element.color = style.color || "#334155";
+    }
+    if (type === "room" && adminSettings["editor.room_text_styles"]) {
+      // Standard-Schriftbild der Zimmer-Textausgaben laut Administration
+      element.text_styles = JSON.parse(JSON.stringify(adminSettings["editor.room_text_styles"]));
     }
     if (type === "door" || type === "window") snapOpeningToWall(element);
     if (type === "room" && insertRotation) {

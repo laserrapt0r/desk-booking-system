@@ -120,7 +120,14 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   des Felds oder beim Anklicken eines anderen Objekts – Eingaben gehen nicht verloren.
 - **Beschriftungs-Objekt:** Freier Text im Plan mit einstellbarer **Schriftgröße**,
   **Fett**, **Kursiv** und **Schriftfarbe** (Eigenschaften-Panel). Die Standardwerte
-  pflegen Sie unter **Administration → Objekte** („Beschriftung – Standard-Schriftbild").
+  pflegen Sie unter **Administration → Objekte** direkt in der Zeile „Beschriftung".
+- **Zimmer-Schriftbild:** Für die drei Textausgaben eines Zimmers (**Beschriftung,
+  Raumnummer, Fläche**) sind Schriftgröße, Schriftfarbe, Fett und Kursiv je Zimmer
+  einstellbar (Abschnitt „Schriftbild" in den Zimmer-Eigenschaften). Standardwerte:
+  **Administration → Objekte**, Zeile „Zimmer (Raum)". Dort lässt sich das
+  gespeicherte Standard-Schriftbild auch auf **alle Zimmer eines Bereichs**
+  anwenden (Bereich wählen, Sicherheitsabfrage bestätigen; wirkt auf das
+  veröffentlichte Layout und einen gespeicherten Entwurf).
 - **Objekt-Beschriftungen:** Büromittelschränke und Spinde zeigen ihre Beschriftung
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
   freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);

@@ -91,6 +91,12 @@ DEFAULTS: dict[str, Any] = {
         "italic": False,
         "color": "#334155",
     },
+    # Editor: Standard-Schriftbild der Zimmer-Textausgaben (Name/Raumnummer/Fläche)
+    "editor.room_text_styles": {
+        "name": {"font_size": 15, "color": "#334155", "bold": True, "italic": False},
+        "number": {"font_size": 13, "color": "#1d4ed8", "bold": True, "italic": False},
+        "area": {"font_size": 12, "color": "#64748b", "bold": False, "italic": False},
+    },
     # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
     # (Tooltip mit dem Objektnamen; im Editor je Objekt übersteuerbar)
     "editor.object_hover": {
@@ -170,10 +176,32 @@ def _sanitize_label_style(value: dict) -> dict:
     return result
 
 
+def _sanitize_room_text_styles(value: dict) -> dict:
+    defaults = DEFAULTS["editor.room_text_styles"]
+    result = {}
+    for key, default in defaults.items():
+        entry = dict(default)
+        raw = value.get(key) if isinstance(value, dict) else None
+        if isinstance(raw, dict):
+            try:
+                size = float(raw.get("font_size", default["font_size"]))
+                entry["font_size"] = max(6, min(80, size))
+            except (TypeError, ValueError):
+                pass
+            entry["bold"] = bool(raw.get("bold", default["bold"]))
+            entry["italic"] = bool(raw.get("italic", default["italic"]))
+            color = str(raw.get("color", default["color"]))[:16]
+            if color.startswith("#"):
+                entry["color"] = color
+        result[key] = entry
+    return result
+
+
 _DICT_SANITIZERS = {
     "editor.object_sizes": _sanitize_object_sizes,
     "editor.object_hover": _sanitize_object_hover,
     "editor.label_style": _sanitize_label_style,
+    "editor.room_text_styles": _sanitize_room_text_styles,
 }
 
 

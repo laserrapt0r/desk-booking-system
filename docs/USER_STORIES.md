@@ -395,6 +395,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2521 (S)** – Als *Administrator* möchte ich die **Objektliste** in der Administration und das **Kontextmenü** im Editor **alphabetisch sortiert** sehen, um Objekte schnell zu finden.
 
+**US-2522 (M)** – Als *Administrator* möchte ich für **Beschriftung, Raumnummer und Fläche eines Zimmers** jeweils **Schriftgröße, Schriftfarbe, Fett und Kursiv** einstellen können – mit Standardwerten, die ich in der Administration unter „Objekte" **direkt in der Zeile „Zimmer (Raum)"** pflege.
+
+**US-2523 (M)** – Als *Administrator* möchte ich das Standard-Schriftbild **auf alle Zimmer eines Bereichs** anwenden können: Bereich aus einer **Liste** wählen, **Sicherheitsabfrage** bestätigen – fertig.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

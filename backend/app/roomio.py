@@ -60,6 +60,21 @@ FURNITURE_LABELS = {
 }
 
 
+class TextStyle(BaseModel):
+    """Schriftbild einer Zimmer-Textausgabe; 0/""/None = Standardwert."""
+    font_size: float = 0
+    color: str = Field(default="", max_length=16)
+    bold: bool | None = None
+    italic: bool | None = None
+
+
+class RoomTextStyles(BaseModel):
+    """Schriftbild der drei Textausgaben eines Zimmers."""
+    name: TextStyle = Field(default_factory=TextStyle)
+    number: TextStyle = Field(default_factory=TextStyle)
+    area: TextStyle = Field(default_factory=TextStyle)
+
+
 class ExportElement(BaseModel):
     id: str = ""
     type: Literal[ELEMENT_TYPES] = "zone"  # type: ignore[valid-type]
@@ -94,6 +109,8 @@ class ExportElement(BaseModel):
     font_size: float = 0
     bold: bool = False
     italic: bool = False
+    # Zimmer: Schriftbild der Textausgaben Beschriftung/Raumnummer/Fläche
+    text_styles: RoomTextStyles | None = None
 
 
 class ExportLayout(BaseModel):

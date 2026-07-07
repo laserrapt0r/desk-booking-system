@@ -49,10 +49,18 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Funktioniert auch mit gedrehten Elementen.
 
 ### Neu (Beschriftungen)
+- **Schriftbild für Zimmer-Texte:** Für die drei Textausgaben eines Zimmers
+  (**Beschriftung, Raumnummer, Fläche**) sind **Schriftgröße, Schriftfarbe, Fett
+  und Kursiv** je Zimmer einstellbar (Eigenschaften-Panel, Abschnitt
+  „Schriftbild"). Die **Standardwerte** stehen in der Administration unter
+  **„Objekte"** direkt in der Zeile „Zimmer (Raum)" und werden bei neu
+  eingefügten Zimmern angewendet. Über eine **Bereichsauswahl mit
+  Sicherheitsabfrage** lässt sich das gespeicherte Standard-Schriftbild auf
+  **alle Zimmer eines Bereichs** anwenden (inkl. eines gespeicherten Entwurfs).
 - **Schriftbild für Beschriftungs-Objekte:** Für das Objekt **Beschriftung** sind
   jetzt **Schriftgröße**, **Fett**, **Kursiv** und die **Schriftfarbe** einstellbar
   (Eigenschaften-Panel). Die **Standardwerte** werden in der Administration unter
-  **„Objekte"** gepflegt (Bereich „Beschriftung – Standard-Schriftbild") und bei
+  **„Objekte"** direkt in der Zeile „Beschriftung" gepflegt und bei
   neu eingefügten Beschriftungen angewendet.
 - **Alphabetische Sortierung:** Die Objektliste in der Administration („Objekte")
   und das **Kontextmenü** „Hier hinzufügen" im Editor sind alphabetisch sortiert.

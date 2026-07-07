@@ -501,6 +501,37 @@ def _apply_param_values(db: Session, values: dict[str, str], *, desk_id: int | N
             db.add(ParameterValue(definition_id=definition.id, desk_id=desk_id, room_id=room_id, value=value))
 
 
+@router.post("/rooms/{room_id}/apply-room-text-styles")
+def apply_room_text_styles(room_id: int, db: Session = Depends(get_db),
+                           _: User = Depends(require_perms("admin.rooms"))):
+    """Wendet das Standard-Schriftbild (Einstellung editor.room_text_styles) auf
+    ALLE Zimmer-Elemente des Bereichs an – im veröffentlichten Layout und, falls
+    vorhanden, auch im gespeicherten Entwurf."""
+    room = db.get(Room, room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="Bereich nicht gefunden.")
+    styles = settings_service.get(db, "editor.room_text_styles")
+
+    def apply(layout: dict | None) -> tuple[dict | None, int]:
+        if not layout:
+            return layout, 0
+        data = json.loads(json.dumps(layout))  # tiefe Kopie (JSONB-Änderungserkennung)
+        count = 0
+        for element in data.get("elements", []):
+            if element.get("type") == "room":
+                element["text_styles"] = json.loads(json.dumps(styles))
+                count += 1
+        return data, count
+
+    room.layout, updated = apply(room.layout)
+    if room.draft and isinstance(room.draft, dict) and room.draft.get("layout"):
+        draft = json.loads(json.dumps(room.draft))
+        draft["layout"], _n = apply(draft["layout"])
+        room.draft = draft
+    db.commit()
+    return {"updated": updated}
+
+
 @router.put("/rooms/{room_id}/draft")
 def save_draft(room_id: int, payload: LayoutPayload, db: Session = Depends(get_db),
                _: User = Depends(require_perms("admin.rooms"))):

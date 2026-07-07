@@ -217,6 +217,37 @@ export function corridorPoints(element) {
   ];
 }
 
+/** Standard-Schriftbild der drei Zimmer-Textausgaben (Beschriftung,
+ *  Raumnummer, Fläche); je Zimmer über element.text_styles übersteuerbar. */
+export const ROOM_TEXT_DEFAULTS = {
+  name: { font_size: 15, color: "#334155", bold: true, italic: false },
+  number: { font_size: 13, color: "#1d4ed8", bold: true, italic: false },
+  area: { font_size: 12, color: "#64748b", bold: false, italic: false },
+};
+
+/** Wirksames Schriftbild einer Zimmer-Textausgabe (Zimmerwert oder Standard). */
+export function roomTextStyle(element, key) {
+  const d = ROOM_TEXT_DEFAULTS[key];
+  const s = element.text_styles?.[key] || {};
+  return {
+    font_size: Number(s.font_size) || d.font_size,
+    color: s.color || d.color,
+    bold: s.bold ?? d.bold,
+    italic: s.italic ?? d.italic,
+  };
+}
+
+function roomText(element, key, x, y, content) {
+  const style = roomTextStyle(element, key);
+  return svgEl("text", {
+    x, y, "text-anchor": "middle",
+    "font-size": String(style.font_size),
+    fill: style.color, "pointer-events": "none",
+    ...(style.bold ? { "font-weight": "bold" } : {}),
+    ...(style.italic ? { "font-style": "italic" } : {}),
+  });
+}
+
 /** Anker der frei platzierbaren Element-Beschriftung (Weltkoordinaten). */
 export function elementLabelAnchor(element) {
   if (element.label_x != null && element.label_y != null) {
@@ -321,34 +352,22 @@ export function elementShape(element) {
     group.appendChild(labels);
     let textY = anchor.y;
     if (element.text) {
-      const text = svgEl("text", {
-        x: anchor.x, y: textY,
-        "text-anchor": "middle", "font-size": "15", "font-weight": "600",
-        fill: "#334155", "pointer-events": "none",
-      });
+      const text = roomText(element, "name", anchor.x, textY);
       text.textContent = element.text;
       labels.appendChild(text);
-      textY += 18;
+      textY += roomTextStyle(element, "name").font_size + 3;
     }
     if (element.room_number) {
       // Raumnummer des Zimmers (Raumnummern gehören an Zimmer, nicht an Gänge)
-      const nr = svgEl("text", {
-        x: anchor.x, y: textY,
-        "text-anchor": "middle", "font-size": "13", "font-weight": "700",
-        fill: "#1d4ed8", "pointer-events": "none",
-      });
+      const nr = roomText(element, "number", anchor.x, textY);
       nr.textContent = `Raum ${element.room_number}`;
       labels.appendChild(nr);
-      textY += 16;
+      textY += roomTextStyle(element, "number").font_size + 3;
     }
     if (element.show_area !== false) {
       // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer; Polygone via Shoelace
       const area = Math.round((roomArea(element) / 10000) * 10) / 10;
-      const areaText = svgEl("text", {
-        x: anchor.x, y: textY,
-        "text-anchor": "middle", "font-size": "12",
-        fill: "#64748b", "pointer-events": "none",
-      });
+      const areaText = roomText(element, "area", anchor.x, textY);
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
       labels.appendChild(areaText);
     }

@@ -105,6 +105,42 @@ def test_editor_layout_save(admin, test_room, suffix):
     }).status_code == 422
 
 
+def test_apply_room_text_styles(admin, test_room):
+    """Standard-Schriftbild (Administration > Objekte) auf alle Zimmer eines
+    Bereichs anwenden: schreibt editor.room_text_styles in jedes Zimmer-Element."""
+    room_id = test_room["id"]
+    styles = {
+        "name": {"font_size": 22, "color": "#112233", "bold": False, "italic": True},
+        "number": {"font_size": 10, "color": "#445566", "bold": True, "italic": False},
+        "area": {"font_size": 9, "color": "#778899", "bold": False, "italic": False},
+    }
+    assert admin.put("/api/admin/settings",
+                     json={"editor.room_text_styles": styles}).status_code == 200
+    try:
+        applied = admin.post(f"/api/admin/rooms/{room_id}/apply-room-text-styles")
+        assert applied.status_code == 200, applied.text
+        assert applied.json()["updated"] == 1  # ein Zimmer-Element im Testraum
+        room = admin.get(f"/api/admin/rooms/{room_id}").json()
+        zimmer = [e for e in room["layout"]["elements"] if e["type"] == "room"]
+        assert zimmer and zimmer[0]["text_styles"]["name"]["font_size"] == 22
+        assert zimmer[0]["text_styles"]["name"]["italic"] is True
+        assert zimmer[0]["text_styles"]["number"]["color"] == "#445566"
+        # Schriftbild uebersteht das erneute Speichern des Layouts (Schema-Feld)
+        saved = admin.put(f"/api/admin/rooms/{room_id}/layout", json={
+            "layout": room["layout"], "desks": room["desks"], "room_params": {},
+        })
+        assert saved.status_code == 200, saved.text
+        zimmer = [e for e in saved.json()["layout"]["elements"] if e["type"] == "room"]
+        assert zimmer[0]["text_styles"]["area"]["font_size"] == 9
+    finally:
+        # Standardwerte wiederherstellen
+        admin.put("/api/admin/settings", json={"editor.room_text_styles": {
+            "name": {"font_size": 15, "color": "#334155", "bold": True, "italic": False},
+            "number": {"font_size": 13, "color": "#1d4ed8", "bold": True, "italic": False},
+            "area": {"font_size": 12, "color": "#64748b", "bold": False, "italic": False},
+        }})
+
+
 def test_desk_outside_room_rejected(admin, test_room):
     """Platzierungsregel: Schreibtische müssen innerhalb eines Zimmers liegen."""
     desks = [dict(d) for d in test_room["desks"]]

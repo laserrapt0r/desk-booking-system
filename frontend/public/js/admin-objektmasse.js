@@ -1,4 +1,5 @@
-/* Admin: Objekte – voreingestellte Maße (Länge × Breite) und Mouseover-Defaults. */
+/* Admin: Objekte – voreingestellte Maße (Länge × Breite), Mouseover-Defaults
+   und Standard-Schriftbilder (Beschriftung, Zimmer-Textausgaben). */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus } from "./common.js";
@@ -46,24 +47,46 @@ const FACTORY_DEFAULTS = {
 
 const LABEL_STYLE_DEFAULTS = { font_size: 14, bold: false, italic: false, color: "#334155" };
 
-function renderLabelStyle(style) {
-  const s = { ...LABEL_STYLE_DEFAULTS, ...(style || {}) };
-  document.getElementById("label-style-size").value = s.font_size;
-  document.getElementById("label-style-bold").checked = !!s.bold;
-  document.getElementById("label-style-italic").checked = !!s.italic;
-  document.getElementById("label-style-color").value = s.color;
+const ROOM_TEXT_STYLE_DEFAULTS = {
+  name: { font_size: 15, color: "#334155", bold: true, italic: false },
+  number: { font_size: 13, color: "#1d4ed8", bold: true, italic: false },
+  area: { font_size: 12, color: "#64748b", bold: false, italic: false },
+};
+const ROOM_TEXT_LABELS = { name: "Beschriftung", number: "Raumnummer", area: "Fläche" };
+
+/** Eine Zeile Schriftbild-Bedienelemente (Größe, Farbe, Fett, Kursiv). */
+function styleControls(idPrefix, style, ariaPrefix) {
+  return `
+    <span class="style-inline">
+      <input type="number" id="${idPrefix}-size" min="6" max="80" step="1" required
+             value="${style.font_size}" class="w-4" aria-label="${ariaPrefix}: Schriftgröße">
+      <input type="color" id="${idPrefix}-color" value="${style.color}"
+             aria-label="${ariaPrefix}: Schriftfarbe">
+      <label class="style-flag"><input type="checkbox" id="${idPrefix}-bold"
+             ${style.bold ? "checked" : ""} aria-label="${ariaPrefix}: Fett"><strong>F</strong></label>
+      <label class="style-flag"><input type="checkbox" id="${idPrefix}-italic"
+             ${style.italic ? "checked" : ""} aria-label="${ariaPrefix}: Kursiv"><em>K</em></label>
+    </span>`;
 }
 
-function collectLabelStyle() {
-  return {
-    font_size: Number(document.getElementById("label-style-size").value) || 14,
-    bold: document.getElementById("label-style-bold").checked,
-    italic: document.getElementById("label-style-italic").checked,
-    color: document.getElementById("label-style-color").value,
-  };
+/** Schriftbild-Zelle je Objekttyp: direkt in der Zeile des Objekts –
+ *  Beschriftung einzeilig, Zimmer mit den drei Textausgaben, sonst leer. */
+function styleCell(type, labelStyle, roomStyles) {
+  if (type === "label") {
+    const s = { ...LABEL_STYLE_DEFAULTS, ...(labelStyle || {}) };
+    return styleControls("label-style", s, "Beschriftung");
+  }
+  if (type === "room") {
+    return Object.entries(ROOM_TEXT_LABELS).map(([key, label]) => {
+      const s = { ...ROOM_TEXT_STYLE_DEFAULTS[key], ...((roomStyles || {})[key] || {}) };
+      return `<div class="style-row"><span class="style-row-label">${label}</span>
+        ${styleControls(`rts-${key}`, s, `Zimmer – ${label}`)}</div>`;
+    }).join("");
+  }
+  return '<span class="hint">–</span>';
 }
 
-function renderSizes(sizes, hover) {
+function renderSizes(sizes, hover, labelStyle, roomStyles) {
   const body = document.getElementById("object-sizes-body");
   body.innerHTML = "";
   // Alphabetisch nach Anzeigename – so findet man Objekte schnell
@@ -85,7 +108,8 @@ function renderSizes(sizes, hover) {
       <td><input type="number" id="obj-h-${type}" min="1" max="2000" required
                  data-obj-h="${type}" value="${dims.h}" class="w-6"
                  aria-label="${label}: Breite/Tiefe in Zentimetern"></td>
-      <td>${hoverCell}</td>`;
+      <td>${hoverCell}</td>
+      <td>${styleCell(type, labelStyle, roomStyles)}</td>`;
     body.appendChild(row);
   }
 }
@@ -109,11 +133,59 @@ function collectSizes() {
   return result;
 }
 
+function collectLabelStyle() {
+  return {
+    font_size: Number(document.getElementById("label-style-size").value) || 14,
+    bold: document.getElementById("label-style-bold").checked,
+    italic: document.getElementById("label-style-italic").checked,
+    color: document.getElementById("label-style-color").value,
+  };
+}
+
+function collectRoomTextStyles() {
+  const result = {};
+  for (const key of Object.keys(ROOM_TEXT_LABELS)) {
+    result[key] = {
+      font_size: Number(document.getElementById(`rts-${key}-size`).value)
+        || ROOM_TEXT_STYLE_DEFAULTS[key].font_size,
+      color: document.getElementById(`rts-${key}-color`).value,
+      bold: document.getElementById(`rts-${key}-bold`).checked,
+      italic: document.getElementById(`rts-${key}-italic`).checked,
+    };
+  }
+  return result;
+}
+
 async function init() {
   await initAdmin("objekte", "admin.settings");
   const settings = await api("/api/admin/settings");
-  renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {});
-  renderLabelStyle(settings["editor.label_style"]);
+  renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {},
+    settings["editor.label_style"], settings["editor.room_text_styles"]);
+
+  // Bereichsliste für "Zimmer-Schriftbild auf Bereich anwenden"
+  const rooms = await api("/api/admin/rooms");
+  const select = document.getElementById("apply-room-select");
+  for (const room of rooms) {
+    const option = document.createElement("option");
+    option.value = room.id;
+    option.textContent = `${room.name} (${room.room_number})`;
+    select.appendChild(option);
+  }
+  document.getElementById("apply-room-styles").addEventListener("click", async () => {
+    const option = select.selectedOptions[0];
+    if (!option) return;
+    // Sicherheitsabfrage: überschreibt das Schriftbild aller Zimmer des Bereichs
+    if (!window.confirm(`Standard-Schriftbild wirklich auf ALLE Zimmer des Bereichs `
+        + `„${option.textContent}" anwenden? Vorhandene Schriftbild-Einstellungen `
+        + `dieser Zimmer werden überschrieben.`)) return;
+    try {
+      const result = await api(`/api/admin/rooms/${option.value}/apply-room-text-styles`, { method: "POST" });
+      showStatus(status, `Schriftbild auf ${result.updated} Zimmer angewendet. `
+        + `Hinweis: Es gilt der zuletzt GESPEICHERTE Standard.`, "success");
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
 
   document.getElementById("sizes-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -124,6 +196,7 @@ async function init() {
           "editor.object_sizes": collectSizes(),
           "editor.object_hover": collectHover(),
           "editor.label_style": collectLabelStyle(),
+          "editor.room_text_styles": collectRoomTextStyles(),
         },
       });
       showStatus(status, "Objekt-Einstellungen gespeichert.", "success");
@@ -133,8 +206,7 @@ async function init() {
   });
 
   document.getElementById("sizes-reset").addEventListener("click", () => {
-    renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS);
-    renderLabelStyle(LABEL_STYLE_DEFAULTS);
+    renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS, LABEL_STYLE_DEFAULTS, ROOM_TEXT_STYLE_DEFAULTS);
     showStatus(status, "Standardwerte eingetragen – zum Übernehmen bitte speichern.", "info");
   });
 }

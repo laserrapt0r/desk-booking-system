@@ -177,7 +177,9 @@ Erstbefüllung bei leerer Datenbank:
   Mouseover-Override je Objekt, `direction` für die Treppenrichtung,
   `label_x`/`label_y`/`label_rotation` für den frei platzierten
   Zimmer-Beschriftungsblock sowie `font_size`/`bold`/`italic` für das
-  Schriftbild des Objekts „Beschriftung")/`ExportDesk`, `ExportParameter`, `Point`.
+  Schriftbild des Objekts „Beschriftung" und `text_styles`
+  (`TextStyle`/`RoomTextStyles`) für das Schriftbild der drei
+  Zimmer-Textausgaben)/`ExportDesk`, `ExportParameter`, `Point`.
   Formatkennung `shared-desk-buchung/rooms`, **Version 2**
   (`SUPPORTED_VERSIONS = (1, 2)`).
 - `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).
@@ -253,7 +255,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert) | `admin.users` |
 | Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; Systemrollen unlöschbar) | `admin.users` |
 | AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` | `admin.users` |
-| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `roomio.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar) | `admin.rooms` |
+| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `roomio.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
 | Parameter | `GET/POST /parameters`, `DELETE /parameters/{id}` | `admin.settings` |
 | Einstellungen | `GET /settings` (Geheimnisse maskiert + `.is_set`-Flags, Keytab-/Zertifikatsstatus), `PUT /settings` (partiell; leeres Passwort = unverändert) | `admin.settings` |
 | LDAP | `POST /ldap/test` (mit ungespeicherten Formularwerten testbar) | `admin.settings` |

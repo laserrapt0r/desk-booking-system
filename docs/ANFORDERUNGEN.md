@@ -321,6 +321,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-24 | Eingaben im Eigenschaften-Panel gehen **nie durch einen Objektwechsel verloren**: Beschriftungen (Name, Text, Raumnummer) werden **sofort beim Tippen** übernommen; offene Eingaben in anderen Feldern werden beim Anklicken eines anderen Objekts **automatisch angewendet** |
 | V13-25 | Für das Objekt **Beschriftung** sind **Schriftgröße, Fett, Kursiv und Schriftfarbe** einstellbar; die **Standardwerte** werden in der Administration unter **„Objekte"** gepflegt; platzierte Beschriftungen sind **anklickbar und bearbeitbar** |
 | V13-26 | Die **Objektliste** in der Administration („Objekte") und das **Kontextmenü** „Hier hinzufügen" im Editor sind **alphabetisch sortiert** |
+| V13-27 | Für die drei **Zimmer-Textausgaben** (Beschriftung, Raumnummer, Fläche) sind **Schriftgröße, Schriftfarbe, Fett und Kursiv je Zimmer** konfigurierbar; die **Standardwerte** stehen in der Administration unter „Objekte" **in der Zeile des Objekts** (Zimmer bzw. Beschriftung) |
+| V13-28 | Das gespeicherte Standard-Schriftbild lässt sich auf **alle Zimmer eines auswählbaren Bereichs** anwenden (Bereichsliste + **Sicherheitsabfrage**; wirkt auf veröffentlichtes Layout und gespeicherten Entwurf) |
 
 ## 11. Abgrenzung (nicht gefordert)
 
