@@ -58,12 +58,14 @@ def test_frontend_pages_served():
     for path in ("/", "/login.html", "/meine-buchungen.html", "/hilfe.html", "/profil.html",
                  "/feedback.html", "/passwort-reset.html",
                  "/admin/", "/admin/benutzer.html", "/admin/rollen.html", "/admin/raeume.html",
-                 "/admin/editor.html", "/admin/parameter.html", "/admin/objektmasse.html",
+                 "/admin/editor.html", "/admin/objektmasse.html",
                  "/admin/einstellungen.html", "/admin/ldap.html", "/admin/mail.html",
                  "/admin/standorte.html", "/admin/fehlermeldungen.html"):
         response = requests.get(BASE + path, timeout=10)
         assert response.status_code == 200, path
         assert 'lang="de"' in response.text, path
+    # Die frühere Parameter-Seite wurde in "Objekte" integriert und entfällt
+    assert requests.get(BASE + "/admin/parameter.html", timeout=10).status_code == 404
 
 
 def test_security_headers_frontend():
