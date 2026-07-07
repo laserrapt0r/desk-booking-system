@@ -49,6 +49,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Funktioniert auch mit gedrehten Elementen.
 
 ### Behoben
+- **Eingaben im Eigenschaften-Panel gehen nicht mehr verloren:** Beschriftungen
+  (Tischname, Objekt-Beschriftung, Raumnummer) werden **sofort bei jedem
+  Tastendruck übernommen** (Rückgängig bleibt ein einziger Schritt je
+  Bearbeitung). Zusätzlich wird beim Anklicken eines anderen Objekts eine noch
+  offene Eingabe (auch Zahlenfelder) **automatisch angewendet** – vorher ging
+  der eingegebene Wert verloren, weil das Panel vor dem Übernehmen neu
+  aufgebaut wurde.
 - **Gang-Kantengriffe reagierten nicht mehr** (Regression durch die Grad-Anzeige:
   ein Verweis auf eine nicht definierte Variable brach das Ziehen der Kanten ab –
   Länge/Breite von Gangabschnitten ließ sich scheinbar nur stark verzögert ändern).

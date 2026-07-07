@@ -114,6 +114,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Loslassen an der nächstgelegenen Wand an: Sie übernehmen die **Wanddicke**, richten
   sich parallel aus und liegen deckend auf der Wand; die Position entlang der Wand
   bleibt erhalten.
+- **Eigenschaften bearbeiten:** Beschriftungen (Name, Text, Raumnummer) werden
+  **sofort beim Tippen** übernommen; alle übrigen Felder spätestens beim Verlassen
+  des Felds oder beim Anklicken eines anderen Objekts – Eingaben gehen nicht verloren.
 - **Objekt-Beschriftungen:** Büromittelschränke und Spinde zeigen ihre Beschriftung
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
   freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);

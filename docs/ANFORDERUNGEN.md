@@ -318,6 +318,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-21 | Der Bereichsname des Raumplans („Raumplan …") wird **nicht als nativer Browser-Tooltip** angezeigt und überblendet damit **keine eigenen Tooltips** (Schreibtisch-Belegung, Objekt-Mouseover); der Name bleibt für Screenreader erhalten |
 | V13-22 | Der **Büromittelschrank** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Büromittel"-Text); die Beschriftungen von **Büromittelschrank und Spind** sind **frei verschiebbar und drehbar** und wandern beim Verschieben des Objekts mit |
 | V13-23 | Während des Drehens (Objekte, Gangabschnitte, Objekt-Beschriftungen) zeigt eine **kleine Einblendung den aktuellen Winkel in Grad**; sie verschwindet beim Loslassen der Maustaste |
+| V13-24 | Eingaben im Eigenschaften-Panel gehen **nie durch einen Objektwechsel verloren**: Beschriftungen (Name, Text, Raumnummer) werden **sofort beim Tippen** übernommen; offene Eingaben in anderen Feldern werden beim Anklicken eines anderen Objekts **automatisch angewendet** |
 
 ## 11. Abgrenzung (nicht gefordert)
 

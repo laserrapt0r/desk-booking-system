@@ -1886,7 +1886,20 @@ function dragRoomEdge(item, edgeKey, pos) {
 
 /* ---------- Auswahl & Eigenschaften-Panel ---------- */
 
+/** Noch nicht übernommene Eingabe im Eigenschaften-Panel anwenden, bevor das
+ *  Panel neu aufgebaut wird: Beim Klick auf ein anderes Objekt feuert dessen
+ *  pointerdown VOR dem blur/change des Eingabefelds – ohne diesen Flush ginge
+ *  der eingegebene Wert (z. B. ein Tischname) verloren. */
+function flushPendingPropEdit() {
+  const active = document.activeElement;
+  if (active && (active.tagName === "INPUT" || active.tagName === "SELECT"
+      || active.tagName === "TEXTAREA") && active.closest("#props-panel")) {
+    active.dispatchEvent(new Event("change", { bubbles: false }));
+  }
+}
+
 function select(sel) {
+  flushPendingPropEdit();
   // Eckpunkt-/Wand-Merker zurücksetzen, wenn ein anderes Element gewählt wird
   if (!sel || sel.ref !== selected?.ref) {
     selectedCorridorVertex = null;
@@ -2087,18 +2100,31 @@ function renderProps(rebuild = true) {
     }
     return true;
   };
-  const bind = (id, apply) => {
-    el(id)?.addEventListener("change", (event) => {
+  const bind = (id, apply, live = false) => {
+    const input = el(id);
+    if (!input) return;
+    let sessionUndo = false;  // Live-Felder: ein Undo-Schritt je Bearbeitung
+    const run = (event, once) => {
       const candidate = { ...item };
       apply(candidate, event.target);
       if (!applyChecked(candidate, selected.kind)) return;
-      pushUndo();
+      if (!once || !sessionUndo) {
+        pushUndo();
+        sessionUndo = true;
+      }
       Object.assign(item, candidate);
       markDirty(); render();
-    });
+    };
+    input.addEventListener("change", (event) => run(event, live));
+    if (live) {
+      // Beschriftungen sofort bei jedem Tastendruck übernehmen – so geht
+      // nichts verloren, wenn direkt danach ein anderes Objekt angeklickt wird
+      input.addEventListener("input", (event) => run(event, true));
+      input.addEventListener("focus", () => { sessionUndo = false; });
+    }
   };
-  bind("prop-name", (c, input) => { c.name = input.value.trim() || c.name; });
-  bind("prop-text", (c, input) => { c.text = input.value; });
+  bind("prop-name", (c, input) => { c.name = input.value.trim() || c.name; }, true);
+  bind("prop-text", (c, input) => { c.text = input.value; }, true);
   bind("prop-x", (c, input) => {
     const newX = toPx(Number(input.value));
     const dx = newX - c.x;
@@ -2137,7 +2163,7 @@ function renderProps(rebuild = true) {
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
-  bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); });
+  bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); }, true);
   bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
   // Vorschläge für die feste Zuweisung (Benutzersuche)
   el("prop-assigned")?.addEventListener("input", async (event) => {

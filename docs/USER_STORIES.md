@@ -389,6 +389,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2518 (M)** – Als *Administrator* möchte ich, dass auch **Zimmer magnetisch snappen**: an **andere Zimmer** so, dass sich die **Wände überlagern** (eine gemeinsame Wand statt doppelter Striche), an **Gangabschnitte** mit dem sichtbaren **Außenrand** des Wandstrichs und an freistehende Wände.
 
+**US-2519 (M)** – Als *Administrator* möchte ich, dass eine **Beschriftung sofort beim Eintippen übernommen** wird und meine Eingabe **nicht verloren geht**, wenn ich danach direkt ein anderes Objekt anklicke.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
