@@ -51,8 +51,9 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Funktioniert auch mit gedrehten Elementen.
 
 ### Neu (Mehrfachauswahl)
-- **Mehrfachauswahl im Editor:** Mit **Strg+Klick** lassen sich mehrere Objekte
-  gleichzeitig anwählen (erneuter Strg+Klick wählt wieder ab). Die ausgewählten
+- **Mehrfachauswahl im Editor:** Mit **Strg+Klick** (macOS: Cmd+Klick, alternativ
+  **Umschalt+Klick**) lassen sich mehrere Objekte
+  gleichzeitig anwählen (erneuter Modifier-Klick wählt wieder ab). Die ausgewählten
   Objekte werden **gemeinsam verschoben** – per Maus-Drag auf ein beliebiges
   Objekt der Auswahl oder mit den **Pfeiltasten** (0,1 m; Shift: 0,01 m);
   ungültige Positionen (z. B. Tisch außerhalb eines Zimmers) werden rot markiert

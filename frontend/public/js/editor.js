@@ -1243,8 +1243,9 @@ function startDrag(event, onMove, onEnd) {
 function enableMoveDrag(shape, item, kind) {
   shape.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return; // mittlere Taste = Ansicht verschieben
-    if (event.ctrlKey || event.metaKey) {
-      // Strg+Klick: Objekt zur Mehrfachauswahl hinzufügen bzw. abwählen
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      // Strg+Klick (macOS: Cmd, alternativ Umschalt+Klick): Objekt zur
+      // Mehrfachauswahl hinzufügen bzw. wieder abwählen
       event.preventDefault();
       toggleMultiSelect({ kind, ref: item });
       return;
@@ -2300,9 +2301,10 @@ function renderProps(rebuild = true) {
     // Mehrfachauswahl: Eigenschaften des zuletzt gewählten Objekts anzeigen,
     // aber AUSGEGRAUT (nicht bearbeitbar) – gemeinsames Bearbeiten wäre
     // mehrdeutig; Verschieben geht per Maus und Pfeiltasten
-    html = `<p class="hint" id="multi-hint"><strong>${multiSelection.length} Objekte ausgewählt.</strong>
-      Gemeinsames Verschieben mit Maus oder Pfeiltasten; Entf löscht alle.
-      Eigenschaften sind bei Mehrfachauswahl nicht bearbeitbar.</p>` + html;
+    html = `<p class="hint" id="multi-hint"><strong>${multiSelection.length} Objekte ausgewählt</strong>
+      (Strg/Umschalt+Klick wählt an und ab). Gemeinsames Verschieben mit Maus
+      oder Pfeiltasten; Entf löscht alle. Eigenschaften sind bei
+      Mehrfachauswahl nicht bearbeitbar.</p>` + html;
   }
   form.innerHTML = html;
   if (isMulti) {
