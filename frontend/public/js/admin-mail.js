@@ -1,7 +1,7 @@
 /* Admin: Mailserver, Client-Zertifikat und Erinnerungs-Einstellungen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus } from "./common.js";
+import { showStatus, readUploadFile } from "./common.js";
 import { bindSettingsForm } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
@@ -39,10 +39,12 @@ async function init() {
       showStatus(status, "Bitte Zertifikat und privaten Schlüssel auswählen.", "error");
       return;
     }
-    const formData = new FormData();
-    formData.append("cert", cert.files[0]);
-    formData.append("key", key.files[0]);
     try {
+      // Dateien vorab einlesen: liefert bei Sandbox-Browsern eine klare
+      // Fehlermeldung statt eines abgebrochenen Uploads
+      const formData = new FormData();
+      formData.append("cert", await readUploadFile(cert.files[0], "Zertifikat"), cert.files[0].name);
+      formData.append("key", await readUploadFile(key.files[0], "privater Schlüssel"), key.files[0].name);
       await api("/api/admin/mail/cert", { method: "POST", formData });
       showStatus(status, "Zertifikat wurde hochgeladen.", "success");
       updateCertState(await api("/api/admin/settings"));

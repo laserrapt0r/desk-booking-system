@@ -89,3 +89,20 @@ export function addDaysIso(isoDate, days) {
   dt.setDate(dt.getDate() + days);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
+
+/** Liest eine ausgewählte Datei VOR dem Upload vollständig ein. Snap-/Flatpak-
+ *  Browser (z. B. Firefox unter Ubuntu) dürfen Dateien aus manchen Ordnern
+ *  nicht lesen – fetch() bricht dann ohne Request mit einem generischen
+ *  Fehler ab ("Failed to fetch" / "Access denied"). Durch das Vorablesen
+ *  entsteht stattdessen eine verständliche deutsche Fehlermeldung. */
+export async function readUploadFile(file, label) {
+  try {
+    const buffer = await file.arrayBuffer();
+    return new Blob([buffer]);
+  } catch {
+    throw new Error(`Die Datei „${file.name}" (${label}) konnte nicht gelesen werden `
+      + `(Zugriff verweigert). Läuft der Browser in einer Sandbox (Snap/Flatpak), `
+      + `kopieren Sie die Datei bitte in Ihren persönlichen Ordner und wählen Sie `
+      + `sie erneut aus.`);
+  }
+}

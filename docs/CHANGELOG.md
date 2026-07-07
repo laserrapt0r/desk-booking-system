@@ -50,6 +50,16 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Behoben (Datei-Uploads)
+- **Verständliche Fehlermeldung bei nicht lesbaren Upload-Dateien:**
+  Sandbox-Browser (Snap/Flatpak, z. B. Firefox unter Ubuntu) dürfen Dateien aus
+  manchen Ordnern nicht lesen – der Upload des Mail-Zertifikats (PEM) oder der
+  Kerberos-Keytab brach dann mit einem kryptischen Fehler („Access denied" /
+  „Failed to fetch") ab, ohne dass ein Request gesendet wurde. Die Dateien
+  werden jetzt vor dem Upload eingelesen; schlägt das fehl, erscheint eine
+  klare deutsche Meldung mit Lösungshinweis (Datei in den persönlichen Ordner
+  kopieren). Der Upload selbst war serverseitig nie defekt.
+
 ### Geändert (Drehen)
 - **15°-Schritte als Standard beim Drehen:** Der Rotationsgriff (Objekte,
   Gangabschnitte, Objekt-Beschriftungen) rastet jetzt standardmäßig in

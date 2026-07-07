@@ -1,7 +1,7 @@
 /* Admin: LDAP-Konfiguration inkl. Verbindungstest und Kerberos-Keytab-Verwaltung. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, readUploadFile } from "./common.js";
 import { bindSettingsForm, collectSettings } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
@@ -50,9 +50,9 @@ async function init() {
       showStatus(status, "Bitte zuerst eine Keytab-Datei auswählen.", "error");
       return;
     }
-    const formData = new FormData();
-    formData.append("file", input.files[0]);
     try {
+      const formData = new FormData();
+      formData.append("file", await readUploadFile(input.files[0], "Keytab"), input.files[0].name);
       await api("/api/admin/kerberos/keytab", { method: "POST", formData });
       showStatus(status, "Keytab wurde hochgeladen.", "success");
       updateKeytabState(await api("/api/admin/settings"));

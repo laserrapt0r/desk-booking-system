@@ -267,6 +267,13 @@ gekennzeichnet).
 gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Die Übersicht
 kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
+### Hinweis zu Datei-Uploads (PEM, Keytab)
+
+Läuft Ihr Browser in einer Sandbox (Snap/Flatpak, z. B. Firefox unter Ubuntu),
+darf er Dateien aus manchen Ordnern nicht lesen. Beim Upload erscheint dann eine
+entsprechende Fehlermeldung – kopieren Sie die Datei in Ihren **persönlichen
+Ordner** und wählen Sie sie erneut aus.
+
 ## 5. Parameterkatalog
 
 Den Parameterkatalog pflegen Sie unter **Objekte** direkt beim Objekt
