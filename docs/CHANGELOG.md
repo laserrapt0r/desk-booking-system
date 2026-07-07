@@ -10,8 +10,7 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Webcam:** Neues Ausstattungsmerkmal je Schreibtisch (Ja/Nein) mit Icon auf dem
   Tisch, Eintrag in der Symbol-Legende und Filter **„Webcam"** in der
   Schreibtisch-Liste (Migration ergänzt den Parameter in Bestandsdatenbanken).
-- **Neue Editor-Objekte:** **Damen-WC** und **Herren-WC** (in Deutschland übliche
-  Piktogramme, weiß auf blauem Quadrat), **Dusche** (Brausekopf mit Wasserstrahlen,
+- **Neue Editor-Objekte:** **WC Damen** und **WC Herren**, **Dusche** (Brausekopf mit Wasserstrahlen,
   gleicher Schilder-Stil), **Fluchtweg links / Fluchtweg rechts** (grüne
   Rettungszeichen mit laufender Figur und Richtungspfeil; **Mouseover
   standardmäßig aktiv**) sowie **Aktenvernichter** (unterliegt der
@@ -86,6 +85,15 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   hergestellt), werden **mit dem Layout gespeichert** und am Eckgriff **violett
   markiert**. Die Schaltfläche **„Automatisch"** löst die Vorgabe wieder; die
   Ecke ist dann wie bisher frei.
+
+### Neu (WC-Piktogramme)
+- **Vektorisierte WC-Schilder:** Die Objekte **WC Damen** und **WC Herren**
+  (vorher „Damen-WC"/„Herren-WC", weiß auf blauem Quadrat) verwenden jetzt die
+  Piktogramme als **saubere Vektorgrafiken** – schwarze Figur auf
+  weißem Grund mit abgerundetem Rahmen. Neu dazu kommt das Objekt
+  **„WC barrierefrei"** (Rollstuhl-Piktogramm im gleichen Stil). Alle drei
+  Schilder sind dreh- und größenveränderbar (Shift hält das Seitenverhältnis)
+  und haben als genormte Schilder keine Farbwahl.
 
 ### Neu (Größe mit festem Seitenverhältnis)
 - **Shift beim Größen-Ziehgriff hält das Seitenverhältnis:** Wird am

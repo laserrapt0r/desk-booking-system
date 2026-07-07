@@ -72,7 +72,7 @@ const ROTATABLE_TYPES = new Set([
   "cabinet", "locker", "wall", "window", "door", "label", "zone", "stairs",
   "server", "copier", "supply_cabinet",
   "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
-  "wc_women", "wc_men", "shower", "shredder",
+  "wc_women", "wc_men", "wc_accessible", "shower", "shredder",
   "escape_route_left", "escape_route_right", "viko_system", "kicker",
   "fire_extinguisher", "defibrillator", "first_aid",
 ]);
@@ -2483,7 +2483,8 @@ function renderProps(rebuild = true) {
   // genormte Symbolik – keine Farbwahl
   // Feste Schilderfarben: keine Farbwahl (inkl. Fluchtweg-Rettungszeichen)
   const SAFETY_TYPES = new Set(["fire_extinguisher", "defibrillator", "first_aid",
-    "escape_route_left", "escape_route_right"]);
+    "escape_route_left", "escape_route_right",
+    "wc_women", "wc_men", "wc_accessible"]);
   if (isDesk || !SAFETY_TYPES.has(item.type)) {
     html += `<div class="field"><label for="prop-color">Farbe</label>
       <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;

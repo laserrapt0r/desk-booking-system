@@ -46,7 +46,7 @@ ELEMENT_TYPES = (
     # Küche & Versorgung (frei platzierbar, z. B. Kaffeemaschine auf der Küchenzeile)
     "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
     # Sanitär-Piktogramme und Aktenvernichter
-    "wc_women", "wc_men", "shower", "shredder",
+    "wc_women", "wc_men", "wc_accessible", "shower", "shredder",
     # Fluchtweg-Schilder (Rettungszeichen mit Richtungspfeil)
     "escape_route_left", "escape_route_right",
     # Viko-System (Videokonferenz) und Tischkicker

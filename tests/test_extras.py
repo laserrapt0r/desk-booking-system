@@ -461,6 +461,7 @@ def test_new_element_types_accepted(admin, test_room):
         {"id": "spm", "type": "dishwasher", "x": 560, "y": 460, "w": 60, "h": 60, "rotation": 0, "text": "", "color": ""},
         {"id": "wcd", "type": "wc_women", "x": 640, "y": 460, "w": 40, "h": 40, "rotation": 0, "text": "", "color": ""},
         {"id": "wch", "type": "wc_men", "x": 690, "y": 460, "w": 40, "h": 40, "rotation": 0, "text": "", "color": ""},
+        {"id": "wcb", "type": "wc_accessible", "x": 740, "y": 460, "w": 40, "h": 40, "rotation": 0, "text": "", "color": ""},
         {"id": "akv", "type": "shredder", "x": 640, "y": 520, "w": 40, "h": 35, "rotation": 45, "text": "", "color": ""},
     ]
     saved = admin.put(f"/api/admin/rooms/{test_room['id']}/layout", json={

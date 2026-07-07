@@ -13,7 +13,8 @@ export const ELEMENT_COLORS = {
   fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
   water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
   fridge: "#f1f5f9", dishwasher: "#e2e8f0",
-  wc_women: "#1d4ed8", wc_men: "#1d4ed8", shower: "#1d4ed8", shredder: "#52525b",
+  wc_women: "#1d4ed8", wc_men: "#1d4ed8", wc_accessible: "#1d4ed8",
+  shower: "#1d4ed8", shredder: "#52525b",
   escape_route_left: "#15803d", escape_route_right: "#15803d",
 };
 
@@ -30,7 +31,8 @@ export const TYPE_LABELS = {
   first_aid: "Erste-Hilfe-Koffer",
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
-  wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche", shredder: "Aktenvernichter",
+  wc_women: "WC Damen", wc_men: "WC Herren", wc_accessible: "WC barrierefrei",
+  shower: "Dusche", shredder: "Aktenvernichter",
   escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
   viko_system: "Viko-System", kicker: "Tischkicker",
 };
@@ -49,6 +51,9 @@ const RESCUE_SIGNS = {
   first_aid: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><rect x=\"75\" y=\"25\" width=\"50\" height=\"150\" fill=\"#ffffff\"/><rect x=\"25\" y=\"75\" width=\"150\" height=\"50\" fill=\"#ffffff\"/>" },
   fire: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><path fill=\"#9B2423\" fill-rule=\"evenodd\" d=\"m5.419,5.423,189.16,0,0,189.15-189.16,0,0-189.15z\"/><path fill=\"#ffffff\" d=\"m50,50,0-12-5,0c-16.763,17.711-15,11-15.935,25.799l-6.388,0.024c0.323-24.823-1.677-17.823,21.782-38.958l8.541,0.135v-5h16v6c4.563,0.101,8.964,0.601,13,2v9c-3.045,0.877-6.865,1.305-11,2l-0.208,10.963c10.633,3.325,17.309,7.857,17.208,19.037l-1,111h-54v-111c1.982-15.259,9.445-18.737,17-19z\"/><path fill=\"#ffffff\" d=\"M140.84,85.974c-6.68-14.582-5.84-27.467-15.84-33.587,22.31-2.387,22.11,14.733,34.2,34.732,6.161,10.209,9.296,12.113,19.261,19.134-10.883,1.114-23.49,2.754-37.621-20.278z\"/><path fill=\"#ffffff\" d=\"m178.22,148.83c-10.099,8.964-25.395,7.83-35.73,0.123-9.084-9.199-13.227-19.521-28.507-22.043,24.088-14.798,35.883,7.031,42.401,12.638,8.527,6.854,14.675,6.432,21.836,9.282z\"/><path fill=\"#ffffff\" d=\"m178.54,116.43,0,22.555c-33.72-6.904-47.46-29.05-47.786-53.98,18.753,20.208,21.384,26.81,47.786,31.426z\"/><path fill=\"#ffffff\" d=\"m178.4,180.29c-28.332,0.93-42.124-5.754-47.35-30.64,22.613,15.749,29.453,12.343,46.581,10.089,0.736,6.764,0.769,13.754,0.769,20.551z\"/><path fill=\"#ffffff\" d=\"m177.52,73.365,0.757,21.609c-20.65-11.003-28.25-32.075-21.28-51.974,7.01,16.483,7.135,23.157,20.522,30.365z\"/><rect x=\"40\" y=\"80\" width=\"40\" height=\"25\" fill=\"#9B2423\"/>" },
   defibrillator: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"m132.73 36.116h47.168v15.723h-47.168zm15.723-15.723h15.723v47.168h-15.723z\"/><path fill=\"#ffffff\" d=\"m56.258 65.861c-18.603 0.19378-35.268 18.7-30.23 43.116 3.7787 18.7 23.641 42.922 58.231 66.37 34.59-23.544 54.452-47.767 58.231-66.37 5.0383-24.513-11.53-42.922-30.23-43.116-9.5921-0.19378-21.607 4.9414-28.001 17.15-6.3948-12.208-18.409-17.343-28.001-17.15zm42.922 14.824-16.278 33.427h20.638l-36.14 42.05 13.952-32.943h-20.056z\"/>" },
+  wc_men: { viewBox: "0 0 200 200", markup: "<rect x=\"4\" y=\"4\" width=\"192\" height=\"192\" rx=\"22\" fill=\"#ffffff\" stroke=\"#000000\" stroke-width=\"8\"/><circle cx=\"100\" cy=\"41\" r=\"15\"/><path d=\"M82 61h36a14 14 0 0 1 14 14v43a6 6 0 0 1-12 0V80h-3v90a7.5 7.5 0 0 1-15 0v-51h-4v51a7.5 7.5 0 0 1-15 0V80h-3v38a6 6 0 0 1-12 0V75a14 14 0 0 1 14-14z\"/>" },
+  wc_women: { viewBox: "0 0 200 200", markup: "<rect x=\"4\" y=\"4\" width=\"192\" height=\"192\" rx=\"22\" fill=\"#ffffff\" stroke=\"#000000\" stroke-width=\"8\"/><circle cx=\"100\" cy=\"41\" r=\"15\"/><path d=\"M86 61h28a14 14 0 0 1 13 10l13 42a6 6 0 0 1-11.500 3.5L118 82h-2l17 54h-16v35a7 7 0 0 1-14 0v-35h-6v35a7 7 0 0 1-14 0v-35H67l17-54h-2l-10.5 34.500A6 6 0 0 1 60 113l13-42a14 14 0 0 1 13-10z\"/>" },
+  wc_accessible: { viewBox: "0 0 200 200", markup: "<rect x=\"4\" y=\"4\" width=\"192\" height=\"192\" rx=\"22\" fill=\"#ffffff\" stroke=\"#000000\" stroke-width=\"8\"/><circle cx=\"84\" cy=\"38\" r=\"14\"/><g fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"17\" d=\"M85 66v45h38l20 45\"/><path stroke-width=\"10\" d=\"M88 84h32M143 157l14-6\"/><path stroke-width=\"10\" d=\"M70 96a40 40 0 1 0 56 52\"/></g>" },
 };
 
 /** Rettungszeichen in die Objektfläche einpassen (Seitenverhältnis bleibt
@@ -115,56 +120,6 @@ function showerIcon(element) {
   if (element.text) {
     const label = svgEl("text", {
       x: x + s / 2, y: y - 5, "text-anchor": "middle", "font-size": "12",
-      fill: "#334155", "pointer-events": "none",
-    });
-    label.textContent = element.text;
-    group.appendChild(label);
-  }
-  return group;
-}
-
-function wcIcon(element, female) {
-  const group = svgEl("g");
-  const s = Math.max(20, Math.min(element.w, element.h));
-  const x = element.x + element.w / 2 - s / 2;
-  const y = element.y + element.h / 2 - s / 2;
-  const cx = x + s / 2;
-  group.appendChild(svgEl("rect", {
-    x, y, width: s, height: s, rx: s * 0.12,
-    fill: element.color || "#1d4ed8", stroke: "#ffffff", "stroke-width": "2",
-  }));
-  // Kopf
-  group.appendChild(svgEl("circle", {
-    cx, cy: y + s * 0.22, r: s * 0.10, fill: "#ffffff", "pointer-events": "none",
-  }));
-  if (female) {
-    // Kleid als Dreieck + Beine
-    group.appendChild(svgEl("path", {
-      d: `M ${cx} ${y + s * 0.34} L ${cx - s * 0.20} ${y + s * 0.68} H ${cx + s * 0.20} Z`,
-      fill: "#ffffff", "pointer-events": "none",
-    }));
-    for (const dx of [-0.07, 0.07]) {
-      group.appendChild(svgEl("line", {
-        x1: cx + s * dx, y1: y + s * 0.68, x2: cx + s * dx, y2: y + s * 0.86,
-        stroke: "#ffffff", "stroke-width": s * 0.07, "pointer-events": "none",
-      }));
-    }
-  } else {
-    // Rumpf + Beine
-    group.appendChild(svgEl("rect", {
-      x: cx - s * 0.13, y: y + s * 0.34, width: s * 0.26, height: s * 0.30,
-      rx: s * 0.05, fill: "#ffffff", "pointer-events": "none",
-    }));
-    for (const dx of [-0.07, 0.07]) {
-      group.appendChild(svgEl("line", {
-        x1: cx + s * dx, y1: y + s * 0.64, x2: cx + s * dx, y2: y + s * 0.86,
-        stroke: "#ffffff", "stroke-width": s * 0.08, "pointer-events": "none",
-      }));
-    }
-  }
-  if (element.text) {
-    const label = svgEl("text", {
-      x: cx, y: y + s + 13, "text-anchor": "middle", "font-size": "11",
       fill: "#334155", "pointer-events": "none",
     });
     label.textContent = element.text;
@@ -561,8 +516,10 @@ export function elementShape(element) {
     return group;
   }
 
-  if (element.type === "wc_women" || element.type === "wc_men") {
-    const icon = wcIcon(element, element.type === "wc_women");
+  if (element.type === "wc_women" || element.type === "wc_men"
+      || element.type === "wc_accessible") {
+    // Vektorisierte WC-Schilder (schwarz auf weißem Grund, abgerundeter Rahmen)
+    const icon = rescueSignIcon(element, element.type);
     if (element.rotation) {
       icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
     }

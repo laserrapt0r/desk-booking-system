@@ -357,7 +357,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2502 (M)** – Als *Administrator* möchte ich Objekte mit den **Pfeiltasten um 0,1 m** verschieben, mit **Shift um 0,01 m** (Feinjustage).
 
-**US-2503 (M)** – Als *Administrator* möchte ich **Damen-/Herren-WC-Piktogramme**, ein **Dusche-Piktogramm** und einen **Aktenvernichter** im Editor platzieren.
+**US-2503 (M)** – Als *Administrator* möchte ich **WC-Piktogramme (Damen/Herren)**, ein **Dusche-Piktogramm** und einen **Aktenvernichter** im Editor platzieren.
 
 **US-2504 (M)** – Als *Administrator* möchte ich die **Ansicht frei drehen** (Schaltflächen, 15°-Schritte) und dass **neue Objekte passend zum Drehwinkel** eingefügt werden, um schräge Gebäudeteile realitätsnah abzubilden.
 
@@ -424,6 +424,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-2535 (M)** – Als *Betreiber* möchte ich, dass der Backend-Container die **Dateirechte des Datenverzeichnisses beim Start selbst repariert**, damit Uploads und Logs auch dann funktionieren, wenn Docker das Verzeichnis als root angelegt hat – ohne dass ich auf dem Host manuell `chown` ausführen muss.
 
 **US-2536 (M)** – Als *Administrator* möchte ich beim **Größenändern über den Eck-Ziehgriff** mit gedrückter **Umschalt-Taste das Seitenverhältnis beibehalten**, damit Symbole beim Vergrößern nicht verzerren.
+
+**US-2537 (M)** – Als *Administrator* möchte ich die WC-Objekte mit den **Piktogrammen** (schwarz auf weißem Grund, abgerundeter Rahmen) sehen – als **saubere Vektorgrafiken** –, sie sollen **WC Herren** und **WC Damen** heißen, und zusätzlich möchte ich ein Objekt **„WC barrierefrei"** (Rollstuhl-Piktogramm) platzieren können.
 
 ## Epic 9: Sicherheit (Querschnitt)
 

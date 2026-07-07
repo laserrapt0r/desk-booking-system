@@ -75,7 +75,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
-Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche,
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen, WC Herren, WC barrierefrei, Dusche,
 Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover standardmäßig aktiv),
 Viko-System, Tischkicker
 (alphabetisch sortiert; ebenso das Kontextmenü im Editor)

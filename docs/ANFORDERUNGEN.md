@@ -297,7 +297,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 |-----|-------------|
 | V13-01 | Je Schreibtisch ist festlegbar, ob eine **Webcam** vorhanden ist; dazu gibt es einen **Filter** in der Schreibtisch-Liste und ein **Icon am Tisch**, das in der **Legende** erklärt wird |
 | V13-02 | **Tastatur im Editor:** Pfeiltasten verschieben Objekte um **0,1 m**, mit **Shift um 0,01 m** |
-| V13-03 | Neue Editor-Objekte: **Damen-WC und Herren-WC** (in Deutschland übliche Piktogramme) sowie **Dusche** (Piktogramm im gleichen Schilder-Stil) |
+| V13-03 | Neue Editor-Objekte: **WC Damen und WC Herren** (Piktogramme) sowie **Dusche** (Piktogramm im gleichen Schilder-Stil) |
 | V13-04 | Neues Editor-Objekt **Aktenvernichter** |
 | V13-05 | Die **Editor-Ansicht lässt sich über Schaltflächen frei drehen** (15°-Schritte, Anzeige des Winkels, Zurücksetzen) |
 | V13-06 | **Zimmer** können per **Rechtsklick auf eine Wand** zusätzliche **Eckpunkte** erhalten und per Rechtsklick auf den Eckgriff wieder verlieren (mind. 3 Ecken); Zimmer sind **immer geschlossen** (keine fehlenden Wände) – auch Formen „ums Eck" sind möglich; die **Flächenberechnung** bleibt korrekt |
@@ -337,6 +337,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-40 | Nähert sich der Mauszeiger dem **Eckgriff eines Zimmers**, öffnet sich automatisch ein **kleines Winkel-Fenster** mit dem aktuellen **Innenwinkel**; dort ist ein **fester Winkel** (1–359°) eingebbar (auslaufende Wand dreht starr um die Ecke, Wandlängen bleiben, die schließende Wand gleicht aus); feste Winkel **überstehen das Ziehen** von Ecken/Wänden, werden **gespeichert** und **violett markiert**; **„Automatisch"** löst die Vorgabe wieder |
 | V13-41 | Der Backend-Container **repariert die Rechte des Datenverzeichnisses selbst**: Start kurz als root, `chown` auf UID 1000 für `/data`, danach Wechsel zum unprivilegierten Anwendungsbenutzer (kein manuelles `chown` auf dem Host nötig) |
 | V13-42 | Beim **Eck-Ziehgriff** (ändert Länge und Breite zugleich) hält die gedrückte **Umschalt-Taste das Seitenverhältnis** des Objekts fest (die stärker gezogene Achse führt); gilt auch für gedrehte Objekte |
+| V13-43 | Die WC-Objekte heißen **WC Damen**, **WC Herren** und **WC barrierefrei** (neu, Rollstuhl-Piktogramm) und verwenden die **Piktogramme** (schwarz auf weißem Grund, abgerundeter Rahmen); alle drei sind dreh- und größenveränderbar, ohne Farbwahl (genormte Schilder) |
 
 ## 11. Abgrenzung (nicht gefordert)
 
