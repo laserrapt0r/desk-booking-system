@@ -50,6 +50,20 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Neu (Viko & Tischkicker)
+- **Zimmer-Attribut „Viko-Anlage vorhanden":** Zimmer können als mit
+  Videokonferenz-Anlage ausgestattet markiert werden (Checkbox in den
+  Zimmer-Eigenschaften, **Standard: nicht gesetzt**). Im Plan erscheint ein
+  **Kamera-Symbol** oben rechts im Zimmer (neben dem Beamer-Symbol, falls
+  beide); die Symbol-Legende erklärt es.
+- **Neue Editor-Objekte:** **Viko-System** (Videokonferenz-Bar mit Kameralinse)
+  und **Tischkicker** (Spielfeld mit Stangen und Figuren) – beide drehbar, mit
+  Überlappungsprüfung wie Schränke und standardmäßig aktivem Mouseover.
+
+### Behoben (Kopierer)
+- Der **Kopierer** zeigt keinen fest eingebauten Text „Kopierer" mehr – ein
+  Text erscheint nur, wenn eine Beschriftung eingegeben wurde.
+
 ### Geändert (Piktogramme)
 - **Offizielle Rettungs- und Brandschutzzeichen:** Die Piktogramme für
   **Fluchtweg links/rechts**, **Erste-Hilfe-Koffer**, **Defibrillator** und

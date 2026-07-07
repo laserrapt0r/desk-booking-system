@@ -50,7 +50,8 @@ die Sitzung.
 - **↕ (grün)** = der Tisch ist höhenverstellbar; **↕ durchgestrichen (grau)** = nicht
   höhenverstellbar.
 - **Kamera-Linse (petrol)** = der Tisch hat eine **Webcam**.
-- **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden.
+- **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden;
+  **Kamera-Symbol** (petrol) = Viko-Anlage (Videokonferenz) vorhanden.
 - **Grünes Schild mit weißem Kreuz** = Erste-Hilfe-Koffer; **rotes Schild mit
   Feuerlöscher und Flammen** = Feuerlöscher; **grünes Schild mit Herz und
   Blitz** = Defibrillator (Defi);

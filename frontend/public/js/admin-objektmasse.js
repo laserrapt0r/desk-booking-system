@@ -20,6 +20,7 @@ const OBJECT_LABELS = {
   wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche",
   shredder: "Aktenvernichter",
   escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
+  viko_system: "Viko-System", kicker: "Tischkicker",
 };
 
 // Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
@@ -32,6 +33,7 @@ const HOVER_DEFAULTS = {
   label: false, water_dispenser: true, kitchen: true, coffee_machine: true,
   fridge: true, dishwasher: true, wc_women: true, wc_men: true, shower: true,
   shredder: true, escape_route_left: true, escape_route_right: true,
+  viko_system: true, kicker: true,
 };
 
 const FACTORY_DEFAULTS = {
@@ -46,6 +48,7 @@ const FACTORY_DEFAULTS = {
   wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, shower: { w: 40, h: 40 },
   shredder: { w: 40, h: 35 },
   escape_route_left: { w: 40, h: 20 }, escape_route_right: { w: 40, h: 20 },
+  viko_system: { w: 120, h: 15 }, kicker: { w: 140, h: 75 },
 };
 
 const LABEL_STYLE_DEFAULTS = { font_size: 14, bold: false, italic: false, color: "#334155" };

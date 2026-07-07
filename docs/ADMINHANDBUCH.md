@@ -76,7 +76,8 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche,
-Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover standardmäßig aktiv)
+Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover standardmäßig aktiv),
+Viko-System, Tischkicker
 (alphabetisch sortiert; ebenso das Kontextmenü im Editor)
 (übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
 platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter
@@ -122,6 +123,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Beschriftungs-Objekt:** Freier Text im Plan mit einstellbarer **Schriftgröße**,
   **Fett**, **Kursiv** und **Schriftfarbe** (Eigenschaften-Panel). Die Standardwerte
   pflegen Sie unter **Administration → Objekte** direkt in der Zeile „Beschriftung".
+- **Viko-Anlage:** Zimmer lassen sich per Checkbox **„Viko-Anlage vorhanden"**
+  kennzeichnen (Standard: nicht gesetzt); im Plan erscheint ein Kamera-Symbol
+  oben rechts im Zimmer.
 - **Zimmer-Schriftbild:** Für die drei Textausgaben eines Zimmers (**Beschriftung,
   Raumnummer, Fläche**) sind Schriftgröße, Schriftfarbe, Fett und Kursiv je Zimmer
   einstellbar (Abschnitt „Schriftbild" in den Zimmer-Eigenschaften). Standardwerte:

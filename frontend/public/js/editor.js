@@ -63,7 +63,8 @@ function typeDefaults(type) {
   return { w: dims.w || 100, h: dims.h || 100, color: ELEMENT_COLORS[type] || "#e5e7eb" };
 }
 
-const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet", "shredder"]);
+const FURNITURE_TYPES = new Set(["cabinet", "locker", "server", "copier", "supply_cabinet",
+  "shredder", "viko_system", "kicker"]);
 // Objekte mit frei verschieb-/drehbarer Beschriftung (label_x/label_y/label_rotation)
 const FREE_LABEL_TYPES = new Set(["supply_cabinet", "locker"]);
 const ROTATABLE_TYPES = new Set([
@@ -71,7 +72,7 @@ const ROTATABLE_TYPES = new Set([
   "server", "copier", "supply_cabinet",
   "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
   "wc_women", "wc_men", "shower", "shredder",
-  "escape_route_left", "escape_route_right",
+  "escape_route_left", "escape_route_right", "viko_system", "kicker",
 ]);
 
 /* ---------- Undo ---------- */
@@ -2120,6 +2121,10 @@ function renderProps(rebuild = true) {
         <label for="prop-beamer">Beamer vorhanden</label>
       </div>
       <div class="checkbox-row">
+        <input type="checkbox" id="prop-viko" ${item.viko ? "checked" : ""}>
+        <label for="prop-viko">Viko-Anlage vorhanden</label>
+      </div>
+      <div class="checkbox-row">
         <input type="checkbox" id="prop-show-area" ${item.show_area !== false ? "checked" : ""}>
         <label for="prop-show-area">Raumgröße (m²) anzeigen</label>
       </div>`;
@@ -2268,6 +2273,7 @@ function renderProps(rebuild = true) {
   }
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
+  bind("prop-viko", (c, input) => { c.viko = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
   bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); }, true);
   bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });

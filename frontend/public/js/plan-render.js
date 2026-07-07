@@ -9,6 +9,7 @@ export const ELEMENT_COLORS = {
   window: "#7dd3fc", cabinet: "#a16207", locker: "#94a3b8", stairs: "#cbd5e1",
   label: "#374151", zone: "#f1f5f9",
   server: "#1e293b", copier: "#6b7280", supply_cabinet: "#7c6f5a",
+  viko_system: "#0f172a", kicker: "#15803d",
   fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
   water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
   fridge: "#f1f5f9", dishwasher: "#e2e8f0",
@@ -31,6 +32,7 @@ export const TYPE_LABELS = {
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
   wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche", shredder: "Aktenvernichter",
   escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
+  viko_system: "Viko-System", kicker: "Tischkicker",
 };
 
 /* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
@@ -375,6 +377,29 @@ export function elementShape(element) {
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
       labels.appendChild(areaText);
     }
+    if (element.viko) {
+      // Viko-Symbol (Kamera) oben rechts; rückt nach links, wenn auch ein
+      // Beamer-Symbol angezeigt wird
+      const vx = element.x + element.w - 26 - (element.beamer ? 26 : 0);
+      const vy = element.y + 12;
+      group.appendChild(svgEl("rect", {
+        x: vx, y: vy, width: 18, height: 10, rx: "2",
+        fill: "#0e7490", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("circle", {
+        cx: vx + 6, cy: vy + 5, r: "3", fill: "#ffffff", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("circle", {
+        cx: vx + 6, cy: vy + 5, r: "1.4", fill: "#0e7490", "pointer-events": "none",
+      }));
+      group.appendChild(svgEl("path", {
+        d: `M ${vx + 11} ${vy + 3.5} L ${vx + 15} ${vy + 1.5} V ${vy + 8.5} L ${vx + 11} ${vy + 6.5} Z`,
+        fill: "#ffffff", "pointer-events": "none",
+      }));
+      const vikoTitle = svgEl("title", {});
+      vikoTitle.textContent = "Viko-Anlage vorhanden";
+      group.appendChild(vikoTitle);
+    }
     if (element.beamer) {
       // Beamer-Symbol oben rechts im Zimmer
       const bx = element.x + element.w - 26;
@@ -438,12 +463,14 @@ export function elementShape(element) {
       x: element.x + element.w - 16, y: element.y + 4, width: 10, height: 6, rx: "1",
       fill: "#93c5fd", "pointer-events": "none",
     }));
-    const label = svgEl("text", {
-      x: cx, y: cy + 5, "text-anchor": "middle", "font-size": "11",
-      fill: "#ffffff", "pointer-events": "none",
-    });
-    label.textContent = element.text || "Kopierer";
-    group.appendChild(label);
+    if (element.text) {
+      const label = svgEl("text", {
+        x: cx, y: cy + 5, "text-anchor": "middle", "font-size": "11",
+        fill: "#ffffff", "pointer-events": "none",
+      });
+      label.textContent = element.text;
+      group.appendChild(label);
+    }
     return group;
   }
 
@@ -542,6 +569,85 @@ export function elementShape(element) {
     }
     return icon;
   }
+  if (element.type === "viko_system") {
+    // Viko-System: Videokonferenz-Bar mit Kameralinse und Lautsprecher-Punkten
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: Math.min(6, element.h / 2), fill: color, stroke: "#334155", "stroke-width": "1.5",
+    }));
+    const lensR = Math.min(element.h * 0.32, 6);
+    group.appendChild(svgEl("circle", {
+      cx, cy, r: lensR, fill: "#38bdf8", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx, cy, r: lensR * 0.45, fill: "#0f172a", "pointer-events": "none",
+    }));
+    for (const side of [-1, 1]) {
+      for (const k of [0.22, 0.32]) {
+        group.appendChild(svgEl("circle", {
+          cx: cx + side * element.w * k, cy, r: Math.min(element.h * 0.12, 2),
+          fill: "#94a3b8", "pointer-events": "none",
+        }));
+      }
+    }
+    if (element.text) {
+      const label = svgEl("text", {
+        x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "12",
+        fill: "#334155", "pointer-events": "none",
+      });
+      label.textContent = element.text;
+      group.appendChild(label);
+    }
+    return group;
+  }
+
+  if (element.type === "kicker") {
+    // Tischkicker: Rahmen, grünes Spielfeld, Mittellinie/-kreis und Stangen
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      rx: "4", fill: "#92400e", "pointer-events": "none",
+    }));
+    const inset = Math.min(6, element.w * 0.06, element.h * 0.1);
+    const fx = element.x + inset;
+    const fy = element.y + inset;
+    const fw = element.w - inset * 2;
+    const fh = element.h - inset * 2;
+    group.appendChild(svgEl("rect", {
+      x: fx, y: fy, width: fw, height: fh, fill: color, "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("line", {
+      x1: cx, y1: fy, x2: cx, y2: fy + fh,
+      stroke: "#ffffff", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    group.appendChild(svgEl("circle", {
+      cx, cy, r: Math.min(fh * 0.18, 8), fill: "none",
+      stroke: "#ffffff", "stroke-width": "1.5", "pointer-events": "none",
+    }));
+    // Spielstangen mit Figuren-Punkten
+    for (const t of [0.2, 0.4, 0.6, 0.8]) {
+      const rx2 = fx + fw * t;
+      group.appendChild(svgEl("line", {
+        x1: rx2, y1: element.y - 3, x2: rx2, y2: element.y + element.h + 3,
+        stroke: "#94a3b8", "stroke-width": "2", "pointer-events": "none",
+      }));
+      for (const p of [0.3, 0.5, 0.7]) {
+        group.appendChild(svgEl("circle", {
+          cx: rx2, cy: fy + fh * p, r: Math.min(fh * 0.07, 3),
+          fill: t < 0.5 ? "#1d4ed8" : "#dc2626", "pointer-events": "none",
+        }));
+      }
+    }
+    if (element.text) {
+      const label = svgEl("text", {
+        x: cx, y: element.y - 8, "text-anchor": "middle", "font-size": "12",
+        fill: "#334155", "pointer-events": "none",
+      });
+      label.textContent = element.text;
+      group.appendChild(label);
+    }
+    return group;
+  }
+
   if (element.type === "escape_route_left" || element.type === "escape_route_right") {
     // Vorlage zeigt nach rechts – für "links" horizontal gespiegelt
     const icon = rescueSignIcon(element, "escape", element.type === "escape_route_left");

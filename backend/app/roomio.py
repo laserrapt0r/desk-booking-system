@@ -49,15 +49,19 @@ ELEMENT_TYPES = (
     "wc_women", "wc_men", "shower", "shredder",
     # Fluchtweg-Schilder (Rettungszeichen mit Richtungspfeil)
     "escape_route_left", "escape_route_right",
+    # Viko-System (Videokonferenz) und Tischkicker
+    "viko_system", "kicker",
 )
 
 # Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind
 # wandmontiert und ausgenommen)
-FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet", "shredder")
+FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet",
+                           "shredder", "viko_system", "kicker")
 
 FURNITURE_LABELS = {
     "cabinet": "Schrank", "locker": "Spind", "server": "Server",
     "copier": "Kopierer", "supply_cabinet": "Büromittelschrank",
+    "viko_system": "Viko-System", "kicker": "Tischkicker",
     "shredder": "Aktenvernichter",
 }
 
@@ -98,6 +102,8 @@ class ExportElement(BaseModel):
     direction: Literal["", "up", "down"] = ""
     # Zimmer: Beamer vorhanden
     beamer: bool = False
+    # Zimmer: Viko-Anlage (Videokonferenz) vorhanden – Standard: nein
+    viko: bool = False
     # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)
     show_area: bool = True
     # Zimmer: Raumnummer (Raumnummern gehören an Zimmer, nicht an Gänge)

@@ -407,6 +407,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2527 (M)** – Als *Administrator* möchte ich **Fluchtweg-Schilder (links/rechts)** als Piktogramme im Editor platzieren; im Buchungsplan zeigen sie **standardmäßig einen Tooltip** mit dem Objektnamen.
 
+**US-2528 (M)** – Als *Administrator* möchte ich Zimmer mit dem Attribut **„Viko-Anlage vorhanden"** kennzeichnen können (Standard: nicht gesetzt) und im Editor die Objekte **Viko-System** und **Tischkicker** platzieren.
+
+**US-2529 (S)** – Als *Administrator* möchte ich, dass der **Kopierer** nur dann einen Text zeigt, wenn ich eine **Beschriftung** eingegeben habe.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

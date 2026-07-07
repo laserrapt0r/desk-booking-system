@@ -84,6 +84,8 @@ DEFAULTS: dict[str, Any] = {
         "shower": {"w": 40, "h": 40},
         "escape_route_left": {"w": 40, "h": 20},
         "escape_route_right": {"w": 40, "h": 20},
+        "viko_system": {"w": 120, "h": 15},
+        "kicker": {"w": 140, "h": 75},
         "shredder": {"w": 40, "h": 35},
     },
     # Editor: Standard-Schriftbild des Objekts "Beschriftung"
@@ -127,6 +129,8 @@ DEFAULTS: dict[str, Any] = {
         "shower": True,
         "escape_route_left": True,
         "escape_route_right": True,
+        "viko_system": True,
+        "kicker": True,
         "shredder": True,
     },
 }

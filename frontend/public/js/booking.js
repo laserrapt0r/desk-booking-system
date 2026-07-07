@@ -665,6 +665,7 @@ function updateSymbolLegend() {
     height: desks.some((d) => ["true", "false"].includes(d.params?.["Höhenverstellbar"])),
     webcam: desks.some((d) => d.params?.["Webcam"] === "true"),
     beamer: elements.some((e) => e.type === "room" && e.beamer),
+    viko: elements.some((e) => e.type === "room" && e.viko),
     first_aid: elements.some((e) => e.type === "first_aid"),
     fire: elements.some((e) => e.type === "fire_extinguisher"),
     defi: elements.some((e) => e.type === "defibrillator"),
