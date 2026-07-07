@@ -47,6 +47,8 @@ ELEMENT_TYPES = (
     "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
     # Sanitär-Piktogramme und Aktenvernichter
     "wc_women", "wc_men", "shower", "shredder",
+    # Fluchtweg-Schilder (Rettungszeichen mit Richtungspfeil)
+    "escape_route_left", "escape_route_right",
 )
 
 # Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind

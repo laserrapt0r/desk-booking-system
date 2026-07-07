@@ -75,7 +75,8 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
-Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche,
+Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover standardmäßig aktiv)
 (alphabetisch sortiert; ebenso das Kontextmenü im Editor)
 (übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
 platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter

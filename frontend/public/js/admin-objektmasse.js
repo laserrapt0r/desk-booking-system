@@ -19,6 +19,7 @@ const OBJECT_LABELS = {
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
   wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche",
   shredder: "Aktenvernichter",
+  escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
 };
 
 // Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
@@ -30,7 +31,7 @@ const HOVER_DEFAULTS = {
   stairs: false, fire_extinguisher: true, defibrillator: true, first_aid: true,
   label: false, water_dispenser: true, kitchen: true, coffee_machine: true,
   fridge: true, dishwasher: true, wc_women: true, wc_men: true, shower: true,
-  shredder: true,
+  shredder: true, escape_route_left: true, escape_route_right: true,
 };
 
 const FACTORY_DEFAULTS = {
@@ -44,6 +45,7 @@ const FACTORY_DEFAULTS = {
   coffee_machine: { w: 35, h: 30 }, fridge: { w: 60, h: 65 }, dishwasher: { w: 60, h: 60 },
   wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, shower: { w: 40, h: 40 },
   shredder: { w: 40, h: 35 },
+  escape_route_left: { w: 40, h: 20 }, escape_route_right: { w: 40, h: 20 },
 };
 
 const LABEL_STYLE_DEFAULTS = { font_size: 14, bold: false, italic: false, color: "#334155" };

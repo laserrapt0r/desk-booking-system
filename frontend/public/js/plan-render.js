@@ -13,6 +13,7 @@ export const ELEMENT_COLORS = {
   water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
   fridge: "#f1f5f9", dishwasher: "#e2e8f0",
   wc_women: "#1d4ed8", wc_men: "#1d4ed8", shower: "#1d4ed8", shredder: "#52525b",
+  escape_route_left: "#15803d", escape_route_right: "#15803d",
 };
 
 /** Strichstärke der Zimmerwände (px = cm); auch Basis für das bündige
@@ -29,9 +30,65 @@ export const TYPE_LABELS = {
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
   wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche", shredder: "Aktenvernichter",
+  escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
 };
 
 /* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
+/* Fluchtweg-Schild: grünes Rettungszeichen (laufende Figur + Richtungspfeil
+   nach links bzw. rechts), weiß auf grünem Grund. */
+function escapeRouteIcon(element, right) {
+  const group = svgEl("g");
+  const { x, y, w, h } = element;
+  const dir = right ? 1 : -1;
+  group.appendChild(svgEl("rect", {
+    x, y, width: w, height: h, rx: Math.min(4, h * 0.15),
+    fill: element.color || "#15803d", stroke: "#ffffff", "stroke-width": "1.5",
+  }));
+  const cy = y + h / 2;
+  const sw = h * 0.09;
+  // Laufende Figur in der pfeilabgewandten Hälfte
+  const fx = x + w / 2 - dir * w * 0.22;
+  group.appendChild(svgEl("circle", {
+    cx: fx - dir * h * 0.06, cy: y + h * 0.20, r: h * 0.11,
+    fill: "#ffffff", "pointer-events": "none",
+  }));
+  group.appendChild(svgEl("line", {
+    x1: fx - dir * h * 0.12, y1: y + h * 0.32, x2: fx + dir * h * 0.06, y2: y + h * 0.56,
+    stroke: "#ffffff", "stroke-width": sw * 1.4, "stroke-linecap": "round",
+    "pointer-events": "none",
+  }));
+  for (const [dx2, dy2] of [[0.30, 0.80], [-0.14, 0.86]]) {
+    group.appendChild(svgEl("line", {
+      x1: fx + dir * h * 0.06, y1: y + h * 0.56,
+      x2: fx + dir * h * dx2, y2: y + h * dy2,
+      stroke: "#ffffff", "stroke-width": sw, "stroke-linecap": "round",
+      "pointer-events": "none",
+    }));
+  }
+  // Richtungspfeil in der Zielhälfte
+  const ax1 = x + w / 2 + dir * w * 0.08;
+  const ax2 = x + w / 2 + dir * w * 0.40;
+  group.appendChild(svgEl("line", {
+    x1: ax1, y1: cy, x2: ax2, y2: cy,
+    stroke: "#ffffff", "stroke-width": sw * 1.4, "stroke-linecap": "round",
+    "pointer-events": "none",
+  }));
+  group.appendChild(svgEl("polyline", {
+    points: `${ax2 - dir * h * 0.2},${cy - h * 0.2} ${ax2},${cy} ${ax2 - dir * h * 0.2},${cy + h * 0.2}`,
+    fill: "none", stroke: "#ffffff", "stroke-width": sw * 1.4,
+    "stroke-linecap": "round", "stroke-linejoin": "round", "pointer-events": "none",
+  }));
+  if (element.text) {
+    const label = svgEl("text", {
+      x: x + w / 2, y: y - 5, "text-anchor": "middle", "font-size": "12",
+      fill: "#334155", "pointer-events": "none",
+    });
+    label.textContent = element.text;
+    group.appendChild(label);
+  }
+  return group;
+}
+
 /* Dusche: weißes Piktogramm (Brausekopf an Wandarm mit Wasserstrahlen)
    auf blauem Quadrat – im Stil der WC-Schilder. */
 function showerIcon(element) {
@@ -533,6 +590,13 @@ export function elementShape(element) {
   }
   if (element.type === "shower") {
     const icon = showerIcon(element);
+    if (element.rotation) {
+      icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+    }
+    return icon;
+  }
+  if (element.type === "escape_route_left" || element.type === "escape_route_right") {
+    const icon = escapeRouteIcon(element, element.type === "escape_route_right");
     if (element.rotation) {
       icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
     }

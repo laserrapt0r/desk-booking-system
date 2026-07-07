@@ -82,6 +82,8 @@ DEFAULTS: dict[str, Any] = {
         "wc_women": {"w": 40, "h": 40},
         "wc_men": {"w": 40, "h": 40},
         "shower": {"w": 40, "h": 40},
+        "escape_route_left": {"w": 40, "h": 20},
+        "escape_route_right": {"w": 40, "h": 20},
         "shredder": {"w": 40, "h": 35},
     },
     # Editor: Standard-Schriftbild des Objekts "Beschriftung"
@@ -123,6 +125,8 @@ DEFAULTS: dict[str, Any] = {
         "wc_women": True,
         "wc_men": True,
         "shower": True,
+        "escape_route_left": True,
+        "escape_route_right": True,
         "shredder": True,
     },
 }

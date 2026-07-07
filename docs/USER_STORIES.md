@@ -405,6 +405,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2526 (M)** – Als *Benutzer* möchte ich **nicht buchbare Schreibtische** im Raumplan **sehen** (grau markiert, „nicht buchbar"), damit der Plan den Raum vollständig abbildet – buchen kann ich sie selbstverständlich nicht.
 
+**US-2527 (M)** – Als *Administrator* möchte ich **Fluchtweg-Schilder (links/rechts)** als Piktogramme im Editor platzieren; im Buchungsplan zeigen sie **standardmäßig einen Tooltip** mit dem Objektnamen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
