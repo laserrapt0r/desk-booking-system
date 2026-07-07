@@ -38,6 +38,7 @@ let paramDefs = [];
 let roomParams = {};
 let adminSettings = {};
 let selected = null;   // {kind:"element"|"desk", ref}
+let multiSelection = [];  // Mehrfachauswahl (Strg+Klick): [{kind, ref}, …]
 let selectedCorridorVertex = null;  // Index des gewählten Gang-Eckpunkts (für Abzweig)
 let keyCounter = 0;
 let dirty = false;
@@ -1242,6 +1243,32 @@ function startDrag(event, onMove, onEnd) {
 function enableMoveDrag(shape, item, kind) {
   shape.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return; // mittlere Taste = Ansicht verschieben
+    if (event.ctrlKey || event.metaKey) {
+      // Strg+Klick: Objekt zur Mehrfachauswahl hinzufügen bzw. abwählen
+      event.preventDefault();
+      toggleMultiSelect({ kind, ref: item });
+      return;
+    }
+    if (multiSelection.length > 1 && multiSelection.some((s) => s.ref === item)) {
+      // Klick auf ein Objekt der Mehrfachauswahl: ALLE gemeinsam verschieben
+      pushUndo();
+      const origin = svgPoint(event);
+      const starts = multiSelection.map((s) => positionSnapshot(s.ref));
+      let lastValid = { dx: 0, dy: 0 };
+      startDrag(event, (pos) => {
+        const dx = snap(pos.x - origin.x);
+        const dy = snap(pos.y - origin.y);
+        if (applyMultiDelta(starts, dx, dy)) lastValid = { dx, dy };
+        markDirty(); render(); renderProps(false);
+      }, () => {
+        if (multiSelection.some((s) => s.ref._invalid)) {
+          applyMultiDelta(starts, lastValid.dx, lastValid.dy);
+        }
+        for (const s of multiSelection) delete s.ref._invalid;
+        render(); renderProps(false);
+      });
+      return;
+    }
     select({ kind, ref: item });
     pushUndo();
     const origin = svgPoint(event);
@@ -1465,7 +1492,48 @@ function handleCircle(svg, x, y, title, className = "handle") {
   return circle;
 }
 
+/** Auswahl-Rahmen eines Objekts als SVG in der Weltgruppe zeichnen. */
+function drawSelOutline(svg, item, invalid = false) {
+  let outline;
+  if (item.type === "room") {
+    outline = document.createElementNS(SVG_NS, "polygon");
+    outline.setAttribute("points", roomCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
+  } else if (item.type === "corridor" && item.corners?.length) {
+    outline = document.createElementNS(SVG_NS, "polygon");
+    outline.setAttribute("points", item.corners.map((p) => `${p.x},${p.y}`).join(" "));
+  } else {
+    // Rechteck des Objekts, um seinen Mittelpunkt gedreht (hugt das Objekt)
+    outline = document.createElementNS(SVG_NS, "rect");
+    outline.setAttribute("x", item.x);
+    outline.setAttribute("y", item.y);
+    outline.setAttribute("width", item.w);
+    outline.setAttribute("height", item.h);
+    if (item.rotation) {
+      const rcx = item.x + item.w / 2;
+      const rcy = item.y + item.h / 2;
+      outline.setAttribute("transform", `rotate(${item.rotation} ${rcx} ${rcy})`);
+    }
+  }
+  outline.setAttribute("class", "sel-outline");
+  svg.appendChild(outline);
+  if (invalid) {
+    const warn = document.createElementNS(SVG_NS, "polygon");
+    warn.setAttribute("points",
+      (item.type === "room" ? roomCorners(item)
+        : item.corners?.length ? item.corners
+        : rotatedCorners(item)).map((p) => `${p.x},${p.y}`).join(" "));
+    warn.setAttribute("class", "invalid-marker");
+    svg.appendChild(warn);
+  }
+}
+
 function renderHandles(svg) {
+  // Mehrfachauswahl: nur die Umrisse aller gewählten Objekte, keine Griffe
+  // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
+  if (multiSelection.length > 1) {
+    for (const entry of multiSelection) drawSelOutline(svg, entry.ref, entry.ref._invalid);
+    return;
+  }
   if (!selected) return;
   const item = selected.ref;
   const kind = selected.kind;
@@ -1474,28 +1542,7 @@ function renderHandles(svg) {
   // Auswahl-Rahmen als SVG in der Weltgruppe (dreht mit der Ansicht mit –
   // eine CSS-outline wäre bildschirm-achsenparallel und bei Drehung falsch)
   if (kind === "desk" || kind === "element") {
-    let outline;
-    if (item.type === "room") {
-      outline = document.createElementNS(SVG_NS, "polygon");
-      outline.setAttribute("points", roomCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
-    } else if (item.type === "corridor" && item.corners?.length) {
-      outline = document.createElementNS(SVG_NS, "polygon");
-      outline.setAttribute("points", item.corners.map((p) => `${p.x},${p.y}`).join(" "));
-    } else {
-      // Rechteck des Objekts, um seinen Mittelpunkt gedreht (hugt das Objekt)
-      outline = document.createElementNS(SVG_NS, "rect");
-      outline.setAttribute("x", item.x);
-      outline.setAttribute("y", item.y);
-      outline.setAttribute("width", item.w);
-      outline.setAttribute("height", item.h);
-      if (item.rotation) {
-        const rcx = item.x + item.w / 2;
-        const rcy = item.y + item.h / 2;
-        outline.setAttribute("transform", `rotate(${item.rotation} ${rcx} ${rcy})`);
-      }
-    }
-    outline.setAttribute("class", "sel-outline");
-    svg.appendChild(outline);
+    drawSelOutline(svg, item);
   }
 
   if (item.type === "corridor" && kind === "element") {
@@ -1950,8 +1997,77 @@ function flushPendingPropEdit() {
   }
 }
 
+/** Mehrfachauswahl per Strg+Klick: Objekt hinzufügen bzw. wieder abwählen. */
+function toggleMultiSelect(entry) {
+  flushPendingPropEdit();
+  const index = multiSelection.findIndex((s) => s.ref === entry.ref);
+  if (index >= 0) {
+    multiSelection.splice(index, 1);
+  } else {
+    if (!multiSelection.length && selected?.ref && selected.ref !== entry.ref) {
+      multiSelection.push(selected);  // bisherige Einzelauswahl übernehmen
+    }
+    multiSelection.push(entry);
+  }
+  if (multiSelection.length <= 1) {
+    const only = multiSelection[0] || entry;
+    multiSelection = [];
+    select(only);
+    return;
+  }
+  selected = entry;
+  selectedCorridorVertex = null;
+  selectedWallIndex = null;
+  hideWallEditor();
+  render();
+  renderProps();
+}
+
+/** Positions-Momentaufnahme eines Objekts (für gemeinsames Verschieben). */
+function positionSnapshot(item) {
+  return {
+    x: item.x, y: item.y,
+    points: item.points ? item.points.map((p) => ({ ...p })) : null,
+    corners: item.corners ? item.corners.map((p) => ({ ...p })) : null,
+    label: { x: item.label_x, y: item.label_y },
+  };
+}
+
+/** Verschiebt ein Objekt um (dx, dy) relativ zu seiner Momentaufnahme. */
+function applySnapshotDelta(item, start, dx, dy) {
+  if (start.corners) {
+    item.corners = start.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    syncCorridorBBox(item);
+  } else if (start.points) {
+    item.points = start.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    if (item.type === "room") syncRoomBBox(item);
+  } else {
+    item.x = start.x + dx;
+    item.y = start.y + dy;
+  }
+  if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
+      && start.label.x != null && start.label.y != null) {
+    item.label_x = start.label.x + dx;
+    item.label_y = start.label.y + dy;
+  }
+}
+
+/** Verschiebt die gesamte Mehrfachauswahl; ungültige Positionen (z. B. Tisch
+ *  außerhalb eines Zimmers) werden rot markiert und nur als Ganzes übernommen. */
+function applyMultiDelta(starts, dx, dy) {
+  multiSelection.forEach((s, i) => applySnapshotDelta(s.ref, starts[i], dx, dy));
+  let valid = true;
+  for (const s of multiSelection) {
+    const ok = placementValid(s.ref, s.kind, s.ref);
+    s.ref._invalid = !ok;
+    if (!ok) valid = false;
+  }
+  return valid;
+}
+
 function select(sel) {
   flushPendingPropEdit();
+  multiSelection = [];
   // Eckpunkt-/Wand-Merker zurücksetzen, wenn ein anderes Element gewählt wird
   if (!sel || sel.ref !== selected?.ref) {
     selectedCorridorVertex = null;
@@ -1975,6 +2091,7 @@ function renderProps(rebuild = true) {
   const form = el("props-form");
   el("props-empty").hidden = Boolean(selected);
   if (!selected) { form.innerHTML = ""; return; }
+  const isMulti = multiSelection.length > 1;
   const item = selected.ref;
   const isDesk = selected.kind === "desk";
   const isCorridor = !isDesk && item.type === "corridor";
@@ -2179,7 +2296,21 @@ function renderProps(rebuild = true) {
     html += `</fieldset>`;
   }
   html += `<button type="button" class="danger" id="prop-delete">Objekt löschen (Entf)</button>`;
+  if (isMulti) {
+    // Mehrfachauswahl: Eigenschaften des zuletzt gewählten Objekts anzeigen,
+    // aber AUSGEGRAUT (nicht bearbeitbar) – gemeinsames Bearbeiten wäre
+    // mehrdeutig; Verschieben geht per Maus und Pfeiltasten
+    html = `<p class="hint" id="multi-hint"><strong>${multiSelection.length} Objekte ausgewählt.</strong>
+      Gemeinsames Verschieben mit Maus oder Pfeiltasten; Entf löscht alle.
+      Eigenschaften sind bei Mehrfachauswahl nicht bearbeitbar.</p>` + html;
+  }
   form.innerHTML = html;
+  if (isMulti) {
+    for (const control of form.querySelectorAll("input, select, button")) {
+      control.disabled = true;
+    }
+    return;
+  }
 
   const applyChecked = (candidate, kind) => {
     if (!placementValid(candidate, kind, item)) {
@@ -2346,6 +2477,23 @@ function renderProps(rebuild = true) {
 }
 
 function deleteSelected() {
+  if (multiSelection.length > 1) {
+    if (!confirm(`${multiSelection.length} ausgewählte Objekte löschen?`)) return;
+    for (const s of multiSelection) {
+      if (s.ref.type === "room"
+          && desks.some((d) => d.is_active !== false && centerInRect(d, s.ref))) {
+        showStatus(status(), "In einem der Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen.", "error");
+        return;
+      }
+    }
+    pushUndo();
+    const refs = new Set(multiSelection.map((s) => s.ref));
+    desks = desks.filter((d) => !refs.has(d));
+    layout.elements = layout.elements.filter((e) => !refs.has(e));
+    markDirty();
+    select(null);
+    return;
+  }
   if (!selected) return;
   const item = selected.ref;
   if (selected.kind === "desk") {
@@ -2761,6 +2909,16 @@ async function init() {
       const dx = Math.round((sx * cos - sy * sin) * step);
       const dy = Math.round((sx * sin + sy * cos) * step);
       pushUndo();
+      if (multiSelection.length > 1) {
+        // Mehrfachauswahl gemeinsam verschieben; ungültig => Schritt verwerfen
+        const starts = multiSelection.map((s) => positionSnapshot(s.ref));
+        if (!applyMultiDelta(starts, dx, dy)) {
+          applyMultiDelta(starts, 0, 0);
+        }
+        for (const s of multiSelection) delete s.ref._invalid;
+        markDirty(); render(); renderProps(false);
+        return;
+      }
       moveItem(selected.ref, selected.kind, dx, dy);
       return;
     }

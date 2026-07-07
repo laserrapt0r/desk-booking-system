@@ -108,6 +108,10 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Beim Einfügen über die Werkzeugleiste scrollt die Seite automatisch zur
   Zeichenfläche und die Ansicht zentriert auf das neue Objekt (Zoomstufe
   bleibt erhalten).
+- **Mehrfachauswahl:** **Strg+Klick** wählt mehrere Objekte an (erneut = abwählen).
+  Die Auswahl wird gemeinsam verschoben (Maus-Drag auf ein Objekt der Auswahl oder
+  Pfeiltasten) und mit **Entf** gemeinsam gelöscht (Rückfrage); die Eigenschaften
+  sind dabei ausgegraut.
 - **Verschieben:** Objekt anklicken und ziehen (globales 1-cm-Raster – so passen auch
   gedrehte Elemente bündig zusammen). **Wände, Gangabschnitte und Zimmer** rasten beim
   Verschieben magnetisch bündig aneinander ein (Ecke-an-Ecke bevorzugt,

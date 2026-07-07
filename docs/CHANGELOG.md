@@ -50,6 +50,16 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Neu (Mehrfachauswahl)
+- **Mehrfachauswahl im Editor:** Mit **Strg+Klick** lassen sich mehrere Objekte
+  gleichzeitig anwählen (erneuter Strg+Klick wählt wieder ab). Die ausgewählten
+  Objekte werden **gemeinsam verschoben** – per Maus-Drag auf ein beliebiges
+  Objekt der Auswahl oder mit den **Pfeiltasten** (0,1 m; Shift: 0,01 m);
+  ungültige Positionen (z. B. Tisch außerhalb eines Zimmers) werden rot markiert
+  und die Bewegung als Ganzes zurückgesetzt. **Entf** löscht die gesamte Auswahl
+  (mit Rückfrage). Das Eigenschaften-Panel ist bei Mehrfachauswahl **ausgegraut**
+  (nicht bearbeitbar) und erklärt die Bedienung.
+
 ### Neu (Viko & Tischkicker)
 - **Zimmer-Attribut „Viko-Anlage vorhanden":** Zimmer können als mit
   Videokonferenz-Anlage ausgestattet markiert werden (Checkbox in den

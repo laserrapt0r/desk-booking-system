@@ -331,6 +331,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-34 | Zimmer haben das Attribut **„Viko-Anlage vorhanden"** (Standard: **nicht gesetzt**); im Plan zeigt ein **Kamera-Symbol** oben rechts im Zimmer die Ausstattung, die Symbol-Legende erklärt es |
 | V13-35 | Neue Editor-Objekte **„Viko-System"** (Videokonferenz-Bar) und **„Tischkicker"**; beide drehbar, mit Überlappungsprüfung und standardmäßig aktivem Mouseover |
 | V13-36 | Der **Kopierer** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Kopierer"-Text) |
+| V13-37 | **Mehrfachauswahl** im Editor per **Strg+Klick** (an-/abwählen); die Auswahl wird **gemeinsam verschoben** (Maus und Pfeiltasten) und mit Entf gemeinsam gelöscht; die **Eigenschaften sind dabei ausgegraut** (nicht bearbeitbar) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

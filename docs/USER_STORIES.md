@@ -411,6 +411,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2529 (S)** – Als *Administrator* möchte ich, dass der **Kopierer** nur dann einen Text zeigt, wenn ich eine **Beschriftung** eingegeben habe.
 
+**US-2530 (M)** – Als *Administrator* möchte ich mit **Strg+Klick mehrere Objekte gleichzeitig anwählen** und **gemeinsam verschieben** (mit Maus und Tastatur); die Eigenschaften sind währenddessen **ausgegraut**, damit keine mehrdeutigen Änderungen passieren.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.
