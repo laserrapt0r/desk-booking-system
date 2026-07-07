@@ -53,7 +53,8 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 - Passwörter ausschließlich als moderne Hashes (Argon2); Brute-Force-Sperre;
   serverseitige Sessions mit sicheren Cookies; CSRF-Schutz; Schutz vor SQL-Injection
   und XSS; strikte Content-Security-Policy; Berechtigungsprüfung bei jedem Zugriff.
-- Betrieb vollständig **on-premises** in Docker-Containern (PostgreSQL als Datenbank) –
+- Betrieb vollständig **on-premises** in Docker-Containern (PostgreSQL als Datenbank;
+  Dateirechte des Datenverzeichnisses repariert der Backend-Container beim Start selbst) –
   keine Cloud-Abhängigkeit; Abhängigkeiten werden bei jedem Image-Build aktualisiert.
 
 ## Barrierefreiheit

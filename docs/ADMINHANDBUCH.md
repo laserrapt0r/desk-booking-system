@@ -75,15 +75,16 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
-Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen, WC Herren, WC barrierefrei, Dusche,
-Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover standardmäßig aktiv),
-Viko-System, Tischkicker
-(alphabetisch sortiert; ebenso das Kontextmenü im Editor)
-(übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
-platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter
-unterliegt wie Schränke der Überlappungsprüfung. Gangabschnitte liegen in der
-Darstellung immer unter allen anderen Objekten.
-Für jedes Objekt lässt sich eine **Farbe** festlegen (ausgenommen Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer – sie tragen eine feste, genormte Symbolik); die voreingestellten Maße neuer
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen, WC Herren,
+WC barrierefrei, Dusche, Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover
+standardmäßig aktiv), Viko-System, Tischkicker, Aktenvernichter, Beschriftung**
+(das Kontextmenü „Hier hinzufügen" im Editor listet dieselben Objekte alphabetisch).
+Die Küchen-Objekte sind frei platzierbar (z. B. die Kaffeemaschine auf der
+Küchenzeile); der Aktenvernichter unterliegt wie Schränke der Überlappungsprüfung.
+Gangabschnitte liegen in der Darstellung immer unter allen anderen Objekten.
+Für jedes Objekt lässt sich eine **Farbe** festlegen – ausgenommen die genormten
+Schilder (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Fluchtweg links/rechts,
+WC Damen/Herren/barrierefrei); die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.

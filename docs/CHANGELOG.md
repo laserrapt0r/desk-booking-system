@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
-## Version 0.13 (04.07.2026)
+## Version 0.13 (04.–07.07.2026)
 
 ### Neu
 - **Webcam:** Neues Ausstattungsmerkmal je Schreibtisch (Ja/Nein) mit Icon auf dem
