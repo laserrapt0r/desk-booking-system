@@ -34,54 +34,38 @@ export const TYPE_LABELS = {
 };
 
 /* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
-/* Fluchtweg-Schild: grünes Rettungszeichen (laufende Figur + Richtungspfeil
-   nach links bzw. rechts), weiß auf grünem Grund. */
-function escapeRouteIcon(element, right) {
+/* Schilder als eingebettete Vektorgrafiken. Presentation-Attribute statt style, da die
+   strikte CSP Inline-Styles verbietet. Vorlagen von Wikimedia Commons, vereinfacht:
+     escape         ISO 7010 E002, MaxxL (gemeinfrei), mit Elementen aus E062, Clemenspool (CC0);
+                    Pfeilfeld selbst gezeichnet
+     first_aid      ISO 7010 E003, MaxxL/AnonMoos (gemeinfrei)
+     fire           ISO 7010 F001, MaxxL (gemeinfrei)
+     defibrillator  ISO 7010 E010, M!dgard (CC0)
+   Die WC-Schilder sind für dieses Projekt gezeichnet. Links: docs/LIZENZEN.md */
+const RESCUE_SIGNS = {
+  escape: { viewBox: "0 0 420 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"195\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" transform=\"scale(1.889764) translate(-65.6167,-71.9667)\" d=\"m 88.898,80.71 v 60.716 c -6.316,0.482 -10.531,5.635 -10.531,10.315 v 2.469 l 2.469,-0.006 8.062,-0.018 v 12.739 l -6.082,5.985 h 40.129 l 7.432,-7.119 h 9.239 l -7.433,7.119 h 11.456 l 6.082,-5.985 V 125.174 h -10.665 c -0.083,0.001 -0.162,0.004 -0.246,0.004 -0.056,0 -0.083,-0.007 -0.136,-0.008 -0.035,-0.001 -0.069,-0.002 -0.103,-0.004 -1.438,-0.027 -1.75,-0.282 -2.779,-1.31 l -6.241,-7.378 c -1.731,3.786 -3.361,7.004 -5.085,10.66 -0.195,0.374 -0.654,1.213 -0.31,1.867 l 17.153,34.636 -6.293,-0.021 c -3.29,0.073 -4.661,-2.198 -5.818,-4.231 -4.64,-9.352 -9.302,-18.697 -13.949,-28.049 l -0.877,16.643 c -0.23,2.88 -2.176,3.612 -4.726,3.691 l -28.817,0.066 c 0,-3.312 3.282,-7.687 8.627,-7.895 0,0 10.292,0.116 15.673,0.137 0.682,0 0.869,-0.381 0.948,-0.948 0.25,-4.282 0.488,-8.591 0.753,-12.872 0.166,-2.125 0.353,-3.598 0.969,-5.207 2.011,-4.31 4.022,-8.6 6.035,-12.894 l -7.364,-0.086 c -0.193,-0.007 -0.344,0.036 -0.444,0.208 l -5.33,9.338 c -2.198,4.009 -8.138,1.085 -6.148,-3.167 l 6.536,-10.932 c 1.149,-1.709 1.675,-2.299 4.661,-2.392 0,0 13.956,-0.022 20.945,-0.022 v -0.001 c 2.27,-0.05 2.529,0.662 3.614,1.818 2.916,3.598 6.105,7.435 8.95,10.789 0.395,0.474 0.617,0.676 1.558,0.668 1.742,-0.029 3.27,0.002 4.619,0.081 h 4.288 V 80.709 Z m 38.649,8.337 c 4.001,0 7.068,3.075 7.068,7.097 0,4.03 -3.067,7.104 -7.068,7.104 -4,0 -7.075,-3.074 -7.075,-7.104 0,-4.022 3.074,-7.097 7.075,-7.097 z\"/><rect x=\"200\" y=\"0\" width=\"220\" height=\"200\" fill=\"#ffffff\"/><rect x=\"205\" y=\"5\" width=\"210\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"M235 82h82l-46-46h50l64 64-64 64h-50l46-46h-82z\"/>" },
+  first_aid: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><rect x=\"75\" y=\"25\" width=\"50\" height=\"150\" fill=\"#ffffff\"/><rect x=\"25\" y=\"75\" width=\"150\" height=\"50\" fill=\"#ffffff\"/>" },
+  defibrillator: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"m132.73 36.116h47.168v15.723h-47.168zm15.723-15.723h15.723v47.168h-15.723z\"/><path fill=\"#ffffff\" d=\"m56.258 65.861c-18.603 0.19378-35.268 18.7-30.23 43.116 3.7787 18.7 23.641 42.922 58.231 66.37 34.59-23.544 54.452-47.767 58.231-66.37 5.0383-24.513-11.53-42.922-30.23-43.116-9.5921-0.19378-21.607 4.9414-28.001 17.15-6.3948-12.208-18.409-17.343-28.001-17.15zm42.922 14.824-16.278 33.427h20.638l-36.14 42.05 13.952-32.943h-20.056z\"/>" },
+};
+
+/** Rettungszeichen in die Objektfläche einpassen (Seitenverhältnis bleibt
+ *  erhalten); mirrored spiegelt horizontal (Fluchtweg links). */
+function rescueSignIcon(element, key, mirrored = false) {
   const group = svgEl("g");
-  const { x, y, w, h } = element;
-  const dir = right ? 1 : -1;
-  group.appendChild(svgEl("rect", {
-    x, y, width: w, height: h, rx: Math.min(4, h * 0.15),
-    fill: element.color || "#15803d", stroke: "#ffffff", "stroke-width": "1.5",
-  }));
-  const cy = y + h / 2;
-  const sw = h * 0.09;
-  // Laufende Figur in der pfeilabgewandten Hälfte
-  const fx = x + w / 2 - dir * w * 0.22;
-  group.appendChild(svgEl("circle", {
-    cx: fx - dir * h * 0.06, cy: y + h * 0.20, r: h * 0.11,
-    fill: "#ffffff", "pointer-events": "none",
-  }));
-  group.appendChild(svgEl("line", {
-    x1: fx - dir * h * 0.12, y1: y + h * 0.32, x2: fx + dir * h * 0.06, y2: y + h * 0.56,
-    stroke: "#ffffff", "stroke-width": sw * 1.4, "stroke-linecap": "round",
-    "pointer-events": "none",
-  }));
-  for (const [dx2, dy2] of [[0.30, 0.80], [-0.14, 0.86]]) {
-    group.appendChild(svgEl("line", {
-      x1: fx + dir * h * 0.06, y1: y + h * 0.56,
-      x2: fx + dir * h * dx2, y2: y + h * dy2,
-      stroke: "#ffffff", "stroke-width": sw, "stroke-linecap": "round",
-      "pointer-events": "none",
-    }));
-  }
-  // Richtungspfeil in der Zielhälfte
-  const ax1 = x + w / 2 + dir * w * 0.08;
-  const ax2 = x + w / 2 + dir * w * 0.40;
-  group.appendChild(svgEl("line", {
-    x1: ax1, y1: cy, x2: ax2, y2: cy,
-    stroke: "#ffffff", "stroke-width": sw * 1.4, "stroke-linecap": "round",
-    "pointer-events": "none",
-  }));
-  group.appendChild(svgEl("polyline", {
-    points: `${ax2 - dir * h * 0.2},${cy - h * 0.2} ${ax2},${cy} ${ax2 - dir * h * 0.2},${cy + h * 0.2}`,
-    fill: "none", stroke: "#ffffff", "stroke-width": sw * 1.4,
-    "stroke-linecap": "round", "stroke-linejoin": "round", "pointer-events": "none",
-  }));
+  const sign = RESCUE_SIGNS[key];
+  const nested = svgEl("svg", {
+    x: element.x, y: element.y, width: element.w, height: element.h,
+    viewBox: sign.viewBox, preserveAspectRatio: "xMidYMid meet",
+  });
+  const vbWidth = sign.viewBox.split(" ")[2];
+  nested.innerHTML = mirrored
+    ? `<g transform="translate(${vbWidth},0) scale(-1,1)">${sign.markup}</g>`
+    : sign.markup;
+  group.appendChild(nested);
   if (element.text) {
     const label = svgEl("text", {
-      x: x + w / 2, y: y - 5, "text-anchor": "middle", "font-size": "12",
-      fill: "#334155", "pointer-events": "none",
+      x: element.x + element.w / 2, y: element.y - 5, "text-anchor": "middle",
+      "font-size": "12", fill: "#334155", "pointer-events": "none",
     });
     label.textContent = element.text;
     group.appendChild(label);
@@ -447,8 +431,8 @@ export function elementShape(element) {
   }
 
   if (element.type === "fire_extinguisher") return safetyIcon(element, "F", "#dc2626", "#ffffff");
-  if (element.type === "defibrillator") return safetyIcon(element, "⚡", "#16a34a", "#ffffff");
-  if (element.type === "first_aid") return safetyIcon(element, "+", "#16a34a", "#ffffff");
+  if (element.type === "defibrillator") return rescueSignIcon(element, "defibrillator");
+  if (element.type === "first_aid") return rescueSignIcon(element, "first_aid");
 
   if (element.type === "server") {
     // Serverschrank: dunkles Rack mit Einschüben und LEDs
@@ -596,7 +580,8 @@ export function elementShape(element) {
     return icon;
   }
   if (element.type === "escape_route_left" || element.type === "escape_route_right") {
-    const icon = escapeRouteIcon(element, element.type === "escape_route_right");
+    // Vorlage zeigt nach rechts – für "links" horizontal gespiegelt
+    const icon = rescueSignIcon(element, "escape", element.type === "escape_route_left");
     if (element.rotation) {
       icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
     }

@@ -51,8 +51,10 @@ die Sitzung.
   höhenverstellbar.
 - **Kamera-Linse (petrol)** = der Tisch hat eine **Webcam**.
 - **Beamer-Symbol** (dunkles Gerät mit gelber Linse) oben rechts im Zimmer = Beamer vorhanden.
-- **Grüner Kreis mit +** = Erste-Hilfe-Koffer; **roter Kreis mit F** = Feuerlöscher;
-  **grüner Kreis mit ⚡** = Defibrillator (Defi).
+- **Grünes Schild mit weißem Kreuz** = Erste-Hilfe-Koffer; **roter Kreis mit F** =
+  Feuerlöscher; **grünes Schild mit Herz und Blitz** = Defibrillator (Defi);
+  **grüne Fluchtwegschilder** (laufende Figur mit Richtungspfeil) zeigen den
+  Fluchtweg nach links bzw. rechts.
 - Wenn Sie mit der Maus **über ein Objekt** fahren (z. B. Feuerlöscher, Defi,
   Erste-Hilfe-Koffer, Kopierer, Server oder Spind-Schrank), zeigt ein kleines
   Mouseover den Objektnamen (welche Objekte das tun, legt Ihre Administration fest).

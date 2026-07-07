@@ -50,6 +50,14 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Geändert (Piktogramme)
+- **Offizielle Rettungszeichen:** Die Piktogramme für **Fluchtweg links/rechts**,
+  **Erste-Hilfe-Koffer** und **Defibrillator** sind jetzt
+  **Vektorgrafiken** (eingebettet als SVG-Pfade): Fluchtwegschild
+  mit Tür/laufender Figur/Richtungspfeil (für „links" gespiegelt), grünes
+  Erste-Hilfe-Kreuz, Defi-Herz mit Blitz. Die Symbol-Legende zeigt die neuen
+  Darstellungen; die Schilderfarben sind fest (keine Farbwahl im Editor).
+
 ### Geändert (Administration)
 - **Parameterkatalog in „Objekte" integriert:** Die separate Seite „Parameter"
   entfällt. Die Ausstattungsparameter (anlegen/löschen) werden jetzt unter
