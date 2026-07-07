@@ -327,7 +327,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-30 | Die **Überlappungsprüfung** von Tischen und Einrichtung berücksichtigt die **tatsächliche Drehung** der Objekte (exakte Prüfung, keine Hüllrechteck-Näherung); der **rote Ungültig-Rahmen** folgt der gedrehten Objektform |
 | V13-31 | **Deaktivierte (nicht buchbare) Schreibtische/Besprechungstische** werden im Buchungsplan **angezeigt** (grau, „nicht buchbar", nicht anwählbar) und in der Schreibtisch-Liste geführt (ohne Buchen-Schaltfläche); Buchungen darauf lehnt der Server ab |
 | V13-32 | Neue Editor-Objekte **„Fluchtweg links" und „Fluchtweg rechts"**: offizielle Fluchtwegschild-**Vektorgrafik** (Tür, laufende Figur, Richtungspfeil; für „links" gespiegelt); der **Mouseover/Tooltip ist standardmäßig aktiv** |
-| V13-33 | Die Piktogramme für **Erste-Hilfe-Koffer** und **Defibrillator** verwenden die eingebetteten **Rettungszeichen-Vektorgrafiken** (grünes Kreuz bzw. Herz mit Blitz); Schilderfarben sind fest |
+| V13-33 | Die Piktogramme für **Erste-Hilfe-Koffer**, **Defibrillator** und **Feuerlöscher** verwenden die eingebetteten **Vektorgrafiken** (grünes Kreuz, Herz mit Blitz bzw. rotes Brandschutzzeichen F001); Schilderfarben sind fest |
 
 ## 11. Abgrenzung (nicht gefordert)
 

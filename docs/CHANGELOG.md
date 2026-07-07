@@ -51,12 +51,14 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Funktioniert auch mit gedrehten Elementen.
 
 ### Geändert (Piktogramme)
-- **Offizielle Rettungszeichen:** Die Piktogramme für **Fluchtweg links/rechts**,
-  **Erste-Hilfe-Koffer** und **Defibrillator** sind jetzt
-  **Vektorgrafiken** (eingebettet als SVG-Pfade): Fluchtwegschild
-  mit Tür/laufender Figur/Richtungspfeil (für „links" gespiegelt), grünes
-  Erste-Hilfe-Kreuz, Defi-Herz mit Blitz. Die Symbol-Legende zeigt die neuen
-  Darstellungen; die Schilderfarben sind fest (keine Farbwahl im Editor).
+- **Offizielle Rettungs- und Brandschutzzeichen:** Die Piktogramme für
+  **Fluchtweg links/rechts**, **Erste-Hilfe-Koffer**, **Defibrillator** und
+  **Feuerlöscher** sind jetzt **Vektorgrafiken**
+  (eingebettet als SVG-Pfade): Fluchtwegschild mit Tür/laufender
+  Figur/Richtungspfeil (für „links" gespiegelt), grünes Erste-Hilfe-Kreuz,
+  Defi-Herz mit Blitz und das rote Feuerlöscher-Schild (F001). Die
+  Symbol-Legende zeigt die neuen Darstellungen; die Schilderfarben sind fest
+  (keine Farbwahl im Editor).
 
 ### Geändert (Administration)
 - **Parameterkatalog in „Objekte" integriert:** Die separate Seite „Parameter"

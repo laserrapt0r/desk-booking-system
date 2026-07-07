@@ -45,6 +45,7 @@ export const TYPE_LABELS = {
 const RESCUE_SIGNS = {
   escape: { viewBox: "0 0 420 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"195\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" transform=\"scale(1.889764) translate(-65.6167,-71.9667)\" d=\"m 88.898,80.71 v 60.716 c -6.316,0.482 -10.531,5.635 -10.531,10.315 v 2.469 l 2.469,-0.006 8.062,-0.018 v 12.739 l -6.082,5.985 h 40.129 l 7.432,-7.119 h 9.239 l -7.433,7.119 h 11.456 l 6.082,-5.985 V 125.174 h -10.665 c -0.083,0.001 -0.162,0.004 -0.246,0.004 -0.056,0 -0.083,-0.007 -0.136,-0.008 -0.035,-0.001 -0.069,-0.002 -0.103,-0.004 -1.438,-0.027 -1.75,-0.282 -2.779,-1.31 l -6.241,-7.378 c -1.731,3.786 -3.361,7.004 -5.085,10.66 -0.195,0.374 -0.654,1.213 -0.31,1.867 l 17.153,34.636 -6.293,-0.021 c -3.29,0.073 -4.661,-2.198 -5.818,-4.231 -4.64,-9.352 -9.302,-18.697 -13.949,-28.049 l -0.877,16.643 c -0.23,2.88 -2.176,3.612 -4.726,3.691 l -28.817,0.066 c 0,-3.312 3.282,-7.687 8.627,-7.895 0,0 10.292,0.116 15.673,0.137 0.682,0 0.869,-0.381 0.948,-0.948 0.25,-4.282 0.488,-8.591 0.753,-12.872 0.166,-2.125 0.353,-3.598 0.969,-5.207 2.011,-4.31 4.022,-8.6 6.035,-12.894 l -7.364,-0.086 c -0.193,-0.007 -0.344,0.036 -0.444,0.208 l -5.33,9.338 c -2.198,4.009 -8.138,1.085 -6.148,-3.167 l 6.536,-10.932 c 1.149,-1.709 1.675,-2.299 4.661,-2.392 0,0 13.956,-0.022 20.945,-0.022 v -0.001 c 2.27,-0.05 2.529,0.662 3.614,1.818 2.916,3.598 6.105,7.435 8.95,10.789 0.395,0.474 0.617,0.676 1.558,0.668 1.742,-0.029 3.27,0.002 4.619,0.081 h 4.288 V 80.709 Z m 38.649,8.337 c 4.001,0 7.068,3.075 7.068,7.097 0,4.03 -3.067,7.104 -7.068,7.104 -4,0 -7.075,-3.074 -7.075,-7.104 0,-4.022 3.074,-7.097 7.075,-7.097 z\"/><rect x=\"200\" y=\"0\" width=\"220\" height=\"200\" fill=\"#ffffff\"/><rect x=\"205\" y=\"5\" width=\"210\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"M235 82h82l-46-46h50l64 64-64 64h-50l46-46h-82z\"/>" },
   first_aid: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><rect x=\"75\" y=\"25\" width=\"50\" height=\"150\" fill=\"#ffffff\"/><rect x=\"25\" y=\"75\" width=\"150\" height=\"50\" fill=\"#ffffff\"/>" },
+  fire: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><path fill=\"#9B2423\" fill-rule=\"evenodd\" d=\"m5.419,5.423,189.16,0,0,189.15-189.16,0,0-189.15z\"/><path fill=\"#ffffff\" d=\"m50,50,0-12-5,0c-16.763,17.711-15,11-15.935,25.799l-6.388,0.024c0.323-24.823-1.677-17.823,21.782-38.958l8.541,0.135v-5h16v6c4.563,0.101,8.964,0.601,13,2v9c-3.045,0.877-6.865,1.305-11,2l-0.208,10.963c10.633,3.325,17.309,7.857,17.208,19.037l-1,111h-54v-111c1.982-15.259,9.445-18.737,17-19z\"/><path fill=\"#ffffff\" d=\"M140.84,85.974c-6.68-14.582-5.84-27.467-15.84-33.587,22.31-2.387,22.11,14.733,34.2,34.732,6.161,10.209,9.296,12.113,19.261,19.134-10.883,1.114-23.49,2.754-37.621-20.278z\"/><path fill=\"#ffffff\" d=\"m178.22,148.83c-10.099,8.964-25.395,7.83-35.73,0.123-9.084-9.199-13.227-19.521-28.507-22.043,24.088-14.798,35.883,7.031,42.401,12.638,8.527,6.854,14.675,6.432,21.836,9.282z\"/><path fill=\"#ffffff\" d=\"m178.54,116.43,0,22.555c-33.72-6.904-47.46-29.05-47.786-53.98,18.753,20.208,21.384,26.81,47.786,31.426z\"/><path fill=\"#ffffff\" d=\"m178.4,180.29c-28.332,0.93-42.124-5.754-47.35-30.64,22.613,15.749,29.453,12.343,46.581,10.089,0.736,6.764,0.769,13.754,0.769,20.551z\"/><path fill=\"#ffffff\" d=\"m177.52,73.365,0.757,21.609c-20.65-11.003-28.25-32.075-21.28-51.974,7.01,16.483,7.135,23.157,20.522,30.365z\"/><rect x=\"40\" y=\"80\" width=\"40\" height=\"25\" fill=\"#9B2423\"/>" },
   defibrillator: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"m132.73 36.116h47.168v15.723h-47.168zm15.723-15.723h15.723v47.168h-15.723z\"/><path fill=\"#ffffff\" d=\"m56.258 65.861c-18.603 0.19378-35.268 18.7-30.23 43.116 3.7787 18.7 23.641 42.922 58.231 66.37 34.59-23.544 54.452-47.767 58.231-66.37 5.0383-24.513-11.53-42.922-30.23-43.116-9.5921-0.19378-21.607 4.9414-28.001 17.15-6.3948-12.208-18.409-17.343-28.001-17.15zm42.922 14.824-16.278 33.427h20.638l-36.14 42.05 13.952-32.943h-20.056z\"/>" },
 };
 
@@ -170,44 +171,6 @@ function wcIcon(element, female) {
   return group;
 }
 
-/* Kleine Sicherheits-/Geräte-Icons (wandmontiert, feste Symbolik) */
-function safetyIcon(element, symbol, bg, fg) {
-  const group = svgEl("g");
-  const cx = element.x + element.w / 2;
-  const cy = element.y + element.h / 2;
-  const r = Math.max(10, Math.min(element.w, element.h) / 2);
-  group.appendChild(svgEl("circle", {
-    cx, cy, r, fill: bg, stroke: "#ffffff", "stroke-width": "2",
-  }));
-  if (symbol === "+") {
-    // Kreuz als Grafik statt Textzeichen: Das +-Glyph ist typografisch klein
-    // und füllte den Kreis nicht – zwei Balken sind deutlich besser erkennbar
-    const arm = r * 0.62;
-    const thickness = Math.max(3, r * 0.42);
-    for (const [x1, y1, x2, y2] of [[cx - arm, cy, cx + arm, cy], [cx, cy - arm, cx, cy + arm]]) {
-      group.appendChild(svgEl("line", {
-        x1, y1, x2, y2, stroke: fg, "stroke-width": thickness, "pointer-events": "none",
-      }));
-    }
-  } else {
-    const text = svgEl("text", {
-      x: cx, y: cy + r * 0.5, "text-anchor": "middle",
-      // Symbol füllt den Kreis weitgehend aus (gut erkennbar auch bei kleinem Zoom)
-      "font-size": String(r * 1.4), "font-weight": "700", fill: fg, "pointer-events": "none",
-    });
-    text.textContent = symbol;
-    group.appendChild(text);
-  }
-  if (element.text) {
-    const label = svgEl("text", {
-      x: cx, y: cy + r + 14, "text-anchor": "middle", "font-size": "11",
-      fill: "#334155", "pointer-events": "none",
-    });
-    label.textContent = element.text;
-    group.appendChild(label);
-  }
-  return group;
-}
 
 function svgEl(tag, attrs = {}) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -430,7 +393,7 @@ export function elementShape(element) {
     return group;
   }
 
-  if (element.type === "fire_extinguisher") return safetyIcon(element, "F", "#dc2626", "#ffffff");
+  if (element.type === "fire_extinguisher") return rescueSignIcon(element, "fire");
   if (element.type === "defibrillator") return rescueSignIcon(element, "defibrillator");
   if (element.type === "first_aid") return rescueSignIcon(element, "first_aid");
 
