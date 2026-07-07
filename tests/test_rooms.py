@@ -120,6 +120,11 @@ def test_inactive_desk_visible_but_flagged(admin, test_room):
     by_name = {d["name"]: d for d in mine["desks"]}
     assert by_name[desks[0]["name"]]["is_active"] is True
     assert by_name[desks[1]["name"]]["is_active"] is False, "inaktiver Tisch muss mitgeliefert werden"
+    # Auch der Admin-Endpunkt (Datenquelle des Editors) liefert inaktive Tische:
+    # sie werden im Editor grau dargestellt und muessen erhalten bleiben
+    detail = admin.get(f"/api/admin/rooms/{room_id}").json()
+    admin_names = {d["name"]: d["is_active"] for d in detail["desks"]}
+    assert admin_names[desks[1]["name"]] is False
     # Buchungsversuch auf den inaktiven Tisch wird serverseitig abgelehnt
     inactive_id = by_name[desks[1]["name"]]["id"]
     from datetime import date, timedelta
