@@ -90,6 +90,10 @@ class ExportElement(BaseModel):
     label_x: float | None = None
     label_y: float | None = None
     label_rotation: float = 0
+    # Objekt "Beschriftung": Schriftbild (0 = Standardgröße)
+    font_size: float = 0
+    bold: bool = False
+    italic: bool = False
 
 
 class ExportLayout(BaseModel):

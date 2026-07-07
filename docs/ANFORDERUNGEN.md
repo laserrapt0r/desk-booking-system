@@ -319,6 +319,8 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-22 | Der **Büromittelschrank** zeigt **nur bei eingegebener Beschriftung** einen Text (kein fester „Büromittel"-Text); die Beschriftungen von **Büromittelschrank und Spind** sind **frei verschiebbar und drehbar** und wandern beim Verschieben des Objekts mit |
 | V13-23 | Während des Drehens (Objekte, Gangabschnitte, Objekt-Beschriftungen) zeigt eine **kleine Einblendung den aktuellen Winkel in Grad**; sie verschwindet beim Loslassen der Maustaste |
 | V13-24 | Eingaben im Eigenschaften-Panel gehen **nie durch einen Objektwechsel verloren**: Beschriftungen (Name, Text, Raumnummer) werden **sofort beim Tippen** übernommen; offene Eingaben in anderen Feldern werden beim Anklicken eines anderen Objekts **automatisch angewendet** |
+| V13-25 | Für das Objekt **Beschriftung** sind **Schriftgröße, Fett, Kursiv und Schriftfarbe** einstellbar; die **Standardwerte** werden in der Administration unter **„Objekte"** gepflegt; platzierte Beschriftungen sind **anklickbar und bearbeitbar** |
+| V13-26 | Die **Objektliste** in der Administration („Objekte") und das **Kontextmenü** „Hier hinzufügen" im Editor sind **alphabetisch sortiert** |
 
 ## 11. Abgrenzung (nicht gefordert)
 

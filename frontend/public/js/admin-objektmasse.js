@@ -15,7 +15,8 @@ const OBJECT_LABELS = {
   first_aid: "Erste-Hilfe-Koffer", label: "Beschriftung",
   water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
   coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
-  wc_women: "Damen-WC", wc_men: "Herren-WC", shredder: "Aktenvernichter",
+  wc_women: "Damen-WC", wc_men: "Herren-WC", shower: "Dusche",
+  shredder: "Aktenvernichter",
 };
 
 // Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
@@ -26,7 +27,8 @@ const HOVER_DEFAULTS = {
   cabinet: false, locker: true, supply_cabinet: false, copier: true, server: true,
   stairs: false, fire_extinguisher: true, defibrillator: true, first_aid: true,
   label: false, water_dispenser: true, kitchen: true, coffee_machine: true,
-  fridge: true, dishwasher: true, wc_women: true, wc_men: true, shredder: true,
+  fridge: true, dishwasher: true, wc_women: true, wc_men: true, shower: true,
+  shredder: true,
 };
 
 const FACTORY_DEFAULTS = {
@@ -38,13 +40,36 @@ const FACTORY_DEFAULTS = {
   defibrillator: { w: 30, h: 30 }, first_aid: { w: 30, h: 30 }, label: { w: 160, h: 30 },
   water_dispenser: { w: 35, h: 35 }, kitchen: { w: 240, h: 60 },
   coffee_machine: { w: 35, h: 30 }, fridge: { w: 60, h: 65 }, dishwasher: { w: 60, h: 60 },
-  wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, shredder: { w: 40, h: 35 },
+  wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, shower: { w: 40, h: 40 },
+  shredder: { w: 40, h: 35 },
 };
+
+const LABEL_STYLE_DEFAULTS = { font_size: 14, bold: false, italic: false, color: "#334155" };
+
+function renderLabelStyle(style) {
+  const s = { ...LABEL_STYLE_DEFAULTS, ...(style || {}) };
+  document.getElementById("label-style-size").value = s.font_size;
+  document.getElementById("label-style-bold").checked = !!s.bold;
+  document.getElementById("label-style-italic").checked = !!s.italic;
+  document.getElementById("label-style-color").value = s.color;
+}
+
+function collectLabelStyle() {
+  return {
+    font_size: Number(document.getElementById("label-style-size").value) || 14,
+    bold: document.getElementById("label-style-bold").checked,
+    italic: document.getElementById("label-style-italic").checked,
+    color: document.getElementById("label-style-color").value,
+  };
+}
 
 function renderSizes(sizes, hover) {
   const body = document.getElementById("object-sizes-body");
   body.innerHTML = "";
-  for (const [type, label] of Object.entries(OBJECT_LABELS)) {
+  // Alphabetisch nach Anzeigename – so findet man Objekte schnell
+  const sorted = Object.entries(OBJECT_LABELS)
+    .sort((a, b) => a[1].localeCompare(b[1], "de"));
+  for (const [type, label] of sorted) {
     const dims = sizes[type] || FACTORY_DEFAULTS[type] || { w: 100, h: 100 };
     const hoverCell = NO_HOVER.has(type)
       ? '<span class="hint">– (zeigt Buchungen)</span>'
@@ -88,6 +113,7 @@ async function init() {
   await initAdmin("objekte", "admin.settings");
   const settings = await api("/api/admin/settings");
   renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {});
+  renderLabelStyle(settings["editor.label_style"]);
 
   document.getElementById("sizes-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -97,6 +123,7 @@ async function init() {
         body: {
           "editor.object_sizes": collectSizes(),
           "editor.object_hover": collectHover(),
+          "editor.label_style": collectLabelStyle(),
         },
       });
       showStatus(status, "Objekt-Einstellungen gespeichert.", "success");
@@ -107,6 +134,7 @@ async function init() {
 
   document.getElementById("sizes-reset").addEventListener("click", () => {
     renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS);
+    renderLabelStyle(LABEL_STYLE_DEFAULTS);
     showStatus(status, "Standardwerte eingetragen – zum Übernehmen bitte speichern.", "info");
   });
 }

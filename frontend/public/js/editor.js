@@ -654,8 +654,12 @@ function setupContextMenu(svg) {
   title.className = "context-title";
   title.textContent = "Hier hinzufügen:";
   menu.appendChild(title);
-  // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent)
-  for (const paletteButton of document.querySelectorAll("[data-add]")) {
+  // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent),
+  // alphabetisch sortiert für schnelles Auffinden
+  const paletteButtons = [...document.querySelectorAll("[data-add]")].sort((a, b) =>
+    a.textContent.replace(/^\+\s*/, "").localeCompare(
+      b.textContent.replace(/^\+\s*/, ""), "de"));
+  for (const paletteButton of paletteButtons) {
     const item = document.createElement("button");
     item.type = "button";
     item.setAttribute("role", "menuitem");
@@ -2023,6 +2027,18 @@ function renderProps(rebuild = true) {
     html += `<div class="field"><label for="prop-color">Farbe</label>
       <input type="color" id="prop-color" value="${item.color || "#e5e7eb"}"></div>`;
   }
+  if (item.type === "label") {
+    html += numField("prop-font-size", "Schriftgröße", item.font_size || 14, 1);
+    html += `
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-bold" ${item.bold ? "checked" : ""}>
+        <label for="prop-bold">Fett</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-italic" ${item.italic ? "checked" : ""}>
+        <label for="prop-italic">Kursiv</label>
+      </div>`;
+  }
 
   if (!isDesk) {
     // Mouseover im Buchungsplan: Standard laut Administration ("Objekte"),
@@ -2160,6 +2176,11 @@ function renderProps(rebuild = true) {
   bind("prop-color", (c, input) => { c.color = input.value; });
   bind("prop-hover", (c, input) => { c.hover = input.value; });
   bind("prop-direction", (c, input) => { c.direction = input.value; });
+  bind("prop-font-size", (c, input) => {
+    c.font_size = Math.max(6, Math.min(80, Number(input.value) || 14));
+  });
+  bind("prop-bold", (c, input) => { c.bold = input.checked; });
+  bind("prop-italic", (c, input) => { c.italic = input.checked; });
   bind("prop-active", (c, input) => { c.is_active = input.checked; });
   bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
@@ -2426,6 +2447,14 @@ function addObject(type, at = null) {
         : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };
+    if (type === "label") {
+      // Standard-Schriftbild laut Administration ("Objekte")
+      const style = adminSettings["editor.label_style"] || {};
+      element.font_size = Number(style.font_size) || 14;
+      element.bold = !!style.bold;
+      element.italic = !!style.italic;
+      if (!element.color) element.color = style.color || "#334155";
+    }
     if (type === "door" || type === "window") snapOpeningToWall(element);
     if (type === "room" && insertRotation) {
       // Zimmer haben keine Rotation – gedreht als geschlossenes Polygon einfügen

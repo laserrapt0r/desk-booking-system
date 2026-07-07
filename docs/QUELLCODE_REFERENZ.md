@@ -174,9 +174,10 @@ Erstbefüllung bei leerer Datenbank:
 - Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
   (inkl. `points` für Flur-Polylinien im Altformat bzw. Polygon-Zimmer, `corners`
   für die ab 0.6 eigenständigen Viereck-Gangabschnitte, `hover` für den
-  Mouseover-Override je Objekt, `direction` für die Treppenrichtung sowie
+  Mouseover-Override je Objekt, `direction` für die Treppenrichtung,
   `label_x`/`label_y`/`label_rotation` für den frei platzierten
-  Zimmer-Beschriftungsblock)/`ExportDesk`, `ExportParameter`, `Point`.
+  Zimmer-Beschriftungsblock sowie `font_size`/`bold`/`italic` für das
+  Schriftbild des Objekts „Beschriftung")/`ExportDesk`, `ExportParameter`, `Point`.
   Formatkennung `shared-desk-buchung/rooms`, **Version 2**
   (`SUPPORTED_VERSIONS = (1, 2)`).
 - `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).

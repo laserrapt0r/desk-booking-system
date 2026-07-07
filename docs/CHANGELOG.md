@@ -48,7 +48,20 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Neu (Beschriftungen)
+- **Schriftbild für Beschriftungs-Objekte:** Für das Objekt **Beschriftung** sind
+  jetzt **Schriftgröße**, **Fett**, **Kursiv** und die **Schriftfarbe** einstellbar
+  (Eigenschaften-Panel). Die **Standardwerte** werden in der Administration unter
+  **„Objekte"** gepflegt (Bereich „Beschriftung – Standard-Schriftbild") und bei
+  neu eingefügten Beschriftungen angewendet.
+- **Alphabetische Sortierung:** Die Objektliste in der Administration („Objekte")
+  und das **Kontextmenü** „Hier hinzufügen" im Editor sind alphabetisch sortiert.
+
 ### Behoben
+- **Beschriftungs-Objekte waren nicht mehr anklickbar:** Einmal platzierte
+  Beschriftungen ließen sich nicht erneut auswählen/bearbeiten (der Text nahm
+  keine Maus-Ereignisse an). Außerdem fehlte die **Dusche** in der Objektliste
+  der Administration.
 - **Eingaben im Eigenschaften-Panel gehen nicht mehr verloren:** Beschriftungen
   (Tischname, Objekt-Beschriftung, Raumnummer) werden **sofort bei jedem
   Tastendruck übernommen** (Rückgängig bleibt ein einziger Schritt je

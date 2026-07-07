@@ -76,6 +76,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
 Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, Damen-WC, Herren-WC, Dusche
+(alphabetisch sortiert; ebenso das Kontextmenü im Editor)
 (übliche Piktogramme), Aktenvernichter, Beschriftung**. Die Küchen-Objekte sind frei
 platzierbar (z. B. die Kaffeemaschine auf der Küchenzeile); der Aktenvernichter
 unterliegt wie Schränke der Überlappungsprüfung. Gangabschnitte liegen in der
@@ -117,6 +118,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Eigenschaften bearbeiten:** Beschriftungen (Name, Text, Raumnummer) werden
   **sofort beim Tippen** übernommen; alle übrigen Felder spätestens beim Verlassen
   des Felds oder beim Anklicken eines anderen Objekts – Eingaben gehen nicht verloren.
+- **Beschriftungs-Objekt:** Freier Text im Plan mit einstellbarer **Schriftgröße**,
+  **Fett**, **Kursiv** und **Schriftfarbe** (Eigenschaften-Panel). Die Standardwerte
+  pflegen Sie unter **Administration → Objekte** („Beschriftung – Standard-Schriftbild").
 - **Objekt-Beschriftungen:** Büromittelschränke und Spinde zeigen ihre Beschriftung
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
   freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);

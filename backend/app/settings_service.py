@@ -84,6 +84,13 @@ DEFAULTS: dict[str, Any] = {
         "shower": {"w": 40, "h": 40},
         "shredder": {"w": 40, "h": 35},
     },
+    # Editor: Standard-Schriftbild des Objekts "Beschriftung"
+    "editor.label_style": {
+        "font_size": 14,
+        "bold": False,
+        "italic": False,
+        "color": "#334155",
+    },
     # Editor: Standardverhalten "Mouseover im Buchungsplan" je Objekttyp
     # (Tooltip mit dem Objektnamen; im Editor je Objekt übersteuerbar)
     "editor.object_hover": {
@@ -146,9 +153,27 @@ def _sanitize_object_hover(value: dict) -> dict:
 
 
 # Dict-Einstellungen mit eigener Validierung/Default-Ergänzung
+def _sanitize_label_style(value: dict) -> dict:
+    defaults = DEFAULTS["editor.label_style"]
+    result = dict(defaults)
+    if isinstance(value, dict):
+        try:
+            size = float(value.get("font_size", defaults["font_size"]))
+            result["font_size"] = max(6, min(80, size))
+        except (TypeError, ValueError):
+            pass
+        result["bold"] = bool(value.get("bold", defaults["bold"]))
+        result["italic"] = bool(value.get("italic", defaults["italic"]))
+        color = str(value.get("color", defaults["color"]))[:16]
+        if color.startswith("#"):
+            result["color"] = color
+    return result
+
+
 _DICT_SANITIZERS = {
     "editor.object_sizes": _sanitize_object_sizes,
     "editor.object_hover": _sanitize_object_hover,
+    "editor.label_style": _sanitize_label_style,
 }
 
 

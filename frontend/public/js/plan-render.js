@@ -636,9 +636,16 @@ export function elementShape(element) {
     group.appendChild(rect);
   }
   if (element.text) {
+    const isLabel = element.type === "label";
     const text = svgEl("text", {
-      x: cx, y: cy + 5, "text-anchor": "middle", "font-size": "14",
-      fill: element.type === "label" ? color : "#1f2937", "pointer-events": "none",
+      x: cx, y: cy + 5, "text-anchor": "middle",
+      "font-size": String(isLabel ? (element.font_size || 14) : 14),
+      fill: isLabel ? color : "#1f2937",
+      // Beschriftungen MÜSSEN Zeiger-Ereignisse annehmen – sie bestehen nur
+      // aus diesem Text und wären sonst im Editor nicht mehr anklickbar
+      ...(isLabel ? {} : { "pointer-events": "none" }),
+      ...(isLabel && element.bold ? { "font-weight": "bold" } : {}),
+      ...(isLabel && element.italic ? { "font-style": "italic" } : {}),
     });
     text.textContent = element.text;
     group.appendChild(text);

@@ -391,6 +391,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2519 (M)** – Als *Administrator* möchte ich, dass eine **Beschriftung sofort beim Eintippen übernommen** wird und meine Eingabe **nicht verloren geht**, wenn ich danach direkt ein anderes Objekt anklicke.
 
+**US-2520 (M)** – Als *Administrator* möchte ich beim Objekt **Beschriftung** die **Schriftgröße**, **Fett/Kursiv** und die **Schriftfarbe** festlegen können – mit **Standardwerten**, die ich zentral in der Administration unter **„Objekte"** pflege. Platzierte Beschriftungen muss ich **jederzeit wieder anklicken und bearbeiten** können.
+
+**US-2521 (S)** – Als *Administrator* möchte ich die **Objektliste** in der Administration und das **Kontextmenü** im Editor **alphabetisch sortiert** sehen, um Objekte schnell zu finden.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

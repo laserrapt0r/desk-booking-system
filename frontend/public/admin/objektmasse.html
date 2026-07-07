@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Objekte – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.13.37">
+  <link rel="stylesheet" href="/css/app.css?v=0.13.38">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -35,6 +35,27 @@
             <tbody id="object-sizes-body"></tbody>
           </table>
         </div>
+        <fieldset id="label-style-fields">
+          <legend>Beschriftung – Standard-Schriftbild</legend>
+          <p class="hint">Vorgaben für neu eingefügte <strong>Beschriftungs</strong>-Objekte;
+            im Editor je Beschriftung änderbar.</p>
+          <div class="field">
+            <label for="label-style-size">Schriftgröße</label>
+            <input type="number" id="label-style-size" min="6" max="80" step="1" required class="w-6">
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="label-style-bold">
+            <label for="label-style-bold">Fett</label>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="label-style-italic">
+            <label for="label-style-italic">Kursiv</label>
+          </div>
+          <div class="field">
+            <label for="label-style-color">Schriftfarbe</label>
+            <input type="color" id="label-style-color">
+          </div>
+        </fieldset>
         <button type="submit">Speichern</button>
         <button type="button" class="secondary" id="sizes-reset">Auf Standardwerte zurücksetzen</button>
       </div>
@@ -42,6 +63,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/admin-objektmasse.js?v=0.13.37"></script>
+  <script type="module" src="/js/admin-objektmasse.js?v=0.13.38"></script>
 </body>
 </html>
