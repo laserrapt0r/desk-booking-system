@@ -157,6 +157,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Ziehen dreht in **15°-Schritten**; mit gedrückter **Shift- oder Strg-Taste**
   dreht es **gradgenau**.
 - **Größe ändern:** Ziehgriff an der Objektecke (auch für Schränke, Spinde usw.).
+  Mit gedrückter **Umschalt-Taste** bleibt dabei das **Seitenverhältnis**
+  erhalten – die stärker gezogene Achse führt, die andere folgt.
 - **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen **Kantengriffe an allen Wänden**
   (auch bei Polygon-Zimmern): Ziehen verschiebt die ganze Wand senkrecht (Größe an der
   Kante ändern). Ein **Klick ohne Ziehen** wählt die Wand aus (Hervorhebung) und öffnet

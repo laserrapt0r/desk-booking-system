@@ -87,6 +87,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   markiert**. Die Schaltfläche **„Automatisch"** löst die Vorgabe wieder; die
   Ecke ist dann wie bisher frei.
 
+### Neu (Größe mit festem Seitenverhältnis)
+- **Shift beim Größen-Ziehgriff hält das Seitenverhältnis:** Wird am
+  Eck-Ziehgriff (ändert Länge UND Breite zugleich) mit gedrückter
+  **Umschalt-Taste** gezogen, bleibt das **Seitenverhältnis des Objekts
+  erhalten** – die stärker gezogene Achse führt, die andere folgt im
+  Ausgangsverhältnis. Funktioniert auch bei gedrehten Objekten.
+
 ### Neu (Shift = Magnet aus)
 - **Umschalt-Taste schaltet den Magnetismus ab:** Solange beim Ziehen die
   **Umschalt-Taste (Shift)** gedrückt ist, rasten magnetische Elemente (Wände,

@@ -2090,7 +2090,7 @@ function renderHandles(svg) {
       const resizeCorner = rotatePointAround(
         { x: item.x + item.w, y: item.y + item.h },
         { x: cx, y: cy }, item.rotation || 0);
-      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern", "handle resize");
+      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern (mit Shift: Seitenverhältnis beibehalten)", "handle resize");
       resize.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -2098,17 +2098,26 @@ function renderHandles(svg) {
         const startW = item.w;
         const startH = item.h;
         const rot = ((item.rotation || 0) * Math.PI) / 180;
-        startDrag(event, (pos) => {
+        startDrag(event, (pos, evt) => {
           const dx = pos.x - start.x;
           const dy = pos.y - start.y;
           const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
           const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
+          let newW = Math.max(GRID * 2, snap(startW + localDx));
+          let newH = Math.max(GRID, snap(startH + localDy));
+          if (evt?.shiftKey && startW > 0 && startH > 0) {
+            // Shift: Seitenverhältnis beibehalten – die stärker gezogene
+            // Achse führt, die andere folgt im Ausgangsverhältnis
+            if (Math.abs(newW / startW - 1) >= Math.abs(newH / startH - 1)) {
+              newH = Math.max(GRID, Math.round(newW * (startH / startW)));
+            } else {
+              newW = Math.max(GRID * 2, Math.round(newH * (startW / startH)));
+            }
+          }
           const candidate = { ...item };
           // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
           // beim Größenändern nicht wandern
-          resizeKeepingAnchor(candidate,
-            Math.max(GRID * 2, snap(startW + localDx)),
-            Math.max(GRID, snap(startH + localDy)));
+          resizeKeepingAnchor(candidate, newW, newH);
           if (!placementValid(candidate, kind, item)) return;
           item.w = candidate.w;
           item.h = candidate.h;

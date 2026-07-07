@@ -423,6 +423,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2535 (M)** – Als *Betreiber* möchte ich, dass der Backend-Container die **Dateirechte des Datenverzeichnisses beim Start selbst repariert**, damit Uploads und Logs auch dann funktionieren, wenn Docker das Verzeichnis als root angelegt hat – ohne dass ich auf dem Host manuell `chown` ausführen muss.
 
+**US-2536 (M)** – Als *Administrator* möchte ich beim **Größenändern über den Eck-Ziehgriff** mit gedrückter **Umschalt-Taste das Seitenverhältnis beibehalten**, damit Symbole beim Vergrößern nicht verzerren.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

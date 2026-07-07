@@ -336,6 +336,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-39 | Mit gedrückter **Umschalt-Taste (Shift)** ist der **Magnetismus beim Ziehen abgeschaltet** (Wände, Gangabschnitte, Zimmer, Gang-/Zimmer-Ecken und -Kanten, Tür-/Fenster-Andocken; das 1-cm-Raster bleibt); nach dem **Loslassen** der Taste ist der Magnet beim nächsten Ziehen **automatisch wieder aktiv**; **Umschalt+Klick ohne Bewegung** wählt weiterhin zur Mehrfachauswahl an/ab |
 | V13-40 | Nähert sich der Mauszeiger dem **Eckgriff eines Zimmers**, öffnet sich automatisch ein **kleines Winkel-Fenster** mit dem aktuellen **Innenwinkel**; dort ist ein **fester Winkel** (1–359°) eingebbar (auslaufende Wand dreht starr um die Ecke, Wandlängen bleiben, die schließende Wand gleicht aus); feste Winkel **überstehen das Ziehen** von Ecken/Wänden, werden **gespeichert** und **violett markiert**; **„Automatisch"** löst die Vorgabe wieder |
 | V13-41 | Der Backend-Container **repariert die Rechte des Datenverzeichnisses selbst**: Start kurz als root, `chown` auf UID 1000 für `/data`, danach Wechsel zum unprivilegierten Anwendungsbenutzer (kein manuelles `chown` auf dem Host nötig) |
+| V13-42 | Beim **Eck-Ziehgriff** (ändert Länge und Breite zugleich) hält die gedrückte **Umschalt-Taste das Seitenverhältnis** des Objekts fest (die stärker gezogene Achse führt); gilt auch für gedrehte Objekte |
 
 ## 11. Abgrenzung (nicht gefordert)
 
