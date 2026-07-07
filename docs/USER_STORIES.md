@@ -401,6 +401,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2524 (S)** – Als *Administrator* möchte ich den **Parameterkatalog** direkt beim Objekt **Schreibtisch** unter „Objekte" pflegen, statt auf einer separaten Seite.
 
+**US-2525 (M)** – Als *Administrator* möchte ich **gedrehte Schreibtische** (z. B. in gedrehter Ansicht eingefügt) genauso **dicht nebeneinander** platzieren können wie ungedrehte – die Kollisionsprüfung und der rote Ungültig-Rahmen müssen der **tatsächlichen Drehung** folgen.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

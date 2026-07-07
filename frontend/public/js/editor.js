@@ -155,6 +155,45 @@ function rotatedAabb(item) {
   return [cx - hw, cy - hh, cx + hw, cy + hh];
 }
 
+/** Eck-Punkte eines (ggf. rotierten) Rechteck-Objekts (Tisch, Schrank …). */
+function rotatedCorners(item) {
+  const center = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
+  return [
+    { x: item.x, y: item.y },
+    { x: item.x + item.w, y: item.y },
+    { x: item.x + item.w, y: item.y + item.h },
+    { x: item.x, y: item.y + item.h },
+  ].map((p) => rotatePointAround(p, center, item.rotation || 0));
+}
+
+/** Exakte Überlappungsprüfung zweier (rotierter) Rechtecke über die
+ *  Trennachsen (SAT) – Hüllrechtecke wären bei gedrehten Tischen zu grob
+ *  und melden Kollisionen, wo gar keine sind. 1 px Toleranz, damit bündig
+ *  anliegende Kanten nicht als Überlappung zählen. */
+function rotatedRectsOverlap(cornersA, cornersB) {
+  for (const poly of [cornersA, cornersB]) {
+    for (let i = 0; i < poly.length; i += 1) {
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % poly.length];
+      const len = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+      const ax = (p2.y - p1.y) / len;
+      const ay = (p1.x - p2.x) / len;
+      let minA = Infinity; let maxA = -Infinity;
+      let minB = Infinity; let maxB = -Infinity;
+      for (const p of cornersA) {
+        const v = p.x * ax + p.y * ay;
+        minA = Math.min(minA, v); maxA = Math.max(maxA, v);
+      }
+      for (const p of cornersB) {
+        const v = p.x * ax + p.y * ay;
+        minB = Math.min(minB, v); maxB = Math.max(maxB, v);
+      }
+      if (maxA <= minB + 1 || maxB <= minA + 1) return false;
+    }
+  }
+  return true;
+}
+
 function furnitureItems() {
   return [
     ...desks.filter((d) => d.is_active !== false),
@@ -166,10 +205,15 @@ function furnitureItems() {
     damit ein verschobenes/gedrehtes Objekt nicht mit sich selbst kollidiert. */
 function overlapsOther(candidate, original = candidate) {
   const a = rotatedAabb(candidate);
+  const cornersA = rotatedCorners(candidate);
   return furnitureItems().some((other) => {
     if (other === original || other === candidate) return false;
     const b = rotatedAabb(other);
-    return a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
+    // Grobtest über die Hüllrechtecke, dann exakte Prüfung der gedrehten Form
+    if (!(a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1)) {
+      return false;
+    }
+    return rotatedRectsOverlap(cornersA, rotatedCorners(other));
   });
 }
 
@@ -1787,10 +1831,11 @@ function renderHandles(svg) {
   }
 
   if (invalid) {
-    const warn = document.createElementNS(SVG_NS, "rect");
-    warn.setAttribute("x", box[0]); warn.setAttribute("y", box[1]);
-    warn.setAttribute("width", box[2] - box[0]);
-    warn.setAttribute("height", box[3] - box[1]);
+    // Roter Rahmen folgt der ECHTEN (gedrehten) Objektform, nicht dem
+    // achsenparallelen Hüllrechteck
+    const warn = document.createElementNS(SVG_NS, "polygon");
+    warn.setAttribute("points",
+      rotatedCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
     warn.setAttribute("class", "invalid-marker");
     svg.appendChild(warn);
   }

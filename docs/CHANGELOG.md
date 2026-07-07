@@ -72,6 +72,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und das **Kontextmenü** „Hier hinzufügen" im Editor sind alphabetisch sortiert.
 
 ### Behoben
+- **Kollisionsprüfung bei gedrehten Tischen:** Die Überlappungsprüfung
+  berücksichtigt jetzt die **tatsächliche Drehung** der Objekte (exakte Prüfung
+  über Trennachsen statt achsenparalleler Hüllrechtecke). Vorher wurden bei in
+  gedrehter Ansicht eingefügten (rotierten) Tischen Kollisionen gemeldet, wo
+  keine waren – die Tische ließen sich nicht nah aneinander platzieren. Der
+  **rote Ungültig-Rahmen** folgt jetzt der gedrehten Objektform statt dem
+  Hüllrechteck.
 - **Beschriftungs-Objekte waren nicht mehr anklickbar:** Einmal platzierte
   Beschriftungen ließen sich nicht erneut auswählen/bearbeiten (der Text nahm
   keine Maus-Ereignisse an). Außerdem fehlte die **Dusche** in der Objektliste
