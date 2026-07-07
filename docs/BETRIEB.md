@@ -98,7 +98,7 @@ python3 -m venv .venv && .venv/bin/pip install pytest requests
 docker compose down && rm -rf ./data && docker compose up -d --build
 ```
 
-## 4a. Dateirechte des Datenverzeichnisses
+## 5a. Dateirechte des Datenverzeichnisses
 
 Das Verzeichnis `./data/app` (im Container `/data`) muss für den
 Container-Benutzer **UID 1000** (appuser) beschreibbar sein – dort liegen
@@ -111,7 +111,7 @@ Beheben mit:
 sudo chown -R 1000 ./data/app
 ```
 
-## 5a. Versionierung & Datenbank-Upgrades
+## 5b. Versionierung & Datenbank-Upgrades
 
 Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.1**)
 und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
