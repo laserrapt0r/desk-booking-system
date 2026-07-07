@@ -418,9 +418,15 @@ export function elementShape(element) {
     return group;
   }
 
-  if (element.type === "fire_extinguisher") return rescueSignIcon(element, "fire");
-  if (element.type === "defibrillator") return rescueSignIcon(element, "defibrillator");
-  if (element.type === "first_aid") return rescueSignIcon(element, "first_aid");
+  if (element.type === "fire_extinguisher" || element.type === "defibrillator"
+      || element.type === "first_aid") {
+    const key = element.type === "fire_extinguisher" ? "fire" : element.type;
+    const icon = rescueSignIcon(element, key);
+    if (element.rotation) {
+      icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+    }
+    return icon;
+  }
 
   if (element.type === "server") {
     // Serverschrank: dunkles Rack mit Einschüben und LEDs

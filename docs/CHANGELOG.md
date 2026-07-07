@@ -138,6 +138,23 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und **Tischkicker** (Spielfeld mit Stangen und Figuren) – beide drehbar, mit
   Überlappungsprüfung wie Schränke und standardmäßig aktivem Mouseover.
 
+### Behoben (Mehrfachauswahl mit gespeicherten Objekten)
+- **Objekt verschwand beim gemeinsamen Verschieben:** Wurde ein aus einem
+  gespeicherten Layout geladenes Objekt (z. B. der Tischkicker) zusammen mit
+  einem anderen Objekt markiert und verschoben, verschwand es. Ursache: Der
+  Server liefert für jedes gespeicherte Element leere `points`-/`corners`-
+  Listen mit; das gemeinsame Verschieben hielt ein leeres Eckenfeld für einen
+  Gangabschnitt und rechnete daraus ungültige Koordinaten (NaN). Leere Listen
+  werden jetzt korrekt ignoriert.
+
+### Behoben (Sicherheits-Piktogramme)
+- **Feuerlöscher, Defibrillator und Erste-Hilfe-Koffer sind jetzt in der
+  Größe veränderbar und drehbar:** Die drei Piktogramme hatten weder Größen-
+  noch Drehgriff (nur Zahlenfelder in den Eigenschaften). Sie erhalten jetzt
+  wie die übrigen Schilder beide Griffe; mit **Shift** bleibt beim Ziehen das
+  Seitenverhältnis erhalten, und die eingestellte Drehung wird im Plan
+  dargestellt.
+
 ### Behoben (Tischkicker)
 - **Tischkicker war nach dem Platzieren nicht mehr anklickbar:** Alle SVG-Teile
   des Piktogramms – auch der Rahmen – waren für Mausklicks durchlässig

@@ -74,6 +74,7 @@ const ROTATABLE_TYPES = new Set([
   "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
   "wc_women", "wc_men", "shower", "shredder",
   "escape_route_left", "escape_route_right", "viko_system", "kicker",
+  "fire_extinguisher", "defibrillator", "first_aid",
 ]);
 
 /* ---------- Undo ---------- */
@@ -2314,20 +2315,24 @@ function toggleMultiSelect(entry) {
 
 /** Positions-Momentaufnahme eines Objekts (für gemeinsames Verschieben). */
 function positionSnapshot(item) {
+  // Wichtig: .length prüfen – geladene Layouts enthalten für JEDES Element
+  // leere points-/corners-Listen (Schema-Default des Backends); ein leeres
+  // Array ist truthy und führte sonst in den falschen Verschiebe-Zweig
+  // (syncCorridorBBox über null Ecken ergab Infinity/NaN – Objekt verschwand)
   return {
     x: item.x, y: item.y,
-    points: item.points ? item.points.map((p) => ({ ...p })) : null,
-    corners: item.corners ? item.corners.map((p) => ({ ...p })) : null,
+    points: item.points?.length ? item.points.map((p) => ({ ...p })) : null,
+    corners: item.corners?.length ? item.corners.map((p) => ({ ...p })) : null,
     label: { x: item.label_x, y: item.label_y },
   };
 }
 
 /** Verschiebt ein Objekt um (dx, dy) relativ zu seiner Momentaufnahme. */
 function applySnapshotDelta(item, start, dx, dy) {
-  if (start.corners) {
+  if (start.corners?.length) {
     item.corners = start.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     syncCorridorBBox(item);
-  } else if (start.points) {
+  } else if (start.points?.length) {
     item.points = start.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     if (item.type === "room") syncRoomBBox(item);
   } else {
