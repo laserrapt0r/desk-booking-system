@@ -3,7 +3,7 @@
    Buchungsdialog (Zeitraumwahl) inkl. Buchung für Dritte. */
 import { api } from "./api.js";
 import { initShell, showStatus, clearStatus, escapeHtml, todayIso, addDaysIso } from "./common.js";
-import { elementShape, deskVisual, deskFeatureText, roomPolygon, TYPE_LABELS } from "./plan-render.js";
+import { elementShape, deskVisual, deskFeatureText, roomPolygon, TYPE_LABELS, RESCUE_SIGNS } from "./plan-render.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe", inactive: "#e2e8f0" };
@@ -657,6 +657,18 @@ function renderList() {
 
 /* ---------- Daten laden / Navigation ---------- */
 
+/** Legenden-Symbole für Sicherheits-Schilder aus den ECHTEN Piktogrammen des
+ *  Plans befüllen (RESCUE_SIGNS), damit Legende und Plan identisch aussehen. */
+function fillLegendSigns() {
+  document.querySelectorAll("#symbol-legend svg[data-sign]").forEach((svg) => {
+    const sign = RESCUE_SIGNS[svg.dataset.sign];
+    if (!sign) return;
+    svg.setAttribute("viewBox", sign.viewBox);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.innerHTML = sign.markup;
+  });
+}
+
 /** Symbol-Legende: nur Symbole zeigen, die im angezeigten Bereich vorkommen. */
 function updateSymbolLegend() {
   const elements = currentRoom?.layout?.elements || [];
@@ -982,6 +994,7 @@ function setupControls() {
 
 async function init() {
   me = await initShell("buchen");
+  fillLegendSigns();
   setupControls();
   setupDialog();
   setupPresence();

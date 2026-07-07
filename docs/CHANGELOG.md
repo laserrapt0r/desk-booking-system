@@ -148,6 +148,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und **Tischkicker** (Spielfeld mit Stangen und Figuren) – beide drehbar, mit
   Überlappungsprüfung wie Schränke und standardmäßig aktivem Mouseover.
 
+### Behoben (Symbol-Legende)
+- **Legende zeigt die echten Piktogramme:** Die Symbol-Legende der
+  Buchungsseite verwendete für Feuerlöscher, Defibrillator und
+  Erste-Hilfe-Koffer vereinfachte Ersatz-Grafiken, die von den Piktogrammen
+  im Raumplan abwichen. Die Legende bezieht die Symbole jetzt aus denselben
+  eingebetteten Vektorgrafiken wie der Plan – Legende und Plan sind identisch.
+
 ### Behoben (Mehrfachauswahl mit gespeicherten Objekten)
 - **Objekt verschwand beim gemeinsamen Verschieben:** Wurde ein aus einem
   gespeicherten Layout geladenes Objekt (z. B. der Tischkicker) zusammen mit
