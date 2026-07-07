@@ -142,6 +142,10 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   nur, wenn eine eingegeben wurde. Die Beschriftung hat einen **gelben Griff** zum
   freien Verschieben und einen **Drehgriff** daneben (frei, mit Shift 15°-Raster);
   beim Verschieben des Objekts wandert sie mit.
+- **Wand-Größe:** Wände haben **zwei getrennte Ziehgriffe** – am **Wandende**
+  für die **Länge** (zieht entlang der Wand) und an der **Langseite** für die
+  **Breite/Dicke** (zieht senkrecht dazu). Exakte Werte stehen wie gewohnt in
+  den Eigenschaften (Länge/Tiefe in Metern).
 - **Drehen:** Während des Drehens zeigt eine kleine Einblendung neben dem
   Mauszeiger den **aktuellen Winkel in Grad** (verschwindet beim Loslassen).
   Jedes drehbare Objekt hat einen **Rotationsgriff** (Kreis oberhalb);

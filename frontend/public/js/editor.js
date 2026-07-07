@@ -1813,39 +1813,80 @@ function renderHandles(svg) {
       }, () => { hideRotateIndicator(); renderProps(false); });
     });
 
-    // Größen-Ziehgriff an der ECHTEN Objektecke (unten rechts, um die
-    // Objekt-Rotation gedreht) – nicht am Welt-Hüllrechteck, das bei
-    // gedrehten Objekten/Ansichten daneben läge
-    const resizeCorner = rotatePointAround(
-      { x: item.x + item.w, y: item.y + item.h },
-      { x: cx, y: cy }, item.rotation || 0);
-    const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern", "handle resize");
-    resize.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      pushUndo();
-      const start = svgPoint(event);
-      const startW = item.w;
-      const startH = item.h;
-      const rot = ((item.rotation || 0) * Math.PI) / 180;
-      startDrag(event, (pos) => {
-        const dx = pos.x - start.x;
-        const dy = pos.y - start.y;
-        const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
-        const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
-        const candidate = { ...item };
-        // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
-        // beim Größenändern nicht wandern
-        resizeKeepingAnchor(candidate,
-          Math.max(GRID * 2, snap(startW + localDx)),
-          Math.max(GRID, snap(startH + localDy)));
-        if (!placementValid(candidate, kind, item)) return;
-        item.w = candidate.w;
-        item.h = candidate.h;
-        item.x = candidate.x;
-        item.y = candidate.y;
-        markDirty(); render(); renderProps(true);
+    if (item.type === "wall") {
+      // Wände: getrennte Griffe für LÄNGE (am Wandende, zieht entlang der
+      // Wand) und BREITE/Dicke (an der Langseite, zieht senkrecht dazu) –
+      // der kombinierte Eck-Griff verstellte immer beides gleichzeitig
+      const wallSizeHandle = (localPoint, title, applySize) => {
+        const pos = rotatePointAround(localPoint, { x: cx, y: cy }, item.rotation || 0);
+        const handle = handleCircle(svg, pos.x, pos.y, title, "handle resize");
+        handle.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          pushUndo();
+          const start = svgPoint(event);
+          const startW = item.w;
+          const startH = item.h;
+          const rot = ((item.rotation || 0) * Math.PI) / 180;
+          startDrag(event, (pos2) => {
+            const dx = pos2.x - start.x;
+            const dy = pos2.y - start.y;
+            const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
+            const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
+            const candidate = { ...item };
+            applySize(candidate, startW, startH, localDx, localDy);
+            if (!placementValid(candidate, kind, item)) return;
+            item.w = candidate.w;
+            item.h = candidate.h;
+            item.x = candidate.x;
+            item.y = candidate.y;
+            markDirty(); render(); renderProps(true);
+          });
+        });
+      };
+      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, "Länge ändern",
+        (candidate, startW, startH, localDx) => {
+          resizeKeepingAnchor(candidate, Math.max(GRID, snap(startW + localDx)), startH);
+        });
+      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, "Breite (Dicke) ändern",
+        (candidate, startW, startH, localDx, localDy) => {
+          // Wände dürfen dünner als das Tastatur-Raster sein (Standard 8 cm)
+          resizeKeepingAnchor(candidate, startW, Math.max(2, snap(startH + localDy)));
+        });
+    } else {
+      // Größen-Ziehgriff an der ECHTEN Objektecke (unten rechts, um die
+      // Objekt-Rotation gedreht) – nicht am Welt-Hüllrechteck, das bei
+      // gedrehten Objekten/Ansichten daneben läge
+      const resizeCorner = rotatePointAround(
+        { x: item.x + item.w, y: item.y + item.h },
+        { x: cx, y: cy }, item.rotation || 0);
+      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern", "handle resize");
+      resize.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const start = svgPoint(event);
+        const startW = item.w;
+        const startH = item.h;
+        const rot = ((item.rotation || 0) * Math.PI) / 180;
+        startDrag(event, (pos) => {
+          const dx = pos.x - start.x;
+          const dy = pos.y - start.y;
+          const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
+          const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
+          const candidate = { ...item };
+          // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
+          // beim Größenändern nicht wandern
+          resizeKeepingAnchor(candidate,
+            Math.max(GRID * 2, snap(startW + localDx)),
+            Math.max(GRID, snap(startH + localDy)));
+          if (!placementValid(candidate, kind, item)) return;
+          item.w = candidate.w;
+          item.h = candidate.h;
+          item.x = candidate.x;
+          item.y = candidate.y;
+          markDirty(); render(); renderProps(true);
+        });
       });
-    });
+    }
 
     // Frei verschieb- und drehbare Beschriftung (Büromittelschrank, Spind):
     // gelber Griff verschiebt den Anker, kleiner Drehgriff rotiert um ihn

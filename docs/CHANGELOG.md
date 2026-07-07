@@ -50,6 +50,14 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Bildschirm-Gefühl – auch in der Gesamtansicht greift der Magnet zuverlässig).
   Funktioniert auch mit gedrehten Elementen.
 
+### Geändert (Wand-Griffe)
+- **Wände: getrennte Griffe für Länge und Breite.** Der kombinierte
+  Größen-Ziehgriff (verstellte immer Länge UND Breite gleichzeitig) entfällt
+  bei Wänden. Stattdessen gibt es einen Griff **am Wandende** (ändert nur die
+  **Länge**, zieht entlang der Wand) und einen **an der Langseite** (ändert nur
+  die **Breite/Dicke**, zieht senkrecht dazu) – beide rotationsbewusst; Wände
+  dürfen dabei dünner als 10 cm sein.
+
 ### Neu (Mehrfachauswahl)
 - **Mehrfachauswahl im Editor:** Mit **Strg+Klick** (macOS: Cmd+Klick, alternativ
   **Umschalt+Klick**) lassen sich mehrere Objekte
