@@ -738,16 +738,35 @@ def ldap_test(payload: dict | None = None, db: Session = Depends(get_db),
     return {"ok": ok, "message": message}
 
 
+def _write_data_file(path: str, data: bytes, label: str) -> None:
+    """Schreibt eine Upload-Datei nach /data (Host: ./data/app) und übersetzt
+    Dateisystem-Fehler in eine verständliche Meldung: Ist das Verzeichnis für
+    den Container-Benutzer (appuser, UID 1000) nicht schreibbar – z. B. weil
+    Docker es beim ersten Start als root angelegt hat –, schlug der Upload
+    vorher mit einem nackten 500 fehl (PermissionError nur im Docker-Log)."""
+    try:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        os.chmod(path, 0o600)
+    except OSError as exc:
+        log.error("%s konnte nicht gespeichert werden (%s): %s", label, path, exc)
+        raise HTTPException(
+            status_code=500,
+            detail=(f"{label} konnte nicht gespeichert werden: {exc.strerror or exc}. "
+                    "Bitte auf dem Docker-Host die Schreibrechte des Verzeichnisses "
+                    "./data/app prüfen (muss für UID 1000 beschreibbar sein, "
+                    "z. B. mit: sudo chown -R 1000 ./data/app)."),
+        ) from exc
+
+
 @router.post("/kerberos/keytab")
 async def upload_keytab(file: UploadFile, db: Session = Depends(get_db),
                         _: User = Depends(require_perms("admin.settings"))):
     data = await file.read()
     if not data or len(data) > 1_000_000:
         raise HTTPException(status_code=422, detail="Ungültige Keytab-Datei.")
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    with open(config.KEYTAB_PATH, "wb") as fh:
-        fh.write(data)
-    os.chmod(config.KEYTAB_PATH, 0o600)
+    _write_data_file(config.KEYTAB_PATH, data, "Keytab")
     os.environ["KRB5_KTNAME"] = config.KEYTAB_PATH
     return {"ok": True}
 
@@ -768,13 +787,8 @@ async def upload_mail_cert(cert: UploadFile, key: UploadFile,
     key_data = await key.read()
     if not cert_data or not key_data or len(cert_data) > 1_000_000 or len(key_data) > 1_000_000:
         raise HTTPException(status_code=422, detail="Ungültige Zertifikats-/Schlüsseldatei.")
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    with open(config.MAIL_CERT_PATH, "wb") as fh:
-        fh.write(cert_data)
-    with open(config.MAIL_KEY_PATH, "wb") as fh:
-        fh.write(key_data)
-    os.chmod(config.MAIL_CERT_PATH, 0o600)
-    os.chmod(config.MAIL_KEY_PATH, 0o600)
+    _write_data_file(config.MAIL_CERT_PATH, cert_data, "Mail-Zertifikat")
+    _write_data_file(config.MAIL_KEY_PATH, key_data, "Mail-Schlüssel")
     return {"ok": True}
 
 

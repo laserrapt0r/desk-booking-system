@@ -58,7 +58,16 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   „Failed to fetch") ab, ohne dass ein Request gesendet wurde. Die Dateien
   werden jetzt vor dem Upload eingelesen; schlägt das fehl, erscheint eine
   klare deutsche Meldung mit Lösungshinweis (Datei in den persönlichen Ordner
-  kopieren). Der Upload selbst war serverseitig nie defekt.
+  kopieren).
+- **Klare Fehlermeldung bei fehlenden Schreibrechten auf ./data/app:** Ist das
+  Datenverzeichnis auf dem Docker-Host nicht für den Container-Benutzer
+  (UID 1000) beschreibbar – z. B. weil Docker es beim ersten Start als root
+  angelegt hat –, schlugen Keytab-/Zertifikat-Uploads mit einem nackten
+  „Internal Server Error" fehl (PermissionError nur im Docker-Log). Der Server
+  meldet jetzt eine verständliche Ursache samt Lösung
+  (`sudo chown -R 1000 ./data/app`), schreibt den Fehler ins persistente
+  Anwendungs-Log und **warnt bereits beim Start**, wenn /data nicht
+  beschreibbar ist.
 
 ### Geändert (Drehen)
 - **15°-Schritte als Standard beim Drehen:** Der Rotationsgriff (Objekte,

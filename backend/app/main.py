@@ -1,5 +1,6 @@
 """Anwendungs-Einstieg: FastAPI-App, Sicherheits-Middleware, Startablauf."""
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -38,6 +39,19 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         seed(db)
     kerberos_auth.apply_keytab_env()
+    # Frueherkennung: /data (Host: ./data/app) muss fuer den Container-Benutzer
+    # schreibbar sein, sonst scheitern Uploads (Keytab, Mail-Zertifikat,
+    # Screenshots) spaeter mit Permission denied
+    try:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+    except OSError:
+        pass
+    if not os.access(config.DATA_DIR, os.W_OK):
+        log.error("Das Datenverzeichnis %s ist NICHT beschreibbar - Uploads "
+                  "(Keytab, Mail-Zertifikat, Screenshots) werden fehlschlagen. "
+                  "Bitte auf dem Docker-Host die Rechte von ./data/app pruefen "
+                  "(muss fuer UID 1000 beschreibbar sein, z. B. "
+                  "'sudo chown -R 1000 ./data/app').", config.DATA_DIR)
     scheduler.start()
     log.info("%s gestartet.", config.APP_NAME)
     yield

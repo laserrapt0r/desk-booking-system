@@ -98,6 +98,19 @@ python3 -m venv .venv && .venv/bin/pip install pytest requests
 docker compose down && rm -rf ./data && docker compose up -d --build
 ```
 
+## 4a. Dateirechte des Datenverzeichnisses
+
+Das Verzeichnis `./data/app` (im Container `/data`) muss für den
+Container-Benutzer **UID 1000** (appuser) beschreibbar sein – dort liegen
+Keytab, Mail-Zertifikat, Screenshots und die Anwendungs-Logs. Legt Docker das
+Verzeichnis beim ersten Start als root an, schlagen Uploads fehl (der Server
+meldet die Ursache in der Oberfläche und im Log und warnt beim Start).
+Beheben mit:
+
+```bash
+sudo chown -R 1000 ./data/app
+```
+
 ## 5a. Versionierung & Datenbank-Upgrades
 
 Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.1**)
