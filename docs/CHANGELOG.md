@@ -93,7 +93,9 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   weißem Grund mit abgerundetem Rahmen. Neu dazu kommt das Objekt
   **„WC barrierefrei"** (Rollstuhl-Piktogramm im gleichen Stil). Alle drei
   Schilder sind dreh- und größenveränderbar (Shift hält das Seitenverhältnis)
-  und haben als genormte Schilder keine Farbwahl.
+  und haben als genormte Schilder keine Farbwahl. Die weiße Grundfläche folgt
+  exakt der Außenkontur des abgerundeten Rahmens – außerhalb des Schilds
+  bleibt der Untergrund sichtbar (kein weißer Rand).
 
 ### Neu (Größe mit festem Seitenverhältnis)
 - **Shift beim Größen-Ziehgriff hält das Seitenverhältnis:** Wird am
