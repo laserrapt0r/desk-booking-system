@@ -603,9 +603,10 @@ export function elementShape(element) {
 
   if (element.type === "kicker") {
     // Tischkicker: Rahmen, grünes Spielfeld, Mittellinie/-kreis und Stangen
+    // (der Rahmen ist die Klickfläche – nur die Deko-Teile sind durchlässig)
     group.appendChild(svgEl("rect", {
       x: element.x, y: element.y, width: element.w, height: element.h,
-      rx: "4", fill: "#92400e", "pointer-events": "none",
+      rx: "4", fill: "#92400e",
     }));
     const inset = Math.min(6, element.w * 0.06, element.h * 0.1);
     const fx = element.x + inset;

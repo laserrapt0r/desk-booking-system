@@ -131,6 +131,14 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und **Tischkicker** (Spielfeld mit Stangen und Figuren) – beide drehbar, mit
   Überlappungsprüfung wie Schränke und standardmäßig aktivem Mouseover.
 
+### Behoben (Tischkicker)
+- **Tischkicker war nach dem Platzieren nicht mehr anklickbar:** Alle SVG-Teile
+  des Piktogramms – auch der Rahmen – waren für Mausklicks durchlässig
+  (`pointer-events: none`), es gab also keine Klickfläche. Der Rahmen nimmt
+  Klicks jetzt an: Der Tischkicker lässt sich wieder auswählen, verschieben,
+  drehen und löschen; auch der Mouseover-Tooltip im Buchungsplan funktioniert
+  dadurch wieder.
+
 ### Behoben (Kopierer)
 - Der **Kopierer** zeigt keinen fest eingebauten Text „Kopierer" mehr – ein
   Text erscheint nur, wenn eine Beschriftung eingegeben wurde.
