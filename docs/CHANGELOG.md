@@ -14,6 +14,12 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und Tag** (Standard: **6**). Beim Überschreiten lehnt der Server die Buchung
   mit einer verständlichen Meldung ab; stornierte Buchungen zählen nicht mit.
 
+### Geändert (Anwesenheits-Hinweis)
+- Der Hinweis unter „Anwesenheit" auf der Buchen-Seite stellt zusätzlich klar:
+  **Die Anwesenheit wird nicht dauerhaft gespeichert und ist nicht auswertbar**
+  (kein Verlauf; die Liste wird beim Ausbuchen bzw. am Tagesende geleert –
+  entspricht dem tatsächlichen Verhalten, Privacy by default).
+
 ## Version 0.13 (04.–07.07.2026)
 
 ### Neu
