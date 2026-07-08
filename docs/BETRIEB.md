@@ -145,7 +145,7 @@ sudo chown -R 1000 ./data/app
 
 ## 5b. Versionierung & Datenbank-Upgrades
 
-Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.15**)
+Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.15.1**)
 und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
 `docs/CHANGELOG.md` dokumentiert.
 

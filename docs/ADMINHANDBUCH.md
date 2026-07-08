@@ -41,9 +41,12 @@ Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Sys
 nicht löschbar). Eigene Rollen lassen sich frei definieren.
 
 **AD-Gruppen → Rollen:** Tragen Sie eine AD-Gruppe (vollständiger DN oder nur der
-Gruppenname/CN) ein und wählen Sie die Rolle. AD-Benutzer erhalten ihre Rollen bei jeder
-Anmeldung automatisch anhand ihrer Gruppenmitgliedschaften. Ohne passende Zuordnung greift
-die konfigurierte Standardrolle (siehe LDAP-Einstellungen).
+Gruppenname/CN) ein und wählen Sie die Rolle. AD-Benutzer erhalten die **gemappten**
+Rollen bei jeder Anmeldung automatisch anhand ihrer Gruppenmitgliedschaften –
+inklusive Entzug, wenn eine Gruppe wegfällt. **Manuell** (unter *Benutzer*)
+zugewiesene Rollen bleiben von dieser Synchronisation unberührt und überstehen
+Anmeldungen. Ohne passende Zuordnung und ohne manuelle Rollen greift die
+konfigurierte Standardrolle (siehe LDAP-Einstellungen).
 
 ## 3a. Standorte & Stockwerke
 

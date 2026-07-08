@@ -189,6 +189,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # betrifft nur Build und Repository
         ],
     ),
+    (
+        "0.15.1",
+        [
+            # Merker für AD-verwaltete Rollen (Bugfix: manuell zugewiesene Rollen
+            # gingen bei der Anmeldung von AD-Kennungen verloren)
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS ad_role_names TEXT NOT NULL DEFAULT '[]'",
+        ],
+    ),
 ]
 
 

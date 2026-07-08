@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.15.1 (08.07.2026)
+
+### Behoben (Rollen von AD-Kennungen)
+- **Manuell zugewiesene Rollen gingen bei der Anmeldung verloren:** Bei jeder
+  Anmeldung einer AD-Kennung (Passwort oder SSO) wurden sämtliche Rollen aus
+  den AD-Gruppen-Mappings neu gesetzt – eine in der Administration von Hand
+  vergebene Rolle (z. B. Administrator) verschwand dadurch beim nächsten
+  Login. Das System merkt sich jetzt je Kennung, welche Rollen aus dem AD
+  stammen (neues Feld `ad_role_names`, Migration 0.15.1): Nur diese werden
+  bei der Anmeldung synchronisiert – hinzugefügt **und** entzogen, wenn sich
+  die Gruppen ändern –, manuell zugewiesene Rollen bleiben unangetastet. Die
+  Standardrolle greift wie bisher nur, wenn sonst keine Rolle übrig bleibt.
+
 ## Version 0.15 (08.07.2026)
 
 ### Neu (Lieferketten-Sicherheit)

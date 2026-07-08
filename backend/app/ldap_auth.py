@@ -1,4 +1,5 @@
 """LDAP-/Active-Directory-Anbindung: Authentifizierung, Benutzersuche, Gruppen-Mapping."""
+import json
 import logging
 import ssl
 
@@ -111,7 +112,8 @@ def _groups(entry, attr_name: str) -> list[str]:
     return [str(v) for v in value]
 
 
-def _map_roles(db: Session, groups: list[str], cfg: dict) -> list[Role]:
+def _map_roles(db: Session, groups: list[str]) -> list[Role]:
+    """Rollen, die laut Gruppen-Mapping aus den AD-Gruppen folgen (OHNE Standardrolle)."""
     groups_lower = {g.lower() for g in groups}
     # Zusätzlich nur den CN vergleichen, damit auch "Gruppenname" statt DN gemappt werden kann
     cns_lower = set()
@@ -124,11 +126,36 @@ def _map_roles(db: Session, groups: list[str], cfg: dict) -> list[Role]:
         if target in groups_lower or target in cns_lower:
             if mapping.role and mapping.role not in roles:
                 roles.append(mapping.role)
-    if not roles:
+    return roles
+
+
+def sync_ad_roles(db: Session, user: User, groups: list[str], cfg: dict) -> None:
+    """Synchronisiert bei der Anmeldung NUR die AD-verwalteten Rollen.
+
+    Manuell (Administration > Benutzer) zugewiesene Rollen bleiben erhalten -
+    frueher wurden bei jedem Login saemtliche Rollen aus den Gruppen-Mappings
+    neu gesetzt und manuelle Zuweisungen gingen verloren. Der Merker
+    user.ad_role_names haelt fest, welche Rollen zuletzt aus dem AD kamen:
+    genau diese werden ersetzt bzw. entzogen, wenn sich die Gruppen aendern.
+    Die Standardrolle greift nur, wenn sonst keine Rolle uebrig bleibt."""
+    mapped = _map_roles(db, groups)
+    try:
+        previously_ad = set(json.loads(user.ad_role_names or "[]"))
+    except ValueError:
+        previously_ad = set()
+    # Manuell zugewiesen = alles, was NICHT von der letzten AD-Synchronisation stammt
+    manual = [r for r in user.roles if r.name not in previously_ad]
+    result: dict[str, Role] = {r.name: r for r in manual}
+    for role in mapped:
+        result[role.name] = role
+    ad_names = {r.name for r in mapped}
+    if not result:
         default = db.scalar(select(Role).where(Role.name == cfg["ldap.default_role"]))
         if default:
-            roles.append(default)
-    return roles
+            result[default.name] = default
+            ad_names.add(default.name)  # Fallback zaehlt als AD-verwaltet (ersetzbar)
+    user.roles = list(result.values())
+    user.ad_role_names = json.dumps(sorted(ad_names))
 
 
 def upsert_ldap_user(
@@ -199,19 +226,19 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
             return None
         check.unbind()
 
-        groups = _groups(entry, cfg["ldap.attr_groups"])
-        roles = _map_roles(db, groups, cfg)
-        return upsert_ldap_user(
+        user = upsert_ldap_user(
             db,
             _login_name(entry, cfg, username),
             _attr(entry, cfg["ldap.attr_display_name"]),
             _attr(entry, cfg["ldap.attr_email"]),
-            roles,
+            None,
             first_name=_attr(entry, cfg["ldap.attr_first_name"]),
             last_name=_attr(entry, cfg["ldap.attr_last_name"]),
             ldap_uuid=_uuid(entry, cfg["ldap.attr_uuid"]),
             upn=_attr(entry, cfg["ldap.attr_upn"]),
         )
+        sync_ad_roles(db, user, _groups(entry, cfg["ldap.attr_groups"]), cfg)
+        return user
     except Exception as exc:  # noqa: BLE001
         log.warning("LDAP-Authentifizierung fehlgeschlagen: %s", exc)
         return None

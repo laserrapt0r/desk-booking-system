@@ -39,6 +39,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), default="")
     password_hash: Mapped[str | None] = mapped_column(String(512), nullable=True)
     auth_source: Mapped[str] = mapped_column(String(16), default="local")  # local | ldap
+    # JSON-Liste der Rollennamen, die bei der letzten Anmeldung aus AD-Gruppen
+    # gemappt wurden (inkl. Standardrolle als Fallback). Nur diese Rollen werden
+    # beim naechsten Login synchronisiert - manuell zugewiesene bleiben erhalten.
+    ad_role_names: Mapped[str] = mapped_column(Text, default="[]")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)

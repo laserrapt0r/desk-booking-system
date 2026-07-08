@@ -147,9 +147,13 @@ Erstbefüllung bei leerer Datenbank:
 - `test_connection(db, overrides)` – „Verbindung testen" der Admin-UI.
 - `authenticate(db, username, password)` – Service-Bind → Benutzersuche
   (Filter mit `{username}`, Injection-sicher via `escape_filter_chars`) → Bind mit
-  Nutzer-DN → Gruppen lesen → `_map_roles()` → `upsert_ldap_user()`.
-- `_map_roles(db, groups, cfg)` – vergleicht Gruppen-DNs **und** CNs (case-insensitiv)
-  mit `AdGroupMapping`; Fallback: konfigurierte Standardrolle.
+  Nutzer-DN → `upsert_ldap_user()` → `sync_ad_roles()`.
+- `_map_roles(db, groups)` – vergleicht Gruppen-DNs **und** CNs (case-insensitiv)
+  mit `AdGroupMapping` (ohne Standardrollen-Fallback).
+- `sync_ad_roles(db, user, groups, cfg)` – synchronisiert bei der Anmeldung NUR die
+  AD-verwalteten Rollen (Merker `users.ad_role_names`): gemappte Rollen werden
+  gesetzt/entzogen, **manuell zugewiesene bleiben erhalten**; Standardrolle nur,
+  wenn sonst keine Rolle übrig bleibt (zählt als AD-verwaltet).
 - `search_users(db, query)` – AD-Suche für „Buchung für andere".
 - `fetch_user(db, username)` – Einzelabruf (nach Kerberos-SSO, Fremdbuchung).
 
