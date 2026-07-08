@@ -81,6 +81,33 @@ den Frontend-Container schalten und anschließend in der Administration unter
 - Clients benötigen Integrated Windows Authentication für die Site
   (Intranet-Zone bzw. Browser-Richtlinie).
 
+## 3a. Lieferketten-Sicherheit (Abhängigkeiten)
+
+- **Gehashtes Lockfile:** Das Backend installiert Python-Pakete ausschließlich
+  aus `backend/requirements.lock` (vollständig gepinnt, SHA256-Hashes; pip
+  `--require-hashes`). Die direkten Abhängigkeiten stehen in
+  `backend/requirements.txt`.
+- **Abhängigkeit aktualisieren/ergänzen:** Eintrag in `requirements.txt`
+  anpassen, dann das Lockfile neu erzeugen und das Image neu bauen:
+
+```bash
+pip install pip-tools               # einmalig (benötigt libkrb5-dev für gssapi)
+cd backend
+pip-compile --generate-hashes --strip-extras -o requirements.lock requirements.txt
+docker compose build backend
+```
+
+- **Automatische Scans:** Der GitHub-Actions-Workflow
+  `.github/workflows/supply-chain.yml` prüft bei jedem Push/PR und wöchentlich
+  per **pip-audit** (OSV-Datenbank: Schwachstellen und bekannt bösartige
+  Pakete) und **Trivy** (eigene Images + postgres-Basisimage inkl.
+  OS-Schichten; CRITICAL/HIGH mit Fix ⇒ Lauf schlägt fehl).
+- **Dependabot** (`.github/dependabot.yml`) schlägt wöchentlich Updates für
+  Python-Pakete, Docker-Basisimages und GitHub Actions vor – mit **7 Tagen
+  Karenzzeit** gegen frisch kompromittierte Releases.
+- Der Produktionsserver braucht dafür keinen Internetzugang – Scans laufen in
+  der CI, die Hash-Prüfung beim Image-Build.
+
 ## 4. Automatische Tests
 
 End-to-End-Testsuite gegen das laufende System (Details: `tests/README.md`):
@@ -118,7 +145,7 @@ sudo chown -R 1000 ./data/app
 
 ## 5b. Versionierung & Datenbank-Upgrades
 
-Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.14**)
+Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.15**)
 und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
 `docs/CHANGELOG.md` dokumentiert.
 

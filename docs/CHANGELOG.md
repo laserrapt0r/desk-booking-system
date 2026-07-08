@@ -4,6 +4,27 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.15 (08.07.2026)
+
+### Neu (Lieferketten-Sicherheit)
+- **Gehashtes Lockfile:** Das Backend-Image installiert seine Python-Pakete nur
+  noch aus `backend/requirements.lock` (erzeugt mit `pip-compile
+  --generate-hashes`); pip verweigert per `--require-hashes` jedes Artefakt,
+  dessen SHA256 nicht im Lockfile steht – untergeschobene Paketversionen
+  (kompromittierte Maintainer-Konten, Ersetzungsangriffe) können nicht mehr
+  unbemerkt in den Build gelangen. `requirements.txt` bleibt die Eingabe mit
+  den direkten Abhängigkeiten.
+- **Automatische Scans (GitHub Actions):** Der Workflow „Lieferketten-Sicherheit"
+  prüft bei jedem Push/PR und wöchentlich per **pip-audit** alle Python-Pakete
+  gegen die OSV-Datenbank (bekannte Schwachstellen **und** bekannt bösartige
+  Pakete) und scannt per **Trivy** die selbst gebauten Container-Images sowie
+  das postgres-Basisimage inklusive der Betriebssystem-Schichten
+  (CRITICAL/HIGH mit verfügbarem Fix lassen den Lauf fehlschlagen).
+- **Dependabot mit Karenzzeit:** Wöchentliche Update-Vorschläge für
+  Python-Pakete, Docker-Basisimages und GitHub Actions – mit **7 Tagen
+  Cooldown**, damit frisch kompromittierte Releases (die typischerweise binnen
+  Tagen entdeckt werden) nicht ungeprüft in einen Update-PR gelangen.
+
 ## Version 0.14 (08.07.2026)
 
 ### Neu (Buchungslimits)

@@ -14,9 +14,13 @@ WORKDIR /srv
 
 # Python-Abhängigkeiten: pip aktualisieren, Pakete mit ~=-Bereichen installieren
 # (holt beim Build automatisch die neuesten kompatiblen Versionen)
-COPY requirements.txt .
+# Installation ausschliesslich aus dem gehashten Lockfile (requirements.lock,
+# erzeugt mit pip-compile --generate-hashes aus requirements.txt): pip verweigert
+# jedes Artefakt, dessen SHA256 nicht im Lockfile steht - Schutz vor
+# untergeschobenen Paketversionen (Supply-Chain). Updates: siehe docs/BETRIEB.md.
+COPY requirements.lock .
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
-    && pip install --no-cache-dir --upgrade -r requirements.txt
+    && pip install --no-cache-dir --require-hashes -r requirements.lock
 
 COPY app ./app
 COPY entrypoint.sh /entrypoint.sh

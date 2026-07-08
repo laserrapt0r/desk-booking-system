@@ -345,6 +345,12 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 |-----|-------------|
 | V14-01 | In der Administration unter **Buchung & System** sind **Tageslimits** konfigurierbar: **eigene Buchungen pro Person und Tag** (Standard **1**) und **Buchungen für andere Personen** (intern und extern zusammen, pro buchender Person und Tag, Standard **6**); **0 = unbegrenzt**; der Server lehnt Buchungen über dem Limit mit einer verständlichen Meldung ab, stornierte Buchungen zählen nicht |
 
+## 24. Erweiterungen Version 0.15
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V15-01 | Die verwendeten Bibliotheken werden **automatisch auf Supply-Chain-Angriffe untersucht**: Backend-Pakete nur aus einem **gehashten Lockfile** (`--require-hashes`), CI-Scans per **pip-audit** (OSV: Schwachstellen + bekannt bösartige Pakete) und **Trivy** (Container-Images inkl. OS-Schichten) bei jedem Push und wöchentlich, **Dependabot**-Updates mit 7 Tagen Karenzzeit |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

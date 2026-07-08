@@ -1,0 +1,37 @@
+# Automatische Abhaengigkeits-Updates mit Karenzzeit (cooldown): neue Releases
+# werden erst nach 7 Tagen vorgeschlagen - kompromittierte Paketversionen werden
+# erfahrungsgemaess binnen Tagen entdeckt und zurueckgezogen, die Karenzzeit
+# verhindert, dass sie ungeprueft in einen Update-PR gelangen.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["abhaengigkeiten", "python"]
+
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["abhaengigkeiten", "docker"]
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["abhaengigkeiten", "docker"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["abhaengigkeiten", "ci"]

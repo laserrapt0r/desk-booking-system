@@ -1,5 +1,7 @@
-# Kompatible Versionsbereiche (~=): Bei jedem Image-Build werden automatisch die
-# neuesten Patch-/Minor-Updates innerhalb der Hauptversion installiert.
+# Direkte Abhaengigkeiten mit kompatiblen Versionsbereichen (~=) - dies ist die
+# EINGABE fuer pip-compile. Installiert wird im Image ausschliesslich das daraus
+# erzeugte, gehashte requirements.lock (siehe Dockerfile und docs/BETRIEB.md):
+#   pip-compile --generate-hashes --strip-extras -o requirements.lock requirements.txt
 fastapi~=0.115
 uvicorn[standard]~=0.35
 sqlalchemy~=2.0

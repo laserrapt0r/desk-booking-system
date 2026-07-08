@@ -1,0 +1,71 @@
+# Lieferketten-Sicherheit: prueft die verwendeten Bibliotheken automatisch auf
+# bekannte Schwachstellen und bekannt boesartige Pakete (OSV-Datenbank) sowie
+# die Container-Images inkl. Betriebssystem-Schichten (Trivy).
+# Laeuft bei jedem Push/PR und zusaetzlich woechentlich, weil neue Advisories
+# auch ohne Code-Aenderung erscheinen.
+name: Lieferketten-Sicherheit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"   # montags 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: Python-Pakete (pip-audit gegen OSV)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip-audit gegen das gehashte Lockfile
+        # --disable-pip: keine Installation/Builds noetig, das vollstaendig
+        # gepinnte und gehashte Lockfile wird direkt geprueft.
+        # --strict: schlaegt fehl, wenn ein Paket nicht geprueft werden konnte.
+        run: |
+          python -m pip install --quiet pip-audit
+          pip-audit -r backend/requirements.lock --disable-pip --strict
+
+  trivy-images:
+    name: Eigene Images (Trivy)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            context: ./backend
+          - name: frontend
+            context: ./frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image bauen
+        run: docker build -t scan-${{ matrix.name }} ${{ matrix.context }}
+      - name: Trivy-Scan (OS-Pakete + Sprachpakete)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: scan-${{ matrix.name }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+  trivy-postgres:
+    name: Basisimage postgres (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trivy-Scan postgres:16-alpine
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: postgres:16-alpine
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH

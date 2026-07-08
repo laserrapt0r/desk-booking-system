@@ -182,6 +182,13 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # (settings-Tabelle, Defaults greifen automatisch)
         ],
     ),
+    (
+        "0.15",
+        [
+            # Keine Schema-Änderung: Lieferketten-Sicherheit (Lockfile, CI-Scans)
+            # betrifft nur Build und Repository
+        ],
+    ),
 ]
 
 

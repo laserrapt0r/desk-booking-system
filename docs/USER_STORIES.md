@@ -429,6 +429,8 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2538 (M)** – Als *Administrator* möchte ich unter **Buchung & System** **Tageslimits** festlegen: höchstens **1 eigene Buchung** pro Person und Tag (Standard) und höchstens **6 Buchungen für andere Personen** (intern und extern zusammen) pro buchender Person und Tag – damit Schreibtische fair verteilt bleiben und niemand den Plan „leerbucht". 0 bedeutet unbegrenzt.
 
+**US-2539 (M)** – Als *Betreiber* möchte ich, dass die verwendeten **Bibliotheken automatisch auf Supply-Chain-Angriffe untersucht** werden: Builds akzeptieren nur per Hash verifizierte Pakete, CI-Scans (pip-audit, Trivy) laufen bei jedem Push und wöchentlich, und Abhängigkeits-Updates kommen mit Karenzzeit als geprüfte Pull Requests.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

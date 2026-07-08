@@ -34,8 +34,12 @@ raumbuchungssystem/
 ├── .env / .env.example       # Secrets (DB-Passwort, Secret-Key, Admin-Startpasswort)
 ├── README.md
 ├── docs/                     # Anforderungen, User Stories, Anleitung, diese Referenz
+├── .github/
+│   ├── workflows/supply-chain.yml # CI: pip-audit (OSV) + Trivy-Image-Scans, wöchentlich + je Push
+│   └── dependabot.yml        # Update-PRs (pip/Docker/Actions) mit 7 Tagen Karenzzeit
 ├── backend/
-│   ├── Dockerfile            # python:3.12-slim + krb5 (für Kerberos-SSO)
+│   ├── Dockerfile            # python:3.12-slim + krb5 (für Kerberos-SSO); installiert NUR requirements.lock (--require-hashes)
+│   ├── requirements.lock     # vollständig gepinnt + SHA256-Hashes (pip-compile --generate-hashes)
 │   ├── entrypoint.sh         # Start als root: chown /data (UID 1000), dann Wechsel zu appuser
 │   ├── requirements.txt
 │   └── app/
