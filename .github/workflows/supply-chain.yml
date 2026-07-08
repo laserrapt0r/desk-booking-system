@@ -53,7 +53,7 @@ jobs:
       - name: Trivy installieren
         uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          version: v0.65.0
+          version: v0.72.0
           cache: true
           token: ${{ github.token }}
       - name: Trivy-Scan (OS-Pakete + Sprachpakete)
@@ -68,7 +68,7 @@ jobs:
       - name: Trivy installieren
         uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          version: v0.65.0
+          version: v0.72.0
           cache: true
           token: ${{ github.token }}
       - name: Trivy-Scan postgres:16-alpine
