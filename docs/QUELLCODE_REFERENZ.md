@@ -351,17 +351,23 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 
 | Schlüssel | Default | Bedeutung |
 |---|---|---|
-| `booking.horizon_days` | 30 | Buchungshorizont in Tagen |
+| `app.name` | „Shared-Desk-Buchung" | Anzeigename der Anwendung |
+| `booking.horizon_days` | 28 | Buchungshorizont in Tagen |
 | `booking.allow_hourly` / `allow_daily` | true / true | erlaubte Buchungsarten |
 | `booking.day_start` / `day_end` | 6 / 20 | Buchungszeitfenster (Stunden) |
 | `booking.show_booker` | true | Buchernamen anzeigen |
+| `booking.limit_self_per_day` | 1 | Tageslimit eigene Buchungen je Person (0 = unbegrenzt) |
+| `booking.limit_others_per_day` | 6 | Tageslimit Buchungen für andere (intern+extern) je buchender Person (0 = unbegrenzt) |
 | `booking.history_enabled` | false | Vergangenheitsansicht |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
-| `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_username`, `ldap.attr_display_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert) |
+| `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |
 | `kerberos.enabled`, `kerberos.service_principal` | false, "" | SSO (Keytab als Datei-Upload) |
 | `mail.enabled`, `mail.host`, `mail.port`, `mail.security`, `mail.username`, `mail.password`*, `mail.from`, `mail.use_client_cert` | – | SMTP (* = maskiert) |
 | `reminder.enabled`, `reminder.lead_hours` | false, 24 | Erinnerungsmails |
-| `editor.desk_default_w/h`, `editor.cabinet_default_w/h`, `editor.room_default_w/h` | 140/80, 120/45, 300/400 | Default-Maße neuer Editor-Objekte in cm |
+| `editor.object_sizes` | je Objekttyp `{w, h}` in cm | Default-Maße neuer Editor-Objekte (Administration „Objekte") |
+| `editor.object_hover` | je Objekttyp bool | Mouseover-Standard je Objekttyp im Buchungsplan |
+| `editor.label_style` | Größe 14, schwarz | Standard-Schriftbild des Objekts „Beschriftung" |
+| `editor.room_text_styles` | name/number/area | Standard-Schriftbild der Zimmer-Textausgaben |
 
 ## 9. Sicherheitsmechanismen (Implementierungsorte)
 
