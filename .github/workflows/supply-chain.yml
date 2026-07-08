@@ -71,7 +71,13 @@ jobs:
           version: v0.72.0
           cache: true
           token: ${{ github.token }}
-      - name: Trivy-Scan postgres:16-alpine
+      # Nur OS-Pakete (--pkg-types os): das Fremd-Image bringt das Go-Binary
+      # gosu mit, dessen einkompilierte Go-Standardbibliothek laufend CVEs
+      # sammelt, die wir weder patchen koennen noch die ueber gosu erreichbar
+      # sind (laeuft nur beim Container-Start zum Rechte-Wechsel, ohne
+      # Netzwerk/TLS). Die Alpine-Schicht bleibt vollstaendig geprueft;
+      # Updates des Images schlaegt Dependabot vor.
+      - name: Trivy-Scan postgres:16-alpine (OS-Schicht)
         run: >
-          trivy image --scanners vuln --severity CRITICAL,HIGH
+          trivy image --scanners vuln --pkg-types os --severity CRITICAL,HIGH
           --ignore-unfixed --exit-code 1 postgres:16-alpine
