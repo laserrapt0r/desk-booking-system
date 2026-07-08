@@ -77,7 +77,9 @@ Oben auf der Buchungsseite finden Sie zwei Bereiche:
 
 - **Meine Reservierungen heute**: Ihre heutigen Buchungen (Raumnummer, Uhrzeit).
   Über **Freigeben** können Sie eine Reservierung sofort für andere freigeben.
-- **Anwesenheit**: Mit **„Als anwesend buchen"** erscheinen Sie in der Anwesenheitsliste;
+- **Anwesenheit**: Die freiwillige Möglichkeit, die Anwesenheit mitzuteilen, dient dazu,
+  anderen anwesenden KollegInnen eine Übersicht zu geben, wer gerade anwesend ist (für
+  Smalltalk oder gemeinsame Pausen). Mit **„Als anwesend buchen"** erscheinen Sie in der Anwesenheitsliste;
   mit **„Als abwesend buchen"** tragen Sie sich wieder aus. Es wird immer nur die gerade
   passende Schaltfläche angezeigt (anwesend buchen nur, wenn Sie abwesend sind – und
   umgekehrt). Optional geben Sie eine **Raumnummer** an: Das Feld schlägt beim Tippen die

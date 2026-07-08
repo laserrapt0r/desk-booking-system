@@ -30,7 +30,9 @@ DEFAULTS: dict[str, Any] = {
     "ldap.bind_dn": "",
     "ldap.bind_password": "",
     "ldap.base_dn": "",
-    "ldap.user_filter": "(&(objectClass=user)(userPrincipalName={username}))",
+    # Anmeldung mit UPN ODER sAMAccountName; derselbe Filter löst auch den
+    # Kerberos-Principal (Kurzname ohne Realm) nach dem SSO-Handshake auf
+    "ldap.user_filter": "(&(objectClass=user)(|(userPrincipalName={username})(sAMAccountName={username})))",
     "ldap.attr_uuid": "objectGUID",             # eindeutige Zuordnung (UUID/GUID)
     "ldap.attr_upn": "userPrincipalName",       # User Principal Name (UPN)
     "ldap.attr_display_name": "displayName",

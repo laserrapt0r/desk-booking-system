@@ -113,6 +113,16 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   nächsten Ziehen automatisch wieder aktiv. **Umschalt+Klick ohne Bewegung**
   wählt weiterhin Objekte zur Mehrfachauswahl an bzw. ab.
 
+### Geändert (LDAP-Voreinstellung & Anwesenheits-Hinweis)
+- **Benutzerfilter-Voreinstellung akzeptiert UPN und sAMAccountName:** Neue
+  Installationen erlauben die Anmeldung mit beiden Schreibweisen
+  (`(|(userPrincipalName={username})(sAMAccountName={username}))`); dadurch löst
+  auch das Kerberos-SSO den Ticket-Kurznamen vollständig im AD auf. Bestehende
+  Installationen behalten ihren gespeicherten Filter (unter *LDAP & SSO* anpassbar).
+- **Anwesenheit erklärt sich:** Die Buchen-Seite erläutert unter „Anwesenheit",
+  dass die freiwillige Mitteilung anderen anwesenden KollegInnen eine Übersicht
+  gibt, wer gerade da ist (für Smalltalk oder gemeinsame Pausen).
+
 ### Geändert (Drehen)
 - **15°-Schritte als Standard beim Drehen:** Der Rotationsgriff (Objekte,
   Gangabschnitte, Objekt-Beschriftungen) rastet jetzt standardmäßig in

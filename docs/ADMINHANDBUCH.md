@@ -331,7 +331,10 @@ der *Feedback*-Seite (als umgesetzt markieren bzw. löschen).
 Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfläche:
 
 - Server, Port, LDAPS/StartTLS, Zertifikatsprüfung, Bind-DN und Bind-Passwort
-  (Dienstkonto), Basis-DN und Benutzerfilter.
+  (Dienstkonto), Basis-DN und Benutzerfilter. Die **Voreinstellung des
+  Benutzerfilters** akzeptiert **UPN oder sAMAccountName** als Anmeldenamen:
+  `(&(objectClass=user)(|(userPrincipalName={username})(sAMAccountName={username})))` –
+  so funktioniert auch die Auflösung des Kerberos-Principals (Kurzname) nach dem SSO.
 - **Attribut-Zuordnung**: Die Attributnamen für **UUID/GUID, UPN, Anzeigename,
   Vorname, Nachname und E-Mail-Adresse** sind frei konfigurierbar (Voreinstellung:
   objectGUID, userPrincipalName, displayName, givenName, sn, mail). Die **eindeutige
