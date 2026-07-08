@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import ldap_auth, roomio, settings_service
@@ -102,6 +102,43 @@ def create_booking(
         raise HTTPException(status_code=409, detail="Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben.")
 
     target_user, external_name = _resolve_target_user(db, payload, actor)
+
+    # Tageslimits (Administration > Buchung & System; 0 = unbegrenzt):
+    # eigene Buchungen zählen pro Ziel-Person, Buchungen für andere pro Buchendem
+    day_begin = datetime.combine(payload.date, time.min)
+    day_finish = day_begin + timedelta(days=1)
+    for_self = external_name is None and target_user is not None and target_user.id == actor.id
+    if for_self:
+        limit = int(cfg["booking.limit_self_per_day"])
+        if limit > 0:
+            own = db.scalar(
+                select(func.count()).select_from(Booking).where(
+                    Booking.user_id == actor.id,
+                    Booking.status == "active",
+                    Booking.start_at >= day_begin,
+                    Booking.start_at < day_finish,
+                )
+            )
+            if own >= limit:
+                raise HTTPException(status_code=422, detail=(
+                    f"Tageslimit erreicht: Es sind höchstens {limit} eigene "
+                    f"Buchung{'en' if limit != 1 else ''} pro Tag möglich."))
+    else:
+        limit = int(cfg["booking.limit_others_per_day"])
+        if limit > 0:
+            others = db.scalar(
+                select(func.count()).select_from(Booking).where(
+                    Booking.booked_by_id == actor.id,
+                    or_(Booking.user_id.is_(None), Booking.user_id != actor.id),
+                    Booking.status == "active",
+                    Booking.start_at >= day_begin,
+                    Booking.start_at < day_finish,
+                )
+            )
+            if others >= limit:
+                raise HTTPException(status_code=422, detail=(
+                    f"Tageslimit erreicht: Es sind höchstens {limit} "
+                    f"Buchung{'en' if limit != 1 else ''} für andere Personen pro Tag möglich."))
 
     conflict = db.scalar(
         select(Booking).where(

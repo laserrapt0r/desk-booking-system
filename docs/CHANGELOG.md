@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.14 (08.07.2026)
+
+### Neu (Buchungslimits)
+- **Tageslimits für Buchungen:** In der Administration unter **Buchung &
+  System** lassen sich zwei Limits festlegen (jeweils **0 = unbegrenzt**):
+  **eigene Buchungen pro Person und Tag** (Standard: **1**) sowie **Buchungen
+  für andere Personen** – intern und extern zusammen – **pro buchender Person
+  und Tag** (Standard: **6**). Beim Überschreiten lehnt der Server die Buchung
+  mit einer verständlichen Meldung ab; stornierte Buchungen zählen nicht mit.
+
 ## Version 0.13 (04.–07.07.2026)
 
 ### Neu

@@ -27,6 +27,9 @@ BASE_SETTINGS = {
     "booking.day_end": 20,
     "booking.show_booker": True,
     "booking.history_enabled": False,
+    # Bestands-Tests buchen mehrfach am selben Tag: Limits fuer die Suite aus
+    "booking.limit_self_per_day": 0,
+    "booking.limit_others_per_day": 0,
 }
 
 

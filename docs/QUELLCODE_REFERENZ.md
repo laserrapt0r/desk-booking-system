@@ -234,7 +234,7 @@ erfordern den Header `X-CSRF-Token`.
 
 | Methode & Pfad | Berechtigung | Beschreibung |
 |---|---|---|
-| `POST /api/bookings` | `booking.create` | Tages- oder Stundenbuchung; validiert Modus-Erlaubnis, Zeitfenster, Horizont, Vergangenheit; `for_username`/`external_name` nur mit `booking.others`; Konfliktprüfung mit `SELECT … FOR UPDATE` (409) |
+| `POST /api/bookings` | `booking.create` | Tages- oder Stundenbuchung; validiert Modus-Erlaubnis, Zeitfenster, Horizont, Vergangenheit, **Tageslimits** (`booking.limit_self_per_day` je Ziel-Person, `booking.limit_others_per_day` je buchender Person für interne+externe Fremdbuchungen; 0 = unbegrenzt → 422); `for_username`/`external_name` nur mit `booking.others`; Konfliktprüfung mit `SELECT … FOR UPDATE` (409) |
 | `GET /api/bookings/mine?include_past=` | Session | eigene + von mir angelegte Buchungen; Vergangenheit nur bei aktivierter Historie |
 | `DELETE /api/bookings/{id}` | Session | stornieren (Empfänger, Bucher oder Admin) |
 | `GET /api/users/search?q=` | `booking.others` | Suche lokale + AD-Benutzer für Fremdbuchung |

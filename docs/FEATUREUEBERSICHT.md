@@ -41,7 +41,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 | **Benutzer & Rechte** | Rollen mit granularen Berechtigungen; automatische Rechtevergabe über AD-Gruppen; lokale Konten mit Passwort-Regeln („Änderung beim nächsten Login") |
 | **Anbindung** | Active Directory (LDAP) vollständig über die Oberfläche konfigurierbar inkl. Attribut-Zuordnung (UID, Vor-/Nachname, Anzeigename, E-Mail) und Verbindungstest; Windows-SSO (Kerberos); Mailserver mit Client-Zertifikat |
 | **Buchungsübersicht** | Alle Buchungen aller Personen mit einstellbarer Datumsspanne (Rückblick bis 30 Tage); Administratoren können jede Buchung aufheben; Buchungen werden 30 Tage nach ihrem Ende automatisch endgültig gelöscht |
-| **Betriebsführung** | Buchungsregeln, Erinnerungsmails, Anwendungsname, Parameterkatalog; Raumkonfiguration und Einstellungen als JSON exportier-/importierbar; Fehlermeldungen mit Status-Workflow (neu → in Bearbeitung → behoben) und Admin-Kommentaren, die die meldende Person sieht |
+| **Betriebsführung** | Buchungsregeln inkl. **Tageslimits** (eigene Buchungen / Buchungen für andere, 0 = unbegrenzt), Erinnerungsmails, Anwendungsname, Parameterkatalog; Raumkonfiguration und Einstellungen als JSON exportier-/importierbar; Fehlermeldungen mit Status-Workflow (neu → in Bearbeitung → behoben) und Admin-Kommentaren, die die meldende Person sieht |
 
 ## Datenschutz & Sicherheit (Privacy & Security by Default)
 

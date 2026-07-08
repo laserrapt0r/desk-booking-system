@@ -17,6 +17,8 @@ DEFAULTS: dict[str, Any] = {
     "booking.day_start": 6,              # frühester buchbarer Beginn (Stunde)
     "booking.day_end": 20,               # spätestes buchbares Ende (Stunde)
     "booking.show_booker": True,         # anzeigen, wer gebucht hat
+    "booking.limit_self_per_day": 1,     # Tageslimit eigene Buchungen (0 = unbegrenzt)
+    "booking.limit_others_per_day": 6,   # Tageslimit Buchungen für andere, intern+extern (0 = unbegrenzt)
     "booking.history_enabled": False,    # Blick in die Vergangenheit
     # Sicherheit
     "security.cookie_secure": False,     # bei HTTPS-Betrieb aktivieren

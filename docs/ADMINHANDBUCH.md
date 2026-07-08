@@ -305,6 +305,11 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 - **Name der Anwendung** (Standard: „Shared-Desk-Buchung").
 - **Buchungshorizont** (Tage im Voraus; Standard 28 Tage = 4 Wochen),
   **tage-/stundenweise Buchung** und das Buchungszeitfenster (von/bis Stunde).
+- **Tageslimits** (jeweils **0 = unbegrenzt**): **eigene Buchungen** pro Person
+  und Tag (Standard **1**) sowie **Buchungen für andere Personen** – intern und
+  extern zusammen – pro buchender Person und Tag (Standard **6**). Über dem
+  Limit lehnt das System die Buchung mit einer Meldung ab; stornierte
+  Buchungen zählen nicht.
 - **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern

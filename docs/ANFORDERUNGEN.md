@@ -339,6 +339,12 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V13-42 | Beim **Eck-Ziehgriff** (ändert Länge und Breite zugleich) hält die gedrückte **Umschalt-Taste das Seitenverhältnis** des Objekts fest (die stärker gezogene Achse führt); gilt auch für gedrehte Objekte |
 | V13-43 | Die WC-Objekte heißen **WC Damen**, **WC Herren** und **WC barrierefrei** (neu, Rollstuhl-Piktogramm) und verwenden die **Piktogramme** (schwarz auf weißem Grund, abgerundeter Rahmen); alle drei sind dreh- und größenveränderbar, ohne Farbwahl (genormte Schilder) |
 
+## 23. Erweiterungen Version 0.14
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V14-01 | In der Administration unter **Buchung & System** sind **Tageslimits** konfigurierbar: **eigene Buchungen pro Person und Tag** (Standard **1**) und **Buchungen für andere Personen** (intern und extern zusammen, pro buchender Person und Tag, Standard **6**); **0 = unbegrenzt**; der Server lehnt Buchungen über dem Limit mit einer verständlichen Meldung ab, stornierte Buchungen zählen nicht |
+
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration

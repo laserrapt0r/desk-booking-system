@@ -8,6 +8,45 @@ def in_days(days: int) -> str:
     return (date.today() + timedelta(days=days)).isoformat()
 
 
+def test_daily_booking_limits(admin, test_room):
+    """Tageslimits (Version 0.14): eigene Buchungen und Buchungen für andere
+    Personen (intern+extern zusammen) pro Tag; 0 = unbegrenzt (Suiten-Standard)."""
+    desks = test_room["desks"]
+    day = in_days(4)
+    try:
+        assert admin.put("/api/admin/settings", json={
+            "booking.limit_self_per_day": 1,
+            "booking.limit_others_per_day": 2,
+        }).status_code == 200
+        # Eigene Buchungen: die erste geht, die zweite (anderer Tisch) nicht
+        first = admin.post("/api/bookings", json={"desk_id": desks[0]["id"], "date": day, "full_day": True})
+        assert first.status_code == 201, first.text
+        second = admin.post("/api/bookings", json={"desk_id": desks[1]["id"], "date": day, "full_day": True})
+        assert second.status_code == 422
+        assert "Tageslimit" in second.json()["detail"]
+        # Anderer Tag ist unabhängig
+        other_day = admin.post("/api/bookings", json={"desk_id": desks[1]["id"], "date": in_days(5), "full_day": True})
+        assert other_day.status_code == 201, other_day.text
+        # Buchungen für andere (extern zählt mit): 2 erlaubt, die dritte nicht
+        for i, hours in enumerate([(6, 8), (8, 10)]):
+            r = admin.post("/api/bookings", json={
+                "desk_id": desks[1]["id"], "date": day, "full_day": False,
+                "start_hour": hours[0], "end_hour": hours[1], "external_name": f"Gast {i}",
+            })
+            assert r.status_code == 201, r.text
+        third = admin.post("/api/bookings", json={
+            "desk_id": desks[1]["id"], "date": day, "full_day": False,
+            "start_hour": 10, "end_hour": 12, "external_name": "Gast 3",
+        })
+        assert third.status_code == 422
+        assert "andere Personen" in third.json()["detail"]
+    finally:
+        assert admin.put("/api/admin/settings", json={
+            "booking.limit_self_per_day": 0,
+            "booking.limit_others_per_day": 0,
+        }).status_code == 200
+
+
 def test_book_full_day_and_conflict(admin, test_room):
     desk = test_room["desks"][0]
     day = in_days(3)

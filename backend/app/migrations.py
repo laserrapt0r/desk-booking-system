@@ -175,6 +175,13 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "(SELECT 1 FROM parameter_definitions WHERE name = 'Webcam')",
         ],
     ),
+    (
+        "0.14",
+        [
+            # Keine Schema-Änderung: Buchungs-Tageslimits sind reine Einstellungen
+            # (settings-Tabelle, Defaults greifen automatisch)
+        ],
+    ),
 ]
 
 

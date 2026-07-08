@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buchung &amp; System – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.13.62">
+  <link rel="stylesheet" href="/css/app.css?v=0.14.0">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -43,6 +43,16 @@
           <div class="field">
             <label for="day-end">Buchbar bis (Stunde)</label>
             <input type="number" id="day-end" min="1" max="24" data-key="booking.day_end">
+          </div>
+          <div class="field">
+            <label for="limit-self">Tageslimit eigene Buchungen
+              <span class="hint">(pro Person und Tag; 0 = unbegrenzt)</span></label>
+            <input type="number" id="limit-self" min="0" max="100" data-key="booking.limit_self_per_day">
+          </div>
+          <div class="field">
+            <label for="limit-others">Tageslimit Buchungen für andere
+              <span class="hint">(intern und extern zusammen, pro buchender Person und Tag; 0 = unbegrenzt)</span></label>
+            <input type="number" id="limit-others" min="0" max="100" data-key="booking.limit_others_per_day">
           </div>
         </div>
 
@@ -87,6 +97,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/admin-settings.js?v=0.13.62"></script>
+  <script type="module" src="/js/admin-settings.js?v=0.14.0"></script>
 </body>
 </html>

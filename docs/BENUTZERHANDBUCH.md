@@ -71,6 +71,14 @@ Wenn Sie die entsprechende Berechtigung haben, erscheint im Buchungsdialog der A
   Treffer anklicken.
 - **Externe Person**: Namen frei eingeben (z. B. für Gäste).
 
+### Tageslimits
+
+Die Administration kann festlegen, **wie viele Buchungen pro Tag** möglich sind –
+getrennt für **eigene Buchungen** (Voreinstellung: 1 pro Tag) und für
+**Buchungen für andere Personen** (Voreinstellung: 6 pro Tag, intern und extern
+zusammen). Beim Überschreiten erscheint eine entsprechende Meldung; stornierte
+Buchungen zählen nicht mit.
+
 ## 2a. Startseite: Heute & Anwesenheit
 
 Oben auf der Buchungsseite finden Sie zwei Bereiche:
