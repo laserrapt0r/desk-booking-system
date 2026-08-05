@@ -197,6 +197,13 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS ad_role_names TEXT NOT NULL DEFAULT '[]'",
         ],
     ),
+    (
+        "0.15.2",
+        [
+            # Keine Schema-Änderung: Sicherheitsupdate der Python-Abhängigkeiten
+            # und Härtung des Backend-Images (pip zur Laufzeit entfernt)
+        ],
+    ),
 ]
 
 

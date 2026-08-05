@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.15.2 (05.08.2026)
+
+### Behoben (Sicherheitsupdate der Abhängigkeiten)
+- **Python-Pakete aktualisiert:** Das Lockfile wurde erneuert; entscheidend ist
+  **pyasn1 0.6.3 → 0.6.4** (drei Denial-of-Service-Schwachstellen beim
+  Verarbeiten manipulierter BER-/ASN.1-Daten, CVE-2026-59884/59885/59886 –
+  pyasn1 kommt als indirekte Abhängigkeit über die LDAP-Bibliothek). Zusätzlich
+  routinemäßige Aktualisierungen (u. a. FastAPI, Starlette, Uvicorn, websockets).
+- **Backend-Image gehärtet:** `pip` und `wheel` werden nach der Installation aus
+  dem Image **entfernt**. Zur Laufzeit werden sie nicht gebraucht; pip bringt
+  eigene mitgelieferte Kopien fremder Pakete mit (msgpack, eine alte
+  setuptools-Angabe), die dauerhaft Sicherheitsmeldungen erzeugten, ohne dass
+  sie sich patchen ließen. Nebeneffekt: Im Container lassen sich keine Pakete
+  mehr nachinstallieren.
+- Damit sind die wöchentlichen Lieferketten-Prüfungen (pip-audit und Trivy)
+  wieder ohne Befund.
+
 ## Version 0.15.1 (08.07.2026)
 
 ### Behoben (Rollen von AD-Kennungen)

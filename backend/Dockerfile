@@ -12,15 +12,20 @@ RUN apt-get update \
 
 WORKDIR /srv
 
-# Python-Abhängigkeiten: pip aktualisieren, Pakete mit ~=-Bereichen installieren
-# (holt beim Build automatisch die neuesten kompatiblen Versionen)
 # Installation ausschliesslich aus dem gehashten Lockfile (requirements.lock,
 # erzeugt mit pip-compile --generate-hashes aus requirements.txt): pip verweigert
 # jedes Artefakt, dessen SHA256 nicht im Lockfile steht - Schutz vor
 # untergeschobenen Paketversionen (Supply-Chain). Updates: siehe docs/BETRIEB.md.
+#
+# pip und wheel werden anschliessend ENTFERNT: zur Laufzeit braucht die
+# Anwendung sie nicht, und pip bringt eigene, mitgelieferte (vendored) Kopien
+# fremder Pakete mit, die dauerhaft eigene Sicherheitsmeldungen erzeugen -
+# ohne dass wir sie patchen koennten. Nebeneffekt: Wer im Container Code
+# ausfuehren kann, kann keine Pakete mehr nachinstallieren.
 COPY requirements.lock .
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
-    && pip install --no-cache-dir --require-hashes -r requirements.lock
+    && pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && pip uninstall --yes pip wheel
 
 COPY app ./app
 COPY entrypoint.sh /entrypoint.sh
