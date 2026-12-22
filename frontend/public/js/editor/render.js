@@ -1,0 +1,132 @@
+/* Zeichnen des Editor-Plans (SVG) inkl. Auswahl-Umrissen. */
+import { el } from "../common.js";
+import { roomCorners, rotatedCorners } from "../geometry.js";
+import { TYPE_LABELS } from "../object-types.js";
+import { SVG_NS, deskVisual, elementShape } from "../plan-render.js";
+import { baseSurface, startPan, updateView } from "./camera.js";
+import { enableMoveDrag } from "./drag.js";
+import { renderHandles } from "./handles.js";
+import { select } from "./selection.js";
+import { SCALE, state } from "./state.js";
+
+export function render() {
+  const svg = el("editor-svg");
+  svg.innerHTML = "";
+  updateView();
+
+  const surface = baseSurface();
+  const defs = document.createElementNS(SVG_NS, "defs");
+  defs.innerHTML = `
+    <pattern id="grid" width="${SCALE}" height="${SCALE}" patternUnits="userSpaceOnUse">
+      <path d="M ${SCALE} 0 L 0 0 0 ${SCALE}" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+    </pattern>`;
+  svg.appendChild(defs);
+  // Weltgruppe: trägt die (optionale) Drehung der Ansicht
+  const world = document.createElementNS(SVG_NS, "g");
+  world.setAttribute("transform", state.worldTransform.toString());
+  svg.appendChild(world);
+  const bg = document.createElementNS(SVG_NS, "rect");
+  bg.setAttribute("x", surface.x);
+  bg.setAttribute("y", surface.y);
+  bg.setAttribute("width", surface.w);
+  bg.setAttribute("height", surface.h);
+  bg.setAttribute("fill", "#fafaf9");
+  bg.setAttribute("stroke", "#d1d5db");
+  world.appendChild(bg);
+  const grid = document.createElementNS(SVG_NS, "rect");
+  grid.setAttribute("x", surface.x);
+  grid.setAttribute("y", surface.y);
+  grid.setAttribute("width", surface.w);
+  grid.setAttribute("height", surface.h);
+  grid.setAttribute("fill", "url(#grid)");
+  // Freie Fläche: mit linker Maustaste ziehen (Pan); reiner Klick wählt ab.
+  // Der Hand-Cursor (grab) signalisiert die Zieh-Möglichkeit.
+  grid.classList.add("pan-surface");
+  grid.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) startPan(event, { deselectOnClick: true });
+  });
+  world.appendChild(grid);
+
+  // Reihenfolge: Gangabschnitte immer zuunterst → Zimmer → sonstige → Tische
+  const order = { corridor: 0, room: 1 };
+  const sortedElements = [...state.layout.elements]
+    .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
+  for (const element of sortedElements) {
+    const shape = elementShape(element);
+    makeInteractive(shape, element, "element");
+    world.appendChild(shape);
+  }
+  for (const desk of state.desks) {
+    const shape = deskVisual(desk, { fill: desk.is_active === false ? "#e5e7eb" : desk.color });
+    makeInteractive(shape, desk, "desk");
+    world.appendChild(shape);
+  }
+  renderHandles(world);
+}
+
+export function makeInteractive(shape, item, kind) {
+  shape.classList.add("desk-shape");
+  shape.setAttribute("tabindex", "0");
+  shape.setAttribute("role", "button");
+  const label = kind === "desk"
+    ? `Schreibtisch ${item.name}`
+    : `${TYPE_LABELS[item.type] || item.type}${item.text ? " " + item.text : ""}`;
+  shape.setAttribute("aria-label", label);
+
+  enableMoveDrag(shape, item, kind);
+  shape.addEventListener("keydown", (event) => {
+    // Pfeiltasten behandelt der globale Editor-Handler (siehe init)
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      select({ kind, ref: item });
+    }
+  });
+}
+
+export function handleCircle(svg, x, y, title, className = "handle") {
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("cx", x);
+  circle.setAttribute("cy", y);
+  circle.setAttribute("r", "9");
+  circle.setAttribute("class", className);
+  const t = document.createElementNS(SVG_NS, "title");
+  t.textContent = title;
+  circle.appendChild(t);
+  svg.appendChild(circle);
+  return circle;
+}
+
+/** Auswahl-Rahmen eines Objekts als SVG in der Weltgruppe zeichnen. */
+export function drawSelOutline(svg, item, invalid = false) {
+  let outline;
+  if (item.type === "room") {
+    outline = document.createElementNS(SVG_NS, "polygon");
+    outline.setAttribute("points", roomCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
+  } else if (item.type === "corridor" && item.corners?.length) {
+    outline = document.createElementNS(SVG_NS, "polygon");
+    outline.setAttribute("points", item.corners.map((p) => `${p.x},${p.y}`).join(" "));
+  } else {
+    // Rechteck des Objekts, um seinen Mittelpunkt gedreht (hugt das Objekt)
+    outline = document.createElementNS(SVG_NS, "rect");
+    outline.setAttribute("x", item.x);
+    outline.setAttribute("y", item.y);
+    outline.setAttribute("width", item.w);
+    outline.setAttribute("height", item.h);
+    if (item.rotation) {
+      const rcx = item.x + item.w / 2;
+      const rcy = item.y + item.h / 2;
+      outline.setAttribute("transform", `rotate(${item.rotation} ${rcx} ${rcy})`);
+    }
+  }
+  outline.setAttribute("class", "sel-outline");
+  svg.appendChild(outline);
+  if (invalid) {
+    const warn = document.createElementNS(SVG_NS, "polygon");
+    warn.setAttribute("points",
+      (item.type === "room" ? roomCorners(item)
+        : item.corners?.length ? item.corners
+        : rotatedCorners(item)).map((p) => `${p.x},${p.y}`).join(" "));
+    warn.setAttribute("class", "invalid-marker");
+    svg.appendChild(warn);
+  }
+}

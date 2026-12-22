@@ -1,7 +1,7 @@
 import os
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.15.2"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.16.0"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 # Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
 # die Admin-Übersicht kann höchstens so weit zurückblicken.
@@ -10,8 +10,10 @@ BOOKING_RETENTION_DAYS = 30
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://deskbooking:deskbooking@localhost:5432/deskbooking"
 )
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret")
-INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "ChangeMe123!")
+# Pflicht beim ersten Start (leere Datenbank) - ohne Wert verweigert seed() den Start
+INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
+# Fallback für die Einstellung app.base_url (Links in E-Mails, z. B. Passwort-Reset)
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DOCS_DIR = os.environ.get("DOCS_DIR", "/docs")
 

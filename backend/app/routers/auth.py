@@ -1,30 +1,49 @@
-"""Login (lokal + LDAP), Logout, Kerberos-SSO und /api/me."""
+"""Login (lokal + LDAP), Logout, Kerberos-SSO, /api/me und Passwort vergessen."""
 import logging
+import secrets
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import config, kerberos_auth, ldap_auth, security, settings_service
-from ..db import get_db
+from .. import config, kerberos_auth, ldap_auth, mailer, security, settings_service
+from ..db import SessionLocal, get_db
 from ..deps import get_current_session
-from ..models import SessionRecord, User
+from ..models import PasswordReset, SessionRecord, User
+from ..services import users as user_service
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _no_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("Unzulässiges Zeichen")
+    return value
+
+
 class LoginPayload(BaseModel):
-    username: str = Field(min_length=1, max_length=255)
+    username: str = Field(min_length=1, max_length=200)
     password: str = Field(min_length=1, max_length=1024)
+
+    _check_username = field_validator("username")(_no_nul)
 
 
 def _client_ip(request: Request) -> str:
+    """Client-Adresse für den Brute-Force-Schutz. Der erste X-Forwarded-For-Eintrag
+    stammt vom Client selbst und ist fälschbar; verlässlich ist nur, was der
+    vorgeschaltete Proxy (nginx) einträgt: X-Real-IP bzw. der LETZTE XFF-Eintrag."""
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[0].strip()
+        last = fwd.split(",")[-1].strip()
+        if last:
+            return last
     return request.client.host if request.client else "unknown"
 
 
@@ -100,6 +119,9 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
     if local and local.auth_source == "local" and local.is_active and local.password_hash:
         if security.verify_password(local.password_hash, payload.password):
             user = local
+    else:
+        # Gleiche Laufzeit wie bei einem lokalen Konto (keine Konten-Ermittlung)
+        security.burn_verify(payload.password)
     if user is None:
         user = ldap_auth.authenticate(db, username, payload.password)
 
@@ -107,7 +129,7 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
         security.record_login_failure(db, username, ip)
         raise HTTPException(status_code=401, detail="Anmeldung fehlgeschlagen. Bitte prüfen Sie Benutzername und Passwort.")
 
-    security.clear_login_failures(db, username)
+    security.clear_login_failures(db, username, ip)
     security.cleanup_expired_sessions(db)
     token, csrf = security.create_session(db, user)
     set_session_cookie(response, db, token)
@@ -138,55 +160,37 @@ def sso(request: Request, db: Session = Depends(get_db)):
             content="Kerberos-Authentifizierung erforderlich",
         )
 
-    username, out_token = kerberos_auth.accept_negotiate(
+    principal, out_token = kerberos_auth.accept_negotiate(
         auth_header, cfg["kerberos.service_principal"]
     )
-    if username is None:
+    if principal is None:
         headers = {"WWW-Authenticate": f"Negotiate {out_token}" if out_token else "Negotiate"}
         return Response(status_code=401, headers=headers, content="SSO fehlgeschlagen")
 
-    # Benutzer anlegen/aktualisieren – Details und Gruppen aus dem AD, wenn LDAP aktiv ist
-    info = ldap_auth.fetch_user(db, username)
-    if info:
-        user = ldap_auth.upsert_ldap_user(
-            db, info["username"], info["display_name"], info["email"], None,
-            first_name=info.get("first_name", ""), last_name=info.get("last_name", ""),
-            ldap_uuid=info.get("ldap_uuid", ""), upn=info.get("upn", ""),
+    username, realm = kerberos_auth.split_principal(principal)
+    allowed_realm = kerberos_auth.expected_realm(cfg)
+    if not allowed_realm:
+        # Ohne erwarteten Realm könnte ein Principal aus einem vertrauten Fremd-Realm
+        # (Cross-Realm-Trust) gleichnamige Konten übernehmen: lieber ablehnen
+        log.error(
+            "SSO abgelehnt: kein erwarteter Kerberos-Realm ermittelbar. Bitte 'kerberos.realm' "
+            "setzen oder den Service-Principal mit @REALM angeben."
         )
-        ldap_auth.sync_ad_roles(db, user, info["groups"], cfg)
-    else:
-        existing = db.scalar(select(User).where(User.username == username))
-        if existing:
-            user = existing
-        else:
-            user = ldap_auth.upsert_ldap_user(db, username, username, "", None)
-            default = settings_service.get(db, "ldap.default_role")
-            from ..models import Role
+        raise HTTPException(status_code=403, detail="SSO ist nicht vollständig konfiguriert (Kerberos-Realm fehlt).")
+    if realm.upper() != allowed_realm.upper():
+        log.error("SSO abgelehnt: Principal %r gehört nicht zum Realm %r.", principal, allowed_realm)
+        raise HTTPException(status_code=403, detail="SSO-Anmeldung aus diesem Realm ist nicht zulässig.")
 
-            role = db.scalar(select(Role).where(Role.name == default))
-            if role:
-                user.roles = [role]
-                import json as _json
-
-                user.ad_role_names = _json.dumps([role.name])
+    # Konto ermitteln (AD-Abgleich, keine Übernahme lokaler Konten)
+    user = user_service.sso_user(db, username, cfg)
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Konto ist deaktiviert")
 
     token, _ = security.create_session(db, user)
-    db.commit()
     redirect = RedirectResponse("/", status_code=303)
     if out_token:
         redirect.headers["WWW-Authenticate"] = f"Negotiate {out_token}"
-    secure = bool(settings_service.get(db, "security.cookie_secure"))
-    redirect.set_cookie(
-        config.SESSION_COOKIE,
-        token,
-        max_age=config.SESSION_LIFETIME_HOURS * 3600,
-        httponly=True,
-        samesite="lax",
-        secure=secure,
-        path="/",
-    )
+    set_session_cookie(redirect, db, token)
     return redirect
 
 
@@ -203,6 +207,7 @@ class PasswordChangePayload(BaseModel):
 @router.post("/api/me/password")
 def change_own_password(
     payload: PasswordChangePayload,
+    request: Request,
     rec: SessionRecord = Depends(get_current_session),
     db: Session = Depends(get_db),
 ):
@@ -210,67 +215,93 @@ def change_own_password(
     user = rec.user
     if user.auth_source != "local" or not user.password_hash:
         raise HTTPException(status_code=400, detail="Das Passwort von AD-Konten wird im Active Directory verwaltet.")
+    if security.password_change_blocked(db, user.id):
+        raise HTTPException(status_code=429, detail="Zu viele Fehlversuche. Bitte warten Sie 15 Minuten und versuchen Sie es erneut.")
     if not security.verify_password(user.password_hash, payload.current_password):
+        security.record_password_change_failure(db, user.id)
         raise HTTPException(status_code=403, detail="Das aktuelle Passwort ist nicht korrekt.")
+    if payload.new_password == payload.current_password:
+        # Auch beim erzwungenen Wechsel: das (ggf. bekannte) Startpasswort darf nicht bleiben
+        raise HTTPException(status_code=422, detail="Das neue Passwort muss sich vom bisherigen unterscheiden.")
     user.password_hash = security.hash_password(payload.new_password)
     user.must_change_password = False
+    # Andere Sitzungen (z. B. eines Angreifers) beenden, Reset-Links entwerten
+    security.revoke_credentials(db, user, keep_token=request.cookies.get(config.SESSION_COOKIE))
     return {"ok": True}
 
 
 # --- Passwort vergessen (nur lokale Konten) ----------------------------------
 
-import hashlib  # noqa: E402
-import secrets as secrets_mod  # noqa: E402
-from datetime import datetime, timedelta  # noqa: E402
-
-from ..models import PasswordReset  # noqa: E402
-
 
 class ResetRequestPayload(BaseModel):
-    username_or_email: str = Field(min_length=1, max_length=255)
+    username_or_email: str = Field(min_length=1, max_length=200)
+
+    _check_value = field_validator("username_or_email")(_no_nul)
+
+
+def public_base_url(db: Session) -> str:
+    """Konfigurierte öffentliche Basis-URL ohne abschließenden Schrägstrich."""
+    base = (settings_service.get(db, "app.base_url") or config.PUBLIC_BASE_URL or "").strip()
+    return base.rstrip("/")
 
 
 @router.post("/auth/password-reset/request")
-def password_reset_request(payload: ResetRequestPayload, request: Request, db: Session = Depends(get_db)):
-    """Fordert einen Reset-Link an. Antwortet immer gleich (keine User-Enumeration)."""
+def password_reset_request(payload: ResetRequestPayload, request: Request,
+                           background: BackgroundTasks, db: Session = Depends(get_db)):
+    """Fordert einen Reset-Link an. Antwortet immer gleich und gleich schnell
+    (keine User-Enumeration): Kontosuche, Token und Mailversand laufen erst NACH
+    der Antwort im Hintergrund. Gedrosselt je Eingabe und IP – über eigene
+    Zähler, damit Reset-Anfragen nie den Login des Kontos sperren."""
     generic = {"ok": True, "message": "Falls ein passendes lokales Konto mit E-Mail-Adresse existiert, wurde eine E-Mail versendet."}
-    ip = _client_ip(request)
-    if security.is_login_blocked(db, payload.username_or_email, ip):
-        return generic
     value = payload.username_or_email.strip().lower()
-    user = db.scalar(
-        select(User).where(
-            User.auth_source == "local",
-            User.is_active.is_(True),
-            (User.username == value) | (User.email == value),
-        )
-    )
-    if user is None or not user.email:
-        security.record_login_failure(db, value, ip)  # Missbrauch drosseln
-        return generic
-    token = secrets_mod.token_urlsafe(32)
-    db.add(PasswordReset(
-        user_id=user.id,
-        token_hash=hashlib.sha256(token.encode()).hexdigest(),
-        expires_at=datetime.now() + timedelta(hours=2),
-    ))
-    base = str(request.headers.get("origin") or "").rstrip("/")
-    link = f"{base}/passwort-reset.html?token={token}" if base else f"/passwort-reset.html?token={token}"
-    app_name = settings_service.get(db, "app.name")
-    try:
-        from .. import mailer
-
-        mailer.send_mail(
-            db, user.email, f"Passwort zurücksetzen – {app_name}",
-            f"Guten Tag {user.display_name},\n\n"
-            f"für Ihr Konto wurde das Zurücksetzen des Passworts angefordert.\n"
-            f"Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):\n\n{link}\n\n"
-            f"Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail.\n\n"
-            f"{app_name}",
-        )
-    except Exception as exc:  # noqa: BLE001 - Mailversand darf nichts verraten
-        log.warning("Passwort-Reset-Mail fehlgeschlagen: %s", exc)
+    if security.reset_request_allowed(db, value, _client_ip(request)):
+        background.add_task(_send_reset_mail, value)
+    else:
+        log.warning("Passwort-Reset-Anfrage gedrosselt (%r).", value)
     return generic
+
+
+def _send_reset_mail(value: str) -> None:
+    """Hintergrundaufgabe: Konto suchen, Reset-Token anlegen, Mail versenden."""
+    with SessionLocal() as db:
+        try:
+            user = db.scalar(
+                select(User).where(
+                    User.auth_source == "local",
+                    User.is_active.is_(True),
+                    (User.username == value) | (func.lower(User.email) == value),
+                ).limit(1)
+            )
+            if user is None or not user.email:
+                return
+            # Link NIE aus Request-Headern (Origin/Host) bauen - sonst könnte ein
+            # Angreifer Links auf seinen eigenen Server verschicken lassen
+            base = public_base_url(db)
+            if not base:
+                log.error("Passwort-Reset für %r nicht versendet: Basis-URL fehlt "
+                          "(Einstellung app.base_url bzw. Umgebungsvariable PUBLIC_BASE_URL).",
+                          user.username)
+                return
+            token = secrets.token_urlsafe(32)
+            db.add(PasswordReset(
+                user_id=user.id,
+                token_hash=security.token_hash(token),
+                expires_at=datetime.now() + timedelta(hours=2),
+            ))
+            db.commit()
+            link = f"{base}/passwort-reset.html#token={token}"
+            app_name = settings_service.get(db, "app.name")
+            mailer.send_mail(
+                db, user.email, f"Passwort zurücksetzen – {app_name}",
+                f"Guten Tag {user.display_name},\n\n"
+                f"für Ihr Konto wurde das Zurücksetzen des Passworts angefordert.\n"
+                f"Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):\n\n{link}\n\n"
+                f"Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail.\n\n"
+                f"{app_name}",
+            )
+        except Exception as exc:  # noqa: BLE001 - Hintergrundaufgabe darf nicht abbrechen
+            log.warning("Passwort-Reset-Mail fehlgeschlagen: %s", exc)
+            db.rollback()
 
 
 class ResetConfirmPayload(BaseModel):
@@ -280,8 +311,7 @@ class ResetConfirmPayload(BaseModel):
 
 @router.post("/auth/password-reset/confirm")
 def password_reset_confirm(payload: ResetConfirmPayload, db: Session = Depends(get_db)):
-    token_hash = hashlib.sha256(payload.token.encode()).hexdigest()
-    reset = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == token_hash))
+    reset = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == security.token_hash(payload.token)))
     if reset is None or reset.used or reset.expires_at < datetime.now():
         raise HTTPException(status_code=400, detail="Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.")
     user = reset.user
@@ -290,5 +320,7 @@ def password_reset_confirm(payload: ResetConfirmPayload, db: Session = Depends(g
     user.password_hash = security.hash_password(payload.new_password)
     user.must_change_password = False
     reset.used = True
+    # Alle Sitzungen beenden und weitere offene Reset-Links entwerten
+    security.revoke_credentials(db, user)
     security.clear_login_failures(db, user.username)
     return {"ok": True}

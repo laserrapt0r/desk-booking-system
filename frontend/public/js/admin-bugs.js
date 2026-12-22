@@ -1,7 +1,7 @@
 /* Admin: Fehlermeldungen einsehen, Status pflegen und Kommentare hinzufügen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, guard } from "./common.js";
 
 const status = document.getElementById("page-status");
 const STATUSES = [["new", "neu"], ["in_progress", "in Bearbeitung"], ["resolved", "behoben"]];
@@ -21,7 +21,7 @@ async function load() {
     card.innerHTML = `
       <div class="flex-row">
         <strong>#${report.id} ${escapeHtml(report.title)}</strong>
-        <span class="hint">von ${escapeHtml(report.created_by)} am ${report.created_at}</span>
+        <span class="hint">von ${escapeHtml(report.created_by)} am ${escapeHtml(report.created_at)}</span>
         <span class="flex-spacer"></span>
         <label for="status-${report.id}" class="hint">Status</label>
         <select id="status-${report.id}" data-status="${report.id}" class="w-auto">
@@ -35,7 +35,7 @@ async function load() {
       ${images ? `<div>${images}</div>` : ""}
       <h3>Kommentare</h3>
       ${report.comments.length ? `<ul class="plain-list">${report.comments.map((c) =>
-        `<li class="hint">${c.created_at} – ${escapeHtml(c.author)}:<br>${escapeHtml(c.text).replaceAll("\n", "<br>")}</li>`).join("")}</ul>`
+        `<li class="hint">${escapeHtml(c.created_at)} – ${escapeHtml(c.author)}:<br>${escapeHtml(c.text).replaceAll("\n", "<br>")}</li>`).join("")}</ul>`
         : '<p class="hint">Noch keine Kommentare.</p>'}
       <div class="field">
         <label for="comment-${report.id}">Kommentar hinzufügen <span class="hint">(auch für die meldende Person sichtbar)</span></label>
@@ -44,49 +44,47 @@ async function load() {
       <button type="button" class="small secondary" data-comment="${report.id}">Kommentar speichern</button>`;
     box.appendChild(card);
   }
+}
 
-  box.querySelectorAll("[data-status]").forEach((select) => {
-    select.addEventListener("change", async () => {
-      try {
-        await api(`/api/admin/bugreports/${select.dataset.status}`, {
-          method: "PUT", body: { status: select.value },
-        });
-        showStatus(status, "Status aktualisiert.", "success");
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
+/* Delegierte Listener (einmalig registriert) für die bei jedem Laden neu
+   aufgebauten Meldungskarten. */
+function setupDelegation(box) {
+  box.addEventListener("change", guard(async (event) => {
+    const select = event.target.closest("[data-status]");
+    if (!select) return;
+    await api(`/api/admin/bugreports/${select.dataset.status}`, {
+      method: "PUT", body: { status: select.value },
     });
-  });
-  box.querySelectorAll("[data-comment]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const textarea = document.getElementById(`comment-${button.dataset.comment}`);
+    showStatus(status, "Status aktualisiert.", "success");
+  }, status));
+  box.addEventListener("click", guard(async (event) => {
+    const commentButton = event.target.closest("[data-comment]");
+    if (commentButton) {
+      const textarea = document.getElementById(`comment-${commentButton.dataset.comment}`);
       const text = textarea.value.trim();
       if (!text) {
         showStatus(status, "Bitte zuerst einen Kommentartext eingeben.", "error");
         return;
       }
-      try {
-        await api(`/api/admin/bugreports/${button.dataset.comment}/comments`, {
-          method: "POST", body: { text },
-        });
-        showStatus(status, "Kommentar gespeichert.", "success");
-        await load();
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
-    });
-  });
-  box.querySelectorAll("[data-delete]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!confirm("Fehlermeldung inklusive Anhängen löschen?")) return;
-      await api(`/api/admin/bugreports/${button.dataset.delete}`, { method: "DELETE" });
+      await api(`/api/admin/bugreports/${commentButton.dataset.comment}/comments`, {
+        method: "POST", body: { text },
+      });
+      showStatus(status, "Kommentar gespeichert.", "success");
       await load();
-    });
-  });
+      return;
+    }
+    const deleteButton = event.target.closest("[data-delete]");
+    if (deleteButton) {
+      if (!confirm("Fehlermeldung inklusive Anhängen löschen?")) return;
+      await api(`/api/admin/bugreports/${deleteButton.dataset.delete}`, { method: "DELETE" });
+      await load();
+    }
+  }, status));
 }
 
 async function init() {
   await initAdmin("fehler", "admin.settings");
+  setupDelegation(document.getElementById("reports"));
   await load();
 }
 

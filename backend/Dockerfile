@@ -40,4 +40,7 @@ RUN useradd --system --create-home --uid 1000 appuser \
 
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
+# Bewusst EIN Worker-Prozess (kein --workers): Die Hintergrundjobs (Erinnerungen,
+# Auto-Anwesenheit, Aufräumen) laufen per APScheduler im Anwendungsprozess und
+# würden bei mehreren Workern mehrfach ausgeführt (doppelte Erinnerungsmails).
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

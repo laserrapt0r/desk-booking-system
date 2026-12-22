@@ -1,0 +1,306 @@
+"""Administration: Benutzer, Rollen & Berechtigungen, AD-Gruppen-Zuordnungen."""
+from email_validator import EmailNotValidError, validate_email
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ... import config, security, settings_service
+from ...db import get_db
+from ...deps import require_perms
+from ...models import AdGroupMapping, Role, RolePermission, User
+from ...services.authz import ensure_can_grant, ensure_can_manage, role_perms
+from ...services.booking_rules import cancel_future_bookings
+
+router = APIRouter()
+
+
+# --- Benutzerverwaltung -----------------------------------------------------
+
+def _check_email(value: str | None) -> str | None:
+    """Prüft das E-Mail-Format nur bei nicht-leerer Eingabe (leer = keine Prüfung)."""
+    if value is None:
+        return value
+    value = value.strip()
+    if not value:
+        return ""
+    try:
+        return validate_email(value, check_deliverability=False).normalized
+    except EmailNotValidError as exc:
+        raise ValueError(f"Ungültige E-Mail-Adresse: {exc}") from exc
+
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=2, max_length=255, pattern=r"^[a-zA-Z0-9._-]+$")
+    display_name: str = Field(min_length=1, max_length=255)
+    email: str = Field(default="", max_length=255)
+    password: str = Field(min_length=10, max_length=1024)
+    role_ids: list[int] = []
+    is_active: bool = True
+    must_change_password: bool = False
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        return _check_email(value)
+
+
+class UserUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=255)
+    email: str | None = Field(default=None, max_length=255)
+    password: str | None = Field(default=None, min_length=10, max_length=1024)
+    role_ids: list[int] | None = None
+    is_active: bool | None = None
+    must_change_password: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        return _check_email(value)
+
+
+def _user_dict(u: User) -> dict:
+    return {
+        "id": u.id,
+        "username": u.username,
+        "display_name": u.display_name,
+        "email": u.email,
+        "auth_source": u.auth_source,
+        "is_active": u.is_active,
+        "roles": [{"id": r.id, "name": r.name} for r in u.roles],
+    }
+
+
+@router.get("/users")
+def list_users(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.users"))):
+    return [_user_dict(u) for u in db.scalars(select(User).order_by(User.username))]
+
+
+def _roles_for_assignment(db: Session, actor: User, current: list[Role], role_ids: list[int]) -> list[Role]:
+    """Lädt die Zielrollen und prüft, dass alle hinzugefügten/entzogenen Rollen
+    nur Rechte enthalten, die der Handelnde selbst besitzt."""
+    roles = list(db.scalars(select(Role).where(Role.id.in_(role_ids)))) if role_ids else []
+    changed = {r.id: r for r in roles}
+    for r in current:
+        changed.setdefault(r.id, r)
+    current_ids = {r.id for r in current}
+    new_ids = {r.id for r in roles}
+    perms: set[str] = set()
+    for role_id in current_ids ^ new_ids:
+        perms |= role_perms(changed[role_id])
+    ensure_can_grant(actor, perms)
+    return roles
+
+
+@router.post("/users", status_code=201)
+def create_user(payload: UserCreate, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    if db.scalar(select(User).where(User.username == payload.username.lower())):
+        raise HTTPException(status_code=409, detail="Benutzername ist bereits vergeben.")
+    user = User(
+        username=payload.username.lower(),
+        display_name=payload.display_name,
+        email=payload.email,
+        password_hash=security.hash_password(payload.password),
+        auth_source="local",
+        is_active=payload.is_active,
+        must_change_password=payload.must_change_password,
+    )
+    user.roles = _roles_for_assignment(db, actor, [], payload.role_ids)
+    db.add(user)
+    db.flush()
+    return _user_dict(user)
+
+
+@router.put("/users/{user_id}")
+def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
+    ensure_can_manage(actor, user)
+    if payload.display_name is not None:
+        user.display_name = payload.display_name
+    if payload.email is not None:
+        user.email = payload.email
+    if payload.password:
+        if user.auth_source != "local":
+            raise HTTPException(status_code=400, detail="AD-Passwörter werden im Active Directory verwaltet.")
+        user.password_hash = security.hash_password(payload.password)
+        # Bestehende Sitzungen des Kontos beenden (eigene aktuelle bleibt erhalten)
+        keep = request.cookies.get(config.SESSION_COOKIE) if user.id == actor.id else None
+        security.revoke_credentials(db, user, keep_token=keep)
+    if payload.must_change_password is not None:
+        if user.auth_source != "local":
+            raise HTTPException(status_code=400, detail="Nur für lokale Konten möglich.")
+        user.must_change_password = payload.must_change_password
+    if payload.role_ids is not None:
+        user.roles = _roles_for_assignment(db, actor, list(user.roles), payload.role_ids)
+    if payload.is_active is not None:
+        if user.id == actor.id and not payload.is_active:
+            raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht deaktiviert werden.")
+        user.is_active = payload.is_active
+    db.flush()
+    return _user_dict(user)
+
+
+@router.delete("/users/{user_id}")
+def delete_user(user_id: int, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
+    if user.id == actor.id:
+        raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht gelöscht werden.")
+    ensure_can_manage(actor, user)
+    # Künftige Buchungen der Person freigeben (sonst blockieren verwaiste Buchungen
+    # ohne Person die Tische)
+    cancel_future_bookings(db, user_id=user.id)
+    db.delete(user)
+    return {"ok": True}
+
+
+# --- Rollen & Berechtigungen -------------------------------------------------
+
+class RolePayload(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    description: str = Field(default="", max_length=512)
+    permissions: list[str] = []
+
+
+def _role_dict(r: Role) -> dict:
+    return {
+        "id": r.id,
+        "name": r.name,
+        "description": r.description,
+        "is_system": r.is_system,
+        "permissions": sorted(p.permission for p in r.permissions),
+    }
+
+
+@router.get("/roles")
+def list_roles(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.users"))):
+    return {
+        "catalog": security.PERMISSIONS,
+        "roles": [_role_dict(r) for r in db.scalars(select(Role).order_by(Role.name))],
+    }
+
+
+def _validate_perms(perms: list[str]) -> list[str]:
+    invalid = [p for p in perms if p not in security.PERMISSIONS]
+    if invalid:
+        raise HTTPException(status_code=422, detail=f"Unbekannte Berechtigung: {', '.join(invalid)}")
+    return sorted(set(perms))
+
+
+@router.post("/roles", status_code=201)
+def create_role(payload: RolePayload, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    if db.scalar(select(Role).where(Role.name == payload.name)):
+        raise HTTPException(status_code=409, detail="Eine Rolle mit diesem Namen existiert bereits.")
+    perms = _validate_perms(payload.permissions)
+    ensure_can_grant(actor, set(perms))
+    role = Role(name=payload.name, description=payload.description)
+    role.permissions = [RolePermission(permission=p) for p in perms]
+    db.add(role)
+    db.flush()
+    return _role_dict(role)
+
+
+@router.put("/roles/{role_id}")
+def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+    perms = set(_validate_perms(payload.permissions))
+    old_perms = role_perms(role)
+    if role.is_system:
+        # Systemrollen werden per Name referenziert (z. B. ldap.default_role)
+        if payload.name != role.name:
+            raise HTTPException(status_code=400, detail="Systemrollen können nicht umbenannt werden.")
+        if old_perms - perms:
+            raise HTTPException(status_code=400,
+                                detail="Systemrollen können keine Berechtigungen entzogen werden.")
+    if payload.name != role.name:
+        if db.scalar(select(Role).where(Role.name == payload.name)):
+            raise HTTPException(status_code=409, detail="Eine Rolle mit diesem Namen existiert bereits.")
+        _ensure_not_default_role(db, role, "umbenannt")
+        # Umbenennen ändert, welche Rolle über ihren Namen (z. B. Standardrolle,
+        # Absprachen) gemeint ist: nur mit allen Admin-Rechten der Rolle
+        ensure_can_grant(actor, old_perms)
+    ensure_can_grant(actor, perms ^ old_perms)
+    role.name = payload.name
+    role.description = payload.description
+    # Nur die Differenz anwenden: Ein komplettes Neusetzen der Liste fügt die
+    # neuen Zeilen VOR dem Löschen der alten ein → Unique-Verletzung
+    for entry in [p for p in role.permissions if p.permission not in perms]:
+        role.permissions.remove(entry)
+    for perm in sorted(perms - old_perms):
+        role.permissions.append(RolePermission(permission=perm))
+    db.flush()
+    return _role_dict(role)
+
+
+def _ensure_not_default_role(db: Session, role: Role, action: str) -> None:
+    """Die Standardrolle für neue AD-Konten wird per Name referenziert."""
+    if role.name == settings_service.get(db, "ldap.default_role"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht {action} werden.",
+        )
+
+
+@router.delete("/roles/{role_id}")
+def delete_role(role_id: int, db: Session = Depends(get_db),
+                actor: User = Depends(require_perms("admin.users"))):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+    if role.is_system:
+        raise HTTPException(status_code=400, detail="Systemrollen können nicht gelöscht werden.")
+    _ensure_not_default_role(db, role, "gelöscht")
+    ensure_can_grant(actor, role_perms(role))
+    db.delete(role)
+    return {"ok": True}
+
+
+# --- AD-Gruppen-Mapping -------------------------------------------------------
+
+class MappingPayload(BaseModel):
+    group_dn: str = Field(min_length=1, max_length=512)
+    role_id: int
+
+
+@router.get("/ad-mappings")
+def list_mappings(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.users"))):
+    return [
+        {"id": m.id, "group_dn": m.group_dn, "role": {"id": m.role.id, "name": m.role.name} if m.role else None}
+        for m in db.scalars(select(AdGroupMapping).order_by(AdGroupMapping.group_dn))
+    ]
+
+
+@router.post("/ad-mappings", status_code=201)
+def create_mapping(payload: MappingPayload, db: Session = Depends(get_db),
+                   actor: User = Depends(require_perms("admin.users"))):
+    role = db.get(Role, payload.role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+    # Sonst könnte man die eigene AD-Gruppe auf eine mächtigere Rolle abbilden
+    ensure_can_grant(actor, role_perms(role))
+    mapping = AdGroupMapping(group_dn=payload.group_dn.strip(), role_id=payload.role_id)
+    db.add(mapping)
+    db.flush()
+    return {"id": mapping.id}
+
+
+@router.delete("/ad-mappings/{mapping_id}")
+def delete_mapping(mapping_id: int, db: Session = Depends(get_db),
+                   actor: User = Depends(require_perms("admin.users"))):
+    mapping = db.get(AdGroupMapping, mapping_id)
+    if mapping is None:
+        raise HTTPException(status_code=404, detail="Zuordnung nicht gefunden.")
+    if mapping.role:
+        ensure_can_grant(actor, role_perms(mapping.role))
+    db.delete(mapping)
+    return {"ok": True}

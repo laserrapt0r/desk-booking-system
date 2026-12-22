@@ -1,0 +1,461 @@
+/* Auswahl-Griffe (Rotation, Größe, Wände, Ecken, Gang-Kanten) und ihre
+   Zieh-Logik. */
+import { showStatus } from "../common.js";
+import { closestPointOnSegment, midPt, movePt, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
+import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
+import { SVG_NS, elementLabelAnchor, roomLabelAnchor } from "../plan-render.js";
+import { snapToleranceWorld, svgPoint } from "./camera.js";
+import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
+import { resizeKeepingAnchor, startDrag } from "./drag.js";
+import { placementValid, syncRoomBBox } from "./placement.js";
+import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
+import { renderProps } from "./props-panel.js";
+import { drawSelOutline, handleCircle, render } from "./render.js";
+import { applyFixedCornerAngles, dragRoomCorner, shiftCornerAngles } from "./rooms.js";
+import { flushSnapTargets } from "./snapping.js";
+import { GRID, markDirty, snap, state, status } from "./state.js";
+import { pushUndo } from "./undo.js";
+
+export function renderHandles(svg) {
+  // Mitgenommene Tische in ungültiger Lage (Überlappung, außerhalb) markieren
+  const selectedRefs = new Set([state.selected?.ref, ...state.multiSelection.map((e) => e.ref)]);
+  for (const desk of state.desks) {
+    if (desk._invalid && !selectedRefs.has(desk)) drawSelOutline(svg, desk, true);
+  }
+  // Mehrfachauswahl: nur die Umrisse aller gewählten Objekte, keine Griffe
+  // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
+  if (state.multiSelection.length > 1) {
+    for (const entry of state.multiSelection) drawSelOutline(svg, entry.ref, entry.ref._invalid);
+    return;
+  }
+  if (!state.selected) return;
+  const item = state.selected.ref;
+  const kind = state.selected.kind;
+  const invalid = item._invalid;
+
+  // Auswahl-Rahmen als SVG in der Weltgruppe (dreht mit der Ansicht mit –
+  // eine CSS-outline wäre bildschirm-achsenparallel und bei Drehung falsch)
+  if (kind === "desk" || kind === "element") {
+    drawSelOutline(svg, item);
+  }
+
+  if (item.type === "corridor" && kind === "element") {
+    const quad = corridorQuad(item);
+    if (!quad) return;  // Altformat wird beim Laden konvertiert
+    // Eck-Griffe: frei ziehbar (auch trapezförmig); rasten magnetisch exakt auf
+    // Ecken anderer Gangabschnitte (nahtloses Ankoppeln) sowie an Wänden ein
+    quad.forEach((corner, index) => {
+      const cls = index === state.selectedCorridorVertex ? "handle vertex selected" : "handle vertex";
+      const handle = handleCircle(svg, corner.x, corner.y,
+        `Ecke ${index + 1} ziehen (rastet an anderen Gangabschnitten ein) / als Abzweig-Ecke wählen`, cls);
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        state.selectedCorridorVertex = index;  // Ecke merken (für Abzweig)
+        startDrag(event, (pos, evt) => {
+          dragCorridorCorner(item, index, pos, Boolean(evt?.shiftKey));
+          markDirty(); render(); renderProps(false);
+        }, () => { render(); renderProps(); });
+      });
+    });
+    // Rotationsgriff ZUERST zeichnen (liegt unter den Kanten-/Eckgriffen):
+    // bei schmalen Abschnitten überlappen die Griffe auf dem Bildschirm –
+    // die zuletzt gezeichneten Kantengriffe bleiben so greifbar
+    // Rotationsgriff: dreht den ganzen Abschnitt um seinen Mittelpunkt (15°-Raster).
+    // Bewusst nah am Zentrum platziert (fester Abstand), damit der Griff bei
+    // langen Abschnitten nicht weit wegwandert.
+    {
+      const centroid = quadCentroid(quad);
+      // Abstand so begrenzen, dass der Griff bei schmalen Abschnitten nicht
+      // auf dem Kantengriff der Oberkante liegt (und ihn verdeckt)
+      const spanToTop = Math.hypot(
+        midPt(quad[1], quad[2]).x - midPt(quad[3], quad[0]).x,
+        midPt(quad[1], quad[2]).y - midPt(quad[3], quad[0]).y) / 2;
+      const radius = Math.max(16, Math.min(45, spanToTop - 14));
+      const hx = centroid.x;
+      const hy = centroid.y - radius;
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", centroid.x); line.setAttribute("y1", centroid.y);
+      line.setAttribute("x2", hx); line.setAttribute("y2", hy);
+      line.setAttribute("class", "handle-line");
+      svg.appendChild(line);
+      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+      rotateHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const startCorners = quad.map((p) => ({ ...p }));
+        const startPos = svgPoint(event);
+        const startAngle = Math.atan2(startPos.y - centroid.y, startPos.x - centroid.x);
+        startDrag(event, (pos, evt) => {
+          const degrees = (Math.atan2(pos.y - centroid.y, pos.x - centroid.x) - startAngle) * 180 / Math.PI;
+          // Standard: 15°-Schritte; Shift/Strg = gradgenau
+          const fine = evt?.shiftKey || evt?.ctrlKey;
+          const snappedDeg = fine ? Math.round(degrees) : Math.round(degrees / 15) * 15;
+          const snapped = (snappedDeg * Math.PI) / 180;
+          const cos = Math.cos(snapped);
+          const sin = Math.sin(snapped);
+          item.corners = startCorners.map((p) => ({
+            x: Math.round(centroid.x + (p.x - centroid.x) * cos - (p.y - centroid.y) * sin),
+            y: Math.round(centroid.y + (p.x - centroid.x) * sin + (p.y - centroid.y) * cos),
+          }));
+          syncCorridorBBox(item);
+          showRotateIndicator(pos, snappedDeg);
+          markDirty(); render(); renderProps(false);
+        }, () => { hideRotateIndicator(); renderProps(); });
+      });
+    }
+
+    // Kanten-Griffe: jede Seite einzeln senkrecht verschieben (wie Zimmerwände);
+    // damit ist die Breite je Abschnitt individuell und einseitig änderbar
+    for (let i = 0; i < 4; i += 1) {
+      const a = quad[i];
+      const b = quad[(i + 1) % 4];
+      const mid = midPt(a, b);
+      const along = unitVec(b.x - a.x, b.y - a.y);
+      let n = { x: -along.y, y: along.x };
+      const centroid = quadCentroid(quad);
+      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+      const edgeHandle = handleCircle(svg, mid.x, mid.y,
+        "Diese Seite verschieben (nur diese Kante)", "handle edge");
+      edgeHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const startA = { ...a };
+        const startB = { ...b };
+        const startMid = { ...mid };
+        // Ziele und Fangradius einmal je Drag ermitteln (kein Reflow pro Move)
+        const dragTargets = flushSnapTargets(item, "outline");
+        const dragTol = snapToleranceWorld(8);
+        startDrag(event, (pos, evt) => {
+          let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          if (evt?.shiftKey) {
+            // Shift gedrückt: Magnet aus, Kante folgt exakt der Maus
+            item.corners[i] = movePt(startA, n, dist);
+            item.corners[(i + 1) % 4] = movePt(startB, n, dist);
+            syncCorridorBBox(item);
+            markDirty(); render(); renderProps(false);
+            return;
+          }
+          // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden (Außenkante) oder
+          // anderen Gangabschnitten nahe der verschobenen Kante, wird die Kante
+          // exakt durch diese Ecke gelegt (Ganglänge schließt bündig ab)
+          const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
+          let best = null;
+          // Versatz entlang der Normalen, der den Zielpunkt auf die Kante legt;
+          // (startB-startA) steht senkrecht auf n, daher genügt startA als Basis
+          const consider = (score, target) => {
+            const t = (target.x - startA.x) * n.x + (target.y - startA.y) * n.y;
+            if (!best || score < best.score) best = { score, t };
+          };
+          for (const [ta, tb] of dragTargets) {
+            // 1. Ecken (bevorzugt): Kante exakt durch die Ziel-Ecke legen
+            for (const tp of [ta, tb]) {
+              for (const mp of movedCorners) {
+                const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+                if (d <= dragTol) consider(d, tp);
+              }
+            }
+            // 2. Linien: Kante bündig an eine Ziel-Kante anlegen
+            //    (z. B. Gang-Oberkante an die Außenkante einer Wand).
+            //    Ziellinien (nahezu) parallel zur Bewegungsrichtung liefern
+            //    keine Ausrichtung (die Ecke gleitet nur an ihnen entlang)
+            //    und wuerden echte Ziele dauerhaft verdraengen
+            const segDir = unitVec(tb.x - ta.x, tb.y - ta.y);
+            if (Math.abs(segDir.x * n.x + segDir.y * n.y) < 0.5) {
+              for (const mp of movedCorners) {
+                const cp = closestPointOnSegment(ta, tb, mp);
+                const d = Math.hypot(cp.x - mp.x, cp.y - mp.y);
+                if (d <= dragTol) consider(d + 2, cp);
+              }
+              // Umkehr-Regel: Ziel-Ecke liegt mitten vor der bewegten Kante
+              // (z. B. kurze Wand mitten am Gangende)
+              for (const tp of [ta, tb]) {
+                const cp = closestPointOnSegment(movedCorners[0], movedCorners[1], tp);
+                const d = Math.hypot(cp.x - tp.x, cp.y - tp.y);
+                if (d <= dragTol) consider(d + 2, tp);
+              }
+            }
+          }
+          if (best) dist = Math.round(best.t);
+          item.corners[i] = movePt(startA, n, dist);
+          item.corners[(i + 1) % 4] = movePt(startB, n, dist);
+          syncCorridorBBox(item);
+          markDirty(); render(); renderProps(false);
+        }, () => renderProps());
+      });
+    }
+    return;
+  }
+
+  if (item.type === "room" && kind === "element") {
+    // Wand-Griffe für ALLE Zimmerformen: Ziehen verschiebt die ganze Wand
+    // senkrecht (Größe ändern an der Kante); ein Klick ohne Ziehen wählt die
+    // Wand aus und öffnet das Inline-Längenfeld
+    const wallCorners = roomCorners(item);
+    const centroid = quadCentroid(wallCorners);
+    wallCorners.forEach((a, i) => {
+      const b = wallCorners[(i + 1) % wallCorners.length];
+      const mid = midPt(a, b);
+      const along = unitVec(b.x - a.x, b.y - a.y);
+      let n = { x: -along.y, y: along.x };
+      if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+      // Gewählte Wand hervorheben
+      if (i === state.selectedWallIndex) {
+        const mark = document.createElementNS(SVG_NS, "line");
+        mark.setAttribute("x1", a.x); mark.setAttribute("y1", a.y);
+        mark.setAttribute("x2", b.x); mark.setAttribute("y2", b.y);
+        mark.setAttribute("class", "wall-selected");
+        svg.appendChild(mark);
+      }
+      const handle = handleCircle(svg, mid.x, mid.y,
+        "Wand senkrecht verschieben / anklicken für Längeneingabe", "handle edge");
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        if (!roomPolygon(item)) item.points = roomCorners(item);
+        const startA = { ...item.points[i] };
+        const startB = { ...item.points[(i + 1) % item.points.length] };
+        const startMid = midPt(startA, startB);
+        let moved = false;
+        startDrag(event, (pos) => {
+          const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+          if (dist !== 0) moved = true;
+          item.points[i] = movePt(startA, n, dist);
+          item.points[(i + 1) % item.points.length] = movePt(startB, n, dist);
+          syncRoomBBox(item);
+          markDirty(); render(); renderProps(false);
+        }, () => {
+          if (!moved) {
+            // Klick: Wand auswählen und Längenfeld anzeigen
+            state.selectedWallIndex = i;
+            render();
+            showWallEditor(item, i);
+          } else {
+            if (applyFixedCornerAngles(item)) { markDirty(); render(); }
+            renderProps();
+          }
+        });
+      });
+    });
+
+    // Beschriftungsblock (Name/Raumnummer/m²): frei verschiebbar
+    const labelAnchor = roomLabelAnchor(item);
+    const labelHandle = handleCircle(svg, labelAnchor.x, labelAnchor.y - 18,
+      "Beschriftung verschieben", "handle label-handle");
+    labelHandle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pushUndo();
+      startDrag(event, (pos) => {
+        item.label_x = snap(pos.x);
+        item.label_y = snap(pos.y) + 18;
+        markDirty(); render();
+      }, () => renderProps(false));
+    });
+
+    // Eck-Griffe: Ecken ziehen formt das Zimmer (auch trapezförmig).
+    // Snap: 90°-Winkel zu den Nachbarecken sowie Wände anderer Zimmer und Gänge.
+    const corners = roomCorners(item);
+    corners.forEach((corner, index) => {
+      const fixedAngle = item.corner_angles ? item.corner_angles[index] : undefined;
+      const handle = handleCircle(
+        svg, corner.x, corner.y,
+        fixedAngle != null
+          ? `Ecke mit festem Winkel ${fixedAngle}° – Mauszeiger hierher für die Winkel-Eingabe`
+          : "Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein) – Mauszeiger hierher für die Winkel-Eingabe",
+        fixedAngle != null ? "handle corner fixed-angle" : "handle corner",
+      );
+      // In der Nähe der Ecke öffnet sich das Winkel-Fensterchen
+      handle.addEventListener("pointerenter", () => showCornerEditor(item, index));
+      handle.addEventListener("pointerleave", scheduleCornerEditorHide);
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        hideCornerEditor();
+        pushUndo();
+        // Rechteck beim ersten Eckzug in ein Polygon umwandeln
+        if (!roomPolygon(item)) item.points = roomCorners(item);
+        startDrag(event, (pos, evt) => {
+          dragRoomCorner(item, index, pos, Boolean(evt?.shiftKey));
+          markDirty(); render(); renderProps(false);
+        }, () => {
+          // Fest vorgegebene Eckwinkel bleiben auch nach dem Ziehen erhalten
+          if (applyFixedCornerAngles(item)) { markDirty(); render(); renderProps(false); }
+        });
+      });
+      // Rechtsklick auf den Eckgriff: Ecke entfernen (Zimmer bleibt geschlossen)
+      handle.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!roomPolygon(item) || item.points.length <= 3) {
+          showStatus(status(), "Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen.", "error");
+          return;
+        }
+        pushUndo();
+        item.points.splice(index, 1);
+        shiftCornerAngles(item, { removed: index });
+        syncRoomBBox(item);
+        markDirty(); render(); renderProps();
+      });
+    });
+  }
+
+  const rotatable = kind === "desk" || ROTATABLE_TYPES.has(item.type);
+
+  if (rotatable) {
+    // Rotationsgriff oberhalb des Objekts
+    const cx = item.x + item.w / 2;
+    const cy = item.y + item.h / 2;
+    const distance = Math.max(item.w, item.h) / 2 + 28;
+    const rad = (((item.rotation || 0) - 90) * Math.PI) / 180;
+    const hx = cx + distance * Math.cos(rad);
+    const hy = cy + distance * Math.sin(rad);
+    const line = document.createElementNS(SVG_NS, "line");
+    line.setAttribute("x1", cx); line.setAttribute("y1", cy);
+    line.setAttribute("x2", hx); line.setAttribute("y2", hy);
+    line.setAttribute("class", "handle-line");
+    svg.appendChild(line);
+    const handle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pushUndo();
+      startDrag(event, (pos, evt) => {
+        const angle = (Math.atan2(pos.y - cy, pos.x - cx) * 180) / Math.PI + 90;
+        // Standard: 15°-Schritte; Shift/Strg = gradgenau
+        const fine = evt?.shiftKey || evt?.ctrlKey;
+        const snapped = fine ? Math.round(angle) : Math.round(angle / 15) * 15;
+        const candidate = { ...item, rotation: ((snapped % 360) + 360) % 360 };
+        if (!placementValid(candidate, kind, item)) return;
+        item.rotation = candidate.rotation;
+        showRotateIndicator(pos, item.rotation);
+        markDirty(); render(); renderProps(false);
+      }, () => { hideRotateIndicator(); renderProps(false); });
+    });
+
+    if (item.type === "wall") {
+      // Wände: getrennte Griffe für LÄNGE (am Wandende, zieht entlang der
+      // Wand) und BREITE/Dicke (an der Langseite, zieht senkrecht dazu) –
+      // der kombinierte Eck-Griff verstellte immer beides gleichzeitig
+      const wallSizeHandle = (localPoint, title, applySize) => {
+        const pos = rotatePointAround(localPoint, { x: cx, y: cy }, item.rotation || 0);
+        const handle = handleCircle(svg, pos.x, pos.y, title, "handle resize");
+        handle.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          pushUndo();
+          const start = svgPoint(event);
+          const startW = item.w;
+          const startH = item.h;
+          const rot = ((item.rotation || 0) * Math.PI) / 180;
+          startDrag(event, (pos2) => {
+            const dx = pos2.x - start.x;
+            const dy = pos2.y - start.y;
+            const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
+            const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
+            const candidate = { ...item };
+            applySize(candidate, startW, startH, localDx, localDy);
+            if (!placementValid(candidate, kind, item)) return;
+            item.w = candidate.w;
+            item.h = candidate.h;
+            item.x = candidate.x;
+            item.y = candidate.y;
+            markDirty(); render(); renderProps(true);
+          });
+        });
+      };
+      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, "Länge ändern",
+        (candidate, startW, startH, localDx) => {
+          resizeKeepingAnchor(candidate, Math.max(GRID, snap(startW + localDx)), startH);
+        });
+      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, "Breite (Dicke) ändern",
+        (candidate, startW, startH, localDx, localDy) => {
+          // Wände dürfen dünner als das Tastatur-Raster sein (Standard 8 cm)
+          resizeKeepingAnchor(candidate, startW, Math.max(2, snap(startH + localDy)));
+        });
+    } else {
+      // Größen-Ziehgriff an der ECHTEN Objektecke (unten rechts, um die
+      // Objekt-Rotation gedreht) – nicht am Welt-Hüllrechteck, das bei
+      // gedrehten Objekten/Ansichten daneben läge
+      const resizeCorner = rotatePointAround(
+        { x: item.x + item.w, y: item.y + item.h },
+        { x: cx, y: cy }, item.rotation || 0);
+      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern (mit Shift: Seitenverhältnis beibehalten)", "handle resize");
+      resize.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        const start = svgPoint(event);
+        const startW = item.w;
+        const startH = item.h;
+        const rot = ((item.rotation || 0) * Math.PI) / 180;
+        startDrag(event, (pos, evt) => {
+          const dx = pos.x - start.x;
+          const dy = pos.y - start.y;
+          const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
+          const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
+          let newW = Math.max(GRID * 2, snap(startW + localDx));
+          let newH = Math.max(GRID, snap(startH + localDy));
+          if (evt?.shiftKey && startW > 0 && startH > 0) {
+            // Shift: Seitenverhältnis beibehalten – die stärker gezogene
+            // Achse führt, die andere folgt im Ausgangsverhältnis
+            if (Math.abs(newW / startW - 1) >= Math.abs(newH / startH - 1)) {
+              newH = Math.max(GRID, Math.round(newW * (startH / startW)));
+            } else {
+              newW = Math.max(GRID * 2, Math.round(newH * (startW / startH)));
+            }
+          }
+          const candidate = { ...item };
+          // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
+          // beim Größenändern nicht wandern
+          resizeKeepingAnchor(candidate, newW, newH);
+          if (!placementValid(candidate, kind, item)) return;
+          item.w = candidate.w;
+          item.h = candidate.h;
+          item.x = candidate.x;
+          item.y = candidate.y;
+          markDirty(); render(); renderProps(true);
+        });
+      });
+    }
+
+    // Frei verschieb- und drehbare Beschriftung (Büromittelschrank, Spind):
+    // gelber Griff verschiebt den Anker, kleiner Drehgriff rotiert um ihn
+    if (FREE_LABEL_TYPES.has(item.type) && item.text) {
+      const anchor = elementLabelAnchor(item);
+      const labelHandle = handleCircle(svg, anchor.x, anchor.y - 14,
+        "Beschriftung verschieben", "handle label-handle");
+      labelHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        startDrag(event, (pos) => {
+          item.label_x = snap(pos.x);
+          item.label_y = snap(pos.y) + 14;
+          markDirty(); render();
+        }, () => renderProps(false));
+      });
+      const rotPos = rotatePointAround(
+        { x: anchor.x + 28, y: anchor.y }, anchor, item.label_rotation || 0);
+      const labelRotate = handleCircle(svg, rotPos.x, rotPos.y,
+        "Beschriftung drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+      labelRotate.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        pushUndo();
+        startDrag(event, (pos, evt) => {
+          const angle = (Math.atan2(pos.y - anchor.y, pos.x - anchor.x) * 180) / Math.PI;
+          // Standard: 15°-Schritte; Shift/Strg = gradgenau
+          const fine = evt?.shiftKey || evt?.ctrlKey;
+          const snapped = fine ? Math.round(angle) : Math.round(angle / 15) * 15;
+          item.label_rotation = ((snapped % 360) + 360) % 360;
+          showRotateIndicator(pos, item.label_rotation);
+          markDirty(); render();
+        }, () => { hideRotateIndicator(); renderProps(false); });
+      });
+    }
+  }
+
+  if (invalid) {
+    // Roter Rahmen folgt der ECHTEN (gedrehten) Objektform, nicht dem
+    // achsenparallelen Hüllrechteck
+    const warn = document.createElementNS(SVG_NS, "polygon");
+    warn.setAttribute("points",
+      rotatedCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
+    warn.setAttribute("class", "invalid-marker");
+    svg.appendChild(warn);
+  }
+}

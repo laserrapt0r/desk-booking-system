@@ -1,0 +1,170 @@
+/* Laden, Entwurf speichern, Veröffentlichen und Wiederherstellen. */
+import { api } from "../api.js";
+import { el, showStatus } from "../common.js";
+import { contentBBox, fitView, updateRotationLabel } from "./camera.js";
+import { upgradeCorridors } from "./corridors.js";
+import { renderProps, renderRoomParams } from "./props-panel.js";
+import { render } from "./render.js";
+import { shiftRoomLabel } from "./rooms.js";
+import { resetTransientUi } from "./selection.js";
+import { state, status } from "./state.js";
+import { updateUndoButton } from "./undo.js";
+
+export function normalizeForSave() {
+  // Inhalt in den positiven Koordinatenbereich verschieben und die
+  // gespeicherte Grundfläche auf den Inhalt zuschneiden (Auto-Größe).
+  const M = 40;
+  const box = contentBBox();
+  const dx = M - box.x;
+  const dy = M - box.y;
+  if (dx !== 0 || dy !== 0) {
+    for (const element of state.layout.elements) {
+      element.x = (element.x || 0) + dx;
+      element.y = (element.y || 0) + dy;
+      if (element.points?.length) {
+        element.points = element.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
+      if (element.corners?.length) {
+        element.corners = element.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
+      shiftRoomLabel(element, dx, dy);
+    }
+    for (const desk of state.desks) {
+      desk.x += dx;
+      desk.y += dy;
+    }
+  }
+  state.layout.width = Math.max(200, Math.round(box.w + 2 * M));
+  state.layout.height = Math.max(200, Math.round(box.h + 2 * M));
+}
+
+export function layoutPayload(confirmDeletion = false) {
+  return {
+    layout: {
+      width: state.layout.width,
+      height: state.layout.height,
+      elements: state.layout.elements.map(({ _invalid, ...e }) => e),
+    },
+    desks: state.desks.map((d) => ({
+      id: d.id, name: d.name, desk_type: d.desk_type || "desk",
+      x: d.x, y: d.y, w: d.w, h: d.h,
+      rotation: d.rotation, color: d.color, is_active: d.is_active !== false,
+      assigned_username: d.assigned_username || "",
+      params: d.params || {},
+    })),
+    room_params: state.roomParams,
+    confirm_desk_deletion: confirmDeletion,
+  };
+}
+
+/** Entwurf speichern: Stand bleibt unveröffentlicht, "Buchen" zeigt weiterhin
+ *  den zuletzt veröffentlichten Stand. */
+export async function saveDraft() {
+  const button = el("draft-btn");
+  button.disabled = true;
+  const seq = state.changeSeq;
+  setSaving(true);
+  try {
+    normalizeForSave();
+    await api(`/api/admin/rooms/${state.roomId}/draft`, { method: "PUT", body: layoutPayload() });
+    // Nur als gespeichert markieren, wenn seit dem Absenden nichts geändert wurde
+    state.dirty = state.changeSeq !== seq;
+    render();
+    showStatus(status(), state.dirty
+      ? "Entwurf gespeichert – spätere Änderungen sind noch nicht gespeichert."
+      : "Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar.", "success");
+  } catch (err) {
+    showStatus(status(), err.message, "error");
+    render();
+  } finally {
+    setSaving(false);
+    button.disabled = false;
+  }
+}
+
+/** Während Speichern/Veröffentlichen den Editor sperren (inert + Tastatur), damit
+ *  keine Bearbeitung zwischen Absenden und Antwort verloren geht: Veröffentlichen
+ *  lädt danach den Serverstand (mit neuen Tisch-IDs) und ersetzt den lokalen. */
+function setSaving(on) {
+  state.saving = on;
+  const card = document.getElementById("editor-card");
+  if (card) card.inert = on;
+}
+
+/** Entwurf veröffentlichen: Stand wird live geschaltet (ersetzt den bisherigen
+ *  Speichern-Knopf); der gespeicherte Entwurf ist damit abgelöst. */
+export async function publish(confirmDeletion = false) {
+  const button = el("publish-btn");
+  button.disabled = true;
+  setSaving(true);
+  try {
+    normalizeForSave();
+    const data = await api(`/api/admin/rooms/${state.roomId}/layout`, {
+      method: "PUT", body: layoutPayload(confirmDeletion),
+    });
+    applyRoom(data);
+    state.dirty = false;
+    const notices = data.notices?.length ? " " + data.notices.join(" ") : "";
+    showStatus(status(), "Entwurf veröffentlicht – die Änderungen sind jetzt unter „Buchen“ sichtbar." + notices, "success");
+  } catch (err) {
+    // Warnung: entfernte Tische haben aktuelle/zukünftige Buchungen
+    if (err.status === 409 && err.message.startsWith("BESTAETIGUNG_ERFORDERLICH")) {
+      const detail = err.message.replace("BESTAETIGUNG_ERFORDERLICH: ", "");
+      if (confirm(`${detail}\n\nWirklich löschen? Alle betroffenen Buchungen werden dabei entfernt.`)) {
+        setSaving(false);
+        button.disabled = false;
+        await publish(true);
+        return;
+      }
+    } else {
+      showStatus(status(), err.message, "error");
+    }
+    render();
+  } finally {
+    setSaving(false);
+    button.disabled = false;
+  }
+}
+
+/** Letzten veröffentlichten Stand wiederherstellen: verwirft Entwurf und
+ *  aktuelle Bearbeitung. */
+export async function restorePublished() {
+  if (!confirm("Aktuelle Bearbeitung verwerfen und den zuletzt veröffentlichten Stand wiederherstellen?")) return;
+  try {
+    await api(`/api/admin/rooms/${state.roomId}/draft`, { method: "DELETE" });
+    applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
+    state.dirty = false;
+    showStatus(status(), "Der zuletzt veröffentlichte Stand wurde wiederhergestellt.", "success");
+  } catch (err) {
+    showStatus(status(), err.message, "error");
+  }
+}
+
+export function applyRoom(data) {
+  state.room = data;
+  // Liegt ein gespeicherter Entwurf vor, wird dieser bearbeitet; "Buchen" zeigt
+  // weiterhin den zuletzt veröffentlichten Stand (data.layout/desks)
+  const draft = data.draft;
+  const sourceLayout = (draft?.layout?.width ? draft.layout : null)
+    || (data.layout && data.layout.width ? data.layout : null)
+    || { width: 1000, height: 600, elements: [] };
+  state.layout = sourceLayout;
+  // Altformat-Gänge (Polylinie) in einzelne, eigenständige Viereck-Abschnitte zerlegen
+  state.layout.elements = upgradeCorridors(state.layout.elements || []);
+  const sourceDesks = draft ? (draft.desks || []) : (data.desks || []);
+  state.desks = sourceDesks.map((d, index) => ({ ...d, _key: d.id ? `d-${d.id}` : `draft-${index}` }));
+  state.roomParams = (draft ? draft.room_params : data.params) || {};
+  el("editor-title").textContent = `Raumeditor: ${data.name} (${data.room_number})`;
+  if (draft) {
+    showStatus(status(), "Gespeicherter Entwurf geladen – unter „Buchen“ ist weiterhin der zuletzt veröffentlichte Stand sichtbar.", "info");
+  }
+  state.undoStack = [];
+  updateUndoButton();
+  resetTransientUi();  // Auswahl & Popups verweisen sonst auf die alten Objekte
+  state.worldTransform = new DOMMatrix();
+  updateRotationLabel();
+  fitView();
+  render();
+  renderProps();
+  renderRoomParams();
+}

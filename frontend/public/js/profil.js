@@ -1,5 +1,5 @@
 /* Profilseite: Kontodaten anzeigen, Passwort ändern (nur lokale Konten). */
-import { api } from "./api.js";
+import { api, clearMe } from "./api.js";
 import { initShell, showStatus, escapeHtml } from "./common.js";
 
 const status = document.getElementById("page-status");
@@ -7,7 +7,8 @@ const status = document.getElementById("page-status");
 async function init() {
   const me = await initShell(null);
   const user = me.user;
-  if (user.must_change_password || new URLSearchParams(location.search).has("pflicht")) {
+  const forced = user.must_change_password;
+  if (forced) {
     showStatus(status,
       "Bitte ändern Sie Ihr Passwort, bevor Sie das System weiter nutzen können.", "warning");
   }
@@ -35,8 +36,15 @@ async function init() {
             new_password: newPassword,
           },
         });
-        showStatus(status, "Das Passwort wurde geändert.", "success");
         event.target.reset();
+        clearMe();
+        if (forced) {
+          // Pflichtwechsel erledigt: Sitzung neu laden und zur Startseite
+          showStatus(status, "Das Passwort wurde geändert. Sie werden weitergeleitet…", "success");
+          location.href = "/";
+          return;
+        }
+        showStatus(status, "Das Passwort wurde geändert.", "success");
       } catch (err) {
         showStatus(status, err.message, "error");
       }

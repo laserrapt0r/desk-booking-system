@@ -1,6 +1,7 @@
 services:
   db:
-    image: postgres:16-alpine
+    # postgres:16-alpine mit nachgezogenen Alpine-Sicherheitsupdates (db/Dockerfile)
+    build: ./db
     restart: unless-stopped
     environment:
       POSTGRES_DB: deskbooking
@@ -28,6 +29,8 @@ services:
       DATABASE_URL: postgresql+psycopg://deskbooking:${POSTGRES_PASSWORD}@db:5432/deskbooking
       SECRET_KEY: ${SECRET_KEY}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      # Öffentliche Adresse für Links in E-Mails (Alternative: Einstellung app.base_url)
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       DATA_DIR: /data
       DOCS_DIR: /docs
       TZ: Europe/Berlin
@@ -44,6 +47,9 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    environment:
+      # Adresse eines vorgelagerten HTTPS-Proxys (IP/CIDR); leer = keiner
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
     ports:
       - "8080:80"
     logging: *logging

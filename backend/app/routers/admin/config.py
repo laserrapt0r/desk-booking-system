@@ -1,0 +1,298 @@
+"""Administration: Parameterkatalog, Systemeinstellungen (inkl. Export/Import),
+LDAP-Test, Kerberos-Keytab und Mail (Client-Zertifikat, Testmail)."""
+import json
+import logging
+import os
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ... import config, kerberos_auth, ldap_auth, mailer, settings_service
+from ...db import get_db
+from ...deps import require_full_admin, require_perms
+from ...models import ParameterDefinition, Role, User
+from ...services.authz import ensure_can_change_settings, ensure_can_grant, role_perms
+from .common import MAX_IMPORT_SIZE
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+
+# --- Parameterkatalog ---------------------------------------------------------
+
+class ParameterPayload(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    applies_to: str = Field(default="desk", pattern="^(desk|room|both)$")
+    value_type: str = Field(default="text", pattern="^(int|bool|text)$")
+
+
+@router.get("/parameters")
+def list_parameters(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.settings"))):
+    return [
+        {"id": p.id, "name": p.name, "applies_to": p.applies_to, "value_type": p.value_type}
+        for p in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
+    ]
+
+
+@router.post("/parameters", status_code=201)
+def create_parameter(payload: ParameterPayload, db: Session = Depends(get_db),
+                     _: User = Depends(require_perms("admin.settings"))):
+    if db.scalar(select(ParameterDefinition).where(ParameterDefinition.name == payload.name)):
+        raise HTTPException(status_code=409, detail="Ein Parameter mit diesem Namen existiert bereits.")
+    p = ParameterDefinition(**payload.model_dump())
+    db.add(p)
+    db.flush()
+    return {"id": p.id}
+
+
+@router.delete("/parameters/{param_id}")
+def delete_parameter(param_id: int, db: Session = Depends(get_db),
+                     _: User = Depends(require_perms("admin.settings"))):
+    p = db.get(ParameterDefinition, param_id)
+    if p is None:
+        raise HTTPException(status_code=404, detail="Parameter nicht gefunden.")
+    db.delete(p)  # Werte werden per CASCADE entfernt
+    return {"ok": True}
+
+
+# --- Einstellungen ------------------------------------------------------------
+
+@router.get("/settings")
+def get_settings(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.settings"))):
+    values = settings_service.get_all(db)
+    masked = {}
+    for key, value in values.items():
+        if key in settings_service.SECRET_KEYS:
+            masked[key] = ""
+            masked[key + ".is_set"] = bool(value)
+        else:
+            masked[key] = value
+    masked["kerberos.keytab_present"] = os.path.isfile(config.KEYTAB_PATH)
+    masked["mail.cert_present"] = os.path.isfile(config.MAIL_CERT_PATH) and os.path.isfile(config.MAIL_KEY_PATH)
+    return masked
+
+
+def _check_default_role(db: Session, actor: User, updates: dict[str, Any]) -> None:
+    """ldap.default_role erhalten alle AD-Benutzer ohne Gruppen-Zuordnung: Nur eine
+    Rolle wählen lassen, deren Administrationsrechte der Handelnde selbst hat."""
+    new = updates.get("ldap.default_role")
+    if new is None or new == settings_service.get(db, "ldap.default_role"):
+        return
+    role = db.scalar(select(Role).where(Role.name == str(new)))
+    if role is not None:
+        ensure_can_grant(actor, role_perms(role))
+
+
+@router.put("/settings")
+def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
+                    actor: User = Depends(require_perms("admin.settings"))):
+    updates = {}
+    for key, value in payload.items():
+        if key not in settings_service.DEFAULTS:
+            raise HTTPException(status_code=422, detail=f"Unbekannte Einstellung: {key}")
+        # Leere Passwortfelder bedeuten: vorhandenes Passwort beibehalten
+        if key in settings_service.SECRET_KEYS and value == "":
+            continue
+        updates[key] = value
+    ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
+    _check_default_role(db, actor, updates)
+    try:
+        settings_service.set_many(db, updates)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+# --- LDAP-Test / Kerberos-Keytab ----------------------------------------------
+
+# Verbindungsziel/-sicherheit: Weicht eines davon von der gespeicherten
+# Konfiguration ab, darf das gespeicherte Bind-Passwort nicht mitgeschickt werden
+# (sonst ließe es sich an einen fremden Server oder unverschlüsselt ausleiten).
+_LDAP_TARGET_KEYS = ("ldap.host", "ldap.port", "ldap.use_ssl", "ldap.use_starttls", "ldap.verify_cert")
+
+
+def _norm_ldap(key: str, value):
+    if key == "ldap.host":
+        return str(value or "").strip().lower()
+    if key == "ldap.port":
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return value
+    return settings_service.parse_bool(value)
+
+
+def _require_password_for_new_target(db: Session, overrides: dict) -> None:
+    if overrides.get("ldap.bind_password"):
+        return  # neu eingegebenes Passwort: nichts Gespeichertes im Spiel
+    stored = settings_service.get_all(db)
+    if not stored["ldap.bind_password"]:
+        return
+    changed = [k for k in _LDAP_TARGET_KEYS
+               if k in overrides and _norm_ldap(k, overrides[k]) != _norm_ldap(k, stored[k])]
+    if changed:
+        raise HTTPException(
+            status_code=422,
+            detail="Server, Port oder Verschlüsselung weichen von der gespeicherten Konfiguration ab. "
+                   "Bitte das Bind-Passwort für den Test erneut eingeben.",
+        )
+
+
+# Eingabe des Verbindungstests: alle ldap.*-Einstellungen optional (Schlüssel
+# wie in der Einstellungs-API, z. B. "ldap.host"); Typen aus den Defaults
+LdapTestPayload = create_model(
+    "LdapTestPayload",
+    __config__=ConfigDict(extra="ignore"),
+    **{
+        key.replace(".", "_"): (type(default) | None, Field(default=None, alias=key))
+        for key, default in settings_service.DEFAULTS.items()
+        if key.startswith("ldap.")
+    },
+)
+
+
+@router.post("/ldap/test")
+def ldap_test(payload: LdapTestPayload | None = None, db: Session = Depends(get_db),
+              _: User = Depends(require_full_admin)):
+    """Verbindungstest (nur Volladmins: er baut Verbindungen zu frei wählbaren
+    Zielen auf und taugt sonst zur Port-Abtastung des internen Netzes)."""
+    overrides = {k: v for k, v in (payload.model_dump(by_alias=True) if payload else {}).items()
+                 if v is not None}
+    if overrides.get("ldap.bind_password") == "":
+        overrides.pop("ldap.bind_password")
+    _require_password_for_new_target(db, overrides)
+    ok, message = ldap_auth.test_connection(db, overrides)
+    return {"ok": ok, "message": message}
+
+
+def _write_data_file(path: str, data: bytes, label: str) -> None:
+    """Schreibt eine Upload-Datei nach /data (Host: ./data/app) und übersetzt
+    Dateisystem-Fehler in eine verständliche Meldung: Ist das Verzeichnis für
+    den Container-Benutzer (appuser, UID 1000) nicht schreibbar – z. B. weil
+    Docker es beim ersten Start als root angelegt hat –, schlug der Upload
+    vorher mit einem nackten 500 fehl (PermissionError nur im Docker-Log)."""
+    try:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        os.chmod(path, 0o600)
+    except OSError as exc:
+        log.error("%s konnte nicht gespeichert werden (%s): %s", label, path, exc)
+        raise HTTPException(
+            status_code=500,
+            detail=(f"{label} konnte nicht gespeichert werden: {exc.strerror or exc}. "
+                    "Bitte auf dem Docker-Host die Schreibrechte des Verzeichnisses "
+                    "./data/app prüfen (muss für UID 1000 beschreibbar sein, "
+                    "z. B. mit: sudo chown -R 1000 ./data/app)."),
+        ) from exc
+
+
+@router.post("/kerberos/keytab")
+def upload_keytab(file: UploadFile, _: User = Depends(require_full_admin)):
+    data = file.file.read(1_000_001)
+    if not data or len(data) > 1_000_000:
+        raise HTTPException(status_code=422, detail="Ungültige Keytab-Datei.")
+    _write_data_file(config.KEYTAB_PATH, data, "Keytab")
+    kerberos_auth.apply_keytab_env()
+    return {"ok": True}
+
+
+@router.delete("/kerberos/keytab")
+def delete_keytab(_: User = Depends(require_full_admin)):
+    if os.path.isfile(config.KEYTAB_PATH):
+        os.remove(config.KEYTAB_PATH)
+    kerberos_auth.reset_keytab_env()
+    return {"ok": True}
+
+
+# --- Mail: Client-Zertifikat & Test --------------------------------------------
+
+@router.post("/mail/cert")
+def upload_mail_cert(cert: UploadFile, key: UploadFile,
+                     _: User = Depends(require_full_admin)):
+    cert_data = cert.file.read(1_000_001)
+    key_data = key.file.read(1_000_001)
+    if not cert_data or not key_data or len(cert_data) > 1_000_000 or len(key_data) > 1_000_000:
+        raise HTTPException(status_code=422, detail="Ungültige Zertifikats-/Schlüsseldatei.")
+    _write_data_file(config.MAIL_CERT_PATH, cert_data, "Mail-Zertifikat")
+    _write_data_file(config.MAIL_KEY_PATH, key_data, "Mail-Schlüssel")
+    return {"ok": True}
+
+
+@router.delete("/mail/cert")
+def delete_mail_cert(_: User = Depends(require_full_admin)):
+    for path in (config.MAIL_CERT_PATH, config.MAIL_KEY_PATH):
+        if os.path.isfile(path):
+            os.remove(path)
+    return {"ok": True}
+
+
+class TestMailPayload(BaseModel):
+    to: EmailStr
+
+
+@router.post("/mail/test")
+def mail_test(payload: TestMailPayload, db: Session = Depends(get_db),
+              _: User = Depends(require_full_admin)):
+    try:
+        mailer.send_test_mail(db, payload.to)
+        return {"ok": True, "message": f"Testmail an {payload.to} versendet."}
+    except mailer.MailConfigError as exc:
+        return {"ok": False, "message": f"Fehler: {exc}"}
+    except Exception as exc:  # noqa: BLE001 - Details nur ins Log (keine rohen Netzwerkfehler)
+        log.warning("Testmail fehlgeschlagen: %r", exc)
+        return {"ok": False, "message": f"Fehler: {mailer.describe_error(exc)} Details im Backend-Log."}
+
+
+# --- Einstellungen: JSON-Export/-Import -------------------------------------------
+
+@router.get("/settings/export")
+def export_settings(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.settings"))):
+    """Exportiert alle Einstellungen als JSON. Geheimnisse (Passwörter) werden aus
+    Sicherheitsgründen NICHT exportiert."""
+    values = {k: v for k, v in settings_service.get_all(db).items()
+              if k not in settings_service.SECRET_KEYS}
+    data = {"format": "shared-desk-buchung/settings", "version": 1, "settings": values}
+    return Response(
+        content=json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="einstellungen.json"'},
+    )
+
+
+@router.post("/settings/import")
+def import_settings(file: UploadFile, db: Session = Depends(get_db),
+                    actor: User = Depends(require_perms("admin.settings"))):
+    raw = file.file.read(MAX_IMPORT_SIZE + 1)
+    if len(raw) > MAX_IMPORT_SIZE:
+        raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+    if not isinstance(data, dict) or data.get("format") != "shared-desk-buchung/settings":
+        raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
+    settings = data.get("settings") or {}
+    if not isinstance(settings, dict):
+        raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
+    accepted = {}
+    skipped = []
+    for key, value in settings.items():
+        if key not in settings_service.DEFAULTS or key in settings_service.SECRET_KEYS:
+            skipped.append(key)
+            continue
+        try:
+            accepted[key] = settings_service.normalize(key, value)
+        except (ValueError, TypeError):
+            skipped.append(key)
+    ensure_can_change_settings(actor, settings_service.changed_keys(db, accepted))
+    _check_default_role(db, actor, accepted)
+    try:
+        settings_service.set_many(db, accepted)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"ok": True, "imported": len(accepted), "skipped": skipped}

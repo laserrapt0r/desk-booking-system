@@ -21,8 +21,8 @@ jobs:
     name: Python-Pakete (pip-audit gegen OSV)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: pip-audit gegen das gehashte Lockfile
@@ -44,40 +44,30 @@ jobs:
             context: ./backend
           - name: frontend
             context: ./frontend
+          # Datenbank: eigenes Image (postgres:16-alpine + apk upgrade).
+          # Nur OS-Pakete (--pkg-types os): das Fremd-Image bringt das Go-Binary
+          # gosu mit, dessen einkompilierte Go-Standardbibliothek laufend CVEs
+          # sammelt, die wir weder patchen koennen noch die ueber gosu
+          # erreichbar sind (laeuft nur beim Container-Start zum Rechte-Wechsel,
+          # ohne Netzwerk/TLS). Die Alpine-Schicht bleibt vollstaendig geprueft.
+          - name: db
+            context: ./db
+            pkg_types: os
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Image bauen
-        run: docker build -t scan-${{ matrix.name }} ${{ matrix.context }}
+        # --pull: immer das aktuelle Basisimage verwenden (woechentlicher Lauf)
+        run: docker build --pull -t scan-${{ matrix.name }} ${{ matrix.context }}
       # setup-trivy laedt das Binary MIT Token-Authentifizierung (der anonyme
       # Installer der trivy-action laeuft auf geteilten Runnern ins Rate-Limit)
       - name: Trivy installieren
-        uses: aquasecurity/setup-trivy@v0.3.1
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.72.0
           cache: true
           token: ${{ github.token }}
-      - name: Trivy-Scan (OS-Pakete + Sprachpakete)
+      - name: Trivy-Scan
         run: >
           trivy image --scanners vuln --severity CRITICAL,HIGH
+          --pkg-types ${{ matrix.pkg_types || 'os,library' }}
           --ignore-unfixed --exit-code 1 scan-${{ matrix.name }}
-
-  trivy-postgres:
-    name: Basisimage postgres (Trivy)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trivy installieren
-        uses: aquasecurity/setup-trivy@v0.3.1
-        with:
-          version: v0.72.0
-          cache: true
-          token: ${{ github.token }}
-      # Nur OS-Pakete (--pkg-types os): das Fremd-Image bringt das Go-Binary
-      # gosu mit, dessen einkompilierte Go-Standardbibliothek laufend CVEs
-      # sammelt, die wir weder patchen koennen noch die ueber gosu erreichbar
-      # sind (laeuft nur beim Container-Start zum Rechte-Wechsel, ohne
-      # Netzwerk/TLS). Die Alpine-Schicht bleibt vollstaendig geprueft;
-      # Updates des Images schlaegt Dependabot vor.
-      - name: Trivy-Scan postgres:16-alpine (OS-Schicht)
-        run: >
-          trivy image --scanners vuln --pkg-types os --severity CRITICAL,HIGH
-          --ignore-unfixed --exit-code 1 postgres:16-alpine

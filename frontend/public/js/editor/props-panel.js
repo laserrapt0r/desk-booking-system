@@ -1,0 +1,434 @@
+/* Eigenschaften-Panel (rechts) und Bereichs-Parameter. */
+import { api } from "../api.js";
+import { el, escapeHtml, latestOnly, showStatus } from "../common.js";
+import { roomCorners, roomPolygon } from "../geometry.js";
+import { FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.js";
+import { roomTextStyle } from "../plan-render.js";
+import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
+import { applyCarry, carriedDesks, resizeKeepingAnchor } from "./drag.js";
+import { placementValid } from "./placement.js";
+import { render } from "./render.js";
+import { applyWallLength, shiftRoomLabel } from "./rooms.js";
+import { deleteSelected, select } from "./selection.js";
+import { GRID, markDirty, state, status, toM, toPx } from "./state.js";
+import { pushUndo } from "./undo.js";
+
+const searchUsers = latestOnly((query) => api(`/api/users/search?q=${encodeURIComponent(query)}`));
+
+export function numField(id, label, value, step = 0.1) {
+  return `
+    <div class="field">
+      <label for="${id}">${label}</label>
+      <input type="number" id="${id}" value="${escapeHtml(value)}" step="${step}">
+    </div>`;
+}
+
+export function renderProps(rebuild = true) {
+  const form = el("props-form");
+  el("props-empty").hidden = Boolean(state.selected);
+  if (!state.selected) { form.innerHTML = ""; return; }
+  const isMulti = state.multiSelection.length > 1;
+  const item = state.selected.ref;
+  const isDesk = state.selected.kind === "desk";
+  const isCorridor = !isDesk && item.type === "corridor";
+  const isRoom = !isDesk && item.type === "room";
+
+  if (!rebuild) {
+    const xInput = el("prop-x");
+    const yInput = el("prop-y");
+    if (xInput && item.x !== undefined) xInput.value = toM(item.x);
+    if (yInput && item.y !== undefined) yInput.value = toM(item.y);
+    const wInput = el("prop-w");
+    const hInput = el("prop-h");
+    if (wInput) wInput.value = toM(item.w);
+    if (hInput) hInput.value = toM(item.type === "corridor" ? corridorWidth(item) : item.h);
+    const rotInput = el("prop-rotation");
+    if (rotInput) rotInput.value = item.rotation || 0;
+    if (item.type === "room") {
+      const corners = roomCorners(item);
+      corners.forEach((a, i) => {
+        const b = corners[(i + 1) % corners.length];
+        const wallInput = el(`prop-wall-${i}`);
+        if (wallInput) wallInput.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
+      });
+    }
+    return;
+  }
+
+  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? "Besprechungstisch" : "Schreibtisch") : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>`;
+  if (isDesk) {
+    html += `<div class="field"><label for="prop-name">Name</label>
+      <input type="text" id="prop-name" value="${escapeHtml(item.name)}" required></div>`;
+  } else {
+    if (isRoom) {
+      // Wichtigstes Zimmer-Feld zuerst: die Raumnummer
+      html += `<div class="field">
+        <label for="prop-room-number">Raumnummer</label>
+        <input type="text" id="prop-room-number" value="${escapeHtml(item.room_number || "")}"
+               maxlength="64" placeholder="z. B. 1.014">
+      </div>`;
+    }
+    html += `<div class="field"><label for="prop-text">Beschriftung</label>
+      <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}"></div>`;
+  }
+
+  const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
+  if (isCorridor) {
+    html += numField("prop-h", "Gangbreite (m)", toM(corridorWidth(item)));
+    html += `<p class="hint">Jeder Gangabschnitt ist ein <strong>eigenes Element</strong>:
+        einzeln löschbar (Entf), an- und abkoppelbar, mit <strong>eigener Breite</strong>.
+        <strong>Eckgriffe</strong> formen den Abschnitt frei (auch trapezförmig) und rasten
+        magnetisch an den Ecken anderer Gangabschnitte ein; <strong>Kantengriffe</strong>
+        verschieben jede Seite einzeln (wie bei Zimmern); der <strong>Rotationsgriff</strong>
+        (Kreis oberhalb) dreht den Abschnitt in 15°-Schritten.</p>
+      <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
+      <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
+      <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewählter Ecke</button>
+      <button type="button" class="secondary small" id="prop-couple">Ankoppeln an nächsten Gangabschnitt</button>
+      <button type="button" class="secondary small" id="prop-decouple">Abkoppeln (freistellen)</button>
+      <p class="hint">Angefügte Abschnitte teilen sich die Kante mit dem bestehenden –
+        die Verbindung ist nahtlos, bleibt aber trennbar (Abschnitt wählen und löschen
+        oder abkoppeln).</p>`;
+  } else if (isRoom) {
+    html += numField("prop-x", "X-Position (m)", toM(item.x));
+    html += numField("prop-y", "Y-Position (m)", toM(item.y));
+    // Wandabschnitte einzeln konfigurieren (statt Länge/Breite); die letzte Wand
+    // schließt das Zimmer und ergibt sich aus den übrigen (immer geschlossen)
+    const wallCorners = roomCorners(item);
+    html += `<p class="hint"><strong>Wandabschnitte:</strong> Länge je Wand in Metern.
+        Eine Änderung verschiebt die folgenden Ecken mit; die letzte Wand schließt das
+        Zimmer. Neue Ecke: <strong>Rechtsklick auf eine Wand</strong>; Ecke entfernen:
+        <strong>Rechtsklick auf den Eckgriff</strong>. Eckgriffe rasten auf 90° sowie an
+        Wänden und Gängen ein.</p>`;
+    for (let i = 0; i < wallCorners.length; i += 1) {
+      const a = wallCorners[i];
+      const b = wallCorners[(i + 1) % wallCorners.length];
+      const len = toM(Math.hypot(b.x - a.x, b.y - a.y));
+      if (i === wallCorners.length - 1) {
+        html += `<div class="field"><label for="prop-wall-${i}">Wand ${i + 1} (m, schließend)</label>
+          <input type="number" id="prop-wall-${i}" value="${len}" disabled></div>`;
+      } else {
+        html += numField(`prop-wall-${i}`, `Wand ${i + 1} (m)`, len);
+      }
+    }
+    if (isPolygonRoom) {
+      html += `<button type="button" class="secondary small" id="prop-rectify">In Rechteckform umwandeln</button>`;
+    }
+  } else {
+    html += numField("prop-x", "X-Position (m)", toM(item.x));
+    html += numField("prop-y", "Y-Position (m)", toM(item.y));
+    html += numField("prop-w", "Länge (m)", toM(item.w));
+    html += numField("prop-h", "Tiefe (m)", toM(item.h));
+    html += numField("prop-rotation", "Drehung (Grad)", item.rotation || 0, 1);
+  }
+  // Genormte Schilder (Rettungszeichen, Fluchtwege, WC) haben feste Farben –
+  // keine Farbwahl (Katalog: object-types.js, fixedColor)
+  if (isDesk || !FIXED_COLOR_TYPES.has(item.type)) {
+    html += `<div class="field"><label for="prop-color">Farbe</label>
+      <input type="color" id="prop-color" value="${escapeHtml(item.color || "#e5e7eb")}"></div>`;
+  }
+  if (item.type === "label") {
+    html += numField("prop-font-size", "Schriftgröße", item.font_size || 14, 1);
+    html += `
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-bold" ${item.bold ? "checked" : ""}>
+        <label for="prop-bold">Fett</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-italic" ${item.italic ? "checked" : ""}>
+        <label for="prop-italic">Kursiv</label>
+      </div>`;
+  }
+
+  if (!isDesk) {
+    // Mouseover im Buchungsplan: Standard laut Administration ("Objekte"),
+    // je Objekt übersteuerbar
+    html += `<div class="field">
+      <label for="prop-hover">Mouseover im Buchungsplan</label>
+      <select id="prop-hover">
+        <option value=""${!item.hover ? " state.selected" : ""}>Standard (laut „Objekte")</option>
+        <option value="on"${item.hover === "on" ? " state.selected" : ""}>Anzeigen</option>
+        <option value="off"${item.hover === "off" ? " state.selected" : ""}>Nicht anzeigen</option>
+      </select>
+    </div>`;
+  }
+
+  if (item.type === "stairs") {
+    // Treppenhaus: Richtung des Pfeils (rauf/runter)
+    html += `<div class="field">
+      <label for="prop-direction">Treppenrichtung</label>
+      <select id="prop-direction">
+        <option value=""${item.direction !== "down" ? " state.selected" : ""}>Hinauf ↑</option>
+        <option value="down"${item.direction === "down" ? " state.selected" : ""}>Hinab ↓</option>
+      </select>
+    </div>`;
+  }
+
+  if (isRoom) {
+    html += `
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-beamer" ${item.beamer ? "checked" : ""}>
+        <label for="prop-beamer">Beamer vorhanden</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-viko" ${item.viko ? "checked" : ""}>
+        <label for="prop-viko">Viko-Anlage vorhanden</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-show-area" ${item.show_area !== false ? "checked" : ""}>
+        <label for="prop-show-area">Raumgröße (m²) anzeigen</label>
+      </div>`;
+    // Schriftbild der drei Textausgaben (Beschriftung/Raumnummer/Fläche)
+    html += `<h4 class="props-subheading">Schriftbild</h4>`;
+    for (const [key, label] of [["name", "Beschriftung"], ["number", "Raumnummer"], ["area", "Fläche"]]) {
+      const style = roomTextStyle(item, key);
+      html += `
+        <div class="field"><label for="prop-ts-${key}-size">${label}: Schriftgröße</label>
+          <input type="number" id="prop-ts-${key}-size" min="6" max="80" step="1"
+                 value="${style.font_size}" class="w-6"></div>
+        <div class="field"><label for="prop-ts-${key}-color">${label}: Schriftfarbe</label>
+          <input type="color" id="prop-ts-${key}-color" value="${escapeHtml(style.color)}"></div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="prop-ts-${key}-bold" ${style.bold ? "checked" : ""}>
+          <label for="prop-ts-${key}-bold">${label}: Fett</label>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="prop-ts-${key}-italic" ${style.italic ? "checked" : ""}>
+          <label for="prop-ts-${key}-italic">${label}: Kursiv</label>
+        </div>`;
+    }
+  }
+
+  if (isDesk) {
+    html += `
+      <div class="checkbox-row">
+        <input type="checkbox" id="prop-active" ${item.is_active !== false ? "checked" : ""}>
+        <label for="prop-active">Buchbar (aktiv)</label>
+      </div>
+      <div class="field">
+        <label for="prop-assigned">Fest zugewiesen an <span class="hint">(Benutzername, leer = Shared Desk)</span></label>
+        <input type="text" id="prop-assigned" value="${escapeHtml(item.assigned_username || "")}"
+               placeholder="z. B. mmuster" list="user-suggestions">
+        <datalist id="user-suggestions"></datalist>
+        ${item.assigned_display_name ? `<span class="hint">Aktuell: ${escapeHtml(item.assigned_display_name)}</span>` : ""}
+      </div>
+      <fieldset><legend>Ausstattung</legend>`;
+    for (const def of state.paramDefs.filter((d) => d.applies_to === "desk" || d.applies_to === "both")) {
+      const value = item.params?.[def.name] ?? "";
+      const fieldId = `deskparam-${def.id}`;
+      if (def.value_type === "bool") {
+        html += `<div class="checkbox-row">
+          <input type="checkbox" id="${fieldId}" data-param="${escapeHtml(def.name)}" ${value === "true" ? "checked" : ""}>
+          <label for="${fieldId}">${escapeHtml(def.name)}</label></div>`;
+      } else {
+        html += `<div class="field"><label for="${fieldId}">${escapeHtml(def.name)}</label>
+          <input type="${def.value_type === "int" ? "number" : "text"}" id="${fieldId}"
+                 data-param="${escapeHtml(def.name)}" value="${escapeHtml(value)}"></div>`;
+      }
+    }
+    html += `</fieldset>`;
+  }
+  html += `<button type="button" class="danger" id="prop-delete">Objekt löschen (Entf)</button>`;
+  if (isMulti) {
+    // Mehrfachauswahl: Eigenschaften des zuletzt gewählten Objekts anzeigen,
+    // aber AUSGEGRAUT (nicht bearbeitbar) – gemeinsames Bearbeiten wäre
+    // mehrdeutig; Verschieben geht per Maus und Pfeiltasten
+    html = `<p class="hint" id="multi-hint"><strong>${state.multiSelection.length} Objekte ausgewählt</strong>
+      (Strg/Umschalt+Klick wählt an und ab). Gemeinsames Verschieben mit Maus
+      oder Pfeiltasten; Entf löscht alle. Eigenschaften sind bei
+      Mehrfachauswahl nicht bearbeitbar.</p>` + html;
+  }
+  form.innerHTML = html;
+  if (isMulti) {
+    for (const control of form.querySelectorAll("input, select, button")) {
+      control.disabled = true;
+    }
+    return;
+  }
+
+  const applyChecked = (candidate, kind) => {
+    if (!placementValid(candidate, kind, item)) {
+      showStatus(status(), "Ungültige Position/Größe: Tische müssen in einem Zimmer liegen und dürfen andere Einrichtung nicht überlappen.", "error");
+      renderProps();
+      return false;
+    }
+    return true;
+  };
+  // Zimmer-Verschiebung über X/Y: enthaltene Tische wandern mit. Erst NACH
+  // dem Undo-Schnappschuss anwenden, sonst enthielte er schon verschobene Tische.
+  let pendingCarry = null;
+  const bind = (id, apply, live = false) => {
+    const input = el(id);
+    if (!input) return;
+    let sessionUndo = false;  // Live-Felder: ein Undo-Schritt je Bearbeitung
+    const run = (event, once) => {
+      const candidate = { ...item };
+      pendingCarry = null;
+      apply(candidate, event.target);
+      if (!applyChecked(candidate, state.selected.kind)) return;
+      if (!once || !sessionUndo) {
+        pushUndo();
+        sessionUndo = true;
+      }
+      Object.assign(item, candidate);
+      if (pendingCarry) {
+        applyCarry(pendingCarry.carry, pendingCarry.dx, pendingCarry.dy);
+        pendingCarry = null;
+      }
+      markDirty(); render();
+    };
+    input.addEventListener("change", (event) => run(event, live));
+    if (live) {
+      // Beschriftungen sofort bei jedem Tastendruck übernehmen – so geht
+      // nichts verloren, wenn direkt danach ein anderes Objekt angeklickt wird
+      input.addEventListener("input", (event) => run(event, true));
+      input.addEventListener("focus", () => { sessionUndo = false; });
+    }
+  };
+  bind("prop-name", (c, input) => { c.name = input.value.trim() || c.name; }, true);
+  bind("prop-text", (c, input) => { c.text = input.value; }, true);
+  bind("prop-x", (c, input) => {
+    const newX = toPx(Number(input.value));
+    const dx = newX - c.x;
+    pendingCarry = { carry: carriedDesks([c]), dx, dy: 0 };
+    if (roomPolygon(c)) {
+      c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y }));
+    }
+    shiftRoomLabel(c, dx, 0);
+    c.x = newX;
+  });
+  bind("prop-y", (c, input) => {
+    const newY = toPx(Number(input.value));
+    const dy = newY - c.y;
+    pendingCarry = { carry: carriedDesks([c]), dx: 0, dy };
+    if (roomPolygon(c)) {
+      c.points = c.points.map((p) => ({ x: p.x, y: p.y + dy }));
+    }
+    shiftRoomLabel(c, 0, dy);
+    c.y = newY;
+  });
+  bind("prop-w", (c, input) => {
+    resizeKeepingAnchor(c, Math.max(GRID, toPx(Number(input.value))), c.h);
+  });
+  bind("prop-h", (c, input) => {
+    const newH = Math.max(GRID, toPx(Number(input.value)));
+    if (c.type === "corridor") {
+      // Gangbreite exakt setzen (Anker: Seite 0-1 bleibt stehen)
+      if (corridorQuad(c)) setCorridorWidth(c, newH);
+      else c.h = newH;
+      return;
+    }
+    resizeKeepingAnchor(c, c.w, newH);
+  });
+  bind("prop-rotation", (c, input) => { c.rotation = Number(input.value) % 360; });
+  bind("prop-color", (c, input) => { c.color = input.value; });
+  bind("prop-hover", (c, input) => { c.hover = input.value; });
+  bind("prop-direction", (c, input) => { c.direction = input.value; });
+  bind("prop-font-size", (c, input) => {
+    c.font_size = Math.max(6, Math.min(80, Number(input.value) || 14));
+  });
+  bind("prop-bold", (c, input) => { c.bold = input.checked; });
+  bind("prop-italic", (c, input) => { c.italic = input.checked; });
+  // Zimmer: Schriftbild je Textausgabe (liest alle vier Felder der Gruppe)
+  for (const key of ["name", "number", "area"]) {
+    const applyStyle = (c) => {
+      c.text_styles = {
+        ...(item.text_styles || {}),
+        [key]: {
+          font_size: Math.max(6, Math.min(80, Number(el(`prop-ts-${key}-size`)?.value) || 12)),
+          color: el(`prop-ts-${key}-color`)?.value || "",
+          bold: !!el(`prop-ts-${key}-bold`)?.checked,
+          italic: !!el(`prop-ts-${key}-italic`)?.checked,
+        },
+      };
+    };
+    for (const suffix of ["size", "color", "bold", "italic"]) {
+      bind(`prop-ts-${key}-${suffix}`, applyStyle);
+    }
+  }
+  bind("prop-active", (c, input) => { c.is_active = input.checked; });
+  bind("prop-beamer", (c, input) => { c.beamer = input.checked; });
+  bind("prop-viko", (c, input) => { c.viko = input.checked; });
+  bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
+  bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); }, true);
+  bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
+  // Vorschläge für die feste Zuweisung (Benutzersuche)
+  el("prop-assigned")?.addEventListener("input", async (event) => {
+    const query = event.target.value.trim();
+    if (query.length < 2) return;
+    try {
+      // Nur die Antwort der zuletzt gestellten Suche anzeigen (Tipp-Race)
+      const response = await searchUsers(query);
+      if (response.stale) return;
+      const results = response.value;
+      el("user-suggestions").innerHTML = results
+        .map((u) => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.display_name)}</option>`)
+        .join("");
+    } catch { /* Suche optional */ }
+  });
+  for (const input of form.querySelectorAll("[data-param]")) {
+    input.addEventListener("change", () => {
+      pushUndo();
+      item.params = item.params || {};
+      item.params[input.dataset.param] = input.type === "checkbox" ? String(input.checked) : input.value;
+      markDirty(); render();
+    });
+  }
+  if (isRoom) {
+    roomCorners(item).forEach((_, i) => {
+      const input = el(`prop-wall-${i}`);
+      if (!input || input.disabled) return;
+      // Gleiche Logik wie das Inline-Längenfeld (inkl. fester Eckwinkel)
+      input.addEventListener("change", () => applyWallLength(item, i, Number(input.value)));
+    });
+  }
+  el("prop-rectify")?.addEventListener("click", () => {
+    // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln
+    pushUndo();
+    delete item.points;
+    markDirty();
+    select({ kind: "element", ref: item });
+  });
+  el("prop-add-end")?.addEventListener("click", () => addCorridorSegment(item, "end"));
+  el("prop-add-start")?.addEventListener("click", () => addCorridorSegment(item, "start"));
+  el("prop-branch")?.addEventListener("click", () => {
+    if (state.selectedCorridorVertex === null || state.selectedCorridorVertex === undefined) {
+      showStatus(status(), "Bitte zuerst im Plan eine Ecke des Gangabschnitts anklicken – dort beginnt der Abzweig.", "error");
+      return;
+    }
+    branchCorridorAt(item, Math.min(state.selectedCorridorVertex, 3));
+  });
+  el("prop-couple")?.addEventListener("click", () => coupleCorridor(item));
+  el("prop-decouple")?.addEventListener("click", () => decoupleCorridor(item));
+  el("prop-delete").addEventListener("click", deleteSelected);
+}
+
+export function renderRoomParams() {
+  const box = el("room-params");
+  const defs = state.paramDefs.filter((d) => d.applies_to === "room" || d.applies_to === "both");
+  if (!defs.length) {
+    box.innerHTML = '<p class="hint">Keine Bereichs-Parameter definiert.</p>';
+    return;
+  }
+  box.innerHTML = defs
+    .map((def) => {
+      const value = state.roomParams[def.name] ?? "";
+      const fieldId = `roomparam-${def.id}`;
+      if (def.value_type === "bool") {
+        return `<div class="checkbox-row">
+          <input type="checkbox" id="${fieldId}" data-roomparam="${escapeHtml(def.name)}" ${value === "true" ? "checked" : ""}>
+          <label for="${fieldId}">${escapeHtml(def.name)}</label></div>`;
+      }
+      return `<div class="field"><label for="${fieldId}">${escapeHtml(def.name)}</label>
+        <input type="${def.value_type === "int" ? "number" : "text"}" id="${fieldId}"
+               data-roomparam="${escapeHtml(def.name)}" value="${escapeHtml(value)}"></div>`;
+    })
+    .join("");
+  for (const input of box.querySelectorAll("[data-roomparam]")) {
+    input.addEventListener("change", () => {
+      pushUndo();
+      state.roomParams[input.dataset.roomparam] = input.type === "checkbox" ? String(input.checked) : input.value;
+      markDirty();
+    });
+  }
+}

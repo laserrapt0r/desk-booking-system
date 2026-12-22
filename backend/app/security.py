@@ -1,6 +1,7 @@
 """Passwort-Hashing, Sessions, CSRF und Brute-Force-Schutz."""
 import hashlib
 import secrets
+import threading
 from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
@@ -9,9 +10,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import config
-from .models import LoginFailure, SessionRecord, User
+from .models import LoginFailure, PasswordReset, SessionRecord, User
 
 _hasher = PasswordHasher()
+# Argon2 braucht je Aufruf ~64 MiB und spürbar CPU: höchstens 4 gleichzeitig,
+# damit eine Welle von Login-Versuchen den Container nicht in den OOM treibt
+_hash_slots = threading.BoundedSemaphore(4)
 
 # Berechtigungskatalog (serverseitig geprüft)
 PERMISSIONS = {
@@ -24,16 +28,30 @@ PERMISSIONS = {
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slots:
+        return _hasher.hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
-        return _hasher.verify(password_hash, password)
+        with _hash_slots:
+            return _hasher.verify(password_hash, password)
     except VerifyMismatchError:
         return False
     except Exception:
         return False
+
+
+_dummy_hash: str | None = None
+
+
+def burn_verify(password: str) -> None:
+    """Gleich teure Prüfung gegen einen Wegwerf-Hash, wenn es kein lokales Konto
+    gibt – sonst verrät die Antwortzeit, welche lokalen Konten existieren."""
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = hash_password(secrets.token_urlsafe(16))
+    verify_password(_dummy_hash, password)
 
 
 def _token_hash(token: str) -> str:
@@ -72,41 +90,135 @@ def destroy_session(db: Session, token: str | None) -> None:
         db.execute(delete(SessionRecord).where(SessionRecord.token_hash == _token_hash(token)))
 
 
+def token_hash(token: str) -> str:
+    """Öffentlicher Zugriff auf den Token-Hash (Sessions und Reset-Tokens)."""
+    return _token_hash(token)
+
+
+def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -> None:
+    """Nach einer Passwortänderung: alle Sessions des Benutzers außer der aktuellen
+    (keep_token) beenden und offene Passwort-Reset-Links entwerten."""
+    stmt = delete(SessionRecord).where(SessionRecord.user_id == user.id)
+    if keep_token:
+        stmt = stmt.where(SessionRecord.token_hash != _token_hash(keep_token))
+    db.execute(stmt)
+    db.execute(
+        PasswordReset.__table__.update()
+        .where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))
+        .values(used=True)
+    )
+
+
 def cleanup_expired_sessions(db: Session) -> None:
     db.execute(delete(SessionRecord).where(SessionRecord.expires_at < datetime.now()))
 
 
 # --- Brute-Force-Schutz -----------------------------------------------------
 
-def is_login_blocked(db: Session, username: str, ip: str) -> bool:
+# Zählschlüssel:
+#   ui:<name>|<ip>  Fehlversuche für einen Namen von EINER Adresse – normale Sperre
+#   u:<name>        alle Fehlversuche für einen Namen – nur deutlich höhere Schwelle,
+#                   damit niemand ein Konto (z. B. admin) gezielt aussperren kann,
+#                   verteiltes Raten über viele Adressen aber begrenzt bleibt
+#   ip:<ip>         alle Fehlversuche einer Adresse (großzügig wegen NAT)
+LOGIN_MAX_FAILURES_PER_NAME = config.LOGIN_MAX_FAILURES * 10
+LOGIN_MAX_FAILURES_PER_IP = config.LOGIN_MAX_FAILURES * 3
+
+
+def _name_key(username: str) -> str:
+    return username.strip().lower()
+
+
+def _failure_keys(username: str, ip: str) -> dict[str, int]:
+    name = _name_key(username)
+    return {
+        f"ui:{name}|{ip}": config.LOGIN_MAX_FAILURES,
+        f"u:{name}": LOGIN_MAX_FAILURES_PER_NAME,
+        f"ip:{ip}": LOGIN_MAX_FAILURES_PER_IP,
+    }
+
+
+def _count(db: Session, key: str) -> int:
     window_start = datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES)
-
-    def count_for(key: str) -> int:
-        return db.scalar(
-            select(func.count(LoginFailure.id)).where(
-                LoginFailure.key == key, LoginFailure.at >= window_start
-            )
-        ) or 0
-
-    # Sperre je Benutzername; je IP großzügiger (mehrere Nutzer hinter einem NAT)
-    return (
-        count_for(f"u:{username.lower()}") >= config.LOGIN_MAX_FAILURES
-        or count_for(f"ip:{ip}") >= config.LOGIN_MAX_FAILURES * 3
-    )
+    return db.scalar(
+        select(func.count(LoginFailure.id)).where(LoginFailure.key == key, LoginFailure.at >= window_start)
+    ) or 0
 
 
-def record_login_failure(db: Session, username: str, ip: str) -> None:
-    db.add(LoginFailure(key=f"u:{username.lower()}"))
-    db.add(LoginFailure(key=f"ip:{ip}"))
-    # Alte Einträge aufräumen
+def is_login_blocked(db: Session, username: str, ip: str) -> bool:
+    return any(_count(db, key) >= limit for key, limit in _failure_keys(username, ip).items())
+
+
+def record_failure(db: Session, *keys: str) -> None:
+    """Protokolliert Fehlversuche dauerhaft.
+
+    Aufruf nur unmittelbar vor der Ablehnung: Ungespeicherte Änderungen der
+    Request-Session werden verworfen (rollback gibt zugleich deren Verbindung
+    frei), danach werden nur die Fehlversuche committet. So braucht ein Request nie
+    zwei Pool-Verbindungen gleichzeitig (kein Pool-Deadlock bei vielen parallelen
+    Fehlversuchen) und der anschließende Rollback der Fehlerantwort löscht die
+    Zählung nicht."""
+    db.rollback()
+    for key in keys:
+        db.add(LoginFailure(key=key))
     db.execute(
         delete(LoginFailure).where(
             LoginFailure.at < datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES * 4)
         )
     )
-    # Sofort persistieren: der anschließende 401-Fehler löst sonst ein Rollback aus
     db.commit()
 
 
-def clear_login_failures(db: Session, username: str) -> None:
-    db.execute(delete(LoginFailure).where(LoginFailure.key == f"u:{username.lower()}"))
+def record_login_failure(db: Session, username: str, ip: str) -> None:
+    record_failure(db, *_failure_keys(username, ip))
+
+
+# --- Drosselung Passwortwechsel (falsches aktuelles Passwort) -----------------
+PASSWORD_CHANGE_MAX_FAILURES = 10
+
+
+def password_change_blocked(db: Session, user_id: int) -> bool:
+    return _count(db, f"pw:{user_id}") >= PASSWORD_CHANGE_MAX_FAILURES
+
+
+def record_password_change_failure(db: Session, user_id: int) -> None:
+    record_failure(db, f"pw:{user_id}")
+
+
+# --- Drosselung "Passwort vergessen" ------------------------------------------
+# Eigene Schlüssel (reset-u:/reset-ip:), damit Reset-Anfragen NIE den Login des
+# betroffenen Kontos sperren können.
+RESET_MAX_PER_ACCOUNT = 5
+RESET_MAX_PER_IP = 20
+
+
+def reset_request_allowed(db: Session, account: str, ip: str) -> bool:
+    """Zählt die Reset-Anfrage und prüft die Grenzen je Konto(-eingabe) und IP."""
+    window_start = datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES)
+    keys = {f"reset-u:{account.lower()}": RESET_MAX_PER_ACCOUNT, f"reset-ip:{ip}": RESET_MAX_PER_IP}
+    allowed = True
+    for key, limit in keys.items():
+        count = db.scalar(
+            select(func.count(LoginFailure.id)).where(LoginFailure.key == key, LoginFailure.at >= window_start)
+        ) or 0
+        if count >= limit:
+            allowed = False
+    if allowed:
+        for key in keys:
+            db.add(LoginFailure(key=key))
+    return allowed
+
+
+def clear_login_failures(db: Session, username: str, ip: str | None = None) -> None:
+    """Nach erfolgreicher Anmeldung: Zähler dieses Namens von dieser Adresse
+    zurücksetzen (ohne ip: alle Zähler des Namens, z. B. für Tests/Wartung).
+    Der globale Namenszähler bleibt bei einer normalen Anmeldung bestehen: sonst
+    würde jede Anmeldung des echten Kontos die Grenze für verteiltes Raten
+    zurücksetzen."""
+    name = _name_key(username)
+    if ip is None:
+        db.execute(delete(LoginFailure).where(
+            (LoginFailure.key == f"u:{name}") | LoginFailure.key.like(f"ui:{name}|%")
+        ))
+    else:
+        db.execute(delete(LoginFailure).where(LoginFailure.key == f"ui:{name}|{ip}"))

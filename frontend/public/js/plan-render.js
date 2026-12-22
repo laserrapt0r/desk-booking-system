@@ -2,40 +2,17 @@
    Zimmer, Wände, Gänge (Polylinien, auch ums Eck), Türen, Fenster, Schränke,
    Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
 
-export const SVG_NS = "http://www.w3.org/2000/svg";
+import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
+import { roomPolygon } from "./geometry.js";
 
-export const ELEMENT_COLORS = {
-  room: "#f8fafc", wall: "#334155", corridor: "#e5e7eb", door: "#b45309",
-  window: "#7dd3fc", cabinet: "#a16207", locker: "#94a3b8", stairs: "#cbd5e1",
-  label: "#374151", zone: "#f1f5f9",
-  server: "#1e293b", copier: "#6b7280", supply_cabinet: "#7c6f5a",
-  viko_system: "#0f172a", kicker: "#15803d",
-  fire_extinguisher: "#dc2626", defibrillator: "#16a34a", first_aid: "#16a34a",
-  water_dispenser: "#bfdbfe", kitchen: "#e7e5e4", coffee_machine: "#44403c",
-  fridge: "#f1f5f9", dishwasher: "#e2e8f0",
-  wc_women: "#1d4ed8", wc_men: "#1d4ed8", wc_accessible: "#1d4ed8",
-  shower: "#1d4ed8", shredder: "#52525b",
-  escape_route_left: "#15803d", escape_route_right: "#15803d",
-};
+// Katalogwerte zentral in object-types.js; hier für bestehende Importe weitergereicht
+export { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS, roomPolygon };
+
+export const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Strichstärke der Zimmerwände (px = cm); auch Basis für das bündige
  *  Andocken im Editor (sichtbarer Außenrand = Umriss + halbe Strichstärke). */
 export const ROOM_WALL_STROKE = 8;
-
-export const TYPE_LABELS = {
-  room: "Zimmer", wall: "Wand", corridor: "Gangabschnitt", door: "Tür",
-  window: "Fenster", cabinet: "Schrank", locker: "Spind-Schrank", stairs: "Treppenhaus",
-  label: "Beschriftung", zone: "Zone",
-  server: "Server", copier: "Kopierer", supply_cabinet: "Büromittelschrank",
-  fire_extinguisher: "Feuerlöscher", defibrillator: "Defibrillator (Defi)",
-  first_aid: "Erste-Hilfe-Koffer",
-  water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
-  coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
-  wc_women: "WC Damen", wc_men: "WC Herren", wc_accessible: "WC barrierefrei",
-  shower: "Dusche", shredder: "Aktenvernichter",
-  escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
-  viko_system: "Viko-System", kicker: "Tischkicker",
-};
 
 /* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
 /* Schilder als eingebettete Vektorgrafiken. Presentation-Attribute statt style, da die
@@ -135,10 +112,6 @@ function svgEl(tag, attrs = {}) {
   return node;
 }
 
-/** Polygon-Eckpunkte eines Zimmers (null bei klassischem Rechteck). */
-export function roomPolygon(element) {
-  return element.points?.length >= 3 ? element.points : null;
-}
 
 /** Anker des Zimmer-Beschriftungsblocks (Name/Raumnummer/m²):
  *  gespeicherte Position oder automatisch (Rechteck: oben Mitte, Polygon: Schwerpunkt). */
@@ -178,13 +151,6 @@ export function corridorPoints(element) {
   ];
 }
 
-/** Standard-Schriftbild der drei Zimmer-Textausgaben (Beschriftung,
- *  Raumnummer, Fläche); je Zimmer über element.text_styles übersteuerbar. */
-export const ROOM_TEXT_DEFAULTS = {
-  name: { font_size: 15, color: "#334155", bold: true, italic: false },
-  number: { font_size: 13, color: "#1d4ed8", bold: true, italic: false },
-  area: { font_size: 12, color: "#64748b", bold: false, italic: false },
-};
 
 /** Wirksames Schriftbild einer Zimmer-Textausgabe (Zimmerwert oder Standard). */
 export function roomTextStyle(element, key) {
@@ -858,23 +824,4 @@ export function deskVisual(desk, { fill } = {}) {
     }
   }
   return group;
-}
-
-/** Zoom-Steuerung: verdrahtet +/−/Reset-Buttons und Strg+Mausrad. */
-export function setupZoom({ plusBtn, minusBtn, resetBtn, wheelTarget, apply }) {
-  let zoom = 1;
-  const clamp = (value) => Math.min(4, Math.max(0.25, value));
-  const set = (value) => {
-    zoom = clamp(value);
-    apply(zoom);
-  };
-  plusBtn?.addEventListener("click", () => set(zoom * 1.25));
-  minusBtn?.addEventListener("click", () => set(zoom / 1.25));
-  resetBtn?.addEventListener("click", () => set(1));
-  wheelTarget?.addEventListener("wheel", (event) => {
-    if (!event.ctrlKey) return;
-    event.preventDefault();
-    set(zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
-  }, { passive: false });
-  return { get: () => zoom, set };
 }

@@ -1,4 +1,5 @@
 """Erstbefüllung der Datenbank: Rollen, Admin-Konto, Parameter und zwei Gänge."""
+import hashlib
 import logging
 
 from sqlalchemy import func, select
@@ -18,6 +19,18 @@ from .models import (
 )
 
 log = logging.getLogger(__name__)
+
+# SHA-256 früher dokumentierter/ausgelieferter Startpasswörter ("bitte-aendern"
+# und der alte Wert aus .env.example). Als Hash hinterlegt, damit der Klartext
+# nicht weiter im Code verbreitet wird.
+_KNOWN_DEFAULT_PASSWORDS = {
+    "cd776098fd036d702c33040a5a66f84ee32325074090d7dc538e49148689c495",
+    "0f9c700af3c310dc6c66f937d6cd36ff36ba5ad83098c03e25bf03caae436090",
+}
+
+
+def _is_known_default(password: str) -> bool:
+    return hashlib.sha256(password.encode()).hexdigest() in _KNOWN_DEFAULT_PASSWORDS
 
 
 # Geometrie des Default-Gangs: 14 Zimmer (7 oben, 7 unten) à 3 m × 4 m,
@@ -141,6 +154,19 @@ def seed(db: Session) -> None:
     if db.scalar(select(func.count(User.id))):
         return
     log.info("Leere Datenbank erkannt – Erstbefüllung wird angelegt.")
+    if not config.INITIAL_ADMIN_PASSWORD:
+        # Kein unsicheres Standardpasswort: ohne Vorgabe startet die Anwendung nicht
+        raise RuntimeError(
+            "INITIAL_ADMIN_PASSWORD ist nicht gesetzt - das Konto 'admin' kann nicht "
+            "angelegt werden. Bitte in der .env ein Startpasswort hinterlegen."
+        )
+    if _is_known_default(config.INITIAL_ADMIN_PASSWORD):
+        # Öffentlich bekannter Vorlagenwert: wer ihn kennt, hätte bis zur ersten
+        # Anmeldung Volladmin-Zugriff. Gilt nur für die Neuinstallation.
+        raise RuntimeError(
+            "INITIAL_ADMIN_PASSWORD ist ein öffentlich bekannter Vorlagenwert - bitte in der "
+            ".env ein eigenes Startpasswort hinterlegen."
+        )
 
     roles = _seed_roles(db)
 
@@ -150,6 +176,8 @@ def seed(db: Session) -> None:
         email="",
         password_hash=security.hash_password(config.INITIAL_ADMIN_PASSWORD),
         auth_source="local",
+        # Startpasswort steht in der .env/Doku: bei der ersten Anmeldung ändern
+        must_change_password=True,
     )
     admin.roles = [roles["Administrator"]]
     db.add(admin)
@@ -162,8 +190,12 @@ def seed(db: Session) -> None:
         ("Höhenverstellbar", "desk", "bool"),
         ("Webcam", "desk", "bool"),
     ]:
-        d = ParameterDefinition(name=name, applies_to=applies_to, value_type=value_type)
-        db.add(d)
+        # get-or-create: Migrationen (z. B. 0.13 "Webcam") können Definitionen
+        # bereits vor der Erstbefüllung angelegt haben
+        d = db.scalar(select(ParameterDefinition).where(ParameterDefinition.name == name))
+        if d is None:
+            d = ParameterDefinition(name=name, applies_to=applies_to, value_type=value_type)
+            db.add(d)
         param_defs[name] = d
     db.flush()
 

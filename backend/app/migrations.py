@@ -204,6 +204,14 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # und Härtung des Backend-Images (pip zur Laufzeit entfernt)
         ],
     ),
+    (
+        "0.16.0",
+        [
+            # Keine Schema-Änderung: Sicherheitskorrekturen (neue Einstellungen
+            # app.base_url und kerberos.realm sind Key-Value mit Defaults) und
+            # Umbau der Backend-Struktur
+        ],
+    ),
 ]
 
 
@@ -224,27 +232,55 @@ def get_schema_version() -> str:
         return row[0] if row else "0"
 
 
-def run_upgrades() -> None:
-    """Führt alle ausstehenden Migrationen aus und speichert die aktuelle Version."""
+def _write_version(conn, version: str) -> None:
+    conn.execute(text(
+        "INSERT INTO schema_info (id, version) VALUES (1, :v) "
+        "ON CONFLICT (id) DO UPDATE SET version = :v"
+    ), {"v": version})
+
+
+def run_upgrades(fresh: bool = False) -> None:
+    """Führt alle ausstehenden Migrationen aus und speichert die aktuelle Version.
+
+    fresh=True: Das Schema wurde soeben vollständig per create_all() angelegt
+    (leere Datenbank) – Migrationen sind dann überflüssig, es wird nur die
+    aktuelle Version eingetragen.
+
+    Alle Migrationen laufen in EINER Transaktion; die Schritte sind idempotent.
+    Scheitert ein Schritt dennoch, bricht der Start mit klarer Meldung ab – alles
+    wird zurückgerollt, die Schema-Version bleibt unverändert. Die gespeicherte
+    Version wird nie herabgesetzt (Start einer älteren Version gegen eine neuere
+    Datenbank)."""
     current = get_schema_version()
     with engine.begin() as conn:
+        if fresh and current == "0":
+            _write_version(conn, config.APP_VERSION)
+            log.info("Neue Datenbank – Schema-Version %s eingetragen.", config.APP_VERSION)
+            return
         for version, statements in MIGRATIONS:
             if _version_tuple(version) <= _version_tuple(current):
                 continue
             log.info("Datenbank-Upgrade auf Version %s (%d Schritte) …", version, len(statements))
-            for statement in statements:
+            for index, statement in enumerate(statements, start=1):
                 try:
                     # Schritte sind SQL-Strings oder Python-Callables (Daten-Migrationen)
                     if callable(statement):
                         statement(conn)
                     else:
                         conn.execute(text(statement))
-                except Exception as exc:  # noqa: BLE001 - idempotente Schritte tolerieren
-                    name = getattr(statement, "__name__", statement)
-                    log.warning("Migrationsschritt übersprungen (%s): %s", name, exc)
-        conn.execute(text(
-            "INSERT INTO schema_info (id, version) VALUES (1, :v) "
-            "ON CONFLICT (id) DO UPDATE SET version = :v"
-        ), {"v": config.APP_VERSION})
-    if current != config.APP_VERSION:
-        log.info("Datenbank-Schema: %s → %s", current or "0", config.APP_VERSION)
+                except Exception as exc:
+                    # Alle Schritte sind idempotent (IF NOT EXISTS, WHERE NOT EXISTS …) –
+                    # ein Fehler ist daher echt: abbrechen, die gesamte Transaktion wird
+                    # zurückgerollt und die Schema-Version NICHT hochgesetzt
+                    name = getattr(statement, "__name__", None) or " ".join(str(statement).split())[:120]
+                    raise RuntimeError(
+                        f"Datenbank-Upgrade auf Version {version} fehlgeschlagen "
+                        f"(Schritt {index}: {name}): {exc}. Die Datenbank bleibt auf "
+                        f"Version {current}; bitte Ursache beheben und neu starten."
+                    ) from exc
+        if _version_tuple(config.APP_VERSION) > _version_tuple(current):
+            _write_version(conn, config.APP_VERSION)
+            log.info("Datenbank-Schema: %s → %s", current or "0", config.APP_VERSION)
+        elif _version_tuple(config.APP_VERSION) < _version_tuple(current):
+            log.warning("Datenbank-Schema (%s) ist neuer als die Anwendung (%s) – "
+                        "Version bleibt unverändert.", current, config.APP_VERSION)

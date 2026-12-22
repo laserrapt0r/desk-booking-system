@@ -1,8 +1,8 @@
 /* Admin: LDAP-Konfiguration inkl. Verbindungstest und Kerberos-Keytab-Verwaltung. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, readUploadFile } from "./common.js";
-import { bindSettingsForm, collectSettings } from "./settings-form.js";
+import { showStatus, appendUpload } from "./common.js";
+import { bindSettingsForm, collectSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
 
@@ -19,7 +19,7 @@ function updatePasswordHint(settings) {
 }
 
 async function init() {
-  await initAdmin("ldap", "admin.settings");
+  const me = await initAdmin("ldap", "admin.settings");
   const settings = await api("/api/admin/settings");
   const form = document.getElementById("settings-form");
   bindSettingsForm(form, settings, status, {
@@ -31,6 +31,10 @@ async function init() {
   });
   updateKeytabState(settings);
   updatePasswordHint(settings);
+  const buttons = ["ldap-test", "keytab-file", "keytab-upload", "keytab-delete"].map((id) => document.getElementById(id));
+  if (lockSecurityFields(form, me, buttons)) {
+    showStatus(status, `LDAP- und Kerberos-Einstellungen sind schreibgeschützt. ${FULL_ADMIN_HINT}`, "info");
+  }
 
   document.getElementById("ldap-test").addEventListener("click", async () => {
     const result = document.getElementById("ldap-test-result");
@@ -52,7 +56,7 @@ async function init() {
     }
     try {
       const formData = new FormData();
-      formData.append("file", await readUploadFile(input.files[0], "Keytab"), input.files[0].name);
+      await appendUpload(formData, "file", input.files[0], "Keytab");
       await api("/api/admin/kerberos/keytab", { method: "POST", formData });
       showStatus(status, "Keytab wurde hochgeladen.", "success");
       updateKeytabState(await api("/api/admin/settings"));

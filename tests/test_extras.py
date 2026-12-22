@@ -100,6 +100,8 @@ def test_presence_flow_no_history(admin, normal_user, test_room):
     assert data["me"]["present"] is True
     assert data["me"]["room_number"] == valid_number
     assert any(p["display_name"] == normal_user["user"]["display_name"] for p in data["present"])
+    # Der Zeitpunkt der Anwesenheit wird nicht ausgeliefert (V3-01)
+    assert all(set(p) == {"display_name", "room_number"} for p in data["present"])
 
     # Ausbuchen: Eintrag verschwindet vollständig (kein Verlauf)
     assert client.post("/api/presence", json={"present": False}).status_code == 200
@@ -231,9 +233,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.15.2"
+    assert health["version"] == "0.16.0"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.15.2"
+    assert me["app_version"] == "0.16.0"
 
 
 def test_no_room_scoped_beamer_parameter(admin):

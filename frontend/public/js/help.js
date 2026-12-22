@@ -1,6 +1,6 @@
 /* Integrierter Markdown-Viewer: zeigt die vom Backend gerenderte Dokumentation an. */
 import { api } from "./api.js";
-import { initShell, showStatus } from "./common.js";
+import { initShell, showStatus, guard } from "./common.js";
 
 const status = document.getElementById("page-status");
 let docs = [];
@@ -15,7 +15,7 @@ function renderTabs() {
     button.setAttribute("role", "tab");
     button.setAttribute("aria-selected", String(doc.key === activeKey));
     button.textContent = doc.title;
-    button.addEventListener("click", () => loadDoc(doc.key));
+    button.addEventListener("click", guard(() => loadDoc(doc.key), status));
     tabs.appendChild(button);
   });
 }

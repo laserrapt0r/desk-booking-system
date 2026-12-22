@@ -55,13 +55,32 @@ raumbuchungssystem/
 │       ├── kerberos_auth.py  # SPNEGO/Negotiate (Kerberos-SSO)
 │       ├── mailer.py         # SMTP inkl. Client-Zertifikat
 │       ├── scheduler.py      # Hintergrundjobs (Mails, Auto-Anwesenheit, Löschfristen)
-│       ├── roomio.py         # JSON-Export/-Import der Raumkonfiguration
-│       └── routers/
-│           ├── auth.py       # Login/Logout/SSO, /api/me, Passwortänderung
+│       ├── migrations.py     # versionierter Upgradepfad (schema_info)
+│       ├── geometry.py       # Layout-Geometrie: Zimmer, Punkt-in-Zimmer, Platzierungsregeln
+│       ├── roomio.py         # JSON-Austauschformat: Export/-Import der Raumkonfiguration
+│       ├── services/         # Geschäftslogik (von Routern genutzt, keine HTTP-Routen)
+│       │   ├── authz.py      # Schutz vor Rechteausweitung (Vergleich der admin.*-Rechte)
+│       │   ├── booking_rules.py # Statuskonstanten, Datumsfenster, Stornierung, Tischsperren
+│       │   ├── bookings.py   # Buchung anlegen (Zeitfenster, Zielperson, Limits, Konflikte)
+│       │   ├── layout.py     # Editor: Layout veröffentlichen, Entwurf, Zimmer-Schriftbild
+│       │   ├── parameters.py # Parameterwerte lesen (gebündelt) und schreiben
+│       │   ├── rooms.py      # Standard-Layout, Standort/Stockwerk, Sortierung
+│       │   └── users.py      # Benutzer auflösen (lokal/AD), SSO-Konto
+│       └── routers/          # nur HTTP-Schicht; Router importieren nicht voneinander
+│           ├── auth.py       # Login/Logout/SSO, /api/me, Passwortänderung, Passwort vergessen
 │           ├── rooms.py      # Räume & Verfügbarkeit (Buchungsansicht)
 │           ├── bookings.py   # Buchungen, Meine Buchungen, Nutzersuche
+│           ├── extras.py     # Feiertage, Anwesenheit, Featurewünsche, Fehlermeldungen
 │           ├── help.py       # Markdown-Viewer-API
-│           └── admin.py      # gesamte Administrations-API
+│           └── admin/        # Administrations-API (Präfix /api/admin)
+│               ├── __init__.py  # Sammel-Router, bindet die Teilmodule ein
+│               ├── dashboard.py # Kennzahlen, Buchungsübersicht
+│               ├── users.py     # Benutzer, Rollen, AD-Gruppen-Zuordnung
+│               ├── rooms.py     # Bereiche, Editor (Layout/Entwurf/Textstile), Export/Import
+│               ├── locations.py # Standorte und Stockwerke
+│               ├── config.py    # Parameterkatalog, Einstellungen (+Export/Import), LDAP-Test, Keytab, Mail
+│               ├── feedback.py  # Fehlermeldungen und Featurewünsche
+│               └── common.py    # gemeinsame Konstanten (Importgröße)
 ├── frontend/
 │   ├── Dockerfile            # nginx:1.27-alpine
 │   ├── nginx.conf            # Proxy, CSP & Security-Header
@@ -73,7 +92,7 @@ raumbuchungssystem/
 │       │                         #  einstellungen, ldap, mail, fehlermeldungen)
 │       ├── css/app.css           # zentrales Stylesheet (responsive, barrierefrei)
 │       └── js/                   # ES-Module (siehe Abschnitt 6)
-└── tests/                    # pytest-E2E-Suite (87 Tests), siehe tests/README.md
+└── tests/                    # pytest-E2E-Suite (125 Tests), siehe tests/README.md
 ```
 
 ---
@@ -81,15 +100,17 @@ raumbuchungssystem/
 ## 3. Backend-Module
 
 ### 3.1 `config.py`
-Konstanten: `APP_NAME`, `DATABASE_URL`, `SECRET_KEY`, `INITIAL_ADMIN_PASSWORD`,
-`DATA_DIR`, `DOCS_DIR`, `SESSION_COOKIE` (= `sdb_session`), `SESSION_LIFETIME_HOURS` (12),
+Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `INITIAL_ADMIN_PASSWORD`
+(Pflicht bei leerer Datenbank, kein Standardwert), `PUBLIC_BASE_URL` (Fallback für
+`app.base_url`), `DATA_DIR`, `DOCS_DIR`, `SESSION_COOKIE` (= `sdb_session`), `SESSION_LIFETIME_HOURS` (12),
 `LOGIN_MAX_FAILURES` (10) / `LOGIN_WINDOW_MINUTES` (15), Pfade `KEYTAB_PATH`,
 `MAIL_CERT_PATH`, `MAIL_KEY_PATH`.
 
 ### 3.2 `db.py`
 - `engine`, `SessionLocal`, deklarative `Base`.
-- `get_db()` – FastAPI-Dependency: liefert Session, committet bei Erfolg,
-  rollt bei Ausnahmen zurück.
+- `get_db()` – FastAPI-Dependency: liefert die request-gebundene Session aus
+  `request.state.db`; Commit/Rollback übernimmt die Middleware in `main.py`
+  (vor dem Senden der Antwort).
 
 ### 3.3 `models.py` (Datenmodell)
 
@@ -113,29 +134,50 @@ Konstanten: `APP_NAME`, `DATABASE_URL`, `SECRET_KEY`, `INITIAL_ADMIN_PASSWORD`,
 ### 3.4 `security.py`
 - `PERMISSIONS` – Berechtigungskatalog:
   `booking.create`, `booking.others`, `admin.rooms`, `admin.users`, `admin.settings`.
-- `hash_password()` / `verify_password()` – Argon2id.
+- `hash_password()` / `verify_password()` – Argon2id, höchstens 4 gleichzeitig
+  (Semaphore gegen Speicherspitzen); `burn_verify()` prüft bei unbekannten bzw.
+  nicht lokalen Konten gegen einen Wegwerf-Hash (gleiche Laufzeit).
 - `create_session()` → `(session_token, csrf_token)`; nur der SHA-256-Hash des Tokens
-  wird gespeichert. `get_session()`, `destroy_session()`, `cleanup_expired_sessions()`.
-- Brute-Force-Schutz: `is_login_blocked()` (≥10 Fehlversuche je Benutzername bzw.
-  ≥30 je IP in 15 min), `record_login_failure()` (committet sofort, damit der
-  anschließende 401 die Zählung nicht zurückrollt), `clear_login_failures()`.
+  wird gespeichert. `get_session()`, `destroy_session()`, `cleanup_expired_sessions()`,
+  `token_hash()`.
+- `revoke_credentials(db, user, keep_token=None)` – nach Passwortänderung/-reset:
+  beendet alle übrigen Sessions des Benutzers und entwertet offene Reset-Links.
+- Brute-Force-Schutz: `is_login_blocked()` (≥10 Fehlversuche je Benutzername+IP,
+  ≥30 je IP, ≥100 je Benutzername insgesamt in 15 min), `record_failure(db, *keys)` /
+  `record_login_failure(db, username, ip)` (verwirft die Request-Session per Rollback
+  und committet nur die Fehlversuche – nie zwei Pool-Verbindungen je Request),
+  `clear_login_failures(db, username, ip=None)`; Passwortwechsel:
+  `password_change_blocked()` / `record_password_change_failure()` (10 je Konto).
+- `reset_request_allowed(db, account, ip)` – Drosselung „Passwort vergessen"
+  (5 je Eingabe, 20 je IP in 15 min) über eigene Schlüssel `reset-u:`/`reset-ip:`,
+  die den Login nicht sperren.
 
 ### 3.5 `deps.py`
 - `get_current_session()` – liest Cookie, validiert Session (401 sonst).
 - `get_current_user()` – liefert den Benutzer.
 - `require_perms(*perms)` – Dependency-Fabrik, prüft Berechtigungen (403 sonst).
+- `require_any_admin_perm` – mindestens eine `admin.*`-Berechtigung (Dashboard).
 
 ### 3.6 `settings_service.py`
 - `DEFAULTS` – alle Einstellungsschlüssel mit Standardwerten (siehe Abschnitt 8).
 - `SECRET_KEYS` – maskierte Schlüssel (`ldap.bind_password`, `mail.password`).
-- `get(db, key)` / `get_all(db)` / `set_value(db, key, value)` (typisiert anhand Default).
+- `get(db, key)` / `get_all(db)` – lesen über die gemeinsame Dekodierung `_decode()`
+  (Dict-Einstellungen werden mit dem Default zusammengeführt).
+- `normalize(key, value)` – Typprüfung anhand des Defaults (`parse_bool()` parst
+  Strings wie „false" explizit), Wertebereiche (`_RANGES`), Auswahlwerte
+  (`mail.security`), URL-Prüfung (`app.base_url`); `ValueError` bei Ungültigem.
+- `set_many(db, updates)` / `set_value(db, key, value)` – prüft alles, dann
+  `check_consistency()` (z. B. `day_start < day_end`), erst danach speichern.
+- `sanitize_text_style()` – gemeinsame Bereinigung von Schriftbildern
+  (Größe 6–80, Farbe nur `#rrggbb`).
 
 ### 3.7 `seed.py`
 Erstbefüllung bei leerer Datenbank:
 - Rollen **Administrator**, **Buchungsverwalter**, **Benutzer** (Systemrollen).
-- Admin-Konto `admin` mit `INITIAL_ADMIN_PASSWORD` (Argon2-gehasht).
-- Parameter: *Anzahl Bildschirme* (int), *Dockingstation* (bool),
-  *Höhenverstellbar* (bool, Desk), *Beamer* (bool, Raum).
+- Admin-Konto `admin` mit `INITIAL_ADMIN_PASSWORD` (Argon2-gehasht) und
+  `must_change_password = true`; ohne `INITIAL_ADMIN_PASSWORD` oder mit einem bekannten Vorlagenwert bricht der Start ab.
+- Parameter (get-or-create): *Anzahl Bildschirme* (int), *Dockingstation*,
+  *Höhenverstellbar*, *Webcam* (bool, Desk).
 - Zwei vorkonfigurierte Gänge **G1/G2** (`_corridor_layout()`): Außenwände, **Flur als
   Polylinie** in der Mitte, **14 Zimmer (7 oben, 7 unten, je 3 m × 4 m)** mit Tür zur
   Flurseite (**ohne Spinde** in der Voreinstellung); die Zimmer enthalten abwechselnd **2 oder
@@ -143,7 +185,9 @@ Erstbefüllung bei leerer Datenbank:
   je Gang). Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
 
 ### 3.8 `ldap_auth.py`
-- `_server()` / `_service_connection()` – ldap3-Verbindung (LDAPS/StartTLS, Zertifikatsprüfung).
+- `_server()` / `_bound()` / `_service_connection()` – ldap3-Verbindung
+  (LDAPS/StartTLS, Zertifikatsprüfung) als Kontextmanager; `unbind` erfolgt immer
+  (`finally`), abgelehnter Bind → `BindRejected`.
 - `test_connection(db, overrides)` – „Verbindung testen" der Admin-UI.
 - `authenticate(db, username, password)` – Service-Bind → Benutzersuche
   (Filter mit `{username}`, Injection-sicher via `escape_filter_chars`) → Bind mit
@@ -154,13 +198,20 @@ Erstbefüllung bei leerer Datenbank:
   AD-verwalteten Rollen (Merker `users.ad_role_names`): gemappte Rollen werden
   gesetzt/entzogen, **manuell zugewiesene bleiben erhalten**; Standardrolle nur,
   wenn sonst keine Rolle übrig bleibt (zählt als AD-verwaltet).
+- `upsert_ldap_user(...)` – legt AD-Konten an bzw. aktualisiert sie (Zuordnung über
+  UUID, sonst Anmeldename). Übernimmt **nur** Konten mit `auth_source = "ldap"`;
+  Kollision mit einem lokalen Konto → `AccountConflict` (Anmeldung abgelehnt).
 - `search_users(db, query)` – AD-Suche für „Buchung für andere".
 - `fetch_user(db, username)` – Einzelabruf (nach Kerberos-SSO, Fremdbuchung).
 
 ### 3.9 `kerberos_auth.py`
 - `GSSAPI_AVAILABLE` – Feature-Flag (python-gssapi optional importiert).
 - `keytab_present()` / `apply_keytab_env()` – setzt `KRB5_KTNAME` auf die hochgeladene Keytab.
-- `accept_negotiate(header, spn)` – SPNEGO-Handshake, liefert `(username, antwort_token)`.
+- `reset_keytab_env()` – entfernt `KRB5_KTNAME` nach dem Löschen der Keytab.
+- `accept_negotiate(header, spn)` – SPNEGO-Handshake, liefert `(principal, antwort_token)`
+  mit vollständigem Principal `name@REALM`.
+- `split_principal()` / `expected_realm(cfg)` – Kurzname und Realm; zulässiger Realm
+  aus `kerberos.realm`, sonst aus dem Service-Principal.
 
 ### 3.10 `mailer.py`
 - `_ssl_context(cfg)` – lädt optional das Client-Zertifikat (`load_cert_chain`).
@@ -172,14 +223,15 @@ Erstbefüllung bei leerer Datenbank:
 - `start()` / `shutdown()` – APScheduler (Europe/Berlin), Jobs im 60-s-Intervall bzw. per Cron.
 - `process_reminders()` – wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
   mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
-  an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` (max. 1 Mail je Buchung).
+  an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` – je Buchung
+  sofort committet (max. 1 Mail je Buchung, auch wenn eine spätere Mail scheitert).
 - `process_auto_presence()` / `cleanup_presence()` – automatische Anwesenheit bzw.
   tägliche Leerung der Anwesenheitsliste (23:59, kein Verlauf).
 - `cleanup_old_bookings()` – löscht Buchungen endgültig, deren Ende länger als
   `config.BOOKING_RETENTION_DAYS` (30 Tage) zurückliegt; läuft nachts (02:30) und
   einmal beim Start.
 
-### 3.12 `roomio.py` (JSON-Export/-Import & Geometrie)
+### 3.12 `roomio.py` (JSON-Austauschformat)
 - Pydantic-Schemata: `ExportFile` → `ExportRoom` → `ExportLayout`/`ExportElement`
   (inkl. `points` für Flur-Polylinien im Altformat bzw. Polygon-Zimmer, `corners`
   für die ab 0.6 eigenständigen Viereck-Gangabschnitte, `hover` für den
@@ -197,17 +249,59 @@ Erstbefüllung bei leerer Datenbank:
   per Name; nicht mehr enthaltene Tische werden deaktiviert; unbekannte Parameter werden
   angelegt. **V1-Kompatibilität:** Layouts ohne Zimmer-Elemente erhalten automatisch ein
   Zimmer um alle Schreibtische. Liefert Statistik-Dict.
-- **Geometrie-Validierung** (auch vom Admin-Router genutzt):
-  `room_rects(layout)`, `center_in_any_room(layout, x, y, w, h)`,
-  `validate_furniture(layout, desks)` – prüft „aktive Tische nur in Zimmern" und
-  „keine Überlappung von Einrichtung" (achsenparallele Hüllrechtecke rotierter Objekte,
-  `_rotated_aabb`/`_overlaps`).
+- Geometrie: Typen `Coord` (±50 000), `Size`/`PositiveSize` (bis 50 000), `Angle`
+  (±36 000), `FontSize` (0–1000), jeweils ohne NaN/Unendlich; Höchstzahlen
+  `MAX_ELEMENTS` 5000, `MAX_POINTS` 1000, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
+  `MAX_PARAMS` 200 (gelten auch für den Editor, `services/layout.py`). Beim Lesen
+  bereinigt `geometry.desk_box()` nicht endliche Altwerte.
+- Farbfelder werden geprüft (`COLOR_PATTERN` für Tische, `OPTIONAL_COLOR_PATTERN`
+  für Layout-Elemente/Textstile); doppelte Tischnamen je Bereich → 422.
+  Beim Import werden Buchungen deaktivierter Tische storniert. Die
+  Platzierungsregeln werden beim Import bewusst **nicht** erzwungen (ältere
+  Exporte bleiben importierbar).
+
+### 3.12a `geometry.py` (Layout-Geometrie)
+- `room_rects(layout)`, `point_in_polygon()`, `point_in_zimmer(zimmer, x, y)`,
+  `zimmer_at(layout, x, y)`, `center_in_any_room(layout, x, y, w, h)`,
+  `zimmer_label_for_desk(desk)`.
+- `validate_furniture(layout, desks)` – prüft „aktive Tische nur in Zimmern" und
+  „keine Überlappung von Einrichtung" (achsenparallele Hüllrechtecke rotierter
+  Objekte, `rotated_aabb`/`overlaps`).
+
+### 3.12b `services/` (Geschäftslogik)
+- `booking_rules.py` – `STATUS_ACTIVE`/`STATUS_CANCELLED`,
+  `validate_date_in_range(db, day, for_booking=, cfg=None)` (bereits geladene
+  Einstellungen werden wiederverwendet), `cancel_future_bookings()` (bei
+  Benutzerlöschung, Tisch-Deaktivierung und fester Zuweisung),
+  `lock_desks_of_rooms()` (Tische nach ID sortiert per `FOR NO KEY UPDATE` sperren –
+  Editor und Import, damit Stornierung und gleichzeitige Buchung sich nicht überholen).
+- `authz.py` – `ensure_can_grant()`, `ensure_can_manage()`, `role_perms()`:
+  verglichen werden nur `admin.*`-Rechte.
+- `bookings.py` – `BookingPayload`, `create_booking(db, payload, actor)` inkl.
+  Tageslimits (Zeile des Buchenden wird per `FOR NO KEY UPDATE` gesperrt – verträgt
+  sich mit Fremdschlüssel-Sperren, kein Deadlock bei Kreuzbuchungen) und
+  Doppelbuchungsschutz (Tisch per `FOR NO KEY UPDATE`, aktueller Stand per
+  `populate_existing`).
+- `layout.py` – `DeskPayload`/`LayoutPayload`, `save_layout()`, `save_draft()`,
+  `apply_room_text_styles()`.
+- `parameters.py` – `params_for_desks(db, ids)` / `params_for_rooms(db, ids)`
+  (EINE Abfrage statt N+1), `desk_params()`, `room_params()`,
+  `apply_param_values(..., delete_empty=True)` (Import: `delete_empty=False`).
+- `rooms.py` – `default_layout()`, `layout_or_default()`, `location_floor_names()`,
+  `room_sort_key()`.
+- `users.py` – `get_or_fetch_user()` (lokal, sonst aus dem AD übernehmen; 404/409),
+  `sso_user()` (Kontozuordnung nach Kerberos-SSO, Standardrolle für neue Konten).
 
 ### 3.13 `main.py`
-- `lifespan` – `create_all`, `seed()`, Keytab-Umgebung, Scheduler-Start/-Stop.
-- `security_middleware` – ① CSRF: mutierende Methoden benötigen Header `X-CSRF-Token`
-  passend zur Session (ausgenommen `/auth/*`); ② Security-Header auf jeder Antwort
-  (nosniff, X-Frame-Options, Referrer-Policy, `Cache-Control: no-store`, API-CSP).
+- `lifespan` – erkennt eine leere Datenbank, `create_all`, `migrations.run_upgrades(fresh=…)`,
+  `seed()`, Keytab-Umgebung, Scheduler-Start/-Stop.
+- `request_middleware` – sämtliche DB-Arbeit (Session öffnen, CSRF, Commit/Rollback,
+  Schließen) per `run_in_threadpool`; nach der CSRF-Prüfung wird die Verbindung bis
+  zum Handler freigegeben. EINE DB-Session je Request: ① CSRF: mutierende Methoden
+  benötigen Header `X-CSRF-Token` passend zur Session (ausgenommen Login/Logout/SSO/
+  Passwort-Reset); ② Commit vor dem Senden der Antwort (Status < 400), sonst Rollback;
+  ③ Security-Header auf **jeder** Antwort, auch auf 403 (nosniff, X-Frame-Options,
+  Referrer-Policy, `Cache-Control: no-store`, API-CSP).
 - OpenAPI/Swagger deaktiviert (`docs_url=None`, …).
 - `GET /api/health` – Statusendpunkt.
 
@@ -227,7 +321,9 @@ erfordern den Header `X-CSRF-Token`.
 | `POST /auth/logout` | Session | Session serverseitig löschen, Cookie entfernen |
 | `GET /auth/sso` | öffentlich | Kerberos-SSO: 401 + `WWW-Authenticate: Negotiate`, nach Handshake Redirect `/` mit Session |
 | `GET /api/me` | Session | Benutzer, Berechtigungen, CSRF-Token, UI-relevante Einstellungen |
-| `POST /api/me/password` | Session | eigenes Passwort ändern (nur lokale Konten, aktuelles Passwort nötig, min. 10 Zeichen) |
+| `POST /api/me/password` | Session | eigenes Passwort ändern (nur lokale Konten, aktuelles Passwort nötig, min. 10 Zeichen); beendet alle anderen Sessions |
+| `POST /auth/password-reset/request` | öffentlich | Reset-Link per Mail; Link nur aus `app.base_url`/`PUBLIC_BASE_URL` (nie aus Request-Headern); immer gleiche Antwort; gedrosselt; Suche/Token/Mail als Hintergrundaufgabe nach der Antwort |
+| `POST /auth/password-reset/confirm` | öffentlich | neues Passwort per Token; beendet alle Sessions des Kontos |
 
 ### 4.2 Buchungsansicht (`routers/rooms.py`)
 
@@ -252,23 +348,24 @@ erfordern den Header `X-CSRF-Token`.
 | Methode & Pfad | Beschreibung |
 |---|---|
 | `GET /api/help/docs` | verfügbare Dokumente, **dreistufig rollenbasiert** (Whitelist verhindert Path Traversal): Stufe `user` = `benutzerhandbuch` (alle); Stufe `admin` = `adminhandbuch`, `features`, `changelog` (jede admin.*-Berechtigung, auch Fachadmins); Stufe `fulladmin` = `anforderungen`, `userstories`, `quellcode` (nur Volladministratoren mit allen admin.*-Rechten, `User.has_all_admin_perms()`) |
-| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (Extensions: tables, fenced_code, toc); nicht sichtbare Dokumente liefern 404 |
+| `GET /api/help/docs/{key}` | Markdown → HTML gerendert (`render_markdown`, Extensions: tables, fenced_code, toc); rohes HTML in den Dokumenten wird escaped; nicht sichtbare Dokumente liefern 404 |
 
 Die technische Betriebsdokumentation (`docs/BETRIEB.md`, u. a. Docker und initiales
 Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 
-### 4.5 Administration (`routers/admin.py`, Präfix `/api/admin`)
+### 4.5 Administration (`routers/admin/`, Präfix `/api/admin`)
 
 | Bereich | Endpunkte | Berechtigung |
 |---|---|---|
 | Statistik | `GET /stats` | beliebige `admin.*` |
-| Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert) | `admin.users` |
-| Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; Systemrollen unlöschbar) | `admin.users` |
-| AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` | `admin.users` |
-| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `roomio.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
+| Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert; Konten mit Rechten, die der Handelnde nicht hat, sind tabu; Passwort-Reset beendet die Sessions des Kontos; Löschen storniert künftige Buchungen der Person) | `admin.users` |
+| Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; nur eigene Rechte vergeb-/entziehbar; Systemrollen unlöschbar, nicht umbenennbar, keine Rechte entziehbar) | `admin.users` |
+| AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` (nur auf Rollen mit eigenen Rechten) | `admin.users` |
+| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `geometry.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
+| Editor-Daten | `GET /editor-config` (`{parameters, settings}` – Parameterkatalog und nur die `editor.*`-Einstellungen) | `admin.rooms` |
 | Parameter | `GET/POST /parameters`, `DELETE /parameters/{id}` | `admin.settings` |
-| Einstellungen | `GET /settings` (Geheimnisse maskiert + `.is_set`-Flags, Keytab-/Zertifikatsstatus), `PUT /settings` (partiell; leeres Passwort = unverändert) | `admin.settings` |
-| LDAP | `POST /ldap/test` (mit ungespeicherten Formularwerten testbar) | `admin.settings` |
+| Einstellungen | `GET /settings` (Geheimnisse maskiert + `.is_set`-Flags, Keytab-/Zertifikatsstatus), `PUT /settings` (partiell, alles-oder-nichts; Typen/Wertebereiche geprüft → 422; leeres Passwort = unverändert; neues LDAP-/Mail-Ziel bei gespeichertem Passwort nur mit Neueingabe, sonst 422; `ldap.default_role` nur mit eigenen Admin-Rechten, sonst 403), `GET /settings/export`, `POST /settings/import` | `admin.settings` |
+| LDAP | `POST /ldap/test` (mit ungespeicherten Formularwerten testbar, Modell `LdapTestPayload`; weichen Host/Port/SSL/StartTLS/Zertifikatsprüfung vom Gespeicherten ab, muss das Bind-Passwort neu eingegeben werden → sonst 422) | `admin.settings` |
 | Kerberos | `POST/DELETE /kerberos/keytab` (Upload nach `/data`, chmod 600) | `admin.settings` |
 | Mail | `POST/DELETE /mail/cert` (PEM-Zertifikat+Key), `POST /mail/test` | `admin.settings` |
 | Export/Import | `GET /export` (Download `raumkonfiguration.json`), `POST /import` (Datei-Upload, max. 10 MB) | `admin.rooms` |
@@ -360,6 +457,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | Schlüssel | Default | Bedeutung |
 |---|---|---|
 | `app.name` | „Shared-Desk-Buchung" | Anzeigename der Anwendung |
+| `app.base_url` | "" | öffentliche Basis-URL für Links in E-Mails (Passwort-Reset); leer = Umgebungsvariable `PUBLIC_BASE_URL` |
 | `booking.horizon_days` | 28 | Buchungshorizont in Tagen |
 | `booking.allow_hourly` / `allow_daily` | true / true | erlaubte Buchungsarten |
 | `booking.day_start` / `day_end` | 6 / 20 | Buchungszeitfenster (Stunden) |
@@ -369,7 +467,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | `booking.history_enabled` | false | Vergangenheitsansicht |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
 | `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |
-| `kerberos.enabled`, `kerberos.service_principal` | false, "" | SSO (Keytab als Datei-Upload) |
+| `kerberos.enabled`, `kerberos.service_principal`, `kerberos.realm` | false, "", "" | SSO (Keytab als Datei-Upload); `realm` = zulässiger Realm (leer = Realm des Service-Principals) |
 | `mail.enabled`, `mail.host`, `mail.port`, `mail.security`, `mail.username`, `mail.password`*, `mail.from`, `mail.use_client_cert` | – | SMTP (* = maskiert) |
 | `reminder.enabled`, `reminder.lead_hours` | false, 24 | Erinnerungsmails |
 | `editor.object_sizes` | je Objekttyp `{w, h}` in cm | Default-Maße neuer Editor-Objekte (Administration „Objekte") |
@@ -384,10 +482,13 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | SQL-Injection-Schutz | durchgängig SQLAlchemy-ORM/parametrisierte Queries (`models.py`, alle Router) |
 | LDAP-Injection-Schutz | `ldap3.utils.conv.escape_filter_chars` (`ldap_auth.py`) |
 | XSS-Schutz | Frontend: `escapeHtml()`/`textContent`; strikte CSP ohne Inline-Skripte (`nginx.conf`, `main.py`) |
-| CSRF | sessiongebundener Token, Pflicht-Header für Mutationen (`main.py::security_middleware`, `api.js`) |
+| CSRF | sessiongebundener Token, Pflicht-Header für Mutationen (`main.py::request_middleware`, `api.js`) |
 | Cookie-Sicherheit | HttpOnly, SameSite=Lax, optional Secure; nur Token-Hash in DB (`security.py`, `auth.py`) |
 | Session-Fixation | neues Token bei jedem Login (`create_session`) |
-| Brute-Force | Sperrlogik je Benutzer/IP (`security.py`), neutrale Fehlermeldungen |
+| Brute-Force | Sperrlogik je Benutzer/IP (`security.py`), neutrale Fehlermeldungen; Client-IP aus `X-Real-IP` bzw. letztem `X-Forwarded-For`-Eintrag (`auth._client_ip`) |
+| Sessions nach Passwortwechsel | übrige Sessions beendet, Reset-Links entwertet (`security.revoke_credentials`) |
+| Kontoübernahme AD/SSO | nur `auth_source = "ldap"` übernehmbar, Realm-Prüfung (`ldap_auth.upsert_ldap_user`, `services/users.sso_user`, `kerberos_auth.expected_realm`) |
+| Rechteausweitung | nur eigene Rechte vergeb-/entziehbar (`services/authz.py::ensure_can_grant`); sicherheitskritische Einstellungen nur für Volladmins (`settings_service.is_security_critical`, `authz.ensure_can_change_settings`, `deps.require_full_admin`) |
 | Passwortspeicherung | Argon2id (`security.py`) |
 | Berechtigungen | serverseitig je Endpunkt (`deps.require_perms`) |
 | Path-Traversal | Dokumenten-Whitelist im Hilfe-Router (`help.py`) |
@@ -424,7 +525,7 @@ für die aufklappbaren Meldungszeilen der Feedback-Seite; Kommentare stammen von
 (immer generische Antwort) und `/confirm`; Login/Me liefern `must_change_password`;
 `deps.get_current_user` blockiert bei gesetztem Flag alle Pfade außer
 `/api/me` + `/api/me/password` (403 `PASSWORT_AENDERN`, Frontend leitet zur Profilseite).
-— `routers/admin.py`: CRUD `locations`/`floors` (inkl. Sortierung), Räume mit
+— `routers/admin/locations.py`: CRUD `locations`/`floors` (inkl. Sortierung), Räume mit
 `floor_id`/`sort_order`, `GET /settings/export` + `POST /settings/import` (ohne
 Geheimnisse), `bugreports` (Liste, Status, Bilder, Löschen), `features` (done/löschen);
 Layout-PUT: `confirm_desk_deletion`-Flag – entfernte Tische mit heutigen/zukünftigen
@@ -513,6 +614,22 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_admin.py` – Zugriffsschutz aller Admin-Endpunkte, Benutzer-/Rollen-/Mapping-/
   Parameter-CRUD inkl. Fehlerfällen, Wirksamkeit von Rollenänderungen,
   Einstellungs-Roundtrip, Maskierung von Geheimnissen, LDAP-/Mail-Testendpunkte, Statistik.
+- `test_security.py` – Sicherheitskorrekturen 0.16: Session-Widerruf nach
+  Passwortwechsel, Rechteausweitung über Rollen/AD-Mappings, Systemrollen,
+  LDAP-Test mit geändertem Ziel, Einstellungsvalidierung, Passwort-Reset ohne Basis-URL. Zweite Runde: neues LDAP-/Mail-Ziel nur mit Passwort,
+  Standardrolle, Benutzerverwalter und normale Konten, Reset-Drosselung ohne
+  Login-Sperre, 25 parallele Fehl-Logins (läuft zuletzt).
+- `test_fixes.py` – Fehlerkorrekturen 0.16: Stornierungen bei Benutzerlöschung,
+  Tisch-Deaktivierung und fester Zuweisung, Import-Validierung (doppelte Namen,
+  Farben), Feedback-Upload ohne Teilbestand, Voting, Security-Header auf 403. Zweite
+  Runde: Rollenrecht hinzufügen, Tischnamen tauschen, **parallele Requests**
+  (100 gleichzeitige Aufrufe, Kreuzbuchungen A↔B, Deaktivieren während des
+  Buchens), Import mit fester Zuweisung/Entwurf, `editor-config`.
+- `test_hardening.py` – Härtung nach der Sicherheitsprüfung: sicherheitskritische
+  Einstellungen/Tests/Zertifikate nur für Volladmins (auch Import), keine rohen
+  Netzwerkfehler, Passwortwechsel (gleiches Passwort, Drosselung), Sperre je
+  Name+IP, Rollen umbenennen/Standardrolle, NaN/Unendlich/Grenzen in Editor und
+  Import, Namenslänge/NUL, Buchungsrechte nur mit `admin.rooms`, Fehlermeldungen je Tag.
 - `test_rooms.py` – Bereichs-CRUD, vorkonfigurierte Gänge (14 Zimmer, Flur-Polylinie,
   Türen, 28 Tische, gegenüberliegende Platzierung), Editor-Speichern (Farben, Drehung,
   neue Tische, Parameterwerte, doppelte Namen), **Platzierungsregeln** (Tisch außerhalb

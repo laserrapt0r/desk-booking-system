@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buchung &amp; System – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.15.0">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -22,6 +22,13 @@
           <div class="field">
             <label for="app-name">Name der Anwendung</label>
             <input type="text" id="app-name" maxlength="100" data-key="app.name">
+          </div>
+          <div class="field">
+            <label for="base-url">Basis-URL <span class="hint">(z. B. https://buchung.firma.de)</span></label>
+            <input type="url" id="base-url" maxlength="300" data-key="app.base_url"
+                   placeholder="https://buchung.firma.de" aria-describedby="base-url-hint">
+            <p class="hint" id="base-url-hint">Wird für Links in E-Mails verwendet. Ohne Basis-URL
+              (oder Umgebungsvariable PUBLIC_BASE_URL) werden keine Passwort-Reset-Mails verschickt.</p>
           </div>
           <h2>Buchung</h2>
           <div class="field">
@@ -97,6 +104,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/admin-settings.js?v=0.15.0"></script>
+  <script type="module" src="/js/admin-settings.js"></script>
 </body>
 </html>

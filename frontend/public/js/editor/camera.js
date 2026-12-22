@@ -1,0 +1,261 @@
+/* Kamera des Raumeditors: Grundfläche, Zoom, Pan, Ansicht-Drehung und
+   Koordinatenumrechnung Bildschirm ↔ Anzeige ↔ Welt. */
+import { el } from "../common.js";
+import { quadCentroid, rotatedAabb } from "../geometry.js";
+import { corridorPoints } from "../plan-render.js";
+import { hideWallEditor, setupContextMenu } from "./popups.js";
+import { render } from "./render.js";
+import { select } from "./selection.js";
+import { SURFACE_PAD, state } from "./state.js";
+
+export function contentBBox() {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (x0, y0, x1, y1) => {
+    minX = Math.min(minX, x0); minY = Math.min(minY, y0);
+    maxX = Math.max(maxX, x1); maxY = Math.max(maxY, y1);
+  };
+  for (const element of state.layout.elements) {
+    if (element.type === "corridor") {
+      if (element.corners?.length) {
+        for (const p of element.corners) add(p.x, p.y, p.x, p.y);
+        continue;
+      }
+      const half = (element.h || 100) / 2;
+      for (const p of corridorPoints(element)) add(p.x - half, p.y - half, p.x + half, p.y + half);
+    } else {
+      const box = rotatedAabb(element);
+      add(box[0], box[1], box[2], box[3]);
+    }
+  }
+  for (const desk of state.desks) {
+    const box = rotatedAabb(desk);
+    add(box[0] - 25, box[1] - 25, box[2] + 25, box[3] + 25); // Platz für Stuhl-Symbol
+  }
+  if (!Number.isFinite(minX)) return { x: 0, y: 0, w: 1000, h: 600 };
+  return { x: minX, y: minY, w: Math.max(200, maxX - minX), h: Math.max(200, maxY - minY) };
+}
+
+export function baseSurface() {
+  const box = contentBBox();
+  return {
+    x: box.x - SURFACE_PAD, y: box.y - SURFACE_PAD,
+    w: box.w + 2 * SURFACE_PAD, h: box.h + 2 * SURFACE_PAD,
+  };
+}
+
+/** Grundfläche im ANZEIGE-Raum (nach Ansicht-Drehung): Hüllrechteck der vier
+ *  durch state.worldTransform abgebildeten Ecken. Der viewBox (`view`) lebt im
+ *  Anzeige-Raum – Fit/Zoom müssen hierauf basieren, nicht auf den
+ *  Welt-Koordinaten der Objekte. */
+export function displaySurface() {
+  const s = baseSurface();
+  const pts = [
+    { x: s.x, y: s.y }, { x: s.x + s.w, y: s.y },
+    { x: s.x + s.w, y: s.y + s.h }, { x: s.x, y: s.y + s.h },
+  ].map((p) => state.worldTransform.transformPoint(new DOMPoint(p.x, p.y)));
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { x: minX, y: minY, w: Math.max(...xs) - minX, h: Math.max(...ys) - minY };
+}
+
+export function fitView() {
+  state.view = { ...displaySurface() };
+  updateView();
+}
+
+export function updateView() {
+  const svg = el("editor-svg");
+  svg.setAttribute("viewBox", `${state.view.x} ${state.view.y} ${state.view.w} ${state.view.h}`);
+  const percent = Math.round((displaySurface().w / state.view.w) * 100);
+  el("zoom-level").textContent = `${percent} %`;
+}
+
+export function zoomAt(point, factor) {
+  hideWallEditor();
+  // point ist im ANZEIGE-Raum (viewBox). factor < 1 = hineinzoomen.
+  const surface = displaySurface();
+  const newW = Math.min(surface.w * 8, Math.max(surface.w / 16, state.view.w * factor));
+  const scale = newW / state.view.w;
+  state.view.x = point.x - (point.x - state.view.x) * scale;
+  state.view.y = point.y - (point.y - state.view.y) * scale;
+  state.view.w *= scale;
+  state.view.h *= scale;
+  updateView();
+}
+
+export function viewCenter() {
+  return { x: state.view.x + state.view.w / 2, y: state.view.y + state.view.h / 2 };
+}
+
+/** Bildmitte in WELT-Koordinaten (berücksichtigt die Ansicht-Drehung). */
+export function worldViewCenter() {
+  const c = viewCenter();
+  const w = state.worldTransform.inverse().transformPoint(new DOMPoint(c.x, c.y));
+  return { x: w.x, y: w.y };
+}
+
+/** Snap-Toleranz in Welt-px: konstantes Bildschirm-Gefühl unabhängig vom Zoom.
+ *  Bei herausgezoomter Ansicht (Übersicht) wächst der Fangradius in Weltkoordinaten,
+ *  bei starkem Hineinzoomen schrumpft er – so "fühlt" sich der Magnet immer
+ *  gleich an und greift auch in der eingepassten Gesamtansicht zuverlässig. */
+export function snapToleranceWorld(screenPx = 14) {
+  const svg = el("editor-svg");
+  const zoom = (svg?.clientWidth || 1000) / state.view.w;  // Bildschirm-px je Welt-px
+  return Math.min(80, Math.max(8, screenPx / zoom));
+}
+
+/** Zentriert die Ansicht auf ein Objekt (z. B. ein frisch eingefügtes),
+ *  zoomt moderat heran und scrollt die Seite zur Zeichenfläche –
+ *  damit man nach dem Einfügen weder scrollen noch suchen muss. */
+export function centerViewOn(item) {
+  let cx;
+  let cy;
+  if (item.corners?.length) {
+    const centroid = quadCentroid(item.corners);
+    cx = centroid.x;
+    cy = centroid.y;
+  } else if (item.points?.length) {
+    cx = item.points.reduce((s, p) => s + p.x, 0) / item.points.length;
+    cy = item.points.reduce((s, p) => s + p.y, 0) / item.points.length;
+  } else {
+    cx = item.x + (item.w || 0) / 2;
+    cy = item.y + (item.h || 0) / 2;
+  }
+  // Aktuelle Zoomstufe beibehalten – nur den Ausschnitt zentrieren
+  // (bei gedrehter Ansicht auf die Anzeigeposition des Objekts)
+  const shown = state.worldTransform.transformPoint(new DOMPoint(cx, cy));
+  state.view.x = shown.x - state.view.w / 2;
+  state.view.y = shown.y - state.view.h / 2;
+  updateView();
+  // Die Objektpalette steht oberhalb der Zeichenfläche: automatisch hinscrollen
+  el("editor-svg").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/** Verschiebt die Ansicht (Pan). Bei `deselectOnClick` wird ein reiner Klick
+ *  (ohne nennenswerte Bewegung) als Abwählen interpretiert. */
+export function startPan(event, { deselectOnClick = false } = {}) {
+  event.preventDefault();
+  hideWallEditor();
+  const svg = el("editor-svg");
+  const startView = { ...state.view };
+  const startClient = { x: event.clientX, y: event.clientY };
+  const rect = svg.getBoundingClientRect();
+  const pxPerUnit = rect.width / state.view.w;
+  let moved = false;
+  svg.classList.add("panning");
+  const move = (evt) => {
+    const dx = evt.clientX - startClient.x;
+    const dy = evt.clientY - startClient.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+    state.view.x = startView.x - dx / pxPerUnit;
+    state.view.y = startView.y - dy / pxPerUnit;
+    updateView();
+  };
+  // Loslassen ODER abgebrochener Zeiger (pointercancel) beenden das Verschieben;
+  // nur ein echtes Loslassen ohne Bewegung gilt als Klick (Abwählen)
+  const up = (evt) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    svg.classList.remove("panning");
+    if (deselectOnClick && !moved && evt.type === "pointerup") select(null);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+}
+
+/** Zeiger → ANZEIGE-Raum (viewBox-Koordinaten, ohne Ansicht-Drehung).
+ *  Für Kamera-Operationen (Zoom/Pan), die auf `view` arbeiten. */
+export function displayPoint(event) {
+  const svg = el("editor-svg");
+  const point = svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  return point.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+/** Zeiger → WELT-Koordinaten (inkl. Rück-Drehung der Ansicht).
+ *  Für Objekt-Interaktion (Ziehen, Griffe, Treffer). */
+export function svgPoint(event) {
+  const p = displayPoint(event);
+  const world = state.worldTransform.inverse().transformPoint(new DOMPoint(p.x, p.y));
+  return { x: world.x, y: world.y };
+}
+
+/** Aktueller Drehwinkel der Ansicht in Grad. */
+export function currentViewAngle() {
+  return (Math.atan2(state.worldTransform.b, state.worldTransform.a) * 180) / Math.PI;
+}
+
+export function updateRotationLabel() {
+  const input = el("rotate-level");
+  if (input) input.value = Math.round(((currentViewAngle() % 360) + 360) % 360);
+}
+
+/** Dreht die Ansicht um delta Grad um die aktuelle Bildmitte. */
+export function rotateView(delta) {
+  hideWallEditor();
+  const center = viewCenter();
+  state.worldTransform = new DOMMatrix()
+    .translateSelf(center.x, center.y)
+    .rotateSelf(delta)
+    .translateSelf(-center.x, -center.y)
+    .multiplySelf(state.worldTransform);
+  render();
+  updateRotationLabel();
+}
+
+export function resetViewRotation() {
+  state.worldTransform = new DOMMatrix();
+  render();
+  updateRotationLabel();
+}
+
+/** Weltpunkt → Bildschirmkoordinaten (inkl. Ansicht-Drehung und Zoom). */
+export function worldToScreen(point) {
+  const svg = el("editor-svg");
+  const rotated = state.worldTransform.transformPoint(new DOMPoint(point.x, point.y));
+  const screen = new DOMPoint(rotated.x, rotated.y).matrixTransform(svg.getScreenCTM());
+  return { x: screen.x, y: screen.y };
+}
+
+export function setupNavigation() {
+  const svg = el("editor-svg");
+  const wrap = svg.parentElement;
+
+  // Zoom mit dem Mausrad (um die Zeigerposition; Anzeige-Raum, damit die
+  // Vergrößerung auch bei gedrehter Ansicht am Cursor bleibt)
+  wrap.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoomAt(displayPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
+  }, { passive: false });
+
+  // Ansicht verschieben mit der mittleren Maustaste (überall)
+  svg.addEventListener("pointerdown", (event) => {
+    if (event.button === 1) startPan(event);
+  });
+  // Autoscroll der mittleren Maustaste unterdrücken
+  svg.addEventListener("auxclick", (event) => {
+    if (event.button === 1) event.preventDefault();
+  });
+
+  setupContextMenu(svg);
+
+  el("zoom-in").addEventListener("click", () => zoomAt(viewCenter(), 1 / 1.25));
+  el("zoom-out").addEventListener("click", () => zoomAt(viewCenter(), 1.25));
+  el("rotate-left").addEventListener("click", () => rotateView(-15));
+  el("rotate-right").addEventListener("click", () => rotateView(15));
+  el("rotate-reset").addEventListener("click", resetViewRotation);
+  // Winkel frei eingeben (beliebige Gradzahl)
+  el("rotate-level").addEventListener("change", () => {
+    const target = Number(el("rotate-level").value) || 0;
+    rotateView(target - currentViewAngle());
+  });
+  el("zoom-reset").addEventListener("click", fitView);
+}

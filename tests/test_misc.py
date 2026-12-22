@@ -1,7 +1,7 @@
 """Tests: Hilfe/Markdown-Viewer, Sicherheits-Header, statische Seiten, Injection-Versuche."""
 import requests
 
-from conftest import BASE, Client
+from conftest import ADMIN_PASSWORD, BASE, Client
 
 
 def test_help_docs_role_based(admin, normal_user, suffix):
@@ -42,7 +42,7 @@ def test_help_docs_role_based(admin, normal_user, suffix):
     assert "docker" not in handbook["html"].lower()
     admin_handbook = admin.get("/api/help/docs/adminhandbuch").json()
     assert "docker" not in admin_handbook["html"].lower()
-    assert "Bitte-aendern" not in handbook["html"] and "Bitte-aendern" not in admin_handbook["html"]
+    assert ADMIN_PASSWORD not in handbook["html"] and ADMIN_PASSWORD not in admin_handbook["html"]
 
 
 def test_help_requires_login():

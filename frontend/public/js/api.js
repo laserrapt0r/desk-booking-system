@@ -16,14 +16,39 @@ async function parseError(response) {
     if (typeof data.detail === "string") message = data.detail;
     else if (Array.isArray(data.detail) && data.detail[0]?.msg) message = data.detail[0].msg;
   } catch { /* Antwort war kein JSON */ }
+  // nginx antwortet bei zu großen Uploads mit einer HTML-Seite
+  if (response.status === 413) {
+    message = "Die hochgeladenen Daten sind zu groß (höchstens 27 MB je Vorgang, 5 MB je Bild).";
+  }
   return new ApiError(response.status, message);
 }
 
-export async function api(path, { method = "GET", body, formData, raw = false } = {}) {
+// Seiten mit ungespeicherter Arbeit (Editor) melden sich hier an: bei abgelaufener
+// Sitzung wird dann NICHT umgeleitet (das würde die Arbeit verwerfen).
+let hasUnsavedWork = () => false;
+export function setUnsavedWorkCheck(fn) {
+  hasUnsavedWork = fn;
+}
+
+export const SESSION_EXPIRED_MESSAGE = "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich in einem "
+  + "neuen Browser-Tab an und speichern Sie hier dann erneut – Ihre Änderungen bleiben erhalten.";
+
+/** Zur Anmeldeseite leiten; nach dem Login geht es zur aktuellen Seite zurück. */
+function redirectToLogin() {
+  clearMe();
+  const target = encodeURIComponent(location.pathname + location.search);
+  location.href = `/login.html?next=${target}`;
+}
+
+export async function api(path, { method = "GET", body, formData, raw = false, signal } = {}) {
   const headers = {};
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const me = meCache;
-    if (me?.csrf) headers["X-CSRF-Token"] = me.csrf;
+    // CSRF-Token ist an die Sitzung gebunden: nach clearMe() (Passwortwechsel,
+    // neue Anmeldung in anderem Tab) vor dem Schreibzugriff frisch laden
+    if (!meCache && !path.startsWith("/auth/")) {
+      try { await fetchMe(); } catch { /* ohne Sitzung: Anfrage liefert 401 */ }
+    }
+    if (meCache?.csrf) headers["X-CSRF-Token"] = meCache.csrf;
   }
   let payload;
   if (formData) {
@@ -32,9 +57,27 @@ export async function api(path, { method = "GET", body, formData, raw = false } 
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const response = await fetch(path, { method, headers, body: payload, credentials: "same-origin" });
+  let response;
+  try {
+    response = await fetch(path, { method, headers, body: payload, credentials: "same-origin", signal });
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;  // bewusst abgebrochen
+    // fetch() wirft nur bei Netzwerkproblemen (Server/Verbindung weg)
+    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen.");
+  }
   if (!response.ok) {
     const error = await parseError(response);
+    // Sitzung abgelaufen: wie requireSession zur Anmeldung leiten (nicht für
+    // die Anmelde-Endpunkte selbst – dort ist 401 eine normale Fehlermeldung)
+    if (error.status === 401 && !path.startsWith("/auth/")
+        && !location.pathname.startsWith("/login")) {
+      if (hasUnsavedWork()) {
+        clearMe();  // nach erneuter Anmeldung neues CSRF-Token laden
+        throw new ApiError(401, SESSION_EXPIRED_MESSAGE);
+      }
+      redirectToLogin();
+      return new Promise(() => {});
+    }
     // Erzwungener Passwortwechsel: Nutzer zur Profilseite leiten
     if (error.status === 403 && error.message === "PASSWORT_AENDERN"
         && !location.pathname.startsWith("/profil")) {
@@ -51,7 +94,12 @@ export async function api(path, { method = "GET", body, formData, raw = false } 
 /** Lädt die Sitzung (/api/me); wirft ApiError(401) wenn nicht angemeldet. */
 export async function fetchMe(force = false) {
   if (meCache && !force) return meCache;
-  const response = await fetch("/api/me", { credentials: "same-origin" });
+  let response;
+  try {
+    response = await fetch("/api/me", { credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen.");
+  }
   if (!response.ok) throw await parseError(response);
   meCache = await response.json();
   return meCache;
@@ -60,11 +108,16 @@ export async function fetchMe(force = false) {
 /** Leitet zur Login-Seite um, wenn keine Sitzung besteht. */
 export async function requireSession() {
   try {
-    return await fetchMe();
+    const me = await fetchMe();
+    // Erzwungener Passwortwechsel: alle Seiten außer dem Profil sind gesperrt
+    if (me.user?.must_change_password && !location.pathname.startsWith("/profil")) {
+      location.href = "/profil.html?pflicht=1";
+      return new Promise(() => {});
+    }
+    return me;
   } catch (err) {
     if (err.status === 401) {
-      const target = encodeURIComponent(location.pathname + location.search);
-      location.href = `/login.html?next=${target}`;
+      redirectToLogin();
       return new Promise(() => {});
     }
     throw err;

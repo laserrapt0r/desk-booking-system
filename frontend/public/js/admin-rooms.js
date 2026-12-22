@@ -1,7 +1,7 @@
 /* Admin: Bereichsverwaltung (Gänge/Bereiche, CRUD) und JSON-Export/-Import. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, appendUpload } from "./common.js";
 
 const status = document.getElementById("page-status");
 let floorOptions = [];
@@ -129,9 +129,9 @@ async function init() {
     const input = document.getElementById("import-file");
     if (!input.files.length) return;
     const formData = new FormData();
-    formData.append("file", input.files[0]);
     const result = document.getElementById("import-result");
     try {
+      await appendUpload(formData, "file", input.files[0], "Import-Datei");
       const data = await api("/api/admin/import", { method: "POST", formData });
       const s = data.stats;
       showStatus(

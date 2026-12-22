@@ -25,10 +25,32 @@ def apply_keytab_env() -> None:
         os.environ["KRB5_KTNAME"] = config.KEYTAB_PATH
 
 
+def reset_keytab_env() -> None:
+    """Nach dem Löschen der Keytab: Verweis aus der Prozessumgebung entfernen."""
+    if os.environ.get("KRB5_KTNAME") == config.KEYTAB_PATH:
+        del os.environ["KRB5_KTNAME"]
+
+
+def split_principal(principal: str) -> tuple[str, str]:
+    """"mmuster@EXAMPLE.COM" -> ("mmuster", "EXAMPLE.COM")."""
+    name, _, realm = principal.partition("@")
+    return name.lower(), realm
+
+
+def expected_realm(cfg: dict) -> str:
+    """Zulässiger Realm: Einstellung kerberos.realm, sonst der Realm des
+    Service-Principals (z. B. HTTP/host@EXAMPLE.COM); leer = nicht ermittelbar."""
+    realm = (cfg.get("kerberos.realm") or "").strip()
+    if not realm:
+        realm = (cfg.get("kerberos.service_principal") or "").partition("@")[2].strip()
+    return realm
+
+
 def accept_negotiate(authorization_header: str, service_principal: str) -> tuple[str | None, str | None]:
     """Verarbeitet einen 'Authorization: Negotiate <token>'-Header.
 
-    Rückgabe: (principal ohne Realm, Antwort-Token base64) oder (None, None) bei Fehlschlag.
+    Rückgabe: (vollständiger Principal "name@REALM", Antwort-Token base64) oder
+    (None, None) bzw. (None, Token) bei Fehlschlag/unvollständigem Handshake.
     """
     if not GSSAPI_AVAILABLE:
         raise RuntimeError("gssapi-Bibliothek nicht verfügbar")
@@ -52,9 +74,8 @@ def accept_negotiate(authorization_header: str, service_principal: str) -> tuple
         if not ctx.complete:
             return None, base64.b64encode(out_token).decode() if out_token else None
         principal = str(ctx.initiator_name)  # z. B. "mmuster@EXAMPLE.COM"
-        username = principal.split("@", 1)[0].lower()
         out_b64 = base64.b64encode(out_token).decode() if out_token else None
-        return username, out_b64
+        return principal, out_b64
     except Exception as exc:  # noqa: BLE001
         log.warning("Kerberos-Handshake fehlgeschlagen: %s", exc)
         return None, None

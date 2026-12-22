@@ -13,7 +13,11 @@ import requests
 
 BASE = os.environ.get("TEST_BASE_URL", "http://localhost:8080")
 ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
-ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "Bitte-aendern!1")
+ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "")
+if not ADMIN_PASSWORD:
+    raise RuntimeError(
+        "TEST_ADMIN_PASSWORD fehlt: bitte auf das INITIAL_ADMIN_PASSWORD des Teststacks setzen."
+    )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -97,6 +101,16 @@ def admin(unlock_logins) -> Client:
     client = Client()
     response = client.login(ADMIN_USER, ADMIN_PASSWORD)
     assert response.status_code == 200, f"Admin-Login fehlgeschlagen: {response.text}"
+    if response.json()["user"]["must_change_password"]:
+        # Frische Installation: Das Startkonto muss sein Passwort ändern. Für
+        # reproduzierbare Läufe einmal auf ein Zwischenpasswort und zurück
+        # wechseln (der Pflichtwechsel selbst wird dabei mitgetestet).
+        assert client.get("/api/rooms").json()["detail"] == "PASSWORT_AENDERN"
+        temp = ADMIN_PASSWORD + "-Zwischen1!"
+        for old, new in ((ADMIN_PASSWORD, temp), (temp, ADMIN_PASSWORD)):
+            changed = client.post("/api/me/password",
+                                  json={"current_password": old, "new_password": new})
+            assert changed.status_code == 200, changed.text
     assert client.put("/api/admin/settings", json=BASE_SETTINGS).status_code == 200
     return client
 

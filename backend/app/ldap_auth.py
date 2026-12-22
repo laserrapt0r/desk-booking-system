@@ -2,6 +2,7 @@
 import json
 import logging
 import ssl
+from contextlib import contextmanager
 
 from ldap3 import ALL_ATTRIBUTES, Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
@@ -24,23 +25,42 @@ def _server(cfg: dict) -> Server:
         use_ssl=bool(cfg["ldap.use_ssl"]),
         tls=tls,
         connect_timeout=10,
+        # Keine Referral-Verfolgung: Ein Server könnte sonst Folgeverbindungen
+        # (samt Bind-Daten) zu beliebigen Hosts auslösen
+        allowed_referral_hosts=[],
     )
 
 
-def _service_connection(cfg: dict) -> Connection:
-    conn = Connection(
-        _server(cfg),
-        user=cfg["ldap.bind_dn"] or None,
-        password=cfg["ldap.bind_password"] or None,
-        receive_timeout=10,
-        auto_bind=False,
-    )
-    if cfg["ldap.use_starttls"] and not cfg["ldap.use_ssl"]:
-        conn.open()
-        conn.start_tls()
-    if not conn.bind():
-        raise ConnectionError(f"LDAP-Bind fehlgeschlagen: {conn.result.get('description')}")
-    return conn
+def _unbind_quietly(conn: Connection) -> None:
+    try:
+        conn.unbind()
+    except Exception:  # noqa: BLE001 - Aufräumen darf den eigentlichen Fehler nicht verdecken
+        pass
+
+
+class BindRejected(ConnectionError):
+    """Der LDAP-Server hat den Bind abgelehnt (z. B. falsches Passwort)."""
+
+
+@contextmanager
+def _bound(cfg: dict, user: str | None, password: str | None):
+    """Gebundene LDAP-Verbindung; wird in JEDEM Fall wieder getrennt."""
+    conn = Connection(_server(cfg), user=user, password=password,
+                      receive_timeout=10, auto_bind=False, auto_referrals=False)
+    try:
+        if cfg["ldap.use_starttls"] and not cfg["ldap.use_ssl"]:
+            conn.open()
+            conn.start_tls()
+        if not conn.bind():
+            raise BindRejected(f"LDAP-Bind fehlgeschlagen: {conn.result.get('description')}")
+        yield conn
+    finally:
+        _unbind_quietly(conn)
+
+
+def _service_connection(cfg: dict):
+    """Verbindung mit dem Dienstkonto (Bind-DN) als Kontextmanager."""
+    return _bound(cfg, cfg["ldap.bind_dn"] or None, cfg["ldap.bind_password"] or None)
 
 
 def test_connection(db: Session, overrides: dict | None = None) -> tuple[bool, str]:
@@ -50,13 +70,15 @@ def test_connection(db: Session, overrides: dict | None = None) -> tuple[bool, s
     if not cfg["ldap.host"]:
         return False, "Kein LDAP-Server konfiguriert."
     try:
-        conn = _service_connection(cfg)
-        conn.search(cfg["ldap.base_dn"], "(objectClass=*)", search_scope="BASE")
-        conn.unbind()
+        with _service_connection(cfg) as conn:
+            conn.search(cfg["ldap.base_dn"], "(objectClass=*)", search_scope="BASE")
         return True, "Verbindung und Bind erfolgreich, Basis-DN erreichbar."
-    except Exception as exc:  # noqa: BLE001 - Fehlertext für Admin-UI
-        log.warning("LDAP-Test fehlgeschlagen: %s", exc)
-        return False, f"Fehler: {exc}"
+    except BindRejected as exc:
+        log.warning("LDAP-Test fehlgeschlagen: %r", exc)
+        return False, "Fehler: Der Server hat den Bind abgelehnt (Bind-DN/Passwort prüfen)."
+    except Exception as exc:  # noqa: BLE001 - nur Kategorie an die Oberfläche
+        log.warning("LDAP-Test fehlgeschlagen: %r", exc)
+        return False, "Fehler: Verbindung zum LDAP-Server fehlgeschlagen. Details im Backend-Log."
 
 
 def _find_user_entry(conn: Connection, cfg: dict, username: str):
@@ -158,19 +180,45 @@ def sync_ad_roles(db: Session, user: User, groups: list[str], cfg: dict) -> None
     user.ad_role_names = json.dumps(sorted(ad_names))
 
 
+class AccountConflict(Exception):
+    """Ein AD-Konto würde ein lokales Konto gleichen Namens übernehmen."""
+
+
 def upsert_ldap_user(
     db: Session, username: str, display_name: str, email: str, roles: list[Role] | None,
     first_name: str = "", last_name: str = "", ldap_uuid: str = "", upn: str = "",
 ) -> User:
     """Legt einen AD-Benutzer an oder aktualisiert ihn. Die eindeutige Zuordnung
     erfolgt vorrangig über die UUID/GUID (stabil auch bei Umbenennung), mit
-    Fallback auf den Anmeldenamen (UPN/username)."""
+    Fallback auf den Anmeldenamen (UPN/username).
+
+    Es werden ausschließlich Konten mit auth_source "ldap" übernommen: Existiert
+    unter dem Namen ein LOKALES Konto (z. B. "admin"), wird AccountConflict
+    ausgelöst – sonst könnte ein gleichnamiges AD-Konto das lokale Konto samt
+    Rollen übernehmen."""
     username = username.lower()
     user = None
     if ldap_uuid:
         user = db.scalar(select(User).where(User.ldap_uuid == ldap_uuid))
     if user is None:
         user = db.scalar(select(User).where(User.username == username))
+        if user is not None and user.ldap_uuid and user.ldap_uuid != ldap_uuid:
+            # Gleicher Name, aber anderes (oder kein) AD-Objekt – z. B. neu
+            # angelegte Kennung mit dem Namen einer gelöschten oder ein falsch
+            # konfiguriertes UUID-Attribut: nicht übernehmen
+            raise AccountConflict(
+                f"Der Anmeldename '{username}' gehört bereits zu einem anderen AD-Objekt."
+            )
+    elif user.username != username:
+        holder = db.scalar(select(User).where(User.username == username, User.id != user.id))
+        if holder is not None:
+            raise AccountConflict(
+                f"Der Anmeldename '{username}' ist bereits einem anderen Konto zugeordnet."
+            )
+    if user is not None and user.auth_source != "ldap":
+        raise AccountConflict(
+            f"Es existiert bereits ein lokales Konto '{user.username}' - AD-Konto wird nicht zugeordnet."
+        )
     if user is None:
         user = User(
             username=username,
@@ -210,21 +258,16 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
     if not cfg["ldap.enabled"] or not cfg["ldap.host"] or not password:
         return None
     try:
-        conn = _service_connection(cfg)
-        entry = _find_user_entry(conn, cfg, username)
-        conn.unbind()
+        with _service_connection(cfg) as conn:
+            entry = _find_user_entry(conn, cfg, username)
         if entry is None:
             return None
-        user_dn = entry.entry_dn
         # Passwort des Nutzers per Bind prüfen
-        check = Connection(_server(cfg), user=user_dn, password=password, auto_bind=False)
-        if cfg["ldap.use_starttls"] and not cfg["ldap.use_ssl"]:
-            check.open()
-            check.start_tls()
-        if not check.bind():
-            check.unbind()
+        try:
+            with _bound(cfg, entry.entry_dn, password):
+                pass
+        except BindRejected:
             return None
-        check.unbind()
 
         user = upsert_ldap_user(
             db,
@@ -239,6 +282,9 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
         )
         sync_ad_roles(db, user, _groups(entry, cfg["ldap.attr_groups"]), cfg)
         return user
+    except AccountConflict as exc:
+        log.error("LDAP-Anmeldung von %r abgelehnt: %r", username, exc)
+        return None
     except Exception as exc:  # noqa: BLE001
         log.warning("LDAP-Authentifizierung fehlgeschlagen: %s", exc)
         return None
@@ -250,24 +296,25 @@ def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:
     if not cfg["ldap.enabled"] or not cfg["ldap.host"]:
         return []
     try:
-        conn = _service_connection(cfg)
         safe = escape_filter_chars(query)
         flt = (
             f"(&(objectClass=user)(|({cfg['ldap.attr_upn']}=*{safe}*)"
             f"({cfg['ldap.attr_display_name']}=*{safe}*)))"
         )
-        conn.search(
-            cfg["ldap.base_dn"],
-            flt,
-            attributes=[
-                cfg["ldap.attr_upn"],
-                cfg["ldap.attr_display_name"],
-                cfg["ldap.attr_email"],
-            ],
-            size_limit=limit,
-        )
+        with _service_connection(cfg) as conn:
+            conn.search(
+                cfg["ldap.base_dn"],
+                flt,
+                attributes=[
+                    cfg["ldap.attr_upn"],
+                    cfg["ldap.attr_display_name"],
+                    cfg["ldap.attr_email"],
+                ],
+                size_limit=limit,
+            )
+            entries = list(conn.entries)
         results = []
-        for entry in conn.entries:
+        for entry in entries:
             uname = _attr(entry, cfg["ldap.attr_upn"])
             if uname:
                 results.append(
@@ -278,7 +325,6 @@ def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:
                         "email": _attr(entry, cfg["ldap.attr_email"]),
                     }
                 )
-        conn.unbind()
         return results
     except Exception as exc:  # noqa: BLE001
         log.warning("LDAP-Suche fehlgeschlagen: %s", exc)
@@ -291,9 +337,8 @@ def fetch_user(db: Session, username: str) -> dict | None:
     if not cfg["ldap.enabled"] or not cfg["ldap.host"]:
         return None
     try:
-        conn = _service_connection(cfg)
-        entry = _find_user_entry(conn, cfg, username)
-        conn.unbind()
+        with _service_connection(cfg) as conn:
+            entry = _find_user_entry(conn, cfg, username)
         if entry is None:
             return None
         return {

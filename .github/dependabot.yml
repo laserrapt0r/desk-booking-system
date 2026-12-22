@@ -28,6 +28,14 @@ updates:
       default-days: 7
     labels: ["abhaengigkeiten", "docker"]
 
+  - package-ecosystem: "docker"
+    directory: "/db"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels: ["abhaengigkeiten", "docker"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -1,0 +1,294 @@
+/** Nächstes Wandsegment (freistehende Wand oder Zimmerwand) zu einem Punkt.
+ *  Liefert Mittellinien-Endpunkte, Dicke und den projizierten Punkt. */
+import { closestPointOnSegment, outerOutline, roomCorners, roomPolygon, rotatePointAround } from "../geometry.js";
+import { ROOM_WALL_STROKE, corridorPoints } from "../plan-render.js";
+import { snapToleranceWorld } from "./camera.js";
+import { roomsOf } from "./placement.js";
+import { EDGE_SNAP, snap, state } from "./state.js";
+
+export function nearestWallSegment(pos, tolerance = 40) {
+  let best = null;
+  const consider = (a, b, thickness) => {
+    const cp = closestPointOnSegment(a, b, pos);
+    const dist = Math.hypot(cp.x - pos.x, cp.y - pos.y);
+    if (dist <= tolerance && (!best || dist < best.dist)) {
+      best = { a, b, thickness, point: cp, dist };
+    }
+  };
+  for (const wall of state.layout.elements.filter((e) => e.type === "wall")) {
+    const cx = wall.x + wall.w / 2;
+    const cy = wall.y + wall.h / 2;
+    consider(
+      rotatePointAround({ x: wall.x, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+      rotatePointAround({ x: wall.x + wall.w, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+      wall.h || 8,
+    );
+  }
+  // Zimmerwände (Wandstärke der Zimmer: 8 px Rahmenlinie)
+  for (const roomEl of roomsOf()) {
+    const corners = roomCorners(roomEl);
+    corners.forEach((a, i) => consider(a, corners[(i + 1) % corners.length], 8));
+  }
+  return best;
+}
+
+/** Mittellinien-Endpunkte einer (ggf. rotierten) Wand – optional an einer
+ *  Kandidaten-Position statt der aktuellen. */
+export function wallEndpoints(wall, x = wall.x, y = wall.y) {
+  const cx = x + wall.w / 2;
+  const cy = y + wall.h / 2;
+  return [
+    rotatePointAround({ x, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+    rotatePointAround({ x: x + wall.w, y: cy }, { x: cx, y: cy }, wall.rotation || 0),
+  ];
+}
+
+/** Umriss-Ecken einer (ggf. rotierten) Wand – die sichtbaren Außenkanten;
+ *  optional an einer Kandidaten-Position statt der aktuellen. */
+export function wallOutlineCorners(wall, x = wall.x, y = wall.y) {
+  const center = { x: x + wall.w / 2, y: y + wall.h / 2 };
+  return [
+    { x, y },
+    { x: x + wall.w, y },
+    { x: x + wall.w, y: y + wall.h },
+    { x, y: y + wall.h },
+  ].map((p) => rotatePointAround(p, center, wall.rotation || 0));
+}
+
+/** Sichtbarer Außenumriss eines Zimmers: Die Wände werden als Strich der
+ *  Stärke ROOM_WALL_STROKE MITTIG auf dem Umriss-Polygon gezeichnet – bündig
+ *  „an der Wand" ist für Gänge daher der äußere Rand des Strichs
+ *  (Umriss + halbe Wandstärke nach außen, Ecken gemitert). */
+export function roomOuterCorners(room) {
+  return outerOutline(roomCorners(room), ROOM_WALL_STROKE / 2);
+}
+
+/** Ziel-Segmente für den Bündig-Magneten: freistehende Wände, Kanten von
+ *  Gangabschnitten und Zimmerwände (jeweils ohne das Element selbst).
+ *  wallSurface: "center" = Wand-Mittellinie (für Wand-an-Wand-Stöße wie im
+ *  Grundriss üblich), "outline" = sichtbarer Wand-Umriss (Gänge und andere
+ *  Flächen schließen an der Außenkante der Wand ab, nicht an ihrer Mitte). */
+export function flushSnapTargets(exclude, wallSurface = "center") {
+  const segments = [];
+  for (const other of state.layout.elements) {
+    if (other === exclude) continue;
+    if (other.type === "wall") {
+      if (wallSurface === "outline") {
+        const o = wallOutlineCorners(other);
+        o.forEach((a, i) => segments.push([a, o[(i + 1) % o.length]]));
+      } else {
+        const [a, b] = wallEndpoints(other);
+        segments.push([a, b]);
+      }
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => segments.push([a, quad[(i + 1) % quad.length]]));
+    } else if (other.type === "room") {
+      // Für Gänge & Co. ("outline") zählt der sichtbare Außenrand des
+      // Wandstrichs, für Wand-an-Zimmer-Stöße ("center") der Umriss selbst
+      const corners = wallSurface === "outline" ? roomOuterCorners(other) : roomCorners(other);
+      corners.forEach((a, i) => segments.push([a, corners[(i + 1) % corners.length]]));
+    }
+  }
+  return segments;
+}
+
+/** Magnetisches Bündig-Snapping: Liegt einer der übergebenen Punkte (Wand-Endpunkte
+ *  bzw. Gang-Ecken an der Kandidaten-Position) nahe an einem Segment-Endpunkt
+ *  (bevorzugt) oder auf einer Segment-Linie (T-Stoß), liefert die Funktion die
+ *  Verschiebung dorthin (nur Translation – die Ausrichtung bleibt unverändert). */
+export function flushSnapDelta(myPoints, targets,
+  cornerTolerance = snapToleranceWorld(14), lineTolerance = snapToleranceWorld(9),
+  mySegments = null) {
+  // Je Ziel-Segment gewinnt eine nahe ECKE gegen den Linien-Treffer desselben
+  // Segments (bündiger Eckstoß statt T-Stoß kurz vor der Ecke). ÜBER die
+  // Segmente hinweg gilt zweistufig: SEHR nahe Ecken gewinnen immer (der
+  // bündige Eckstoß ist dann klar gemeint), ansonsten zählt schlicht die
+  // Distanz – eine entfernte Fremd-Ecke (z. B. eines Zimmers dahinter) darf
+  // die eigentlich angepeilte, nähere Fläche nicht verdrängen.
+  let best = null;
+  for (const [a, b] of targets) {
+    let corner = null;
+    let line = null;
+    // Ecke an Ecke
+    for (const tp of [a, b]) {
+      for (const mp of myPoints) {
+        const dist = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+        if (dist <= cornerTolerance && (!corner || dist < corner.dist)) {
+          corner = { dx: tp.x - mp.x, dy: tp.y - mp.y, dist, corner: true };
+        }
+      }
+    }
+    // Eigener Punkt auf Ziel-Linie (T-Stoß)
+    for (const mp of myPoints) {
+      const cp = closestPointOnSegment(a, b, mp);
+      const dist = Math.hypot(cp.x - mp.x, cp.y - mp.y);
+      if (dist <= lineTolerance && (!line || dist < line.dist)) {
+        line = { dx: cp.x - mp.x, dy: cp.y - mp.y, dist };
+      }
+    }
+    // Umkehr-Regel: Ziel-Ecke auf eigene Fläche legen (z. B. kurze Gangkante
+    // mitten an einer langen Wand – keine eigene Ecke ist dann in der Nähe)
+    if (mySegments) {
+      for (const tp of [a, b]) {
+        for (const [ma, mb] of mySegments) {
+          const cp = closestPointOnSegment(ma, mb, tp);
+          const dist = Math.hypot(cp.x - tp.x, cp.y - tp.y);
+          if (dist <= lineTolerance && (!line || dist < line.dist)) {
+            line = { dx: tp.x - cp.x, dy: tp.y - cp.y, dist };
+          }
+        }
+      }
+    }
+    const candidate = corner || line;
+    if (candidate && (!best || snapRank(candidate) < snapRank(best))) best = candidate;
+  }
+  return best;
+}
+
+/** Rangfolge von Snap-Kandidaten: sehr nahe Ecken gewinnen immer (bündiger
+ *  Eckstoß ist dann klar gemeint), ansonsten entscheidet die Distanz. */
+export function snapRank(c) {
+  if (c.corner && c.dist <= snapToleranceWorld(5)) return c.dist - 1000000;
+  return c.dist;
+}
+
+/** Magnet für gezogene Wände: An andere Wände und Zimmerwände stößt die Wand
+ *  mit ihrer MITTELLINIE (bündiger Wandstoß wie im Grundriss üblich); an
+ *  Gangkanten dockt sie dagegen mit ihrem sichtbaren UMRISS an, damit die
+ *  wandzugewandte Gangkante an der Wand-Außenkante abschließt. */
+export function wallSnapDelta(wall, candX, candY) {
+  const centerSegs = [];
+  const corridorSegs = [];
+  for (const other of state.layout.elements) {
+    if (other === wall) continue;
+    if (other.type === "wall") {
+      centerSegs.push(wallEndpoints(other));
+    } else if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => centerSegs.push([a, corners[(i + 1) % corners.length]]));
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => corridorSegs.push([a, quad[(i + 1) % quad.length]]));
+    }
+  }
+  const byCenter = flushSnapDelta(wallEndpoints(wall, candX, candY), centerSegs);
+  const outline = wallOutlineCorners(wall, candX, candY);
+  const outlineSegs = outline.map((p, i) => [p, outline[(i + 1) % outline.length]]);
+  const byOutline = flushSnapDelta(outline, corridorSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), outlineSegs);
+  // Gleiche Rangfolge wie in flushSnapDelta (sehr nahe Ecken gewinnen immer)
+  if (byCenter && byOutline) return snapRank(byCenter) <= snapRank(byOutline) ? byCenter : byOutline;
+  return byCenter || byOutline;
+}
+
+/** Magnet für gezogene Zimmer (candCorners = Kandidaten-Umriss): An andere
+ *  Zimmer stößt der UMRISS (die mittig gezeichneten Wandstriche überlagern
+ *  sich zu einer gemeinsamen Wand) und an freistehende Wände deren
+ *  Mittellinie; an Gangkanten dockt dagegen der sichtbare AUSSENRAND des
+ *  eigenen Wandstrichs an. */
+export function roomSnapDelta(room, candCorners) {
+  const centerSegs = [];
+  const corridorSegs = [];
+  for (const other of state.layout.elements) {
+    if (other === room) continue;
+    if (other.type === "room") {
+      const corners = roomCorners(other);
+      corners.forEach((a, i) => centerSegs.push([a, corners[(i + 1) % corners.length]]));
+    } else if (other.type === "wall") {
+      centerSegs.push(wallEndpoints(other));
+    } else if (other.type === "corridor" && other.corners?.length) {
+      const quad = other.corners;
+      quad.forEach((a, i) => corridorSegs.push([a, quad[(i + 1) % quad.length]]));
+    }
+  }
+  const mySegs = candCorners.map((p, i) => [p, candCorners[(i + 1) % candCorners.length]]);
+  const byCenter = flushSnapDelta(candCorners, centerSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), mySegs);
+  const myOuter = outerOutline(candCorners, ROOM_WALL_STROKE / 2);
+  const myOuterSegs = myOuter.map((p, i) => [p, myOuter[(i + 1) % myOuter.length]]);
+  const byOuter = flushSnapDelta(myOuter, corridorSegs,
+    snapToleranceWorld(14), snapToleranceWorld(9), myOuterSegs);
+  if (byCenter && byOuter) return snapRank(byCenter) <= snapRank(byOuter) ? byCenter : byOuter;
+  return byCenter || byOuter;
+}
+
+/** Dockt eine Wandöffnung (Tür oder Fenster) an die nächstgelegene Wand an:
+ *  Dicke = Wanddicke, parallel ausgerichtet und deckend auf der
+ *  Wand-Mittellinie (steht vorne/hinten nicht über); die Position entlang
+ *  der Wand (links/rechts) bleibt erhalten. */
+export function snapOpeningToWall(opening) {
+  const center = { x: opening.x + opening.w / 2, y: opening.y + opening.h / 2 };
+  const wall = nearestWallSegment(center);
+  if (!wall) return false;
+  const angle = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI;
+  opening.h = Math.max(4, Math.round(wall.thickness));
+  opening.rotation = ((Math.round(angle) % 360) + 360) % 360;
+  opening.x = Math.round(wall.point.x - opening.w / 2);
+  opening.y = Math.round(wall.point.y - opening.h / 2);
+  return true;
+}
+
+/** Nächste Zimmerwand (Kante) zu einem Punkt – für "Eckpunkt hinzufügen". */
+export function nearestRoomEdge(pos, tolerance) {
+  let best = null;
+  for (const roomEl of roomsOf()) {
+    const corners = roomCorners(roomEl);
+    for (let i = 0; i < corners.length; i += 1) {
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      const cp = closestPointOnSegment(a, b, pos);
+      const dist = Math.hypot(cp.x - pos.x, cp.y - pos.y);
+      if (dist <= tolerance && (!best || dist < best.dist)) {
+        best = { room: roomEl, index: i, point: cp, dist };
+      }
+    }
+  }
+  return best;
+}
+
+/** Snap-Kandidaten: Wandkoordinaten anderer Zimmer und Gangkanten. */
+export function wallSnapCandidates(excludeRoom) {
+  const xs = [];
+  const ys = [];
+  for (const room of roomsOf()) {
+    if (room === excludeRoom) continue;
+    const polygon = roomPolygon(room);
+    if (polygon) {
+      for (const p of polygon) { xs.push(p.x); ys.push(p.y); }
+    } else {
+      xs.push(room.x, room.x + room.w);
+      ys.push(room.y, room.y + room.h);
+    }
+  }
+  // Gangkanten als Snap-Ziele
+  for (const corridor of state.layout.elements.filter((e) => e.type === "corridor")) {
+    if (corridor.corners?.length) {
+      for (const p of corridor.corners) { xs.push(p.x); ys.push(p.y); }
+      continue;
+    }
+    // Altformat: je Segment die beiden Außenkanten (Mittellinie ± halbe Breite)
+    const half = (corridor.h || 100) / 2;
+    const pts = corridorPoints(corridor);
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (a.y === b.y) ys.push(a.y - half, a.y + half);   // horizontales Segment
+      if (a.x === b.x) xs.push(a.x - half, a.x + half);   // vertikales Segment
+    }
+  }
+  return { xs, ys };
+}
+
+export function snapToCandidates(value, candidates) {
+  let best = snap(value);
+  let bestDist = EDGE_SNAP + 1;
+  for (const candidate of candidates) {
+    const dist = Math.abs(value - candidate);
+    if (dist <= EDGE_SNAP && dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best;
+}

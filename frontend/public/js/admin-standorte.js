@@ -1,7 +1,7 @@
 /* Admin: Standorte (optional mit Adresse) und Stockwerke inkl. Sortierung. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, guard } from "./common.js";
 
 const status = document.getElementById("page-status");
 let locations = [];
@@ -49,114 +49,111 @@ async function load() {
     box.appendChild(card);
   });
 
-  wireActions(box);
 }
 
+
+/** Reihenfolge über sort_order persistieren (ein PUT je Eintrag). */
 async function saveOrder(list, path, extra = {}) {
-  // Reihenfolge über sort_order persistieren
   for (let i = 0; i < list.length; i += 1) {
     await api(`${path}/${list[i].id}`, { method: "PUT", body: { ...list[i], ...extra, sort_order: i } });
   }
 }
 
-function wireActions(box) {
-  box.querySelectorAll("[data-loc-up],[data-loc-down]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const up = button.dataset.locUp !== undefined;
-      const index = Number(up ? button.dataset.locUp : button.dataset.locDown);
-      const target = up ? index - 1 : index + 1;
-      if (target < 0 || target >= locations.length) return;
-      [locations[index], locations[target]] = [locations[target], locations[index]];
-      await saveOrder(locations.map((l) => ({ id: l.id, name: l.name, address: l.address })), "/api/admin/locations");
-      await load();
-    });
-  });
-  box.querySelectorAll("[data-loc-edit]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const location = locations.find((l) => l.id === Number(button.dataset.locEdit));
-      const name = prompt("Name des Standorts:", location.name);
-      if (name === null) return;
-      const address = prompt("Adresse (optional):", location.address || "");
-      if (address === null) return;
-      await api(`/api/admin/locations/${location.id}`, {
-        method: "PUT",
-        body: { name: name.trim() || "Standort", address: address.trim(), sort_order: location.sort_order },
-      });
-      await load();
-    });
-  });
-  box.querySelectorAll("[data-loc-del]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!confirm("Standort inklusive Stockwerke wirklich löschen?")) return;
-      try {
-        await api(`/api/admin/locations/${button.dataset.locDel}`, { method: "DELETE" });
-        await load();
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
-    });
-  });
+/** Zwei Einträge tauschen und die neue Reihenfolge speichern. Schlägt ein
+ *  PUT fehl, wird trotzdem neu geladen – die Anzeige zeigt dann den
+ *  tatsächlich gespeicherten Stand statt einer nur lokal vertauschten Liste. */
+async function moveEntry(list, index, target, save) {
+  if (target < 0 || target >= list.length) return;
+  const reordered = [...list];
+  [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  try {
+    await save(reordered);
+  } finally {
+    await load();
+  }
+}
 
-  box.querySelectorAll("[data-floor-up],[data-floor-down]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const up = button.dataset.floorUp !== undefined;
-      const [locId, indexRaw] = (up ? button.dataset.floorUp : button.dataset.floorDown).split(":");
-      const location = locations.find((l) => l.id === Number(locId));
-      const index = Number(indexRaw);
-      const target = up ? index - 1 : index + 1;
-      if (target < 0 || target >= location.floors.length) return;
-      [location.floors[index], location.floors[target]] = [location.floors[target], location.floors[index]];
-      await saveOrder(
-        location.floors.map((f) => ({ id: f.id, name: f.name })),
-        "/api/admin/floors", { location_id: location.id },
-      );
-      await load();
+/* Aktionen der (bei jedem Laden neu aufgebauten) Standort-Karten: EIN
+   delegierter Listener je Ereignisart, einmalig in init() registriert. */
+const actions = {
+  async locUp(button) { await moveLocation(Number(button.dataset.locUp), -1); },
+  async locDown(button) { await moveLocation(Number(button.dataset.locDown), 1); },
+  async locEdit(button) {
+    const location = locations.find((l) => l.id === Number(button.dataset.locEdit));
+    const name = prompt("Name des Standorts:", location.name);
+    if (name === null) return;
+    const address = prompt("Adresse (optional):", location.address || "");
+    if (address === null) return;
+    await api(`/api/admin/locations/${location.id}`, {
+      method: "PUT",
+      body: { name: name.trim() || "Standort", address: address.trim(), sort_order: location.sort_order },
     });
-  });
-  box.querySelectorAll("[data-floor-edit]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const [floorId, locId] = button.dataset.floorEdit.split(":");
-      const location = locations.find((l) => l.id === Number(locId));
-      const floor = location.floors.find((f) => f.id === Number(floorId));
-      const name = prompt("Name des Stockwerks:", floor.name);
-      if (name === null) return;
-      await api(`/api/admin/floors/${floor.id}`, {
-        method: "PUT",
-        body: { location_id: location.id, name: name.trim() || "Stockwerk", sort_order: floor.sort_order },
-      });
-      await load();
+    await load();
+  },
+  async locDel(button) {
+    if (!confirm("Standort inklusive Stockwerke wirklich löschen?")) return;
+    await api(`/api/admin/locations/${button.dataset.locDel}`, { method: "DELETE" });
+    await load();
+  },
+  async floorUp(button) { await moveFloor(button.dataset.floorUp, -1); },
+  async floorDown(button) { await moveFloor(button.dataset.floorDown, 1); },
+  async floorEdit(button) {
+    const [floorId, locId] = button.dataset.floorEdit.split(":");
+    const location = locations.find((l) => l.id === Number(locId));
+    const floor = location.floors.find((f) => f.id === Number(floorId));
+    const name = prompt("Name des Stockwerks:", floor.name);
+    if (name === null) return;
+    await api(`/api/admin/floors/${floor.id}`, {
+      method: "PUT",
+      body: { location_id: location.id, name: name.trim() || "Stockwerk", sort_order: floor.sort_order },
     });
-  });
-  box.querySelectorAll("[data-floor-del]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!confirm("Stockwerk wirklich löschen?")) return;
-      try {
-        await api(`/api/admin/floors/${button.dataset.floorDel}`, { method: "DELETE" });
-        await load();
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
-    });
-  });
+    await load();
+  },
+  async floorDel(button) {
+    if (!confirm("Stockwerk wirklich löschen?")) return;
+    await api(`/api/admin/floors/${button.dataset.floorDel}`, { method: "DELETE" });
+    await load();
+  },
+};
 
-  box.querySelectorAll("[data-floor-form]").forEach((form) => {
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const locationId = Number(form.dataset.floorForm);
-      const input = form.querySelector("input");
-      await api("/api/admin/floors", {
-        method: "POST",
-        body: { location_id: locationId, name: input.value.trim() || "Stockwerk" },
-      });
-      await load();
+async function moveLocation(index, step) {
+  await moveEntry(locations, index, index + step, (list) => saveOrder(
+    list.map((l) => ({ id: l.id, name: l.name, address: l.address })), "/api/admin/locations"));
+}
+
+async function moveFloor(ref, step) {
+  const [locId, indexRaw] = ref.split(":");
+  const location = locations.find((l) => l.id === Number(locId));
+  const index = Number(indexRaw);
+  await moveEntry(location.floors, index, index + step, (list) => saveOrder(
+    list.map((f) => ({ id: f.id, name: f.name })), "/api/admin/floors", { location_id: location.id }));
+}
+
+function setupDelegation(box) {
+  box.addEventListener("click", guard(async (event) => {
+    const button = event.target.closest("button");
+    if (!button || !box.contains(button)) return;
+    const key = Object.keys(actions).find((k) => button.dataset[k] !== undefined);
+    if (key) await actions[key](button);
+  }, status));
+  box.addEventListener("submit", guard(async (event) => {
+    const form = event.target.closest("[data-floor-form]");
+    if (!form) return;
+    event.preventDefault();
+    const input = form.querySelector("input");
+    await api("/api/admin/floors", {
+      method: "POST",
+      body: { location_id: Number(form.dataset.floorForm), name: input.value.trim() || "Stockwerk" },
     });
-  });
+    await load();
+  }, status));
 }
 
 async function init() {
   await initAdmin("standorte", "admin.rooms");
+  setupDelegation(document.getElementById("locations"));
   await load();
-  document.getElementById("location-form").addEventListener("submit", async (event) => {
+  document.getElementById("location-form").addEventListener("submit", guard(async (event) => {
     event.preventDefault();
     await api("/api/admin/locations", {
       method: "POST",
@@ -169,7 +166,7 @@ async function init() {
     document.getElementById("location-name").value = "Standort";
     showStatus(status, "Standort angelegt.", "success");
     await load();
-  });
+  }, status));
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

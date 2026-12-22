@@ -1,0 +1,166 @@
+"""Geschäftslogik der Buchung: Zeitfenster, Zielperson, Tageslimits, Konflikte."""
+from datetime import date, datetime, time, timedelta
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from .. import settings_service
+from ..models import Booking, Desk, User
+from .booking_rules import STATUS_ACTIVE, validate_date_in_range
+from .users import get_or_fetch_user
+
+
+class BookingPayload(BaseModel):
+    desk_id: int
+    date: date
+    full_day: bool = True
+    start_hour: int | None = Field(default=None, ge=0, le=23)
+    end_hour: int | None = Field(default=None, ge=1, le=24)
+    # Buchung für Dritte:
+    for_username: str | None = Field(default=None, max_length=255)   # AD-/lokaler Benutzer
+    external_name: str | None = Field(default=None, max_length=255)  # Externe Person
+    # Automatische Anwesenheitsanzeige (Privacy by default: AUS)
+    auto_presence: bool = False
+    auto_presence_hour: int = Field(default=8, ge=0, le=23)
+
+    @model_validator(mode="after")
+    def check_hours(self):
+        if not self.full_day:
+            if self.start_hour is None or self.end_hour is None:
+                raise ValueError("Bei stundenweiser Buchung sind Beginn und Ende erforderlich.")
+            if self.end_hour <= self.start_hour:
+                raise ValueError("Das Ende muss nach dem Beginn liegen.")
+        if self.external_name is not None:
+            self.external_name = self.external_name.strip()
+            if not self.external_name:
+                raise ValueError("Der Name der externen Person darf nicht leer sein.")
+        if self.for_username and self.external_name:
+            raise ValueError("Bitte entweder einen Benutzer oder einen externen Namen angeben.")
+        return self
+
+
+def _require_others_perm(actor: User) -> None:
+    if not actor.has_perm("booking.others"):
+        raise HTTPException(status_code=403, detail="Keine Berechtigung, für andere zu buchen.")
+
+
+def resolve_target(db: Session, payload: BookingPayload, actor: User) -> tuple[User | None, str | None]:
+    """Ermittelt, für wen gebucht wird: (user, external_name)."""
+    if payload.external_name:
+        _require_others_perm(actor)
+        return None, payload.external_name
+    if payload.for_username and payload.for_username.strip().lower() != actor.username:
+        _require_others_perm(actor)
+        # Unbekannte AD-Benutzer (noch nie angemeldet) werden aus dem AD übernommen
+        return get_or_fetch_user(db, payload.for_username, purpose="wurde"), None
+    return actor, None
+
+
+def _time_window(payload: BookingPayload, cfg: dict) -> tuple[datetime, datetime]:
+    if payload.full_day:
+        if not cfg["booking.allow_daily"]:
+            raise HTTPException(status_code=422, detail="Tagesbuchungen sind deaktiviert.")
+        start_at = datetime.combine(payload.date, time.min)
+        return start_at, start_at + timedelta(days=1)
+    if not cfg["booking.allow_hourly"]:
+        raise HTTPException(status_code=422, detail="Stundenbuchungen sind deaktiviert.")
+    if payload.start_hour < int(cfg["booking.day_start"]) or payload.end_hour > int(cfg["booking.day_end"]):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Buchbar von {cfg['booking.day_start']}:00 bis {cfg['booking.day_end']}:00 Uhr.",
+        )
+    start_at = datetime.combine(payload.date, time(hour=payload.start_hour))
+    end_at = datetime.combine(payload.date, time.min) + timedelta(hours=payload.end_hour)
+    return start_at, end_at
+
+
+def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self: bool) -> None:
+    """Tageslimits (0 = unbegrenzt): eigene Buchungen zählen pro Person,
+    Buchungen für andere pro Buchendem."""
+    # Zeile des Buchenden sperren, damit parallele Anfragen das Limit nicht
+    # gemeinsam überschreiten (Zählen + Anlegen werden so serialisiert)
+    # key_share=True (FOR NO KEY UPDATE): verträgt sich mit den KEY-SHARE-Sperren,
+    # die Fremdschlüssel beim Anlegen von Buchungen setzen – sonst Deadlock, wenn
+    # A für B und gleichzeitig B für A bucht
+    db.execute(select(User.id).where(User.id == actor.id).with_for_update(key_share=True))
+    day_begin = datetime.combine(day, time.min)
+    day_filter = (
+        Booking.status == STATUS_ACTIVE,
+        Booking.start_at >= day_begin,
+        Booking.start_at < day_begin + timedelta(days=1),
+    )
+    if for_self:
+        limit = int(cfg["booking.limit_self_per_day"])
+        if limit > 0:
+            own = db.scalar(select(func.count()).select_from(Booking).where(
+                Booking.user_id == actor.id, *day_filter))
+            if own >= limit:
+                raise HTTPException(status_code=422, detail=(
+                    f"Tageslimit erreicht: Es sind höchstens {limit} eigene "
+                    f"Buchung{'en' if limit != 1 else ''} pro Tag möglich."))
+    else:
+        limit = int(cfg["booking.limit_others_per_day"])
+        if limit > 0:
+            others = db.scalar(select(func.count()).select_from(Booking).where(
+                Booking.booked_by_id == actor.id,
+                or_(Booking.user_id.is_(None), Booking.user_id != actor.id),
+                *day_filter))
+            if others >= limit:
+                raise HTTPException(status_code=422, detail=(
+                    f"Tageslimit erreicht: Es sind höchstens {limit} "
+                    f"Buchung{'en' if limit != 1 else ''} für andere Personen pro Tag möglich."))
+
+
+def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking:
+    """Legt eine Buchung an (HTTPException bei Regelverstößen)."""
+    cfg = settings_service.get_all(db)
+    validate_date_in_range(db, payload.date, for_booking=True, cfg=cfg)
+    start_at, end_at = _time_window(payload, cfg)
+    if end_at <= datetime.now():
+        raise HTTPException(status_code=422, detail="Der Buchungszeitraum liegt vollständig in der Vergangenheit.")
+
+    # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
+    # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
+    # (z. B. gerade deaktiviert oder fest vergeben)
+    desk = db.execute(
+        select(Desk).where(Desk.id == payload.desk_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if desk is None or not desk.is_active or not desk.room.is_active:
+        raise HTTPException(status_code=404, detail="Schreibtisch nicht gefunden oder nicht buchbar.")
+    if desk.assigned_user_id is not None:
+        raise HTTPException(status_code=409, detail="Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben.")
+
+    target_user, external_name = resolve_target(db, payload, actor)
+    for_self = external_name is None and target_user is not None and target_user.id == actor.id
+    _check_daily_limit(db, cfg, actor, payload.date, for_self)
+
+    conflict = db.scalar(
+        select(Booking).where(
+            Booking.desk_id == desk.id,
+            Booking.status == STATUS_ACTIVE,
+            Booking.start_at < end_at,
+            Booking.end_at > start_at,
+        )
+    )
+    if conflict:
+        raise HTTPException(status_code=409, detail="Der Schreibtisch ist im gewählten Zeitraum bereits gebucht.")
+
+    booking = Booking(
+        desk_id=desk.id,
+        user_id=target_user.id if target_user else None,
+        external_name=external_name,
+        booked_by_id=actor.id,
+        start_at=start_at,
+        end_at=end_at,
+        is_full_day=payload.full_day,
+        # Anwesenheit darf nur die betroffene Person selbst automatisch setzen
+        auto_presence=payload.auto_presence and for_self,
+        auto_presence_hour=payload.auto_presence_hour,
+    )
+    db.add(booking)
+    db.flush()
+    return booking

@@ -1,0 +1,238 @@
+/* Schwebende Bedienelemente: Kontextmenü, Wandlängen-Feld,
+   Eckwinkel-Feld und Grad-Anzeige beim Drehen. */
+import { cornerInteriorAngle, midPt, roomCorners, roomPolygon } from "../geometry.js";
+import { svgPoint, worldToScreen } from "./camera.js";
+import { addObject } from "./objects.js";
+import { syncRoomBBox } from "./placement.js";
+import { renderProps } from "./props-panel.js";
+import { render } from "./render.js";
+import { applyCornerAngle, applyWallLength, shiftCornerAngles } from "./rooms.js";
+import { select } from "./selection.js";
+import { nearestRoomEdge } from "./snapping.js";
+import { markDirty, snap, state, toM } from "./state.js";
+import { pushUndo } from "./undo.js";
+
+let contextMenuEl = null;
+
+/** Kontextmenü schließen (z. B. wenn die Objekte ausgetauscht werden). */
+export function hideContextMenu() {
+  if (contextMenuEl) contextMenuEl.hidden = true;
+}
+
+/** Kontextmenü (Rechtsklick auf die Zeichenfläche): alle Objekte lassen sich
+ *  auch hierüber hinzufügen – an der Stelle, an der geklickt wurde. */
+export function setupContextMenu(svg) {
+  const menu = document.createElement("div");
+  contextMenuEl = menu;
+  menu.id = "editor-context-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Objekt an dieser Stelle hinzufügen");
+  menu.hidden = true;
+  document.body.appendChild(menu);
+
+  let target = null;  // Plan-Koordinate des Rechtsklicks
+  let edgeTarget = null;  // nächstgelegene Zimmerwand (für neuen Eckpunkt)
+  // Spezial-Eintrag: neuen Eckpunkt in eine Zimmerwand einfügen
+  const vertexItem = document.createElement("button");
+  vertexItem.type = "button";
+  vertexItem.setAttribute("role", "menuitem");
+  vertexItem.hidden = true;
+  vertexItem.addEventListener("click", () => {
+    menu.hidden = true;
+    if (!edgeTarget) return;
+    const { room: roomEl, index, point } = edgeTarget;
+    pushUndo();
+    if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
+    roomEl.points.splice(index + 1, 0, { x: snap(point.x), y: snap(point.y) });
+    shiftCornerAngles(roomEl, { inserted: index + 1 });
+    syncRoomBBox(roomEl);
+    markDirty();
+    select({ kind: "element", ref: roomEl });
+  });
+  menu.appendChild(vertexItem);
+
+  const title = document.createElement("div");
+  title.className = "context-title";
+  title.textContent = "Hier hinzufügen:";
+  menu.appendChild(title);
+  // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent),
+  // alphabetisch sortiert für schnelles Auffinden
+  const paletteButtons = [...document.querySelectorAll("[data-add]")].sort((a, b) =>
+    a.textContent.replace(/^\+\s*/, "").localeCompare(
+      b.textContent.replace(/^\+\s*/, ""), "de"));
+  for (const paletteButton of paletteButtons) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.textContent = paletteButton.textContent.replace(/^\+\s*/, "");
+    item.addEventListener("click", () => {
+      menu.hidden = true;
+      if (target) addObject(paletteButton.dataset.add, target);
+    });
+    menu.appendChild(item);
+  }
+
+  const hide = () => { menu.hidden = true; };
+  svg.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    target = svgPoint(event);
+    // Nahe einer Zimmerwand? Dann "Eckpunkt hinzufügen" anbieten
+    edgeTarget = nearestRoomEdge(target, Math.max(12, state.view.w / 60));
+    if (edgeTarget) {
+      const label = edgeTarget.room.room_number || edgeTarget.room.text || "Zimmer";
+      vertexItem.textContent = `Eckpunkt hinzufügen (${label})`;
+      vertexItem.hidden = false;
+    } else {
+      vertexItem.hidden = true;
+    }
+    menu.hidden = false;
+    // Am Bildschirmrand nicht überstehen
+    const rect = menu.getBoundingClientRect();
+    const x = Math.min(event.clientX, window.innerWidth - rect.width - 8);
+    const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(4, x)}px`;
+    menu.style.top = `${Math.max(4, y)}px`;
+  });
+  document.addEventListener("click", hide);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hide();
+  });
+  window.addEventListener("scroll", hide, { passive: true });
+}
+
+let wallEditorEl = null;
+
+export function hideWallEditor() {
+  if (wallEditorEl) wallEditorEl.hidden = true;
+  hideCornerEditor();
+}
+
+/** Kleines schwebendes Feld an der angeklickten Wand: Länge in Metern eingeben.
+ *  Verschwindet, sobald die Wand abgewählt wird. */
+export function showWallEditor(item, index) {
+  if (!wallEditorEl) {
+    wallEditorEl = document.createElement("div");
+    wallEditorEl.id = "wall-editor";
+    wallEditorEl.innerHTML = `
+      <label for="wall-editor-input">Wand <span id="wall-editor-nr"></span> (m)</label>
+      <input type="number" id="wall-editor-input" step="0.1" min="0.2">`;
+    document.body.appendChild(wallEditorEl);
+    wallEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
+  }
+  const corners = roomCorners(item);
+  const a = corners[index];
+  const b = corners[(index + 1) % corners.length];
+  const isClosing = index === corners.length - 1;
+  const input = wallEditorEl.querySelector("#wall-editor-input");
+  wallEditorEl.querySelector("#wall-editor-nr").textContent = String(index + 1)
+    + (isClosing ? " – schließend, ergibt sich" : "");
+  input.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
+  input.disabled = isClosing;
+  input.onchange = () => {
+    applyWallLength(item, index, Number(input.value));
+    if (!wallEditorEl.hidden) showWallEditor(item, index);  // neu positionieren
+  };
+  input.onkeydown = (event) => {
+    if (event.key === "Escape") { state.selectedWallIndex = null; hideWallEditor(); render(); }
+  };
+  const mid = worldToScreen(midPt(a, b));
+  wallEditorEl.style.left = `${Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
+  wallEditorEl.style.top = `${Math.max(4, mid.y + 12)}px`;
+  wallEditorEl.hidden = false;
+  input.focus();
+  input.select();
+}
+
+let rotateIndicatorEl = null;
+
+/** Kleine Grad-Anzeige neben dem Mauszeiger, solange gedreht wird. */
+export function showRotateIndicator(worldPoint, degrees) {
+  if (!rotateIndicatorEl) {
+    rotateIndicatorEl = document.createElement("div");
+    rotateIndicatorEl.id = "rotate-indicator";
+    document.body.appendChild(rotateIndicatorEl);
+  }
+  const screen = worldToScreen(worldPoint);
+  rotateIndicatorEl.style.left = `${Math.round(screen.x + 16)}px`;
+  rotateIndicatorEl.style.top = `${Math.round(screen.y - 30)}px`;
+  rotateIndicatorEl.textContent = `${Math.round(degrees)}°`;
+  rotateIndicatorEl.hidden = false;
+}
+
+export function hideRotateIndicator() {
+  if (rotateIndicatorEl) rotateIndicatorEl.hidden = true;
+}
+
+let cornerEditorEl = null;
+
+let cornerEditorHideTimer = null;
+
+export function hideCornerEditor() {
+  if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+  if (cornerEditorEl) cornerEditorEl.hidden = true;
+}
+
+/** Verzögertes Ausblenden: lässt dem Mauszeiger Zeit, vom Eckgriff in das
+ *  Fensterchen zu wechseln (dort wird der Timer wieder abgebrochen). */
+export function scheduleCornerEditorHide() {
+  if (cornerEditorHideTimer) clearTimeout(cornerEditorHideTimer);
+  cornerEditorHideTimer = setTimeout(() => {
+    cornerEditorHideTimer = null;
+    if (cornerEditorEl) cornerEditorEl.hidden = true;
+  }, 350);
+}
+
+/** Kleines schwebendes Feld nahe einer Zimmerecke: Innenwinkel anzeigen und
+ *  fest vorgeben oder wieder auf Automatisch stellen. Öffnet sich, sobald der
+ *  Mauszeiger in die Nähe des Eckgriffs kommt. */
+export function showCornerEditor(item, index) {
+  if (!cornerEditorEl) {
+    cornerEditorEl = document.createElement("div");
+    cornerEditorEl.id = "corner-editor";
+    cornerEditorEl.innerHTML = `
+      <label for="corner-editor-input">Ecke <span id="corner-editor-nr"></span> – Winkel (°)</label>
+      <input type="number" id="corner-editor-input" step="0.1" min="1" max="359">
+      <button type="button" id="corner-editor-auto" class="secondary">Automatisch</button>
+      <span id="corner-editor-state"></span>`;
+    document.body.appendChild(cornerEditorEl);
+    cornerEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
+    cornerEditorEl.addEventListener("pointerenter", () => {
+      if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+    });
+    cornerEditorEl.addEventListener("pointerleave", scheduleCornerEditorHide);
+  }
+  if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
+  const points = roomPolygon(item) ? item.points : roomCorners(item);
+  if (index >= points.length) return;
+  const input = cornerEditorEl.querySelector("#corner-editor-input");
+  const stateLabel = cornerEditorEl.querySelector("#corner-editor-state");
+  const fixedValue = item.corner_angles ? item.corner_angles[index] : undefined;
+  cornerEditorEl.querySelector("#corner-editor-nr").textContent = String(index + 1);
+  input.value = fixedValue != null
+    ? Number(fixedValue)
+    : Math.round(cornerInteriorAngle(points, index) * 10) / 10;
+  stateLabel.textContent = fixedValue != null ? "fest" : "automatisch";
+  input.onchange = () => {
+    const value = Number(input.value);
+    if (!Number.isFinite(value) || value < 1 || value > 359) return;
+    pushUndo();
+    if (!item.corner_angles) item.corner_angles = {};
+    item.corner_angles[index] = value;
+    applyCornerAngle(item, index, value);
+    markDirty(); render(); renderProps(false);
+    showCornerEditor(item, index);  // Zustand und Position aktualisieren
+  };
+  input.onkeydown = (event) => {
+    if (event.key === "Escape") hideCornerEditor();
+  };
+  cornerEditorEl.querySelector("#corner-editor-auto").onclick = () => {
+    pushUndo();
+    if (item.corner_angles) delete item.corner_angles[index];
+    markDirty(); render(); renderProps(false);
+    showCornerEditor(item, index);
+  };
+  const screen = worldToScreen(points[index]);
+  cornerEditorEl.style.left = `${Math.max(4, Math.min(screen.x + 14, window.innerWidth - 300))}px`;
+  cornerEditorEl.style.top = `${Math.max(4, screen.y + 14)}px`;
+  cornerEditorEl.hidden = false;
+}

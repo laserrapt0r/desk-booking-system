@@ -2,11 +2,17 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect
+from sqlalchemy.exc import DataError
 
-from . import config, kerberos_auth, migrations, scheduler, security
+from . import config, kerberos_auth, migrations, scheduler, security, settings_service
 from .db import Base, SessionLocal, engine
 from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
@@ -16,9 +22,6 @@ log = logging.getLogger(__name__)
 
 # Anwendungs-Logs zusätzlich persistent nach außen schreiben (./data/app/logs)
 try:
-    import os
-    from logging.handlers import RotatingFileHandler
-
     _log_dir = os.path.join(config.DATA_DIR, "logs")
     os.makedirs(_log_dir, exist_ok=True)
     _file_handler = RotatingFileHandler(
@@ -32,10 +35,13 @@ except OSError as exc:  # pragma: no cover - z. B. read-only Mount
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Leere Datenbank? Dann legt create_all() das aktuelle Schema vollständig an
+    # und die Migrationen (für Bestandsdatenbanken) entfallen.
+    fresh = not inspect(engine).has_table("users")
     Base.metadata.create_all(engine)
     # Versionierter Upgradepfad: passt Bestandsdatenbanken jeder älteren Version
     # automatisch an (siehe migrations.py und docs/CHANGELOG.md)
-    migrations.run_upgrades()
+    migrations.run_upgrades(fresh=fresh)
     with SessionLocal() as db:
         seed(db)
     kerberos_auth.apply_keytab_env()
@@ -60,6 +66,25 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=config.APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
+
+@app.exception_handler(RequestValidationError)
+async def _validation_failed(request: Request, exc: RequestValidationError):
+    """Wie FastAPIs Standardantwort, aber ohne Echo der Eingabe: Sie kann
+    Passwörter enthalten oder NaN/Unendlich, das sich nicht als JSON ausgeben
+    lässt (sonst 500 statt 422)."""
+    errors = [{k: v for k, v in err.items() if k not in ("input", "ctx", "url")}
+              for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
+@app.exception_handler(DataError)
+async def _invalid_data(request: Request, exc: DataError):
+    """Werte, die PostgreSQL ablehnt (z. B. NUL-Zeichen, zu lange Texte), sind
+    Eingabefehler – kein 500 mit Stacktrace im Log."""
+    log.warning("Ungültige Eingabe abgelehnt (%s %s): %s", request.method, request.url.path,
+                type(exc.orig).__name__ if exc.orig is not None else "DataError")
+    return JSONResponse(status_code=422, content={"detail": "Ungültige Eingabe (unzulässige Zeichen oder Werte)."})
+
 # Zustandsändernde Methoden, die einen CSRF-Token benötigen
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_EXEMPT_PATHS = {
@@ -68,48 +93,78 @@ CSRF_EXEMPT_PATHS = {
 }
 
 
-@app.middleware("http")
-async def db_session_middleware(request: Request, call_next):
-    """Erzeugt die request-gebundene DB-Session und committet VOR dem Senden
-    der Antwort (garantiert Read-your-own-writes für Folge-Requests)."""
-    request.state.db = SessionLocal()
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+
+
+def _csrf_failed(request: Request) -> bool:
+    """CSRF-Prüfung (Double-Submit über Header; Token ist an die Session gebunden)."""
+    if request.method not in MUTATING_METHODS or request.url.path in CSRF_EXEMPT_PATHS:
+        return False
+    token = request.cookies.get(config.SESSION_COOKIE)
+    if not token:
+        return False
+    rec = security.get_session(request.state.db, token)
+    header = request.headers.get("x-csrf-token", "")
+    return rec is not None and (not header or header != rec.csrf_token)
+
+
+def _open_and_check_csrf(request: Request):
+    """Erzeugt die Request-Session und prüft CSRF. Danach wird die Verbindung
+    sofort wieder freigegeben (rollback), damit sie nicht während des Einlesens
+    des Request-Bodys belegt bleibt. Läuft im Threadpool (blockierende DB-Arbeit)."""
+    db = SessionLocal()
+    request.state.db = db
     try:
-        response = await call_next(request)
-        if response.status_code < 400:
-            request.state.db.commit()
-        else:
-            request.state.db.rollback()
-        return response
-    except Exception:
-        request.state.db.rollback()
-        raise
+        return _csrf_failed(request)
     finally:
-        request.state.db.close()
+        db.rollback()
+
+
+def _finish(db, success: bool) -> None:
+    try:
+        if success:
+            db.commit()
+        else:
+            db.rollback()
+    finally:
+        db.close()
 
 
 @app.middleware("http")
-async def security_middleware(request: Request, call_next):
-    # CSRF-Prüfung (Double-Submit über Header; Token ist an die Session gebunden)
-    if request.method in MUTATING_METHODS and request.url.path not in CSRF_EXEMPT_PATHS:
-        token = request.cookies.get(config.SESSION_COOKIE)
-        if token:
-            header = request.headers.get("x-csrf-token", "")
-            with SessionLocal() as db:
-                rec = security.get_session(db, token)
-            if rec is not None and (not header or header != rec.csrf_token):
-                return JSONResponse(
-                    status_code=403,
-                    content={"detail": "CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden."},
-                )
-
-    response = await call_next(request)
-
-    # Sicherheits-Header für alle API-Antworten
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+async def request_middleware(request: Request, call_next):
+    """Eine DB-Session je Request (auch für die CSRF-Prüfung). Commit erfolgt VOR
+    dem Senden der Antwort (Read-your-own-writes für Folge-Requests), bei
+    Fehlerstatus Rollback. Sicherheits-Header kommen auf JEDE Antwort.
+    Sämtliche DB-Arbeit läuft im Threadpool, nie im Event-Loop: Ist der
+    Verbindungspool ausgelastet, warten nur Worker-Threads, nicht der Server."""
+    try:
+        csrf_failed = await run_in_threadpool(_open_and_check_csrf, request)
+    except Exception:
+        db = getattr(request.state, "db", None)
+        if db is not None:
+            await run_in_threadpool(_finish, db, False)
+        raise
+    db = request.state.db
+    try:
+        if csrf_failed:
+            response = JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden."},
+            )
+        else:
+            response = await call_next(request)
+    except Exception:
+        await run_in_threadpool(_finish, db, False)
+        raise
+    await run_in_threadpool(_finish, db, not csrf_failed and response.status_code < 400)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers[name] = value
     return response
 
 
@@ -123,10 +178,6 @@ app.include_router(admin.router)
 
 @app.get("/api/health")
 def health():
-    from .db import SessionLocal as _SessionLocal
-
-    with _SessionLocal() as db:
-        from . import settings_service
-
+    with SessionLocal() as db:
         app_name = settings_service.get(db, "app.name")
     return {"status": "ok", "app": app_name, "version": config.APP_VERSION}

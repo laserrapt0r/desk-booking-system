@@ -1,8 +1,8 @@
 /* Admin: Mailserver, Client-Zertifikat und Erinnerungs-Einstellungen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, readUploadFile } from "./common.js";
-import { bindSettingsForm } from "./settings-form.js";
+import { showStatus, appendUpload } from "./common.js";
+import { bindSettingsForm, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
 
@@ -19,7 +19,7 @@ function updatePasswordHint(settings) {
 }
 
 async function init() {
-  await initAdmin("mail", "admin.settings");
+  const me = await initAdmin("mail", "admin.settings");
   const settings = await api("/api/admin/settings");
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
     // Nach dem Speichern den Passwort-Status auffrischen und das Feld leeren
@@ -31,6 +31,12 @@ async function init() {
   });
   updateCertState(settings);
   updatePasswordHint(settings);
+  const buttons = ["cert-file", "key-file", "cert-upload", "cert-delete", "test-to", "mail-test"]
+    .map((id) => document.getElementById(id));
+  if (lockSecurityFields(document.getElementById("settings-form"), me, buttons)) {
+    showStatus(status, "Mailserver, Zugangsdaten, Zertifikat und Testmail sind schreibgeschützt – "
+      + `Absender und Erinnerungen können Sie ändern. ${FULL_ADMIN_HINT}`, "info");
+  }
 
   document.getElementById("cert-upload").addEventListener("click", async () => {
     const cert = document.getElementById("cert-file");
@@ -43,8 +49,8 @@ async function init() {
       // Dateien vorab einlesen: liefert bei Sandbox-Browsern eine klare
       // Fehlermeldung statt eines abgebrochenen Uploads
       const formData = new FormData();
-      formData.append("cert", await readUploadFile(cert.files[0], "Zertifikat"), cert.files[0].name);
-      formData.append("key", await readUploadFile(key.files[0], "privater Schlüssel"), key.files[0].name);
+      await appendUpload(formData, "cert", cert.files[0], "Zertifikat");
+      await appendUpload(formData, "key", key.files[0], "privater Schlüssel");
       await api("/api/admin/mail/cert", { method: "POST", formData });
       showStatus(status, "Zertifikat wurde hochgeladen.", "success");
       updateCertState(await api("/api/admin/settings"));

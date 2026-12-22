@@ -19,11 +19,14 @@ und verlinkt in alle Verwaltungsbereiche.
 - **Lokale Benutzer anlegen**: Benutzername, Anzeigename, E-Mail (optional, mit Formatprüfung),
   Passwort (mindestens 10 Zeichen; wird ausschließlich als Hash gespeichert) und Rollen.
 - **Bearbeiten**: Anzeigename, E-Mail, Rollen und Aktiv-Status ändern; für lokale Konten
-  kann ein **neues Passwort** gesetzt werden (Passwort-Reset).
+  kann ein **neues Passwort** gesetzt werden (Passwort-Reset). Dabei werden alle
+  laufenden Sitzungen des Kontos beendet.
 - **AD-Benutzer** erscheinen automatisch nach ihrer ersten Anmeldung. Ihre Passwörter und
   Stammdaten verwaltet das Active Directory; Rollen erhalten sie über das
   AD-Gruppen-Mapping (siehe unten).
 - Das eigene Konto kann nicht gelöscht oder deaktiviert werden.
+- **Löschen** eines Benutzers storniert dessen künftige Buchungen (die Tische werden
+  wieder frei).
 
 ## 3. Rollen, Rechte & AD-Gruppen
 
@@ -37,8 +40,32 @@ Berechtigungen werden über **Rollen** vergeben:
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
 | Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter |
 
-Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Systemrollen,
-nicht löschbar). Eigene Rollen lassen sich frei definieren.
+Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Systemrollen:
+nicht löschbar, nicht umbenennbar, Berechtigungen lassen sich nur ergänzen, nicht
+entziehen – sie werden z. B. als Standardrolle für AD-Benutzer per Name referenziert).
+Eigene Rollen lassen sich frei definieren. Umbenennen darf eine Rolle nur, wer alle
+ihre Administrationsrechte selbst besitzt; die aktuell eingestellte Standardrolle für
+AD-Benutzer kann weder gelöscht noch umbenannt werden (erst eine andere Standardrolle
+wählen).
+
+**Sicherheitskritische Einstellungen nur für Volladministratoren:** Alle LDAP- und
+Kerberos-Einstellungen (inkl. Keytab), Mailserver, Port, Verschlüsselung,
+Zugangsdaten und Client-Zertifikat, die Basis-URL sowie die Cookie-Sicherheit darf
+nur **ändern**, wer **alle** Administrationsrechte besitzt – auch per
+Einstellungs-Import. Wer sie kontrolliert, könnte sich sonst über einen eigenen
+Anmelde- oder Mailserver Zugriff auf beliebige Konten verschaffen. LDAP-
+Verbindungstest und Testmail stehen ebenfalls nur Volladministratoren zur
+Verfügung; ihre Fehlermeldungen nennen nur die Fehlerart, Details stehen im
+Backend-Log.
+
+**Schutz vor Rechteausweitung:** Sie können nur Administrationsrechte vergeben oder
+entziehen, die Sie selbst besitzen – das gilt für Rollen, Rollenzuweisungen an
+Benutzer, AD-Gruppen-Zuordnungen und die Standardrolle. Konten mit
+Administrationsrechten, die Sie selbst nicht haben (z. B. ein Volladministrator),
+können Sie weder bearbeiten noch löschen oder ihr Passwort zurücksetzen. Normale
+Benutzer sowie die Buchungsrechte („buchen", „für andere buchen") können
+Benutzerverwalter weiterhin frei verwalten. Wer nur „Benutzer, Rollen & AD-Zuordnungen
+verwalten" hat, kann sich so nicht selbst zum Volladministrator machen.
 
 **AD-Gruppen → Rollen:** Tragen Sie eine AD-Gruppe (vollständiger DN oder nur der
 Gruppenname/CN) ein und wählen Sie die Rolle. AD-Benutzer erhalten die **gemappten**
@@ -255,12 +282,19 @@ Je Schreibtisch pflegen Sie Name, Buchbarkeit, Farbe, ggf. die feste Zuweisung u
 ↕-Symbol (höhenverstellbar) werden direkt auf dem Tisch dargestellt. Zum Löschen von
 Tischen mit Buchungen siehe „Tisch löschen" oben (Warnmeldung mit Bestätigung).
 
+Wird ein Tisch auf **nicht buchbar** gesetzt, werden seine künftigen Buchungen beim
+Veröffentlichen storniert; wird er einer Person **fest zugewiesen**, werden die
+künftigen Buchungen **anderer** Personen an diesem Tisch storniert. Der Editor
+meldet die Anzahl stornierter Buchungen nach dem Veröffentlichen.
+
 ### 4.5 Export / Import
 
 Unter *Bereiche* exportieren Sie die gesamte Raumkonfiguration (Bereiche, Grundrisse,
 Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import aktualisiert
 Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exportdateien
-(Version 1) werden automatisch übernommen.
+(Version 1) werden automatisch übernommen. Doppelte Tischnamen innerhalb eines Bereichs und
+ungültige Farbangaben werden mit einer Fehlermeldung abgelehnt; Tische, die durch den
+Import deaktiviert werden, verlieren ihre künftigen Buchungen.
 
 ## 4a. Objekte (Maße & Mouseover)
 
@@ -324,6 +358,14 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   (für Erinnerungen und die Passwort-vergessen-Funktion).
 - Beim Setzen eines Passworts können Sie anhaken, dass es **beim nächsten Login geändert
   werden muss** – der Benutzer wird dann bis zur Änderung auf die Profilseite geleitet.
+- **Passwort vergessen:** Der Reset-Link in der E-Mail wird aus der **Basis-URL** der
+  Anwendung gebildet (Einstellung `app.base_url`, z. B. `https://buchung.firma.de`;
+  ersatzweise vom technischen Betrieb als `PUBLIC_BASE_URL` hinterlegt). Ist keine
+  Basis-URL konfiguriert, wird **keine** Reset-Mail verschickt. Je Konto werden
+  höchstens 5 Anfragen in 15 Minuten bearbeitet (je IP-Adresse 20); der Login des
+  Kontos bleibt davon unberührt. Nach einem Reset bzw.
+  einer Passwortänderung werden alle anderen Sitzungen des Kontos beendet und noch
+  offene Reset-Links ungültig.
 
 ## 6b. Fehlermeldungen
 
@@ -352,6 +394,21 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung.
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**
   hochladen. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".
+  Angenommen werden nur Kerberos-Kennungen aus dem **zulässigen Realm** (Einstellung
+  `kerberos.realm`; leer = der Realm des Service-Principals, z. B. `FIRMA.DE` aus
+  `HTTP/buchung.firma.de@FIRMA.DE`). Ist **kein** Realm ermittelbar, wird SSO
+  abgelehnt. Ist LDAP aktiv, muss die Kennung im AD gefunden
+  werden – sonst wird die SSO-Anmeldung abgelehnt.
+- **Lokale Konten sind vor AD/SSO geschützt:** Eine AD- oder SSO-Anmeldung übernimmt
+  niemals ein **lokales** Konto gleichen Namens (z. B. `admin`); eine solche
+  Kollision wird abgelehnt und im Backend-Log vermerkt.
+- **Gespeichertes Bind-Passwort und neues Ziel:** Ändern Sie Server, Port,
+  LDAPS/StartTLS oder die Zertifikatsprüfung, verlangen Speichern, Einstellungs-Import
+  und „Verbindung testen" die **erneute Eingabe des Bind-Passworts** – so lässt sich
+  das gespeicherte Passwort nicht an einen anderen Server oder unverschlüsselt senden.
+  Dasselbe gilt für das Passwort des Mailservers (Server, Port, Verschlüsselung).
+- **Standardrolle:** Als Standardrolle für AD-Benutzer lassen sich nur Rollen wählen,
+  deren Administrationsrechte Sie selbst besitzen.
 
 ## 7a. Version, Changelog & Hilfe-Sichtbarkeit
 

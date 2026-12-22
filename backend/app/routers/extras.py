@@ -2,14 +2,15 @@
 import logging
 import os
 import uuid
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from .. import config, holidays as holidays_mod, roomio
+from .. import config, geometry, holidays as holidays_mod
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
@@ -48,7 +49,11 @@ def _purge_stale_presence(db: Session) -> None:
 @router.get("/presence")
 def presence_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _purge_stale_presence(db)
-    entries = db.scalars(select(Presence).order_by(Presence.since)).all()
+    # Nach Namen sortiert: die Reihenfolge des Eintreffens soll nicht erkennbar sein
+    entries = sorted(
+        db.scalars(select(Presence)),
+        key=lambda p: (p.user.display_name.casefold() if p.user else "", p.user_id),
+    )
     me_entry = next((p for p in entries if p.user_id == user.id), None)
     return {
         "me": {
@@ -59,7 +64,6 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
             {
                 "display_name": p.user.display_name if p.user else "Unbekannt",
                 "room_number": p.room_number,
-                "since": p.since.strftime("%H:%M"),
             }
             for p in entries
             if p.user and p.user.is_active
@@ -71,7 +75,7 @@ def _existing_room_numbers(db: Session) -> set[str]:
     """Alle vergebenen Zimmer-Raumnummern der aktiven Bereiche."""
     numbers: set[str] = set()
     for area in db.scalars(select(Room).where(Room.is_active.is_(True))):
-        for zimmer in roomio.room_rects(area.layout or {}):
+        for zimmer in geometry.room_rects(area.layout):
             number = (zimmer.get("room_number") or "").strip()
             if number:
                 numbers.add(number)
@@ -107,8 +111,7 @@ def set_presence(
                        "Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.",
             )
         if existing is None:
-            db.add(Presence(user_id=user.id, room_number=room_number,
-                            since=datetime.now(), auto=False))
+            db.add(Presence(user_id=user.id, room_number=room_number, auto=False))
         else:
             existing.room_number = room_number
             existing.auto = False
@@ -164,10 +167,14 @@ def vote_feature(feature_id: int, db: Session = Depends(get_db),
     feature = db.get(FeatureRequest, feature_id)
     if feature is None:
         raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
-    if not any(v.user_id == user.id for v in feature.votes):
-        db.add(FeatureVote(request_id=feature_id, user_id=user.id))
-        db.flush()
-        db.refresh(feature)
+    # Atomar: parallele Klicks dürfen nicht an der Unique-Bedingung scheitern
+    db.execute(
+        pg_insert(FeatureVote)
+        .values(request_id=feature_id, user_id=user.id)
+        .on_conflict_do_nothing(index_elements=["request_id", "user_id"])
+    )
+    db.flush()
+    db.refresh(feature)
     return _feature_dict(feature, user)
 
 
@@ -192,8 +199,11 @@ MAX_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_IMAGES = 5
 
 
+MAX_BUGREPORTS_PER_DAY = 20
+
+
 @router.post("/bugreports", status_code=201)
-async def create_bugreport(
+def create_bugreport(
     title: str = Form(min_length=3, max_length=255),
     description: str = Form(default="", max_length=8000),
     steps: str = Form(default="", max_length=8000),
@@ -203,29 +213,58 @@ async def create_bugreport(
 ):
     if len(files) > MAX_IMAGES:
         raise HTTPException(status_code=422, detail=f"Maximal {MAX_IMAGES} Bilder erlaubt.")
-    report = BugReport(user_id=user.id, title=title.strip(),
-                       description=description.strip(), steps=steps.strip())
-    db.add(report)
-    db.flush()
-
-    target_dir = os.path.join(config.DATA_DIR, "bugreports", str(report.id))
+    # Obergrenze je Benutzer und Tag (Speicherplatz/Admin-Postfach); die Sperre auf
+    # die eigene Benutzerzeile ordnet parallele Meldungen derselben Person
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    recent = db.scalar(select(func.count(BugReport.id)).where(
+        BugReport.user_id == user.id, BugReport.created_at >= datetime.now() - timedelta(days=1)
+    )) or 0
+    if recent >= MAX_BUGREPORTS_PER_DAY:
+        raise HTTPException(status_code=429,
+                            detail=f"Höchstens {MAX_BUGREPORTS_PER_DAY} Fehlermeldungen pro Tag. Bitte morgen erneut versuchen.")
+    # Erst ALLE Dateien prüfen und einlesen, dann schreiben (kein halber Bestand
+    # bei einer ungültigen Datei)
+    images: list[tuple[UploadFile, bytes]] = []
     for upload in files:
         if not upload.filename:
             continue
         if upload.content_type not in ALLOWED_IMAGE_TYPES:
             raise HTTPException(status_code=422,
                                 detail="Nur Bilddateien (PNG, JPEG, GIF, WebP) sind erlaubt.")
-        data = await upload.read()
+        data = upload.file.read(MAX_IMAGE_SIZE + 1)
         if len(data) > MAX_IMAGE_SIZE:
             raise HTTPException(status_code=422, detail="Bilder dürfen höchstens 5 MB groß sein.")
-        os.makedirs(target_dir, exist_ok=True)
-        safe_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_TYPES[upload.content_type]}"
-        path = os.path.join(target_dir, safe_name)
-        with open(path, "wb") as fh:
-            fh.write(data)
-        db.add(BugReportImage(report_id=report.id, filename=upload.filename[:255],
-                              content_type=upload.content_type, path=path))
+        images.append((upload, data))
+
+    report = BugReport(user_id=user.id, title=title.strip(),
+                       description=description.strip(), steps=steps.strip())
+    db.add(report)
     db.flush()
+
+    target_dir = os.path.join(config.DATA_DIR, "bugreports", str(report.id))
+    written: list[str] = []
+    try:
+        for upload, data in images:
+            os.makedirs(target_dir, exist_ok=True)
+            safe_name = f"{uuid.uuid4().hex}{ALLOWED_IMAGE_TYPES[upload.content_type]}"
+            path = os.path.join(target_dir, safe_name)
+            with open(path, "wb") as fh:
+                fh.write(data)
+            written.append(path)
+            db.add(BugReportImage(report_id=report.id, filename=upload.filename[:255],
+                                  content_type=upload.content_type, path=path))
+        db.flush()
+    except Exception as exc:
+        for path in written:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        if isinstance(exc, OSError):
+            log.error("Screenshot konnte nicht gespeichert werden: %s", exc)
+            raise HTTPException(status_code=500,
+                                detail="Screenshot konnte nicht gespeichert werden.") from exc
+        raise
     return {"id": report.id, "ok": True}
 
 

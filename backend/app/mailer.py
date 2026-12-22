@@ -15,11 +15,28 @@ from . import config, settings_service
 log = logging.getLogger(__name__)
 
 
+class MailConfigError(RuntimeError):
+    """Mailversand ist nicht (vollständig) konfiguriert – Text ist für die Oberfläche."""
+
+
+def describe_error(exc: Exception) -> str:
+    """Grobe, ungefährliche Fehlerkategorie für die Oberfläche (ohne Netzwerkdetails)."""
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return "Anmeldung am Mailserver fehlgeschlagen."
+    if isinstance(exc, smtplib.SMTPException):
+        return "Der Mailserver hat den Versand abgelehnt."
+    if isinstance(exc, ssl.SSLError):
+        return "TLS-Verbindung zum Mailserver fehlgeschlagen."
+    if isinstance(exc, OSError):
+        return "Mailserver nicht erreichbar."
+    return "Versand fehlgeschlagen."
+
+
 def _ssl_context(cfg: dict) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     if cfg["mail.use_client_cert"]:
         if not (os.path.isfile(config.MAIL_CERT_PATH) and os.path.isfile(config.MAIL_KEY_PATH)):
-            raise RuntimeError("Client-Zertifikat aktiviert, aber nicht hochgeladen")
+            raise MailConfigError("Client-Zertifikat aktiviert, aber nicht hochgeladen")
         ctx.load_cert_chain(certfile=config.MAIL_CERT_PATH, keyfile=config.MAIL_KEY_PATH)
     return ctx
 
@@ -27,7 +44,7 @@ def _ssl_context(cfg: dict) -> ssl.SSLContext:
 def send_mail(db: Session, to: str, subject: str, body: str) -> None:
     cfg = settings_service.get_all(db)
     if not cfg["mail.enabled"] or not cfg["mail.host"]:
-        raise RuntimeError("Mailversand ist nicht konfiguriert/aktiviert")
+        raise MailConfigError("Mailversand ist nicht konfiguriert/aktiviert")
 
     msg = EmailMessage()
     msg["From"] = cfg["mail.from"] or cfg["mail.username"]
@@ -49,7 +66,12 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
             server.login(cfg["mail.username"], cfg["mail.password"])
         server.send_message(msg)
     finally:
-        server.quit()
+        # quit() kann selbst scheitern (Verbindung bereits weg) – das darf den
+        # eigentlichen Fehler nicht überdecken
+        try:
+            server.quit()
+        except (smtplib.SMTPException, OSError):
+            server.close()
 
 
 def send_test_mail(db: Session, to: str) -> None:

@@ -1,0 +1,185 @@
+"""Editor-Logik: Layout veröffentlichen, Entwürfe, Standard-Schriftbild der Zimmer."""
+import copy
+import uuid
+from datetime import datetime
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import geometry, roomio, settings_service
+from ..models import Booking, Desk, Room
+from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
+from .parameters import apply_param_values, definitions_by_name
+from .users import get_or_fetch_user
+
+
+class DeskPayload(BaseModel):
+    id: int | None = None
+    name: str = Field(min_length=1, max_length=255)
+    desk_type: str = Field(default="desk", pattern="^(desk|meeting)$")
+    x: roomio.Coord = 0
+    y: roomio.Coord = 0
+    w: roomio.PositiveSize = 120
+    h: roomio.PositiveSize = 70
+    rotation: roomio.Angle = 0
+    color: str = Field(default="#d9c8a9", max_length=16, pattern=roomio.COLOR_PATTERN)
+    is_active: bool = True
+    assigned_username: str = Field(default="", max_length=255)  # fester Arbeitsplatz
+    params: dict[str, str] = Field(default={}, max_length=roomio.MAX_PARAMS)
+
+
+class LayoutPayload(BaseModel):
+    layout: roomio.ExportLayout
+    desks: list[DeskPayload] = Field(default=[], max_length=roomio.MAX_DESKS)
+    room_params: dict[str, str] = Field(default={}, max_length=roomio.MAX_PARAMS)
+    # Bestätigung: entfernte Tische mit heutigen/zukünftigen Buchungen wirklich
+    # löschen (inklusive aller Buchungen)
+    confirm_desk_deletion: bool = False
+
+
+def _validated(payload: LayoutPayload) -> tuple[dict, list[dict]]:
+    """Platzierungsregeln: Tische nur innerhalb von Zimmern, keine Überlappungen."""
+    layout = payload.layout.model_dump()
+    desks = [d.model_dump() for d in payload.desks]
+    errors = geometry.validate_furniture(layout, desks)
+    if errors:
+        raise HTTPException(status_code=422, detail=" ".join(errors[:3]))
+    return layout, desks
+
+
+def save_draft(room: Room, payload: LayoutPayload) -> None:
+    """Speichert den Editor-Stand als unveröffentlichten Entwurf (gleiche Regeln
+    wie beim Veröffentlichen, damit Entwürfe konsistent bleiben)."""
+    layout, desks = _validated(payload)
+    room.draft = {"layout": layout, "desks": desks, "room_params": payload.room_params}
+
+
+def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) -> list[str]:
+    """Löscht nicht mehr enthaltene Tische (inkl. Buchungen per CASCADE). Bei
+    heutigen/zukünftigen Buchungen ist eine ausdrückliche Bestätigung nötig."""
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    removed = [desk for desk in room.desks if desk.id not in sent_ids]
+    if not confirmed:
+        warnings = []
+        for desk in removed:
+            upcoming = db.scalar(
+                select(func.count(Booking.id)).where(
+                    Booking.desk_id == desk.id,
+                    Booking.status == STATUS_ACTIVE,
+                    Booking.end_at >= today_start,
+                )
+            )
+            if upcoming:
+                warnings.append(f"'{desk.name}' ({upcoming} Buchung(en) heute/zukünftig)")
+        if warnings:
+            raise HTTPException(
+                status_code=409,
+                detail="BESTAETIGUNG_ERFORDERLICH: Folgende Schreibtische haben aktuelle oder "
+                       "zukünftige Buchungen, die beim Löschen mit entfernt werden: "
+                       + ", ".join(warnings),
+            )
+    notices = []
+    for desk in removed:
+        db.delete(desk)
+        notices.append(f"Schreibtisch '{desk.name}' wurde inklusive aller Buchungen gelöscht.")
+    db.flush()
+    return notices
+
+
+def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
+    """Veröffentlicht Layout und Schreibtische aus dem grafischen Editor.
+    Rückgabe: Hinweise für die Oberfläche (gelöschte Tische, Stornierungen)."""
+    layout, _desks = _validated(payload)
+    names = [d.name for d in payload.desks]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise HTTPException(status_code=422, detail=f"Doppelter Schreibtischname: '{duplicates[0]}'")
+    lock_desks_of_rooms(db, [room.id])
+    room.layout = layout
+    room.draft = None  # Veröffentlichen löst den Entwurf ab
+
+    notices = _remove_desks(db, room, {d.id for d in payload.desks if d.id},
+                            payload.confirm_desk_deletion)
+    existing: dict[int, Desk] = {}
+    for dp in payload.desks:
+        if dp.id:
+            desk = db.get(Desk, dp.id)
+            if desk is None or desk.room_id != room.id:
+                raise HTTPException(status_code=422, detail="Ungültige Schreibtisch-ID.")
+            existing[dp.id] = desk
+    # Umbenennungen über eindeutige Zwischennamen: Tauschen oder Weiterreichen von
+    # Namen (A→B, B→A) verletzt sonst kurzzeitig die Eindeutigkeit je Bereich
+    renamed = [dp for dp in payload.desks if dp.id and existing[dp.id].name != dp.name]
+    if renamed:
+        for dp in renamed:
+            existing[dp.id].name = f"__umbenennen_{dp.id}_{uuid.uuid4().hex[:8]}"
+        db.flush()
+
+    defs = definitions_by_name(db)
+    for dp in payload.desks:
+        if dp.id:
+            desk = existing[dp.id]
+        else:
+            desk = Desk(room_id=room.id)
+            db.add(desk)
+        desk.name = dp.name
+        desk.desk_type = dp.desk_type
+        desk.x, desk.y, desk.w, desk.h = dp.x, dp.y, dp.w, dp.h
+        desk.rotation = dp.rotation
+        desk.color = dp.color
+        if desk.id and desk.is_active and not dp.is_active:
+            cancelled = cancel_future_bookings(db, desk_id=desk.id)
+            if cancelled:
+                notices.append(f"Schreibtisch '{dp.name}' wurde deaktiviert; "
+                               f"{cancelled} Buchung(en) wurden storniert.")
+        desk.is_active = dp.is_active
+        _apply_assignment(db, desk, dp, notices)
+        db.flush()
+        apply_param_values(db, dp.params, desk_id=desk.id, defs=defs)
+
+    apply_param_values(db, payload.room_params, room_id=room.id, defs=defs)
+    db.flush()
+    db.expire(room)  # Relation "desks" neu laden, damit neue Tische in der Antwort erscheinen
+    return notices
+
+
+def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, notices: list[str]) -> None:
+    """Fester Arbeitsplatz: dauerhafte Zuweisung an lokalen oder AD-Benutzer.
+    Buchungen anderer Personen an diesem Tisch werden dabei storniert."""
+    if not dp.assigned_username.strip():
+        desk.assigned_user_id = None
+        return
+    assigned = get_or_fetch_user(db, dp.assigned_username, purpose="für feste Zuweisung")
+    if desk.id and desk.assigned_user_id != assigned.id:
+        cancelled = cancel_future_bookings(db, desk_id=desk.id, except_user_id=assigned.id)
+        if cancelled:
+            notices.append(f"Schreibtisch '{dp.name}' ist jetzt fest vergeben; "
+                           f"{cancelled} Buchung(en) anderer Personen wurden storniert.")
+    desk.assigned_user_id = assigned.id
+
+
+def apply_room_text_styles(db: Session, room: Room) -> int:
+    """Wendet das Standard-Schriftbild (Einstellung editor.room_text_styles) auf
+    ALLE Zimmer-Elemente des Bereichs an – im veröffentlichten Layout und, falls
+    vorhanden, auch im gespeicherten Entwurf. Rückgabe: Anzahl im Layout."""
+    styles = settings_service.get(db, "editor.room_text_styles")
+
+    def apply(layout: dict | None) -> tuple[dict | None, int]:
+        if not layout:
+            return layout, 0
+        data = copy.deepcopy(layout)  # neue Objekte → JSONB-Änderung wird erkannt
+        count = 0
+        for element in data.get("elements", []):
+            if element.get("type") == "room":
+                element["text_styles"] = copy.deepcopy(styles)
+                count += 1
+        return data, count
+
+    room.layout, updated = apply(room.layout)
+    if isinstance(room.draft, dict) and room.draft.get("layout"):
+        draft = copy.deepcopy(room.draft)
+        draft["layout"], _count = apply(draft["layout"])
+        room.draft = draft
+    return updated

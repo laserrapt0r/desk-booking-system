@@ -1,0 +1,235 @@
+/** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
+import { api } from "../api.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus } from "../common.js";
+import { loadAvailability } from "./main.js";
+import { loadTodayBookings } from "./presence.js";
+import { deskState, settings, state, status } from "./state.js";
+
+export function dialogInterval() {
+  if (el("booking-mode").value === "day") return { fullDay: true };
+  return {
+    fullDay: false,
+    from: Number(el("hour-from").value),
+    to: Number(el("hour-to").value),
+  };
+}
+
+export function bookingListHtml(deskId) {
+  const bookings = state.availability.bookings?.[deskId] || [];
+  if (!bookings.length) return "<p>Keine Buchungen an diesem Tag.</p>";
+  const items = bookings
+    .map((b) => {
+      const time = fmtBookingTime(b);
+      const who = b.booked_for ? ` – ${escapeHtml(b.booked_for)}` : "";
+      const mine = b.mine ? ' <span class="badge blue">eigene</span>' : "";
+      const cancel = b.can_cancel && b.id
+        ? ` <button type="button" class="small danger" data-cancel="${b.id}">Stornieren</button>`
+        : "";
+      return `<li>${time}${who}${mine}${cancel}</li>`;
+    })
+    .join("");
+  return `<ul>${items}</ul>`;
+}
+
+export function openDialog(desk) {
+  state.selectedDesk = desk;
+  state.selectedUser = null;
+  const dialog = el("desk-dialog");
+  el("dialog-title").textContent = `Schreibtisch ${desk.name} – ${state.currentRoom.name}`;
+  const params = Object.entries(desk.params || {})
+    .map(([k, v]) => `<li>${escapeHtml(k)}: ${v === "true" ? "ja" : v === "false" ? "nein" : escapeHtml(v)}</li>`)
+    .join("");
+  el("dialog-body").innerHTML = `
+    ${params ? `<h3>Ausstattung</h3><ul>${params}</ul>` : ""}
+    <h3>Buchungen am ${fmtDate(el("booking-date").value)}</h3>
+    ${bookingListHtml(desk.id)}`;
+
+  el("dialog-body").querySelectorAll("[data-cancel]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!confirm("Diese Buchung wirklich stornieren?")) return;
+      try {
+        await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
+        await loadAvailability();
+        openDialog(desk);
+      } catch (err) {
+        showStatus(el("dialog-status"), err.message, "error");
+      }
+    });
+  });
+
+  const canBookOthers = state.me.user.permissions.includes("booking.others");
+  el("for-whom-box").hidden = !canBookOthers;
+  el("for-self").checked = true;
+  el("user-search-box").hidden = true;
+  el("extern-box").hidden = true;
+  el("user-results").innerHTML = "";
+  el("user-selected").textContent = "";
+  el("user-search").value = "";
+  el("extern-name").value = "";
+  el("auto-presence").checked = false;  // Privacy by default
+  el("auto-presence-box").hidden = false;  // Standard: Buchung für mich selbst
+  el("auto-presence-time-box").hidden = true;
+  el("auto-presence-time").value = "8";
+  // Zeitraum-Wahl zurücksetzen: Standard "Ganzer Tag" (falls erlaubt)
+  const modeSelect = el("booking-mode");
+  modeSelect.value = settings().allow_daily ? "day" : "hours";
+  syncDialogHourFields();
+  clearStatus(el("dialog-status"));
+
+  const occupancy = deskState(desk);
+  if (occupancy === "assigned") {
+    showStatus(el("dialog-status"),
+      `Fester Arbeitsplatz${desk.assigned_to ? ` von ${desk.assigned_to}` : ""} – nicht frei buchbar.`, "info");
+  }
+  el("dialog-book").disabled = occupancy === "booked" || occupancy === "assigned"
+    || !state.me.user.permissions.includes("booking.create");
+  dialog.showModal();
+}
+
+/** Von/Bis-Felder im Dialog nur bei Buchungsart "Zeitspanne" zeigen. */
+export function syncDialogHourFields() {
+  const hourly = el("booking-mode").value === "hours";
+  el("hour-from-field").hidden = !hourly;
+  el("hour-to-field").hidden = !hourly;
+}
+
+const searchUsers = latestOnly((query) => api(`/api/users/search?q=${encodeURIComponent(query)}`));
+
+export function setupDialog() {
+  el("dialog-close").addEventListener("click", () => el("desk-dialog").close());
+
+  // Zeitraum-Wahl (Ganzer Tag / Zeitspanne) – erst nach Auswahl eines Tischs im Dialog
+  const cfg = settings();
+  const modeSelect = el("booking-mode");
+  if (!cfg.allow_daily) {
+    modeSelect.querySelector('option[value="day"]').remove();
+    modeSelect.value = "hours";
+  }
+  if (!cfg.allow_hourly) {
+    modeSelect.querySelector('option[value="hours"]')?.remove();
+    modeSelect.value = "day";
+  }
+  modeSelect.addEventListener("change", syncDialogHourFields);
+  fillHourSelects();
+  syncDialogHourFields();
+
+  // Auto-Anwesenheit: Uhrzeitwahl (Default 8 Uhr), nur sichtbar wenn aktiviert
+  const timeSelect = el("auto-presence-time");
+  for (let h = 0; h < 24; h += 1) {
+    timeSelect.insertAdjacentHTML("beforeend",
+      `<option value="${h}" ${h === 8 ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`);
+  }
+  el("auto-presence").addEventListener("change", (event) => {
+    el("auto-presence-time-box").hidden = !event.target.checked;
+  });
+
+  document.querySelectorAll('input[name="for-whom"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      el("user-search-box").hidden = radio.value !== "user" || !radio.checked;
+      el("extern-box").hidden = radio.value !== "extern" || !radio.checked;
+      // Anwesenheitsanzeige gilt nur für die eigene Person
+      const forSelf = document.querySelector('input[name="for-whom"]:checked')?.value === "self";
+      el("auto-presence-box").hidden = !forSelf;
+      if (!forSelf) {
+        el("auto-presence").checked = false;
+        el("auto-presence-time-box").hidden = true;
+      }
+    });
+  });
+
+  let searchTimer = null;
+  el("user-search").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    const query = el("user-search").value.trim();
+    if (query.length < 2) {
+      searchUsers.invalidate();  // noch laufende Suche darf die Liste nicht füllen
+      el("user-results").innerHTML = "";
+      return;
+    }
+    searchTimer = setTimeout(async () => {
+      try {
+        // Nur die Antwort der zuletzt gestellten Suche anzeigen
+        const response = await searchUsers(query);
+        if (response.stale) return;
+        const results = response.value;
+        const box = el("user-results");
+        box.innerHTML = "";
+        results.forEach((entry) => {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.className = "secondary small";
+          option.setAttribute("role", "option");
+          option.style.margin = "0.15rem 0.15rem 0 0";
+          option.textContent = `${entry.display_name} (${entry.username}, ${entry.source === "ldap" ? "AD" : "lokal"})`;
+          option.addEventListener("click", () => {
+            state.selectedUser = entry;
+            el("user-selected").textContent = `Ausgewählt: ${entry.display_name} (${entry.username})`;
+            clearStatus(el("dialog-status"));  // z. B. "Bitte zuerst einen Benutzer auswählen."
+          });
+          box.appendChild(option);
+        });
+        if (!results.length) box.textContent = "Keine Treffer.";
+      } catch (err) {
+        showStatus(el("dialog-status"), err.message, "error");
+      }
+    }, 300);
+  });
+
+  el("booking-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const interval = dialogInterval();
+    const payload = {
+      desk_id: state.selectedDesk.id,
+      date: el("booking-date").value,
+      full_day: interval.fullDay,
+      auto_presence: el("auto-presence").checked,
+      auto_presence_hour: Number(el("auto-presence-time").value),
+    };
+    if (!interval.fullDay) {
+      payload.start_hour = interval.from;
+      payload.end_hour = interval.to;
+    }
+    const mode = document.querySelector('input[name="for-whom"]:checked')?.value || "self";
+    if (mode !== "self") payload.auto_presence = false;  // Anwesenheit nur für sich selbst
+    if (mode === "user") {
+      if (!state.selectedUser) {
+        showStatus(el("dialog-status"), "Bitte zuerst einen Benutzer auswählen.", "error");
+        return;
+      }
+      payload.for_username = state.selectedUser.username;
+    } else if (mode === "extern") {
+      const name = el("extern-name").value.trim();
+      if (!name) {
+        showStatus(el("dialog-status"), "Bitte den Namen der externen Person eingeben.", "error");
+        return;
+      }
+      payload.external_name = name;
+    }
+    try {
+      await api("/api/bookings", { method: "POST", body: payload });
+      el("desk-dialog").close();
+      const deskName = state.selectedDesk.name;
+      // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
+      await Promise.all([loadAvailability(), loadTodayBookings()]);
+      showStatus(status(), `Buchung für Schreibtisch ${deskName} wurde angelegt.`, "success");
+    } catch (err) {
+      showStatus(el("dialog-status"), err.message, "error");
+    }
+  });
+}
+
+export function fillHourSelects() {
+  const cfg = settings();
+  const from = el("hour-from");
+  const to = el("hour-to");
+  from.innerHTML = "";
+  to.innerHTML = "";
+  for (let h = cfg.day_start; h < cfg.day_end; h += 1) {
+    from.insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
+  }
+  for (let h = cfg.day_start + 1; h <= cfg.day_end; h += 1) {
+    to.insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
+  }
+  from.value = String(Math.max(cfg.day_start, 8));
+  to.value = String(Math.min(cfg.day_end, 17));
+}

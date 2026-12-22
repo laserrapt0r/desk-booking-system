@@ -1,6 +1,6 @@
 /* Feedback-Seite: Featurewünsche mit Voting (👍) und Fehlermeldungen mit Screenshots. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml } from "./common.js";
+import { initShell, showStatus, escapeHtml, guard, appendUpload } from "./common.js";
 
 const status = document.getElementById("page-status");
 const BUG_STATUS = { new: ["neu", "blue"], in_progress: ["in Bearbeitung", "gray"], resolved: ["behoben", "green"] };
@@ -29,49 +29,55 @@ async function loadFeatures() {
           <strong>${escapeHtml(feature.title)}</strong>
           ${feature.done ? ' <span class="badge green">umgesetzt</span>' : ""}
           <div>${escapeHtml(feature.description)}</div>
-          <div class="hint">von ${escapeHtml(feature.created_by)} am ${feature.created_at}</div>
+          <div class="hint">von ${escapeHtml(feature.created_by)} am ${escapeHtml(feature.created_at)}</div>
         </div>
         <div data-admin-actions="${feature.id}" data-done="${feature.done}"></div>
       </div>`;
     list.appendChild(item);
   }
 
-  list.querySelectorAll("[data-vote]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const id = button.dataset.vote;
-      const voted = button.dataset.voted === "true";
-      try {
-        await api(`/api/features/${id}/vote`, { method: voted ? "DELETE" : "POST" });
-        await loadFeatures();
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
-    });
-  });
-
-  if (me.user.is_admin) {
+  // Erledigt/Löschen verlangt im Backend admin.settings (nicht jedes Admin-Recht)
+  if (me.user.permissions.includes("admin.settings")) {
+    // Admin-Aktionen je Wunsch; Klicks verarbeitet der delegierte Listener
     list.querySelectorAll("[data-admin-actions]").forEach((box) => {
       const id = box.dataset.adminActions;
       const done = box.dataset.done === "true";
       const doneButton = document.createElement("button");
+      doneButton.type = "button";
       doneButton.className = "small secondary";
+      doneButton.dataset.toggleDone = id;
+      doneButton.dataset.done = String(done);
       doneButton.textContent = done ? "Als offen markieren" : "Als umgesetzt markieren";
-      doneButton.addEventListener("click", async () => {
-        await api(`/api/admin/features/${id}`, { method: "PUT", body: { done: !done } });
-        await loadFeatures();
-      });
       const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
       deleteButton.className = "small danger";
       deleteButton.style.marginLeft = "0.3rem";
+      deleteButton.dataset.deleteFeature = id;
       deleteButton.textContent = "Löschen";
-      deleteButton.addEventListener("click", async () => {
-        if (!confirm("Diesen Featurewunsch wirklich löschen?")) return;
-        await api(`/api/admin/features/${id}`, { method: "DELETE" });
-        await loadFeatures();
-      });
       box.append(doneButton, deleteButton);
     });
   }
+}
+
+/** Delegierter Klick-Listener der Wunschliste (einmalig registriert). */
+function setupFeatureActions(list) {
+  list.addEventListener("click", guard(async (event) => {
+    const button = event.target.closest("button");
+    if (!button || !list.contains(button)) return;
+    if (button.dataset.vote) {
+      const voted = button.dataset.voted === "true";
+      await api(`/api/features/${button.dataset.vote}/vote`, { method: voted ? "DELETE" : "POST" });
+      await loadFeatures();
+    } else if (button.dataset.toggleDone) {
+      const done = button.dataset.done === "true";
+      await api(`/api/admin/features/${button.dataset.toggleDone}`, { method: "PUT", body: { done: !done } });
+      await loadFeatures();
+    } else if (button.dataset.deleteFeature) {
+      if (!confirm("Diesen Featurewunsch wirklich löschen?")) return;
+      await api(`/api/admin/features/${button.dataset.deleteFeature}`, { method: "DELETE" });
+      await loadFeatures();
+    }
+  }, status));
 }
 
 async function loadMyBugs() {
@@ -86,9 +92,9 @@ async function loadMyBugs() {
     const [label, color] = BUG_STATUS[b.status] || [b.status, "gray"];
     const row = document.createElement("tr");
     row.className = "report-row";
-    row.innerHTML = `<td>${b.created_at}</td>
+    row.innerHTML = `<td>${escapeHtml(b.created_at)}</td>
       <td><button type="button" class="report-toggle" aria-expanded="false">${escapeHtml(b.title)}</button></td>
-      <td><span class="badge ${color}">${label}</span></td>`;
+      <td><span class="badge ${escapeHtml(color)}">${escapeHtml(label)}</span></td>`;
     // Aufklappbare Detailzeile mit dem eingereichten Anliegen
     const detail = document.createElement("tr");
     detail.className = "report-detail";
@@ -98,7 +104,7 @@ async function loadMyBugs() {
         <p>${b.description ? escapeHtml(b.description) : "–"}</p>
         ${b.steps ? `<h4>Schritte zum Nachvollziehen</h4><p>${escapeHtml(b.steps)}</p>` : ""}
         ${(b.comments || []).length ? `<h4>Rückmeldungen der Administration</h4>${b.comments.map((c) =>
-          `<p><span class="hint">${c.created_at}:</span> ${escapeHtml(c.text)}</p>`).join("")}` : ""}
+          `<p><span class="hint">${escapeHtml(c.created_at)}:</span> ${escapeHtml(c.text)}</p>`).join("")}` : ""}
       </div></td>`;
     const body = detail.querySelector(".report-detail-body");
     row.addEventListener("click", () => {
@@ -118,6 +124,7 @@ async function loadMyBugs() {
 
 async function init() {
   me = await initShell("feedback");
+  setupFeatureActions(document.getElementById("feature-list"));
   await Promise.all([loadFeatures(), loadMyBugs()]);
 
   document.getElementById("feature-form").addEventListener("submit", async (event) => {
@@ -144,10 +151,11 @@ async function init() {
     formData.append("title", document.getElementById("bug-title").value.trim());
     formData.append("description", document.getElementById("bug-desc").value.trim());
     formData.append("steps", document.getElementById("bug-steps").value.trim());
-    for (const file of document.getElementById("bug-files").files) {
-      formData.append("files", file);
-    }
     try {
+      // Dateien vorab einlesen: verständliche Meldung statt "Failed to fetch"
+      for (const file of document.getElementById("bug-files").files) {
+        await appendUpload(formData, "files", file, "Screenshot");
+      }
       await api("/api/bugreports", { method: "POST", formData });
       event.target.reset();
       showStatus(status, "Vielen Dank – die Fehlermeldung wurde übermittelt.", "success");

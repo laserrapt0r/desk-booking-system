@@ -1,11 +1,224 @@
-"""Export und Import der Raumkonfiguration im JSON-Austauschformat."""
-from typing import Literal
+"""Export und Import der Raumkonfiguration im JSON-Austauschformat.
+
+Geometrie (Zimmer, Platzierungsregeln) liegt in geometry.py; hier steht nur
+das Austauschformat samt Export/Import.
+"""
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Desk, Floor, Location, ParameterDefinition, ParameterValue, Room, User
+from . import geometry
+from .models import Desk, Floor, Location, ParameterDefinition, Room, User
+from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
+from .services.parameters import (
+    apply_param_values,
+    definitions_by_name,
+    params_for_desks,
+    params_for_rooms,
+)
+from .services.rooms import location_floor_names
+
+
+# Farbangaben: Hex-Farbe (#rgb … #rrggbbaa), bei Layout-Elementen/Textstilen
+# zusätzlich leer (= Standardfarbe)
+COLOR_PATTERN = r"^#[0-9a-fA-F]{3,8}$"
+OPTIONAL_COLOR_PATTERN = r"^(#[0-9a-fA-F]{3,8})?$"
+
+FORMAT_ID = "shared-desk-buchung/rooms"
+FORMAT_VERSION = 2  # v2: Zimmer-Elemente ("room"), Gänge als Polylinie (points)
+SUPPORTED_VERSIONS = (1, 2)
+
+
+# Wertebereiche für Geometrie: großzügig (Pläne sind höchstens 20000 px groß),
+# aber endlich – NaN/Unendlich würden Speichern (JSONB) bzw. jede spätere
+# Ausgabe scheitern lassen
+COORD_LIMIT = 50000
+Coord = Annotated[float, Field(ge=-COORD_LIMIT, le=COORD_LIMIT, allow_inf_nan=False)]
+Size = Annotated[float, Field(ge=0, le=COORD_LIMIT, allow_inf_nan=False)]
+PositiveSize = Annotated[float, Field(gt=0, le=COORD_LIMIT, allow_inf_nan=False)]
+Angle = Annotated[float, Field(ge=-36000, le=36000, allow_inf_nan=False)]
+FontSize = Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)]
+# Höchstzahlen je Plan bzw. Datei
+MAX_ELEMENTS = 5000
+MAX_POINTS = 1000
+MAX_DESKS = 2000
+MAX_ROOMS = 1000
+MAX_PARAMS = 200
+
+
+class ExportParameter(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    applies_to: Literal["desk", "room", "both"] = "desk"
+    value_type: Literal["int", "bool", "text"] = "text"
+
+
+class Point(BaseModel):
+    x: Coord = 0
+    y: Coord = 0
+
+
+ELEMENT_TYPES = (
+    "room", "wall", "corridor", "door", "window", "label", "cabinet", "locker",
+    "stairs", "zone", "server", "copier", "supply_cabinet",
+    "fire_extinguisher", "defibrillator", "first_aid",
+    # Küche & Versorgung (frei platzierbar, z. B. Kaffeemaschine auf der Küchenzeile)
+    "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
+    # Sanitär-Piktogramme und Aktenvernichter
+    "wc_women", "wc_men", "wc_accessible", "shower", "shredder",
+    # Fluchtweg-Schilder (Rettungszeichen mit Richtungspfeil)
+    "escape_route_left", "escape_route_right",
+    # Viko-System (Videokonferenz) und Tischkicker
+    "viko_system", "kicker",
+)
+
+class TextStyle(BaseModel):
+    """Schriftbild einer Zimmer-Textausgabe; 0/""/None = Standardwert."""
+    font_size: FontSize = 0
+    color: str = Field(default="", max_length=16, pattern=OPTIONAL_COLOR_PATTERN)
+    bold: bool | None = None
+    italic: bool | None = None
+
+
+class RoomTextStyles(BaseModel):
+    """Schriftbild der drei Textausgaben eines Zimmers."""
+    name: TextStyle = Field(default_factory=TextStyle)
+    number: TextStyle = Field(default_factory=TextStyle)
+    area: TextStyle = Field(default_factory=TextStyle)
+
+
+class ExportElement(BaseModel):
+    id: str = Field(default="", max_length=200)
+    type: Literal[ELEMENT_TYPES] = "zone"  # type: ignore[valid-type]
+    x: Coord = 0
+    y: Coord = 0
+    w: Size = 10
+    h: Size = 10
+    rotation: Angle = 0
+    text: str = Field(default="", max_length=5000)
+    color: str = Field(default="", max_length=16, pattern=OPTIONAL_COLOR_PATTERN)
+    # Gänge (Altformat): Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
+    points: list[Point] = Field(default=[], max_length=MAX_POINTS)
+    # Gangabschnitte (ab 0.6): vier Eckpunkte als freies Viereck (auch trapezförmig);
+    # jeder Abschnitt ist ein eigenes Element und wird über gemeinsame Ecken angekoppelt
+    corners: list[Point] = Field(default=[], max_length=MAX_POINTS)
+    # Mouseover im Buchungsplan: "" = Standard (Einstellung "Objekte"), "on"/"off" = Override
+    hover: Literal["", "on", "off"] = ""
+    # Treppenhaus: Richtung des Pfeils ("" = rauf, "down" = runter)
+    direction: Literal["", "up", "down"] = ""
+    # Zimmer: Beamer vorhanden
+    beamer: bool = False
+    # Zimmer: Viko-Anlage (Videokonferenz) vorhanden – Standard: nein
+    viko: bool = False
+    # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)
+    show_area: bool = True
+    # Zimmer: Raumnummer (Raumnummern gehören an Zimmer, nicht an Gänge)
+    room_number: str = Field(default="", max_length=64)
+    # Zimmer: frei verschieb- und rotierbarer Beschriftungsblock (Name/Nr./m²);
+    # None = automatische Position
+    label_x: Coord | None = None
+    label_y: Coord | None = None
+    label_rotation: Angle = 0
+    # Objekt "Beschriftung": Schriftbild (0 = Standardgröße)
+    font_size: FontSize = 0
+    bold: bool = False
+    italic: bool = False
+    # Zimmer: Schriftbild der Textausgaben Beschriftung/Raumnummer/Fläche
+    text_styles: RoomTextStyles | None = None
+    # Zimmer: fest vorgegebene Innenwinkel (Grad) je Ecken-Index ("0", "1", …);
+    # nicht enthaltene Ecken sind automatisch (frei ziehbar)
+    corner_angles: dict[Annotated[str, Field(max_length=10)], Angle] = Field(default={}, max_length=MAX_POINTS)
+
+
+class ExportLayout(BaseModel):
+    width: int = Field(default=1000, ge=100, le=20000)
+    height: int = Field(default=600, ge=100, le=20000)
+    elements: list[ExportElement] = Field(default=[], max_length=MAX_ELEMENTS)
+
+
+class ExportDesk(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    desk_type: Literal["desk", "meeting"] = "desk"
+    x: Coord = 0
+    y: Coord = 0
+    w: PositiveSize = 120
+    h: PositiveSize = 70
+    rotation: Angle = 0
+    color: str = Field(default="#d9c8a9", max_length=16, pattern=COLOR_PATTERN)
+    is_active: bool = True
+    assigned_username: str = Field(default="", max_length=255)  # fester Arbeitsplatz (Benutzername)
+    params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
+
+
+class ExportRoom(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    room_number: str = Field(min_length=1, max_length=64)
+    description: str = ""
+    is_active: bool = True
+    location: str = ""   # Standortname
+    floor: str = ""      # Stockwerkname
+    sort_order: int = 0
+    layout: ExportLayout = ExportLayout()
+    desks: list[ExportDesk] = Field(default=[], max_length=MAX_DESKS)
+    params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
+
+
+class ExportFile(BaseModel):
+    format: str
+    version: int
+    parameters: list[ExportParameter] = Field(default=[], max_length=MAX_PARAMS)
+    rooms: list[ExportRoom] = Field(default=[], max_length=MAX_ROOMS)
+
+
+def _export_layout(layout: dict | None) -> ExportLayout | dict:
+    """Layout im Austauschformat; Altbestände, die die heutige Validierung nicht
+    mehr erfüllen, werden unverändert exportiert statt den Export abzubrechen."""
+    try:
+        return ExportLayout.model_validate(layout or {})
+    except ValidationError:
+        return layout or {}
+
+
+def export_rooms(db: Session) -> dict:
+    parameters = [
+        ExportParameter(name=d.name, applies_to=d.applies_to, value_type=d.value_type).model_dump()
+        for d in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
+    ]
+    all_rooms = db.scalars(select(Room).order_by(Room.room_number)).all()
+    desk_values = params_for_desks(db, [d.id for r in all_rooms for d in r.desks])
+    room_values = params_for_rooms(db, [r.id for r in all_rooms])
+    rooms = []
+    for room in all_rooms:
+        desks = [
+            ExportDesk.model_construct(
+                name=d.name, desk_type=d.desk_type or "desk",
+                **geometry.desk_box(d),
+                color=d.color, is_active=d.is_active,
+                assigned_username=d.assigned_user.username if d.assigned_user else "",
+                params=desk_values[d.id],
+            ).model_dump()
+            for d in sorted(room.desks, key=lambda d: d.name)
+        ]
+        location, floor = location_floor_names(room)
+        layout = _export_layout(room.layout)
+        rooms.append({
+            "name": room.name,
+            "room_number": room.room_number,
+            "description": room.description,
+            "is_active": room.is_active,
+            "location": location,
+            "floor": floor,
+            "sort_order": room.sort_order or 0,
+            "layout": layout.model_dump() if isinstance(layout, ExportLayout) else layout,
+            "desks": desks,
+            "params": room_values[room.id],
+        })
+    return {"format": FORMAT_ID, "version": FORMAT_VERSION, "parameters": parameters, "rooms": rooms}
+
+
+class ImportError_(Exception):
+    pass
 
 
 def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Floor:
@@ -23,315 +236,6 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Fl
         db.flush()
     return floor
 
-FORMAT_ID = "shared-desk-buchung/rooms"
-FORMAT_VERSION = 2  # v2: Zimmer-Elemente ("room"), Gänge als Polylinie (points)
-SUPPORTED_VERSIONS = (1, 2)
-
-
-class ExportParameter(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    applies_to: Literal["desk", "room", "both"] = "desk"
-    value_type: Literal["int", "bool", "text"] = "text"
-
-
-class Point(BaseModel):
-    x: float = 0
-    y: float = 0
-
-
-ELEMENT_TYPES = (
-    "room", "wall", "corridor", "door", "window", "label", "cabinet", "locker",
-    "stairs", "zone", "server", "copier", "supply_cabinet",
-    "fire_extinguisher", "defibrillator", "first_aid",
-    # Küche & Versorgung (frei platzierbar, z. B. Kaffeemaschine auf der Küchenzeile)
-    "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",
-    # Sanitär-Piktogramme und Aktenvernichter
-    "wc_women", "wc_men", "wc_accessible", "shower", "shredder",
-    # Fluchtweg-Schilder (Rettungszeichen mit Richtungspfeil)
-    "escape_route_left", "escape_route_right",
-    # Viko-System (Videokonferenz) und Tischkicker
-    "viko_system", "kicker",
-)
-
-# Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind
-# wandmontiert und ausgenommen)
-FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet",
-                           "shredder", "viko_system", "kicker")
-
-FURNITURE_LABELS = {
-    "cabinet": "Schrank", "locker": "Spind", "server": "Server",
-    "copier": "Kopierer", "supply_cabinet": "Büromittelschrank",
-    "viko_system": "Viko-System", "kicker": "Tischkicker",
-    "shredder": "Aktenvernichter",
-}
-
-
-class TextStyle(BaseModel):
-    """Schriftbild einer Zimmer-Textausgabe; 0/""/None = Standardwert."""
-    font_size: float = 0
-    color: str = Field(default="", max_length=16)
-    bold: bool | None = None
-    italic: bool | None = None
-
-
-class RoomTextStyles(BaseModel):
-    """Schriftbild der drei Textausgaben eines Zimmers."""
-    name: TextStyle = Field(default_factory=TextStyle)
-    number: TextStyle = Field(default_factory=TextStyle)
-    area: TextStyle = Field(default_factory=TextStyle)
-
-
-class ExportElement(BaseModel):
-    id: str = ""
-    type: Literal[ELEMENT_TYPES] = "zone"  # type: ignore[valid-type]
-    x: float = 0
-    y: float = 0
-    w: float = 10
-    h: float = 10
-    rotation: float = 0
-    text: str = ""
-    color: str = Field(default="", max_length=16)
-    # Gänge (Altformat): Polylinien-Stützpunkte (können "ums Eck" gehen); Dicke = h
-    points: list[Point] = []
-    # Gangabschnitte (ab 0.6): vier Eckpunkte als freies Viereck (auch trapezförmig);
-    # jeder Abschnitt ist ein eigenes Element und wird über gemeinsame Ecken angekoppelt
-    corners: list[Point] = []
-    # Mouseover im Buchungsplan: "" = Standard (Einstellung "Objekte"), "on"/"off" = Override
-    hover: Literal["", "on", "off"] = ""
-    # Treppenhaus: Richtung des Pfeils ("" = rauf, "down" = runter)
-    direction: Literal["", "up", "down"] = ""
-    # Zimmer: Beamer vorhanden
-    beamer: bool = False
-    # Zimmer: Viko-Anlage (Videokonferenz) vorhanden – Standard: nein
-    viko: bool = False
-    # Zimmer: Raumgröße (m²) im Plan anzeigen (Default: ja)
-    show_area: bool = True
-    # Zimmer: Raumnummer (Raumnummern gehören an Zimmer, nicht an Gänge)
-    room_number: str = Field(default="", max_length=64)
-    # Zimmer: frei verschieb- und rotierbarer Beschriftungsblock (Name/Nr./m²);
-    # None = automatische Position
-    label_x: float | None = None
-    label_y: float | None = None
-    label_rotation: float = 0
-    # Objekt "Beschriftung": Schriftbild (0 = Standardgröße)
-    font_size: float = 0
-    bold: bool = False
-    italic: bool = False
-    # Zimmer: Schriftbild der Textausgaben Beschriftung/Raumnummer/Fläche
-    text_styles: RoomTextStyles | None = None
-    # Zimmer: fest vorgegebene Innenwinkel (Grad) je Ecken-Index ("0", "1", …);
-    # nicht enthaltene Ecken sind automatisch (frei ziehbar)
-    corner_angles: dict[str, float] = {}
-
-
-class ExportLayout(BaseModel):
-    width: int = Field(default=1000, ge=100, le=20000)
-    height: int = Field(default=600, ge=100, le=20000)
-    elements: list[ExportElement] = []
-
-
-class ExportDesk(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    desk_type: Literal["desk", "meeting"] = "desk"
-    x: float = 0
-    y: float = 0
-    w: float = 120
-    h: float = 70
-    rotation: float = 0
-    color: str = Field(default="#d9c8a9", max_length=16)
-    is_active: bool = True
-    assigned_username: str = ""  # fester Arbeitsplatz (Benutzername)
-    params: dict[str, str] = {}
-
-
-class ExportRoom(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    room_number: str = Field(min_length=1, max_length=64)
-    description: str = ""
-    is_active: bool = True
-    location: str = ""   # Standortname
-    floor: str = ""      # Stockwerkname
-    sort_order: int = 0
-    layout: ExportLayout = ExportLayout()
-    desks: list[ExportDesk] = []
-    params: dict[str, str] = {}
-
-
-class ExportFile(BaseModel):
-    format: str
-    version: int
-    parameters: list[ExportParameter] = []
-    rooms: list[ExportRoom] = []
-
-
-def _param_values(db: Session, *, desk_id: int | None = None, room_id: int | None = None) -> dict[str, str]:
-    q = select(ParameterValue)
-    q = q.where(ParameterValue.desk_id == desk_id) if desk_id else q.where(ParameterValue.room_id == room_id)
-    return {v.definition.name: v.value for v in db.scalars(q) if v.definition}
-
-
-def export_rooms(db: Session) -> dict:
-    parameters = [
-        ExportParameter(name=d.name, applies_to=d.applies_to, value_type=d.value_type)
-        for d in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
-    ]
-    rooms = []
-    for room in db.scalars(select(Room).order_by(Room.room_number)):
-        desks = [
-            ExportDesk(
-                name=d.name, desk_type=d.desk_type or "desk",
-                x=d.x, y=d.y, w=d.w, h=d.h, rotation=d.rotation,
-                color=d.color, is_active=d.is_active,
-                assigned_username=d.assigned_user.username if d.assigned_user else "",
-                params=_param_values(db, desk_id=d.id),
-            )
-            for d in sorted(room.desks, key=lambda d: d.name)
-        ]
-        rooms.append(
-            ExportRoom(
-                name=room.name,
-                room_number=room.room_number,
-                description=room.description,
-                is_active=room.is_active,
-                location=room.floor.location.name if room.floor and room.floor.location else "",
-                floor=room.floor.name if room.floor else "",
-                sort_order=room.sort_order or 0,
-                layout=ExportLayout(**(room.layout or {})),
-                desks=desks,
-                params=_param_values(db, room_id=room.id),
-            )
-        )
-    return ExportFile(
-        format=FORMAT_ID, version=FORMAT_VERSION, parameters=parameters, rooms=rooms
-    ).model_dump()
-
-
-class ImportError_(Exception):
-    pass
-
-
-# --- Geometrie-Validierung ----------------------------------------------------
-# Zimmer sind Layout-Elemente vom Typ "room"; Schreibtische müssen mit ihrem
-# Mittelpunkt in einem Zimmer liegen. Einrichtungsobjekte (Tische, Schränke)
-# dürfen sich nicht überlappen (Prüfung über achsenparallele Hüllrechtecke
-# der ggf. rotierten Objekte).
-
-def room_rects(layout: dict) -> list[dict]:
-    return [e for e in (layout or {}).get("elements", []) if e.get("type") == "room"]
-
-
-def _point_in_polygon(px: float, py: float, points: list[dict]) -> bool:
-    """Ray-Casting-Test für Polygon-Zimmer (z. B. Trapeze)."""
-    inside = False
-    j = len(points) - 1
-    for i in range(len(points)):
-        xi, yi = points[i]["x"], points[i]["y"]
-        xj, yj = points[j]["x"], points[j]["y"]
-        if (yi > py) != (yj > py):
-            if px < (xj - xi) * (py - yi) / (yj - yi) + xi:
-                inside = not inside
-        j = i
-    return inside
-
-
-def zimmer_label_for_desk(desk) -> str:
-    """Bezeichnung des Zimmers, in dem ein Schreibtisch steht
-    (Raumnummer, sonst Beschriftung; leer wenn keinem Zimmer zuordenbar)."""
-    layout = desk.room.layout if desk.room else None
-    cx, cy = desk.x + desk.w / 2, desk.y + desk.h / 2
-    for zimmer in room_rects(layout or {}):
-        points = zimmer.get("points") or []
-        if len(points) >= 3:
-            inside = _point_in_polygon(cx, cy, points)
-        else:
-            inside = (zimmer["x"] <= cx <= zimmer["x"] + zimmer["w"]
-                      and zimmer["y"] <= cy <= zimmer["y"] + zimmer["h"])
-        if inside:
-            return (zimmer.get("room_number") or "").strip() or (zimmer.get("text") or "").strip()
-    return ""
-
-
-def center_in_any_room(layout: dict, x: float, y: float, w: float, h: float) -> bool:
-    cx, cy = x + w / 2, y + h / 2
-    for room in room_rects(layout):
-        points = room.get("points") or []
-        if len(points) >= 3:
-            # Polygon-Zimmer (z. B. Trapez)
-            if _point_in_polygon(cx, cy, points):
-                return True
-        elif room["x"] <= cx <= room["x"] + room["w"] and room["y"] <= cy <= room["y"] + room["h"]:
-            return True
-    return False
-
-
-def _rotated_aabb(x: float, y: float, w: float, h: float, rotation: float) -> tuple[float, float, float, float]:
-    """Achsenparalleles Hüllrechteck eines um den Mittelpunkt rotierten Rechtecks."""
-    import math
-
-    cx, cy = x + w / 2, y + h / 2
-    rad = math.radians(rotation or 0)
-    half_w = (abs(w * math.cos(rad)) + abs(h * math.sin(rad))) / 2
-    half_h = (abs(w * math.sin(rad)) + abs(h * math.cos(rad))) / 2
-    return cx - half_w, cy - half_h, cx + half_w, cy + half_h
-
-
-def _overlaps(a: tuple, b: tuple, tolerance: float = 1.0) -> bool:
-    return (
-        a[0] < b[2] - tolerance and a[2] > b[0] + tolerance
-        and a[1] < b[3] - tolerance and a[3] > b[1] + tolerance
-    )
-
-
-def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
-    """Prüft Platzierungsregeln; liefert Liste verständlicher Fehlermeldungen.
-
-    - Aktive Schreibtische müssen in einem Zimmer liegen.
-    - Einrichtungsobjekte (aktive Tische + Schränke) dürfen sich nicht überlappen.
-    """
-    errors: list[str] = []
-    if not room_rects(layout):
-        if any(d.get("is_active", True) for d in desks):
-            errors.append("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
-        return errors
-
-    furniture: list[tuple[str, tuple]] = []
-    for desk in desks:
-        if not desk.get("is_active", True):
-            continue
-        if not center_in_any_room(layout, desk["x"], desk["y"], desk["w"], desk["h"]):
-            errors.append(f"Schreibtisch '{desk['name']}' liegt außerhalb eines Zimmers.")
-        furniture.append((f"Schreibtisch '{desk['name']}'",
-                          _rotated_aabb(desk["x"], desk["y"], desk["w"], desk["h"], desk.get("rotation", 0))))
-    for element in (layout or {}).get("elements", []):
-        if element.get("type") in FURNITURE_ELEMENT_TYPES:
-            kind = FURNITURE_LABELS.get(element.get("type"), "Objekt")
-            label = f"{kind} '{element.get('text') or element.get('id')}'"
-            furniture.append((label, _rotated_aabb(element["x"], element["y"],
-                                                   element["w"], element["h"], element.get("rotation", 0))))
-    for i, (name_a, box_a) in enumerate(furniture):
-        for name_b, box_b in furniture[i + 1:]:
-            if _overlaps(box_a, box_b):
-                errors.append(f"{name_a} überlappt mit {name_b}.")
-    return errors
-
-
-def _set_param(db: Session, defs: dict[str, ParameterDefinition], name: str, value: str,
-               *, desk_id: int | None = None, room_id: int | None = None) -> None:
-    definition = defs.get(name)
-    if definition is None:
-        return
-    existing = db.scalar(
-        select(ParameterValue).where(
-            ParameterValue.definition_id == definition.id,
-            ParameterValue.desk_id == desk_id,
-            ParameterValue.room_id == room_id,
-        )
-    )
-    if existing:
-        existing.value = value
-    else:
-        db.add(ParameterValue(definition_id=definition.id, desk_id=desk_id, room_id=room_id, value=value))
-
 
 def import_rooms(db: Session, data: dict) -> dict:
     """Importiert eine Raumkonfiguration. Räume werden anhand der Raumnummer aktualisiert
@@ -344,6 +248,14 @@ def import_rooms(db: Session, data: dict) -> dict:
         raise ImportError_(f"Unbekanntes Format '{parsed.format}' (erwartet: '{FORMAT_ID}')")
     if parsed.version not in SUPPORTED_VERSIONS:
         raise ImportError_(f"Nicht unterstützte Version {parsed.version}")
+
+    for r in parsed.rooms:
+        names = [d.name for d in r.desks]
+        duplicates = sorted({n for n in names if names.count(n) > 1})
+        if duplicates:
+            raise ImportError_(
+                f"Bereich '{r.room_number}': doppelte Schreibtischnamen: {', '.join(duplicates)}"
+            )
 
     # Kompatibilität Version 1: Layouts ohne Zimmer-Elemente erhalten automatisch
     # ein Zimmer um alle Schreibtische, damit die Platzierungsregeln erfüllt sind.
@@ -362,9 +274,7 @@ def import_rooms(db: Session, data: dict) -> dict:
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}
 
-    defs: dict[str, ParameterDefinition] = {
-        d.name: d for d in db.scalars(select(ParameterDefinition))
-    }
+    defs = definitions_by_name(db)
     for p in parsed.parameters:
         if p.name not in defs:
             d = ParameterDefinition(name=p.name, applies_to=p.applies_to, value_type=p.value_type)
@@ -372,6 +282,12 @@ def import_rooms(db: Session, data: dict) -> dict:
             db.flush()
             defs[p.name] = d
             stats["parameters_created"] += 1
+
+    # Alle Tische der betroffenen Bereiche vorab gemeinsam sperren (siehe
+    # lock_desks_of_rooms) – vor jeder Änderung, in fester Reihenfolge
+    lock_desks_of_rooms(db, list(db.scalars(
+        select(Room.id).where(Room.room_number.in_([r.room_number for r in parsed.rooms]))
+    )))
 
     for r in parsed.rooms:
         room = db.scalar(select(Room).where(Room.room_number == r.room_number))
@@ -386,6 +302,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.is_active = r.is_active
         room.sort_order = r.sort_order
         room.layout = r.layout.model_dump()
+        room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
         if r.location or r.floor:
             room.floor_id = _get_or_create_floor(db, r.location or "Standort", r.floor or "Stockwerk").id
         db.flush()
@@ -404,25 +321,30 @@ def import_rooms(db: Session, data: dict) -> dict:
             desk.x, desk.y, desk.w, desk.h = dd.x, dd.y, dd.w, dd.h
             desk.rotation = dd.rotation
             desk.color = dd.color
+            if desk.id and desk.is_active and not dd.is_active:
+                cancel_future_bookings(db, desk_id=desk.id)
             desk.is_active = dd.is_active
             if dd.assigned_username:
                 assigned = db.scalar(
                     select(User).where(User.username == dd.assigned_username.lower())
                 )
-                desk.assigned_user_id = assigned.id if assigned else None
+                new_assignee = assigned.id if assigned else None
+                if desk.id and new_assignee is not None and desk.assigned_user_id != new_assignee:
+                    # wie im Editor: Buchungen anderer Personen am fest vergebenen Tisch stornieren
+                    cancel_future_bookings(db, desk_id=desk.id, except_user_id=new_assignee)
+                desk.assigned_user_id = new_assignee
             else:
                 desk.assigned_user_id = None
             db.flush()
-            for name, value in dd.params.items():
-                _set_param(db, defs, name, value, desk_id=desk.id)
+            apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs)
         # Nicht mehr enthaltene Tische deaktivieren (Buchungshistorie bleibt erhalten)
         for name, desk in existing.items():
             if name not in imported_names and desk.is_active:
+                cancel_future_bookings(db, desk_id=desk.id)
                 desk.is_active = False
                 stats["desks_deactivated"] += 1
 
-        for name, value in r.params.items():
-            _set_param(db, defs, name, value, room_id=room.id)
+        apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
 
     db.flush()
     return stats

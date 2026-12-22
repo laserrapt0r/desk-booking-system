@@ -5,25 +5,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import roomio, settings_service
+from .. import geometry, settings_service
 from ..db import get_db
 from ..deps import get_current_user
-from ..models import Booking, Desk, ParameterDefinition, ParameterValue, Room, User
+from ..models import Booking, Desk, ParameterDefinition, Room, User
+from ..services.booking_rules import STATUS_ACTIVE, validate_date_in_range
+from ..services.parameters import params_for_desks, params_for_rooms
+from ..services.rooms import layout_or_default, location_floor_names, room_sort_key
 
 router = APIRouter(prefix="/api")
 
 
-def desk_params(db: Session, desk_id: int) -> dict[str, str]:
-    values = db.scalars(select(ParameterValue).where(ParameterValue.desk_id == desk_id))
-    return {v.definition.name: v.value for v in values if v.definition}
-
-
-def room_params(db: Session, room_id: int) -> dict[str, str]:
-    values = db.scalars(select(ParameterValue).where(ParameterValue.room_id == room_id))
-    return {v.definition.name: v.value for v in values if v.definition}
-
-
-def _desk_public(db: Session, d, show_booker: bool, is_admin: bool) -> dict:
+def _desk_public(d: Desk, params: dict[str, str], show_booker: bool, is_admin: bool) -> dict:
     assigned = None
     if d.assigned_user_id:
         if show_booker or is_admin:
@@ -35,11 +28,10 @@ def _desk_public(db: Session, d, show_booker: bool, is_admin: bool) -> dict:
         "name": d.name,
         "is_active": d.is_active,
         "desk_type": d.desk_type or "desk",
-        "x": d.x, "y": d.y, "w": d.w, "h": d.h,
-        "rotation": d.rotation,
+        **geometry.desk_box(d),
         "color": d.color,
         "assigned_to": assigned,
-        "params": desk_params(db, d.id),
+        "params": params,
     }
 
 
@@ -47,52 +39,30 @@ def _desk_public(db: Session, d, show_booker: bool, is_admin: bool) -> dict:
 def list_rooms(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     cfg = settings_service.get_all(db)
     show_booker = bool(cfg["booking.show_booker"])
-    is_admin = user.has_any_admin_perm()
-    rooms = db.scalars(select(Room).where(Room.is_active.is_(True))).all()
-    # Sortierung: Standort → Stockwerk → Reihenfolge im Stockwerk
-    rooms.sort(key=lambda r: (
-        r.floor.location.sort_order if r.floor and r.floor.location else 999,
-        r.floor.location.name if r.floor and r.floor.location else "",
-        r.floor.sort_order if r.floor else 999,
-        r.floor.name if r.floor else "",
-        r.sort_order or 0,
-        r.room_number,
-    ))
-    return [
-        {
+    is_admin = user.has_perm("admin.rooms")  # Buchungsverwaltung
+    rooms = sorted(db.scalars(select(Room).where(Room.is_active.is_(True))).all(), key=room_sort_key)
+    desk_params = params_for_desks(db, [d.id for r in rooms for d in r.desks])
+    area_params = params_for_rooms(db, [r.id for r in rooms])
+    result = []
+    for r in rooms:
+        location, floor = location_floor_names(r)
+        result.append({
             "id": r.id,
             "name": r.name,
             "room_number": r.room_number,
             "description": r.description,
-            "location": r.floor.location.name if r.floor and r.floor.location else "",
-            "floor": r.floor.name if r.floor else "",
-            "layout": r.layout or {"width": 1000, "height": 600, "elements": []},
-            "params": room_params(db, r.id),
+            "location": location,
+            "floor": floor,
+            "layout": layout_or_default(r),
+            "params": area_params[r.id],
             # Auch deaktivierte ("nicht buchbare") Tische mitliefern: Sie werden
             # im Plan angezeigt, sind aber nicht anwählbar/buchbar
             "desks": [
-                _desk_public(db, d, show_booker, is_admin)
+                _desk_public(d, desk_params[d.id], show_booker, is_admin)
                 for d in sorted(r.desks, key=lambda d: d.name)
             ],
-        }
-        for r in rooms
-    ]
-
-
-def validate_date_in_range(db: Session, day: date, *, for_booking: bool) -> None:
-    cfg = settings_service.get_all(db)
-    today = date.today()
-    horizon = today + timedelta(days=int(cfg["booking.horizon_days"]))
-    if day > horizon:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Buchungen sind nur bis {horizon.strftime('%d.%m.%Y')} im Voraus möglich.",
-        )
-    if day < today:
-        if for_booking:
-            raise HTTPException(status_code=422, detail="Buchungen in der Vergangenheit sind nicht möglich.")
-        if not cfg["booking.history_enabled"]:
-            raise HTTPException(status_code=422, detail="Die Vergangenheitsansicht ist deaktiviert.")
+        })
+    return result
 
 
 @router.get("/availability")
@@ -103,10 +73,10 @@ def availability(
     user: User = Depends(get_current_user),
 ):
     """Buchungen aller Schreibtische für einen Tag (für Plan- und Listenansicht)."""
-    validate_date_in_range(db, day, for_booking=False)
     cfg = settings_service.get_all(db)
+    validate_date_in_range(db, day, for_booking=False, cfg=cfg)
     show_booker = bool(cfg["booking.show_booker"])
-    is_admin = user.has_any_admin_perm()
+    is_admin = user.has_perm("admin.rooms")  # Buchungsverwaltung
 
     day_start = datetime.combine(day, time.min)
     day_end = day_start + timedelta(days=1)
@@ -114,7 +84,7 @@ def availability(
         select(Booking)
         .join(Desk, Booking.desk_id == Desk.id)
         .where(
-            Booking.status == "active",
+            Booking.status == STATUS_ACTIVE,
             Booking.start_at < day_end,
             Booking.end_at > day_start,
         )
@@ -215,28 +185,33 @@ def free_rooms(
     booked_desk_ids = set(
         db.scalars(
             select(Booking.desk_id).where(
-                Booking.status == "active",
+                Booking.status == STATUS_ACTIVE,
                 Booking.start_at < interval_end,
                 Booking.end_at > interval_start,
             )
         )
     )
 
+    areas = db.scalars(select(Room).where(Room.is_active.is_(True)).order_by(Room.room_number)).all()
+    area_params = params_for_rooms(db, [a.id for a in areas])
+    desk_params = params_for_desks(db, [d.id for a in areas for d in a.desks if d.is_active])
+
     results = []
-    for area in db.scalars(select(Room).where(Room.is_active.is_(True)).order_by(Room.room_number)):
-        if area_filters and not _matches(room_params(db, area.id), area_filters):
+    for area in areas:
+        if area_filters and not _matches(area_params[area.id], area_filters):
             continue
         active_desks = [d for d in area.desks if d.is_active]
-        for zimmer in roomio.room_rects(area.layout or {}):
+        location, floor = location_floor_names(area)
+        for zimmer in geometry.room_rects(area.layout):
             desks_in_zimmer = [
                 d for d in active_desks
-                if roomio.center_in_any_room({"elements": [zimmer]}, d.x, d.y, d.w, d.h)
+                if geometry.point_in_zimmer(zimmer, *geometry.center(d.x, d.y, d.w, d.h))
             ]
             if not desks_in_zimmer:
                 continue
             # Fest zugewiesene Plätze sind nicht frei buchbar
             bookable = [d for d in desks_in_zimmer if d.assigned_user_id is None]
-            matching = [d for d in bookable if _matches(desk_params(db, d.id), desk_filters)]
+            matching = [d for d in bookable if _matches(desk_params[d.id], desk_filters)]
             free = [d for d in matching if d.id not in booked_desk_ids]
             if not free:
                 continue
@@ -245,8 +220,8 @@ def free_rooms(
                     "area_id": area.id,
                     "area_name": area.name,
                     "area_number": area.room_number,
-                    "location": area.floor.location.name if area.floor and area.floor.location else "",
-                    "floor": area.floor.name if area.floor else "",
+                    "location": location,
+                    "floor": floor,
                     "zimmer": zimmer.get("text") or "Zimmer",
                     "room_number": zimmer.get("room_number", ""),
                     "beamer": bool(zimmer.get("beamer")),
@@ -254,7 +229,7 @@ def free_rooms(
                     "desks_free": len(free),
                     "free_desks": [
                         {"id": d.id, "name": d.name, "desk_type": d.desk_type or "desk",
-                         "params": desk_params(db, d.id)}
+                         "params": desk_params[d.id]}
                         for d in sorted(free, key=lambda d: d.name)
                     ],
                 }

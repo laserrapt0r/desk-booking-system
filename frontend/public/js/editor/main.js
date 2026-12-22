@@ -1,0 +1,146 @@
+/* Grafischer Raumeditor – Einstiegspunkt.
+
+   Funktionen:
+   - Freie Grundfläche: Objekte lassen sich in alle Richtungen platzieren; die
+     dargestellte Fläche wächst und schrumpft automatisch mit dem Inhalt
+   - Navigation: Zoom mit dem Mausrad (um den Mauszeiger), Verschieben der Ansicht
+     mit der mittleren Maustaste, Zoom-Schaltflächen (+/−/Einpassen)
+   - Zimmer (Räume) mit Wänden; Wandlängen numerisch UND durch Ziehen der Wandlinien
+     einstellbar (Snap-in: 1-cm-Raster + Kanten anderer Zimmer)
+   - Drag & Drop; Rotationsgriff (15°-Raster) und Größen-Ziehgriff an jedem drehbaren
+     Objekt; Flure (Gänge) als Viereck-Abschnitte mit Eck- und Kantengriffen
+   - Platzierungsregeln: Schreibtische nur in Zimmern; Einrichtung (Tische, Schränke,
+     Spinde) ohne Überlappung – ungültige Lagen werden rot markiert und zurückgesetzt
+   - Entf-Taste löscht das ausgewählte Objekt; Undo mit Strg+Z oder Schaltfläche
+
+   Module: state (Zustand), undo, placement (Platzierungsregeln), camera,
+   snapping (Magnet), corridors, rooms, popups, render, handles, drag,
+   selection, props-panel, objects (Hinzufügen), persistence (Laden/Speichern).
+   Maßstab: 1 m = 100 px. Eigenschaften-Panel arbeitet in Metern. */
+import { initAdmin } from "../admin-common.js";
+import { api, setUnsavedWorkCheck } from "../api.js";
+import { el, showStatus } from "../common.js";
+import { currentViewAngle, setupNavigation } from "./camera.js";
+import { applyMultiDelta, carriedDesks, carryFrom, moveItem, positionSnapshot } from "./drag.js";
+import { addObject } from "./objects.js";
+import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
+import { renderProps } from "./props-panel.js";
+import { render } from "./render.js";
+import { deleteSelected } from "./selection.js";
+import { GRID, markDirty, state, status } from "./state.js";
+import { pushUndo, snapshotState, undo } from "./undo.js";
+
+export function isEditingText() {
+  const active = document.activeElement;
+  return active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT");
+}
+
+// Pfeiltasten: Schritte kurz hintereinander (gehaltene Taste) bilden EINEN
+// Undo-Schritt; Tastendrücke ohne Wirkung (ungültige Lage) keinen.
+const NUDGE_UNDO_WINDOW_MS = 500;
+let lastNudgeAt = 0;
+let lastNudgeUndo = null;  // Undo-Eintrag der laufenden Pfeiltasten-Serie
+let nudgeSeries = null;    // { refs, desks }: mitgenommene Tische, einmal je Serie bestimmt
+
+/** Auswahl per Tastatur verschieben (einzeln oder als Mehrfachauswahl). */
+function nudgeSelection(dx, dy) {
+  const before = snapshotState();
+  const now = Date.now();
+  const multi = state.multiSelection.length > 1;
+  const refs = multi ? state.multiSelection.map((s) => s.ref) : [state.selected.ref];
+  // Serie läuft weiter: kurze Pause, dazwischen nichts anderes bearbeitet, gleiche Auswahl
+  const continuing = now - lastNudgeAt <= NUDGE_UNDO_WINDOW_MS
+    && state.undoStack.at(-1) === lastNudgeUndo
+    && nudgeSeries && nudgeSeries.refs.length === refs.length
+    && nudgeSeries.refs.every((r, i) => r === refs[i]);
+  if (!continuing) {
+    // Mitzunehmende Tische EINMAL zu Serienbeginn bestimmen – sonst sammelt ein
+    // Zimmer unterwegs fremde Tische ein, über die es geschoben wird
+    nudgeSeries = { refs, desks: carriedDesks(refs, new Set(refs)).map((c) => c.ref) };
+  }
+  if (multi) {
+    // Mehrfachauswahl gemeinsam verschieben; ungültig => Schritt verwerfen
+    const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
+    const carry = carryFrom(nudgeSeries.desks);
+    if (!applyMultiDelta(starts, dx, dy, carry)) applyMultiDelta(starts, 0, 0, carry);
+    for (const s of state.multiSelection) delete s.ref._invalid;
+  } else {
+    moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.desks);
+  }
+  if (snapshotState() === before) return;  // nichts bewegt: kein Undo-Eintrag
+  if (!continuing) {
+    pushUndo(before);
+    lastNudgeUndo = state.undoStack.at(-1);
+  }
+  lastNudgeAt = now;
+  markDirty(); render(); renderProps(false);
+}
+
+export async function init() {
+  // Abgelaufene Sitzung bei ungespeicherten Änderungen: Meldung statt Umleitung
+  setUnsavedWorkCheck(() => state.dirty);
+  await initAdmin("raeume", "admin.rooms");
+  state.roomId = Number(new URLSearchParams(location.search).get("id"));
+  if (!state.roomId) {
+    showStatus(status(), "Kein Bereich angegeben. Bitte über die Raumliste öffnen.", "error");
+    return;
+  }
+  // Eigener Endpunkt mit Recht admin.rooms (Parameter + Editor-Einstellungen),
+  // damit auch reine Raum-Admins ohne admin.settings den Editor nutzen können
+  const config = await api("/api/admin/editor-config");
+  state.paramDefs = config.parameters;
+  state.adminSettings = config.settings;
+
+  setupNavigation();
+  applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
+
+  for (const button of document.querySelectorAll("[data-add]")) {
+    button.addEventListener("click", () => addObject(button.dataset.add));
+  }
+  el("draft-btn").addEventListener("click", saveDraft);
+  el("publish-btn").addEventListener("click", () => publish(false));
+  el("restore-btn").addEventListener("click", restorePublished);
+  el("undo-btn").addEventListener("click", undo);
+  el("discard-btn").addEventListener("click", () => {
+    if (state.dirty && !confirm("Alle nicht gespeicherten Änderungen verwerfen?")) return;
+    state.dirty = false;  // beforeunload-Nachfrage unterdrücken – Verwerfen ist gewollt
+    location.href = "/admin/raeume.html";
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (state.saving || isEditingText()) return;
+    // Pfeiltasten verschieben das ausgewählte Objekt (0,1 m; Shift: 0,01 m) –
+    // unabhängig vom Fokus, damit die Seite nicht scrollt
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[event.key] && state.selected) {
+      event.preventDefault();
+      const step = event.shiftKey ? 1 : GRID;
+      // Bildschirm-Richtung in Welt-Koordinaten drehen: bei gedrehter Ansicht
+      // soll "Pfeil rechts" das Objekt nach rechts IM BILD verschieben
+      const [sx, sy] = arrows[event.key];
+      const rad = (-currentViewAngle() * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const dx = Math.round((sx * cos - sy * sin) * step);
+      const dy = Math.round((sx * sin + sy * cos) * step);
+      nudgeSelection(dx, dy);
+      return;
+    }
+    if (event.key === "Delete") {
+      event.preventDefault();
+      deleteSelected();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      undo();
+    }
+  });
+
+  window.addEventListener("beforeunload", (event) => {
+    if (state.dirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+}
+
+init().catch((err) => showStatus(status(), err.message, "error"));

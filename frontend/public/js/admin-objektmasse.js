@@ -3,62 +3,18 @@
    Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, guard } from "./common.js";
+import {
+  CONFIGURABLE_TYPES, TYPE_LABELS, NO_HOVER_TYPES, FACTORY_SIZES, HOVER_DEFAULTS,
+  LABEL_STYLE_DEFAULTS, ROOM_TEXT_DEFAULTS,
+} from "./object-types.js";
 
 const status = document.getElementById("page-status");
 
-// Anzeigenamen der Objekttypen; Standardwerte für "Zurücksetzen"
-const OBJECT_LABELS = {
-  room: "Zimmer (Raum)", desk: "Schreibtisch", meeting: "Besprechungstisch",
-  corridor: "Flur (Gang)", wall: "Wand", door: "Tür", window: "Fenster",
-  cabinet: "Schrank", locker: "Spind-Schrank", supply_cabinet: "Büromittelschrank",
-  copier: "Kopierer", server: "Server", stairs: "Treppenhaus",
-  fire_extinguisher: "Feuerlöscher", defibrillator: "Defibrillator (Defi)",
-  first_aid: "Erste-Hilfe-Koffer", label: "Beschriftung",
-  water_dispenser: "Wasserspender", kitchen: "Küchenzeile",
-  coffee_machine: "Kaffeemaschine", fridge: "Kühlschrank", dishwasher: "Spülmaschine",
-  wc_women: "WC Damen", wc_men: "WC Herren", wc_accessible: "WC barrierefrei", shower: "Dusche",
-  shredder: "Aktenvernichter",
-  escape_route_left: "Fluchtweg links", escape_route_right: "Fluchtweg rechts",
-  viko_system: "Viko-System", kicker: "Tischkicker",
-};
-
-// Objekttypen ohne Mouseover-Option (Tische haben den Buchungs-Tooltip)
-const NO_HOVER = new Set(["desk", "meeting"]);
-
-const HOVER_DEFAULTS = {
-  room: false, corridor: false, wall: false, door: false, window: false,
-  cabinet: false, locker: true, supply_cabinet: false, copier: true, server: true,
-  stairs: false, fire_extinguisher: true, defibrillator: true, first_aid: true,
-  label: false, water_dispenser: true, kitchen: true, coffee_machine: true,
-  fridge: true, dishwasher: true, wc_women: true, wc_men: true, wc_accessible: true, shower: true,
-  shredder: true, escape_route_left: true, escape_route_right: true,
-  viko_system: true, kicker: true,
-};
-
-const FACTORY_DEFAULTS = {
-  room: { w: 300, h: 400 }, desk: { w: 140, h: 80 }, meeting: { w: 220, h: 120 },
-  corridor: { w: 300, h: 100 }, wall: { w: 200, h: 8 }, door: { w: 90, h: 12 },
-  window: { w: 160, h: 12 }, cabinet: { w: 120, h: 45 }, locker: { w: 120, h: 50 },
-  supply_cabinet: { w: 120, h: 50 }, copier: { w: 100, h: 60 }, server: { w: 80, h: 120 },
-  stairs: { w: 250, h: 300 }, fire_extinguisher: { w: 26, h: 26 },
-  defibrillator: { w: 30, h: 30 }, first_aid: { w: 30, h: 30 }, label: { w: 160, h: 30 },
-  water_dispenser: { w: 35, h: 35 }, kitchen: { w: 240, h: 60 },
-  coffee_machine: { w: 35, h: 30 }, fridge: { w: 60, h: 65 }, dishwasher: { w: 60, h: 60 },
-  wc_women: { w: 40, h: 40 }, wc_men: { w: 40, h: 40 }, wc_accessible: { w: 40, h: 40 },
-  shower: { w: 40, h: 40 },
-  shredder: { w: 40, h: 35 },
-  escape_route_left: { w: 40, h: 20 }, escape_route_right: { w: 40, h: 20 },
-  viko_system: { w: 120, h: 15 }, kicker: { w: 140, h: 75 },
-};
-
-const LABEL_STYLE_DEFAULTS = { font_size: 14, bold: false, italic: false, color: "#334155" };
-
-const ROOM_TEXT_STYLE_DEFAULTS = {
-  name: { font_size: 15, color: "#334155", bold: true, italic: false },
-  number: { font_size: 13, color: "#1d4ed8", bold: true, italic: false },
-  area: { font_size: 12, color: "#64748b", bold: false, italic: false },
-};
+// Anzeigenamen, Werkseinstellungen und Mouseover-Standards stammen aus dem
+// zentralen Objektkatalog (object-types.js), damit Editor, Plan und
+// Administration dieselben Bezeichnungen und Werte verwenden.
+const OBJECT_LABELS = Object.fromEntries(CONFIGURABLE_TYPES.map((type) => [type, TYPE_LABELS[type]]));
 const ROOM_TEXT_LABELS = { name: "Beschriftung", number: "Raumnummer", area: "Fläche" };
 
 /** Eine Zeile Schriftbild-Bedienelemente (Größe, Farbe, Fett, Kursiv). */
@@ -66,8 +22,8 @@ function styleControls(idPrefix, style, ariaPrefix) {
   return `
     <span class="style-inline">
       <input type="number" id="${idPrefix}-size" min="6" max="80" step="1" required
-             value="${style.font_size}" class="w-4" aria-label="${ariaPrefix}: Schriftgröße">
-      <input type="color" id="${idPrefix}-color" value="${style.color}"
+             value="${escapeHtml(style.font_size)}" class="w-4" aria-label="${escapeHtml(ariaPrefix)}: Schriftgröße">
+      <input type="color" id="${idPrefix}-color" value="${escapeHtml(style.color)}"
              aria-label="${ariaPrefix}: Schriftfarbe">
       <label class="style-flag"><input type="checkbox" id="${idPrefix}-bold"
              ${style.bold ? "checked" : ""} aria-label="${ariaPrefix}: Fett"><strong>F</strong></label>
@@ -85,7 +41,7 @@ function styleCell(type, labelStyle, roomStyles) {
   }
   if (type === "room") {
     return Object.entries(ROOM_TEXT_LABELS).map(([key, label]) => {
-      const s = { ...ROOM_TEXT_STYLE_DEFAULTS[key], ...((roomStyles || {})[key] || {}) };
+      const s = { ...ROOM_TEXT_DEFAULTS[key], ...((roomStyles || {})[key] || {}) };
       return `<div class="style-row"><span class="style-row-label">${label}</span>
         ${styleControls(`rts-${key}`, s, `Zimmer – ${label}`)}</div>`;
     }).join("");
@@ -113,49 +69,49 @@ async function loadParams() {
     deleteButton.type = "button";
     deleteButton.className = "small danger";
     deleteButton.textContent = "Löschen";
-    deleteButton.addEventListener("click", async () => {
-      if (!confirm(`Parameter '${param.name}' löschen? Alle zugehörigen Werte werden entfernt.`)) return;
-      try {
-        await api(`/api/admin/parameters/${param.id}`, { method: "DELETE" });
-        showStatus(status, "Parameter gelöscht.", "success");
-        await loadParams();
-      } catch (err) {
-        showStatus(status, err.message, "error");
-      }
-    });
+    deleteButton.dataset.paramDelete = param.id;
+    deleteButton.dataset.paramName = param.name;
     row.lastElementChild.appendChild(deleteButton);
     tbody.appendChild(row);
   }
 }
 
+/** Einmalig registrierte Listener des Parameterkatalogs. Die Tabelle (mit
+ *  Auf-/Zuklapp-Schaltfläche) wird bei "Zurücksetzen" neu aufgebaut – deshalb
+ *  delegiert am tbody; das (statische) Formular #param-form bekommt seinen
+ *  Submit-Listener genau einmal (sonst doppelte POSTs). */
 function setupParams() {
-  // Auf-/Zuklappen über die Schaltfläche in der Schreibtisch-Zeile
-  const toggle = document.getElementById("params-toggle");
-  const area = document.getElementById("params-row");
-  toggle.addEventListener("click", () => {
+  document.getElementById("object-sizes-body").addEventListener("click", (event) => {
+    const toggle = event.target.closest("#params-toggle");
+    if (!toggle) return;
+    const area = document.getElementById("params-row");
     const open = area.hidden;
     area.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
     toggle.textContent = open ? "Parameter ausblenden" : "Parameter…";
   });
-  document.getElementById("param-form").addEventListener("submit", async (event) => {
+  document.getElementById("object-sizes-body").addEventListener("click", guard(async (event) => {
+    const button = event.target.closest("[data-param-delete]");
+    if (!button) return;
+    if (!confirm(`Parameter '${button.dataset.paramName}' löschen? Alle zugehörigen Werte werden entfernt.`)) return;
+    await api(`/api/admin/parameters/${button.dataset.paramDelete}`, { method: "DELETE" });
+    showStatus(status, "Parameter gelöscht.", "success");
+    await loadParams();
+  }, status));
+  document.getElementById("param-form").addEventListener("submit", guard(async (event) => {
     event.preventDefault();
-    try {
-      await api("/api/admin/parameters", {
-        method: "POST",
-        body: {
-          name: document.getElementById("param-name").value.trim(),
-          applies_to: document.getElementById("param-applies").value,
-          value_type: document.getElementById("param-type").value,
-        },
-      });
-      showStatus(status, "Parameter angelegt.", "success");
-      event.target.reset();
-      await loadParams();
-    } catch (err) {
-      showStatus(status, err.message, "error");
-    }
-  });
+    await api("/api/admin/parameters", {
+      method: "POST",
+      body: {
+        name: document.getElementById("param-name").value.trim(),
+        applies_to: document.getElementById("param-applies").value,
+        value_type: document.getElementById("param-type").value,
+      },
+    });
+    showStatus(status, "Parameter angelegt.", "success");
+    event.target.reset();
+    await loadParams();
+  }, status));
 }
 
 function renderSizes(sizes, hover, labelStyle, roomStyles) {
@@ -165,8 +121,8 @@ function renderSizes(sizes, hover, labelStyle, roomStyles) {
   const sorted = Object.entries(OBJECT_LABELS)
     .sort((a, b) => a[1].localeCompare(b[1], "de"));
   for (const [type, label] of sorted) {
-    const dims = sizes[type] || FACTORY_DEFAULTS[type] || { w: 100, h: 100 };
-    const hoverCell = NO_HOVER.has(type)
+    const dims = sizes[type] || FACTORY_SIZES[type] || { w: 100, h: 100 };
+    const hoverCell = NO_HOVER_TYPES.has(type)
       ? '<span class="hint">– (zeigt Buchungen)</span>'
       : `<input type="checkbox" id="obj-hover-${type}" data-obj-hover="${type}"
                 ${(hover[type] ?? HOVER_DEFAULTS[type]) ? "checked" : ""}
@@ -274,7 +230,7 @@ function collectRoomTextStyles() {
   for (const key of Object.keys(ROOM_TEXT_LABELS)) {
     result[key] = {
       font_size: Number(document.getElementById(`rts-${key}-size`).value)
-        || ROOM_TEXT_STYLE_DEFAULTS[key].font_size,
+        || ROOM_TEXT_DEFAULTS[key].font_size,
       color: document.getElementById(`rts-${key}-color`).value,
       bold: document.getElementById(`rts-${key}-bold`).checked,
       italic: document.getElementById(`rts-${key}-italic`).checked,
@@ -283,15 +239,8 @@ function collectRoomTextStyles() {
   return result;
 }
 
-async function init() {
-  await initAdmin("objekte", "admin.settings");
-  const settings = await api("/api/admin/settings");
-  renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {},
-    settings["editor.label_style"], settings["editor.room_text_styles"]);
-  setupParams();
-  await loadParams();
-
-  // Bereichsliste für "Zimmer-Schriftbild auf Bereich anwenden"
+async function setupApplyRoomStyles() {
+  document.getElementById("apply-room-box").hidden = false;
   const rooms = await api("/api/admin/rooms");
   const select = document.getElementById("apply-room-select");
   for (const room of rooms) {
@@ -316,6 +265,20 @@ async function init() {
     }
   });
 
+}
+
+async function init() {
+  const me = await initAdmin("objekte", "admin.settings");
+  const settings = await api("/api/admin/settings");
+  renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {},
+    settings["editor.label_style"], settings["editor.room_text_styles"]);
+  setupParams();
+  await loadParams();
+
+  // Bereichsliste für "Zimmer-Schriftbild auf Bereich anwenden": braucht admin.rooms
+  // (Bereiche lesen/ändern); ohne dieses Recht wird der Block nicht angezeigt
+  if (me.user.permissions.includes("admin.rooms")) await setupApplyRoomStyles();
+
   document.getElementById("sizes-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -334,12 +297,11 @@ async function init() {
     }
   });
 
-  document.getElementById("sizes-reset").addEventListener("click", async () => {
-    renderSizes(FACTORY_DEFAULTS, HOVER_DEFAULTS, LABEL_STYLE_DEFAULTS, ROOM_TEXT_STYLE_DEFAULTS);
-    setupParams();
+  document.getElementById("sizes-reset").addEventListener("click", guard(async () => {
+    renderSizes(FACTORY_SIZES, HOVER_DEFAULTS, LABEL_STYLE_DEFAULTS, ROOM_TEXT_DEFAULTS);
     await loadParams();
     showStatus(status, "Standardwerte eingetragen – zum Übernehmen bitte speichern.", "info");
-  });
+  }, status));
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

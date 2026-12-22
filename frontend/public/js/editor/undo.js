@@ -1,0 +1,40 @@
+/* Undo: Momentaufnahmen des Bearbeitungsstands (Layout, Tische, Bereichs-
+   Parameter) als JSON; höchstens UNDO_LIMIT Schritte. */
+import { el } from "../common.js";
+import { renderProps, renderRoomParams } from "./props-panel.js";
+import { render } from "./render.js";
+import { resetTransientUi } from "./selection.js";
+import { UNDO_LIMIT, markDirty, state } from "./state.js";
+
+export function snapshotState() {
+  return JSON.stringify({ layout: state.layout, desks: state.desks, roomParams: state.roomParams });
+}
+
+/** Aktuellen Stand (oder eine vorab erstellte Momentaufnahme) ablegen;
+ *  identische Folgezustände werden nicht doppelt gespeichert. */
+export function pushUndo(snapshot = snapshotState()) {
+  if (state.undoStack[state.undoStack.length - 1] === snapshot) return;
+  state.undoStack.push(snapshot);
+  if (state.undoStack.length > UNDO_LIMIT) state.undoStack.shift();
+  updateUndoButton();
+}
+
+export function undo() {
+  if (!state.undoStack.length) return;
+  const restored = JSON.parse(state.undoStack.pop());
+  state.layout = restored.layout;
+  state.desks = restored.desks;
+  state.roomParams = restored.roomParams;
+  // Auswahl, Wand-/Eckfelder und Kontextmenü verweisen auf die alten Objekte
+  resetTransientUi();
+  markDirty();
+  render();
+  renderProps();
+  renderRoomParams();
+  updateUndoButton();
+}
+
+export function updateUndoButton() {
+  const button = el("undo-btn");
+  if (button) button.disabled = state.undoStack.length === 0;
+}

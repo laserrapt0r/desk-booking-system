@@ -4,6 +4,171 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.16.0 (22.12.2026)
+
+### Behoben (Sicherheit)
+- **Passwort-Reset-Link nicht mehr fälschbar:** Der Link in der Reset-Mail wurde aus
+  dem `Origin`-Header der Anfrage gebaut – ein Angreifer konnte so Reset-Links auf
+  seinen eigenen Server umleiten und Konten übernehmen. Der Link entsteht jetzt
+  ausschließlich aus der neuen Einstellung **Basis-URL** (`app.base_url`), ersatzweise
+  aus der Umgebungsvariablen `PUBLIC_BASE_URL`. Ohne Basis-URL wird keine Reset-Mail
+  versendet (Eintrag im Log), die Antwort bleibt unverändert generisch.
+- **Keine Übernahme lokaler Konten über AD/SSO:** AD-Anmeldung und Kerberos-SSO
+  ordnen nur noch Konten mit Herkunft „AD" zu; ein gleichnamiges lokales Konto
+  (z. B. `admin`) führt zur Ablehnung. Bei aktivem LDAP muss die SSO-Kennung im AD
+  gefunden werden; der Kerberos-Realm wird geprüft (neue Einstellung
+  `kerberos.realm`, leer = Realm des Service-Principals).
+- **Anwesenheit ohne Uhrzeit:** Der Server speicherte den Zeitpunkt des Einbuchens und
+  lieferte ihn an alle Angemeldeten aus, obwohl er laut Anforderung V3-01 weder erfasst
+  noch angezeigt wird. Gespeichert wird jetzt nur noch der Tag; die Liste ist nach Namen
+  statt nach Reihenfolge des Eintreffens sortiert.
+- **Brute-Force-Schutz nicht mehr per Header umgehbar:** Als Client-IP gilt
+  `X-Real-IP` bzw. der letzte (vom Proxy gesetzte) `X-Forwarded-For`-Eintrag.
+- **Sitzungen nach Passwortänderung:** Passwortwechsel, Passwort-Reset und vom
+  Admin gesetzte Passwörter beenden alle anderen Sitzungen des Kontos und entwerten
+  offene Reset-Links.
+- **Keine Rechteausweitung mehr:** Wer Benutzer und Rollen verwaltet, kann nur
+  Administrationsrechte vergeben/entziehen, die er selbst besitzt (Rollen,
+  Zuweisungen, AD-Gruppen-Zuordnungen), und keine Konten mit weitergehenden
+  Administrationsrechten bearbeiten. Normale Benutzer und Buchungsrechte bleiben für
+  Benutzerverwalter frei verwaltbar.
+  Systemrollen sind nicht mehr umbenennbar und behalten ihre Berechtigungen.
+- **Gespeicherte Passwörter nicht mehr ausleitbar:** Ändert sich das Verbindungsziel
+  von LDAP (Server, Port, LDAPS/StartTLS, Zertifikatsprüfung) oder Mailserver (Server,
+  Port, Verschlüsselung) – beim Speichern, beim Einstellungs-Import oder im
+  LDAP-Verbindungstest –, muss das jeweilige Passwort neu eingegeben werden.
+- **Standardrolle für AD-Benutzer:** `ldap.default_role` lässt sich nur auf Rollen
+  setzen, deren Administrationsrechte die handelnde Person selbst besitzt.
+- **Passwort vergessen:** Anfragen werden je Konto und IP-Adresse gedrosselt (ohne
+  den Login des Kontos zu sperren – bisher konnten Reset-Anfragen das Konto des
+  Opfers für Anmeldungen blockieren); Kontosuche und Mailversand laufen nach der
+  Antwort im Hintergrund (keine Rückschlüsse über die Antwortzeit). E-Mail-Adressen
+  werden ohne Beachtung der Groß-/Kleinschreibung erkannt.
+- **AD-Konten:** Ein AD-Objekt mit anderer GUID übernimmt kein vorhandenes AD-Konto
+  gleichen Namens mehr.
+- **Startkonto:** `admin` muss sein Startpasswort bei der ersten Anmeldung ändern; ohne
+  `INITIAL_ADMIN_PASSWORD` startet eine neue Installation nicht mehr (kein
+  eingebautes Standardpasswort).
+- **Hilfe-Viewer:** Rohes HTML in den Markdown-Dokumenten wird nicht mehr interpretiert.
+- **Sicherheitskritische Einstellungen nur für Volladministratoren:** LDAP, Kerberos
+  (inkl. Keytab), Mailserver samt Zugangsdaten und Client-Zertifikat, Basis-URL und
+  Cookie-Sicherheit darf nur ändern, wer alle Administrationsrechte hat (auch per
+  Import und im Verbindungstest) – bisher konnte ein reiner Einstellungs-Admin über
+  einen eigenen LDAP-/Mailserver Volladmin werden. LDAP- und Mailtest nur für
+  Volladmins, Fehlermeldungen ohne rohe Netzwerkdetails. LDAP folgt keinen Referrals
+  mehr. Ein AD-Eintrag ohne GUID übernimmt kein Konto mit GUID.
+- **Startpasswort:** Der Pflichtwechsel akzeptiert das bisherige Passwort nicht mehr;
+  bekannte Vorlagenwerte als `INITIAL_ADMIN_PASSWORD` werden bei Neuinstallationen
+  abgelehnt.
+- **Anmeldesperre je Benutzername und IP:** Niemand kann ein Konto (z. B. `admin`)
+  mehr gezielt aussperren; verteiltes Raten bleibt über eine höhere Grenze je Name
+  begrenzt. Fehlversuche beim Passwortwechsel werden gedrosselt; Argon2 läuft
+  höchstens viermal gleichzeitig; unbekannte Konten antworten gleich schnell.
+- **Rollen:** Umbenennen nur mit allen Administrationsrechten der Rolle; die
+  eingestellte Standardrolle für AD-Benutzer kann weder gelöscht noch umbenannt
+  werden.
+- **Kerberos-SSO** wird abgelehnt, wenn kein erwarteter Realm ermittelbar ist.
+- **Raumpläne:** Koordinaten, Größen und Winkel werden auf endliche Werte und
+  Wertebereiche geprüft, Anzahl von Objekten/Tischen/Punkten begrenzt (Editor und
+  Import); ein einzelner kaputter Altwert macht die Pläne nicht mehr für alle
+  unlesbar. Validierungsfehler geben die Eingabe nicht mehr zurück.
+- **Kleinere Härtungen:** Anmeldename höchstens 200 Zeichen, NUL-Zeichen → 422;
+  Reset-Link trägt das Token im URL-Fragment (`#token=`, gelangt nicht in Logs);
+  Stornieren fremder Buchungen und Namen trotz ausgeblendeter Bucher nur mit dem
+  Recht „Räume verwalten"; höchstens 20 Fehlermeldungen je Benutzer und Tag;
+  Benutzereingaben werden im Log maskiert ausgegeben.
+- **Farbwerte** (Tische, Layout-Objekte, Schriftbilder) werden serverseitig als
+  Hex-Farbe geprüft.
+
+- **Frontend – Weiterleitung nach dem Login** nur noch auf Ziele derselben Adresse
+  (auch `/\evil.com`, `//evil.com`, `/.//evil.com`, `javascript:` werden abgewiesen).
+- **Frontend – vorgeschalteter Proxy:** Neue Umgebungsvariable `TRUSTED_PROXY` für den
+  Frontend-Container (siehe BETRIEB.md 3.2); ohne sie bleiben gefälschte
+  `X-Forwarded-For`/`X-Real-IP` wirkungslos, zu weite Netze werden abgelehnt.
+  nginx gibt keine Versionsnummer mehr aus, `Permissions-Policy` ergänzt.
+- **Frontend – Volladmin-Einstellungen:** LDAP, Kerberos, Mailserver, Basis-URL und
+  Cookie-Schutz sowie Keytab-/Zertifikat-Upload und Testknöpfe sind für Teil-Admins
+  gesperrt; Seiten mit gemischten Einstellungen bleiben speicherbar. Rechte, die man
+  selbst nicht besitzt, sind bei Rollen und Benutzern nicht anwählbar.
+- **Frontend – erzwungener Passwortwechsel:** Alle Seiten leiten zur Profilseite,
+  bis das Passwort geändert ist. Reset-Token wird nach dem Lesen aus der Adresszeile
+  entfernt.
+- **Frontend – Ausgabe von Benutzertexten** (Namen, Wünsche, Fehlermeldungen,
+  Dateinamen, Raum-/Tischnamen) durchgehend escaped; per Browsertest geprüft.
+
+### Behoben (Fehler)
+- **Neue Installation startete nicht:** Auf einer leeren Datenbank scheiterte der
+  Start an einem doppelt angelegten Ausstattungsmerkmal „Webcam". Leere Datenbanken
+  erhalten jetzt direkt das aktuelle Schema, die Erstbefüllung legt Merkmale nur an,
+  wenn sie fehlen.
+- **Datenbank-Upgrades verlässlich:** Scheitert ein (idempotenter) Migrationsschritt,
+  bricht der Start mit klarer Meldung ab und die Schema-Version bleibt unverändert –
+  bisher wurde der Fehler nur protokolliert, die Version aber trotzdem hochgesetzt.
+  Die Schema-Version wird nie herabgesetzt.
+- **Einstellungen:** Wahrheitswerte als Text („false") werden korrekt erkannt;
+  Wertebereiche (z. B. Buchungsbeginn vor -ende, Horizont ≥ 1 Tag, Limits ≥ 0) und
+  die Mail-Verschlüsselung werden geprüft (Fehlermeldung statt ungültiger Werte).
+  Ein Einstellungs-Import mit falscher Struktur liefert eine Fehlermeldung statt
+  eines Serverfehlers.
+- **Buchungen:** Ein externer Name nur aus Leerzeichen wird abgelehnt;
+  Auto-Anwesenheit gilt nur für eigene Buchungen; parallele Anfragen können das
+  Tageslimit nicht mehr gemeinsam überschreiten.
+- **Verwaiste Buchungen:** Beim Löschen eines Benutzers, beim Deaktivieren eines
+  Tischs und bei einer festen Zuweisung werden die betroffenen künftigen Buchungen
+  storniert.
+- **Raum-Import:** Doppelte Tischnamen führen zu einer verständlichen Fehlermeldung
+  statt eines Serverfehlers.
+- **Fehlermeldungen mit Screenshots:** Bei einer ungültigen Datei wird nichts mehr
+  teilweise gespeichert.
+- **Featurewünsche:** Schnelles doppeltes Abstimmen führt nicht mehr zu einem Fehler.
+- **Erinnerungsmails** werden je Buchung sofort als versendet vermerkt (keine
+  Doppelmails, wenn eine spätere Mail scheitert); LDAP- und SMTP-Verbindungen
+  werden auch im Fehlerfall sauber geschlossen.
+- Sicherheits-Header des Backends fehlten bei abgelehnten CSRF-Prüfungen.
+- **Last und Nebenläufigkeit:** Viele gleichzeitige Fehl-Anmeldungen konnten den
+  Datenbank-Verbindungspool verklemmen; die Middleware erledigt ihre DB-Arbeit jetzt
+  im Threadpool statt im Event-Loop, der Pool ist auf den Threadpool abgestimmt.
+  Gleichzeitige Fremdbuchungen (A für B, B für A) verklemmen nicht mehr. Stornierungen
+  durch Editor bzw. Import und gleichzeitige Buchungen sperren die Tische in fester
+  Reihenfolge – es bleiben keine aktiven Buchungen an deaktivierten Tischen zurück.
+- **Rollen:** Das Hinzufügen einer Berechtigung zu einer Rolle mit bestehenden
+  Rechten scheiterte mit einem Serverfehler.
+- **Editor:** Tauschen oder Weiterreichen von Tischnamen scheiterte mit einem
+  Serverfehler. Personen mit reinem Recht „Räume verwalten" erhalten die
+  Editor-Daten über den neuen Endpunkt `GET /api/admin/editor-config` (bisher 403).
+- **Raum-Import:** Feste Zuweisungen stornieren – wie im Editor – künftige Buchungen
+  anderer Personen; ein gespeicherter Editor-Entwurf wird verworfen.
+- **Einstellungen:** Die Prüfung „Buchungsbeginn vor -ende" greift nur noch, wenn
+  einer der beiden Werte geändert wird.
+
+- **Frontend – Zeitzone:** Buchungszeiten werden immer in Europe/Berlin angezeigt,
+  unabhängig von der Zeitzone des Browsers.
+- **Frontend – Raumeditor:** Zimmer nehmen beim Verschieben (Ziehen, Pfeiltasten,
+  X/Y-Felder, Mehrfachauswahl) nur ihre eigenen Tische mit; mitgenommene Tische in
+  ungültiger Lage werden rot markiert. Pfeiltasten-Serien sind ein Rückgängig-Schritt.
+  Zimmer mit Tischen sind nicht löschbar (Prüfung am tatsächlichen Umriss).
+  Während des Speicherns ist der Editor gesperrt, Änderungen gehen nicht verloren;
+  bei abgelaufener Sitzung erscheint ein Hinweis statt einer Umleitung.
+- **Frontend – Wettläufe:** Schnelles Umschalten von Datum/Bereich und die
+  Personensuche zeigen immer das Ergebnis der letzten Anfrage.
+- **Frontend – Uploads:** Screenshots in Fehlermeldungen wurden mit 422 abgelehnt
+  (fehlender Dateityp); zu große Uploads (über 27 MB) melden sich verständlich.
+- **Frontend – Kleinigkeiten:** Erfolgsmeldungen beim Buchen/Freigeben blieben nicht
+  stehen; doppelte Klick-Handler auf Admin-Seiten; Objekte-Seite brach ohne Recht
+  „Räume verwalten" ab; zweiter Passwortwechsel scheiterte (CSRF-Token);
+  Netzwerkfehler und abgelaufene Sitzungen werden verständlich gemeldet.
+
+### Geändert (interne Struktur)
+- Die Administrations-API ist in ein Paket `routers/admin/` aufgeteilt; Geschäftslogik
+  liegt in `app/services/` (Buchungen, Editor-Layout, Parameter, Benutzer), die
+  Layout-Geometrie in `app/geometry.py`. Alle API-Pfade und Antworten bleiben gleich.
+- Raumliste und „Freie Zimmer" laden Ausstattungsparameter gebündelt statt je Tisch.
+- Eine gemeinsame Middleware für DB-Session, CSRF-Prüfung und Sicherheits-Header.
+- Frontend: `editor.js` und `booking.js` in Module unter `js/editor/` und `js/booking/`
+  aufgeteilt; gemeinsame Bausteine in `js/geometry.js` und `js/object-types.js`
+  (ein Objektkatalog statt mehrerer Kopien). Kein `?v=`-Cache-Busting mehr (nginx
+  revalidiert per ETag).
+
 ## Version 0.15.2 (05.08.2026)
 
 ### Behoben (Sicherheitsupdate der Abhängigkeiten)

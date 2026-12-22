@@ -42,3 +42,18 @@ def require_perms(*perms: str):
         return user
 
     return checker
+
+
+def require_any_admin_perm(user: User = Depends(get_current_user)) -> User:
+    """Mindestens eine admin.*-Berechtigung (Fach- oder Volladmin)."""
+    if not user.has_any_admin_perm():
+        raise HTTPException(status_code=403, detail="Keine Berechtigung")
+    return user
+
+
+def require_full_admin(user: User = Depends(get_current_user)) -> User:
+    """Volladministrator: alle admin.*-Berechtigungen (sicherheitskritische Funktionen)."""
+    if not user.has_all_admin_perms():
+        raise HTTPException(status_code=403,
+                            detail="Nur Volladministratoren (alle Administrationsrechte) dürfen dies.")
+    return user

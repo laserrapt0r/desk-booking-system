@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import (
     Boolean,
@@ -271,6 +271,10 @@ class LoginFailure(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
 
 
+def _today_midnight() -> datetime:
+    return datetime.combine(date.today(), time.min)
+
+
 class Presence(Base):
     """Anwesenheitsliste – bewusst OHNE Verlauf: je Benutzer existiert höchstens
     eine Zeile mit dem aktuellen Zustand; beim Ausbuchen bzw. am Tagesende wird
@@ -281,7 +285,9 @@ class Presence(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     room_number: Mapped[str] = mapped_column(String(64), default="")
-    since: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    # Nur der TAG (0:00 Uhr) für die tägliche Leerung – der Zeitpunkt der
+    # Anwesenheit wird bewusst nicht erfasst (Anforderung V3-01)
+    since: Mapped[datetime] = mapped_column(DateTime, default=_today_midnight)
     auto: Mapped[bool] = mapped_column(Boolean, default=False)
 
     user: Mapped["User"] = relationship(lazy="joined")

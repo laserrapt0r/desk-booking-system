@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LDAP &amp; SSO – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.15.0">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -109,6 +109,11 @@
             <input type="text" id="krb-spn" data-key="kerberos.service_principal">
           </div>
           <div class="field">
+            <label for="krb-realm">Zulässiger Realm <span class="hint">(z. B. FIRMA.DE)</span></label>
+            <input type="text" id="krb-realm" data-key="kerberos.realm" aria-describedby="krb-realm-hint">
+            <p class="hint" id="krb-realm-hint">Leer lassen = Realm aus dem Service-Principal.</p>
+          </div>
+          <div class="field">
             <label for="keytab-file">Keytab-Datei <span id="keytab-state" class="hint"></span></label>
             <input type="file" id="keytab-file">
           </div>
@@ -121,6 +126,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/admin-ldap.js?v=0.15.0"></script>
+  <script type="module" src="/js/admin-ldap.js"></script>
 </body>
 </html>

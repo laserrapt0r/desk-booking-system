@@ -22,17 +22,18 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | Variable | Bedeutung |
 |----------|-----------|
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) |
-| `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`) |
-| `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` (nur bei Erstbefüllung wirksam) |
+| `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
+| `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
+| `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen). Muss dafür in `docker-compose.yml` beim Dienst `backend` unter `environment` durchgereicht werden |
 
 ### 1.2 Erstanmeldung
 
 Bei der Erstinbetriebnahme wird das Konto **`admin`** mit dem Passwort aus
-`INITIAL_ADMIN_PASSWORD` angelegt (Auslieferungswert: `Bitte-aendern!1`).
+`INITIAL_ADMIN_PASSWORD` angelegt. Leere Werte und öffentlich bekannte Vorlagenwerte (z. B. `bitte-aendern`) werden bei der Neuinstallation abgelehnt – der Container startet dann nicht. Bestehende Installationen sind nicht betroffen.
 
-> **Wichtig:** Dieses Passwort nach der ersten Anmeldung sofort ändern
-> (in der Anwendung: Profil → Passwort ändern). Passwörter werden ausschließlich
-> als Argon2-Hash gespeichert.
+> **Wichtig:** Bei der ersten Anmeldung **erzwingt** die Anwendung einen
+> Passwortwechsel (alle anderen Funktionen bleiben bis dahin gesperrt).
+> Passwörter werden ausschließlich als Argon2-Hash gespeichert.
 
 Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 28 Schreibtischen
 angelegt.
@@ -72,6 +73,57 @@ Alternativ/zusätzlich genügt eine Dateisicherung des Verzeichnisses `./data/`
 Für den Produktivbetrieb einen HTTPS-Reverse-Proxy (z. B. nginx/Traefik mit TLS) vor
 den Frontend-Container schalten und anschließend in der Administration unter
 *Buchung & System* das **Secure-Flag** für Session-Cookies aktivieren.
+
+**Basis-URL:** Links in E-Mails (Passwort vergessen) werden ausschließlich aus der
+konfigurierten Basis-URL gebaut – Einstellung `app.base_url` in der Administration,
+ersatzweise Umgebungsvariable `PUBLIC_BASE_URL`. Request-Header (`Origin`/`Host`)
+werden dafür bewusst nicht verwendet, weil ein Angreifer sie fälschen und so
+Reset-Links auf seinen eigenen Server umleiten könnte. Ohne Basis-URL wird **keine**
+Reset-Mail versendet (Fehlereintrag im Backend-Log).
+
+**Vorgeschalteter Proxy und Client-IP:** Der Brute-Force-Schutz zählt Fehlversuche
+auch je IP-Adresse. Das Backend nimmt dazu `X-Real-IP`, sonst den **letzten**
+Eintrag von `X-Forwarded-For` (den der direkt vorgeschaltete Proxy anhängt); der
+erste Eintrag stammt vom Client und wäre fälschbar.
+Steht vor dem mitgelieferten nginx ein weiterer HTTPS-Proxy, muss dessen Adresse
+als **`TRUSTED_PROXY`** in der `.env` stehen (z. B. `TRUSTED_PROXY=172.18.0.5`): Nur von
+dieser Adresse übernimmt nginx die Client-IP aus `X-Forwarded-For`. Ohne Eintrag sehen
+Backend und Sperrlogik nur die Adresse des Proxys – alle Nutzer teilen sich dann einen
+Zähler; gefälschte `X-Forwarded-For`-/`X-Real-IP`-Header bleiben wirkungslos.
+
+- **Nur die Adresse des Proxys selbst eintragen**, kein ganzes Netz. Mehrere Adressen
+  durch Komma trennen. Netze sind nur eng erlaubt (IPv4 ab `/16`, IPv6 ab `/48`);
+  jedes `/0` und weitere Netze lehnt der Frontend-Container beim Start mit einer
+  Fehlermeldung ab (ebenso ungültige Werte) – er startet dann nicht.
+- **Port 8080 nur lokal binden**, wenn der Proxy auf demselben Rechner läuft
+  (`127.0.0.1:8080:80` statt `8080:80` in `docker-compose.yml`). Sonst können Clients
+  den Proxy umgehen und direkt mit dem Container sprechen.
+- Umsetzung: `frontend/docker-entrypoint.d/15-trusted-proxy.sh` schreibt beim Start
+  `set_real_ip_from`/`real_ip_header X-Forwarded-For`/`real_ip_recursive on` nach
+  `/etc/nginx/conf.d/00-trusted-proxy.conf`. Die Meldung dazu steht im Container-Log.
+
+**Anmeldesperre:** Gesperrt wird nach 10 Fehlversuchen in 15 Minuten für die
+Kombination **Benutzername + Client-IP** (niemand kann so fremde Konten, z. B.
+`admin`, von seiner Adresse aus aussperren). Zusätzlich gelten je IP 30 und je
+Benutzername insgesamt 100 Fehlversuche – das begrenzt verteiltes Raten über viele
+Adressen. Fehlversuche beim eigenen Passwortwechsel werden je Konto gezählt
+(10 in 15 Minuten).
+
+**Kerberos-SSO:** Angenommen werden nur Kennungen aus dem erwarteten Realm
+(`kerberos.realm`, sonst der Realm des Service-Principals). Lässt sich kein Realm
+ermitteln, wird jede SSO-Anmeldung abgelehnt (403, Fehlereintrag im Backend-Log).
+
+**Datenbankverbindungen:** Das Backend nutzt höchstens 40 Verbindungen (Pool 10 +
+30 Überlauf, passend zu den 40 Worker-Threads) – unter dem PostgreSQL-Standard
+`max_connections = 100`.
+
+**Datenbank-Upgrades:** Scheitert beim Start ein Migrationsschritt, bricht das
+Backend mit einer Meldung im Log ab („Datenbank-Upgrade auf Version … fehlgeschlagen");
+die Datenbank bleibt unverändert auf dem alten Stand.
+
+**Nur ein Worker-Prozess:** Das Backend läuft bewusst mit einem uvicorn-Prozess.
+Die Hintergrundjobs (Erinnerungsmails, Auto-Anwesenheit, Aufräumen) laufen im
+Anwendungsprozess; mehrere Worker würden sie mehrfach ausführen.
 
 ### 3.3 Kerberos-SSO (Serverseite)
 

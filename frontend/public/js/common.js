@@ -69,25 +69,151 @@ export function clearStatus(element) {
   element.className = "alert";
 }
 
-export function fmtDate(isoDate) {
-  const [y, m, d] = isoDate.slice(0, 10).split("-");
-  return `${d}.${m}.${y}`;
+/** Kurzform für document.getElementById. */
+export const el = (id) => document.getElementById(id);
+
+/** Umhüllt einen (asynchronen) Ereignis-Handler: Fehler werden nicht
+ *  verschluckt (unbehandelte Promise-Ablehnung), sondern als Statusmeldung
+ *  angezeigt. statusEl darf auch eine Funktion sein, die das Element liefert. */
+export function guard(fn, statusEl) {
+  return async (...args) => {
+    try {
+      return await fn(...args);
+    } catch (err) {
+      const target = typeof statusEl === "function" ? statusEl() : statusEl;
+      showStatus(target, err?.message || String(err), "error");
+      return undefined;
+    }
+  };
 }
 
+/** Nur das Ergebnis der ZULETZT gestarteten Anfrage zählt: Ältere Antworten,
+ *  die nach einer neueren eintreffen, werden als veraltet ({stale: true})
+ *  gemeldet statt den Zustand zu überschreiben (Race bei schnellem Umschalten).
+ *  Fehler veralteter Anfragen werden ebenfalls verworfen. */
+export function latestOnly(fn) {
+  let seq = 0;
+  const wrapper = async (...args) => {
+    seq += 1;
+    const mine = seq;
+    try {
+      const value = await fn(...args);
+      return mine === seq ? { stale: false, value } : { stale: true };
+    } catch (err) {
+      if (mine !== seq) return { stale: true };
+      throw err;
+    }
+  };
+  /** Laufende Anfragen für veraltet erklären (z. B. Suchfeld geleert). */
+  wrapper.invalidate = () => { seq += 1; };
+  return wrapper;
+}
+
+/* ---------- Datum & Zeit (immer Berliner Zeit) ----------
+   Das Backend liefert "naive" Zeitstempel ohne Zeitzone, gemeint ist stets
+   Europe/Berlin. Damit Browser in anderen Zeitzonen dieselben Uhrzeiten
+   zeigen, werden solche Werte ausdrücklich als Berliner Wandzeit gelesen und
+   mit timeZone "Europe/Berlin" formatiert. */
+
+export const TIME_ZONE = "Europe/Berlin";
+
+const berlinParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE, hourCycle: "h23", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+/** Wandzeit-Bestandteile eines Zeitpunkts in Berlin. */
+function berlinFields(date) {
+  const out = {};
+  for (const part of berlinParts.formatToParts(date)) out[part.type] = Number(part.value);
+  return out;
+}
+
+/** Abstand Berliner Wandzeit − UTC (ms) zu einem Zeitpunkt. */
+function berlinOffsetMs(utcMs) {
+  const f = berlinFields(new Date(utcMs));
+  return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second) - Math.floor(utcMs / 1000) * 1000;
+}
+
+/** Server-Zeitstempel einlesen: mit Zonenangabe unverändert, ohne Zone als
+ *  Berliner Wandzeit (auch "YYYY-MM-DD" = Mitternacht in Berlin). */
+export function parseServerDate(iso) {
+  const text = String(iso ?? "");
+  const timePart = text.split(/[T ]/)[1] || "";
+  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(timePart)) return new Date(text);
+  const m = text.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?$/);
+  if (!m) return new Date(text);
+  const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+    Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+  // Zweimal ansetzen: der Versatz hängt (Sommerzeit) vom Zielzeitpunkt ab
+  let utc = wall - berlinOffsetMs(wall);
+  utc = wall - berlinOffsetMs(utc);
+  return new Date(utc);
+}
+
+const dateFmt = new Intl.DateTimeFormat("de-DE", {
+  timeZone: TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric",
+});
+const timeFmt = new Intl.DateTimeFormat("de-DE", {
+  timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit",
+});
+
+/** "TT.MM.JJJJ" – reine Datumsangaben ("YYYY-MM-DD") ohne Umweg über Date. */
+export function fmtDate(iso) {
+  const text = String(iso ?? "");
+  if (/^\d{4}-\d\d-\d\d$/.test(text)) {
+    const [y, m, d] = text.split("-");
+    return `${d}.${m}.${y}`;
+  }
+  return dateFmt.format(parseServerDate(text));
+}
+
+/** "HH:MM" in Berliner Zeit. */
+export function fmtTime(iso) {
+  return timeFmt.format(parseServerDate(iso));
+}
+
+/** "TT.MM.JJJJ, HH:MM Uhr" in Berliner Zeit. */
 export function fmtDateTime(iso) {
-  const dt = new Date(iso);
-  return dt.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr";
+  return `${fmtDate(iso)}, ${fmtTime(iso)} Uhr`;
 }
 
+/** Zeitspanne einer Buchung: "Ganzer Tag" bzw. "08:00–12:00 Uhr". */
+export function fmtBookingTime(booking, fullDayLabel = "Ganzer Tag") {
+  if (booking.is_full_day) return fullDayLabel;
+  return `${fmtTime(booking.start)}–${fmtTime(booking.end)} Uhr`;
+}
+
+/** Datum + Zeitspanne einer Buchung für Listen: "22.12.2026 (ganzer Tag)"
+ *  bzw. "22.12.2026, 08:00–12:00 Uhr". */
+export function fmtBookingLabel(booking) {
+  const date = fmtDate(booking.start);
+  if (booking.is_full_day) return `${date} (ganzer Tag)`;
+  return `${date}, ${fmtBookingTime(booking)}`;
+}
+
+/** Liegt der (Server-)Zeitpunkt in der Zukunft? */
+export function isFuture(iso) {
+  return parseServerDate(iso).getTime() > Date.now();
+}
+
+/** Heutiges Datum (YYYY-MM-DD) in Berliner Zeit. */
 export function todayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const f = berlinFields(new Date());
+  return `${f.year}-${String(f.month).padStart(2, "0")}-${String(f.day).padStart(2, "0")}`;
 }
 
+/** Kalendertage addieren (reine Datumsrechnung, zeitzonenunabhängig). */
 export function addDaysIso(isoDate, days) {
-  const dt = new Date(isoDate + "T12:00:00");
-  dt.setDate(dt.getDate() + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** Wochentag (0 = Sonntag) einer Datumsangabe YYYY-MM-DD. */
+export function weekdayIso(isoDate) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
 /** Liest eine ausgewählte Datei VOR dem Upload vollständig ein. Snap-/Flatpak-
@@ -98,11 +224,18 @@ export function addDaysIso(isoDate, days) {
 export async function readUploadFile(file, label) {
   try {
     const buffer = await file.arrayBuffer();
-    return new Blob([buffer]);
+    // MIME-Typ übernehmen: das Backend prüft ihn (z. B. image/png bei Screenshots)
+    return new Blob([buffer], { type: file.type || "application/octet-stream" });
   } catch {
     throw new Error(`Die Datei „${file.name}" (${label}) konnte nicht gelesen werden `
       + `(Zugriff verweigert). Läuft der Browser in einer Sandbox (Snap/Flatpak), `
       + `kopieren Sie die Datei bitte in Ihren persönlichen Ordner und wählen Sie `
       + `sie erneut aus.`);
   }
+}
+
+/** Datei vorab einlesen (readUploadFile) und an FormData anhängen –
+ *  einheitlicher Weg für alle Uploads. */
+export async function appendUpload(formData, field, file, label) {
+  formData.append(field, await readUploadFile(file, label), file.name);
 }

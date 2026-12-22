@@ -1,5 +1,6 @@
 """Zentraler Zugriff auf konfigurierbare Systemeinstellungen (Key-Value in DB)."""
 import json
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -10,6 +11,9 @@ from .models import Setting
 DEFAULTS: dict[str, Any] = {
     # Allgemein
     "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
+    # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
+    # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
+    "app.base_url": "",
     # Buchung
     "booking.horizon_days": 28,          # wie weit im Voraus buchbar (Standard: 4 Wochen)
     "booking.allow_hourly": True,
@@ -46,6 +50,8 @@ DEFAULTS: dict[str, Any] = {
     # Kerberos-SSO
     "kerberos.enabled": False,
     "kerberos.service_principal": "",
+    # Zulässiger Kerberos-Realm (leer = Realm des Service-Principals)
+    "kerberos.realm": "",
     # Mail
     "mail.enabled": False,
     "mail.host": "",
@@ -143,6 +149,47 @@ DEFAULTS: dict[str, Any] = {
 
 SECRET_KEYS = {"ldap.bind_password", "mail.password"}
 
+# Sicherheitskritische Einstellungen: Wer sie ändert, bestimmt, wer sich anmelden
+# kann (LDAP/Kerberos), wohin Reset-Links und Passwörter gehen (Mail, Basis-URL)
+# oder wie Sessions geschützt sind. Ändern dürfen sie nur Volladministratoren.
+SECURITY_CRITICAL_PREFIXES = ("ldap.", "kerberos.")
+SECURITY_CRITICAL_KEYS = {
+    "mail.host", "mail.port", "mail.security", "mail.username", "mail.password",
+    "mail.use_client_cert", "app.base_url", "security.cookie_secure",
+}
+
+
+def is_security_critical(key: str) -> bool:
+    return key in SECURITY_CRITICAL_KEYS or key.startswith(SECURITY_CRITICAL_PREFIXES)
+
+
+COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+_COLOR_RE = re.compile(COLOR_PATTERN)
+
+
+def parse_bool(value: Any) -> bool:
+    """Bool aus JSON/Formular: Strings werden explizit geparst
+    (bool("false") wäre sonst True)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in ("true", "1", "ja", "yes", "on"):
+            return True
+        if text in ("false", "0", "nein", "no", "off", ""):
+            return False
+    raise ValueError(f"Wahrheitswert erwartet, erhalten: {value!r}")
+
+
+def _parse_int(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError("Zahl erwartet")
+    if isinstance(value, float) and not value.is_integer():
+        raise ValueError("Ganze Zahl erwartet")
+    return int(value)
+
 
 def _sanitize_object_sizes(value: dict) -> dict:
     """Validiert die Default-Maße-Struktur: nur bekannte Typen, w/h als Ints in cm."""
@@ -166,51 +213,51 @@ def _sanitize_object_sizes(value: dict) -> dict:
 def _sanitize_object_hover(value: dict) -> dict:
     """Validiert die Mouseover-Defaults: nur bekannte Typen, Werte als Bool."""
     allowed = set(DEFAULTS["editor.object_hover"].keys())
-    result = {key: bool(val) for key, val in value.items() if key in allowed}
+    result = {}
+    for key, val in value.items():
+        if key in allowed:
+            try:
+                result[key] = parse_bool(val)
+            except ValueError:
+                continue
     for key, default in DEFAULTS["editor.object_hover"].items():
         result.setdefault(key, default)
     return result
 
 
-# Dict-Einstellungen mit eigener Validierung/Default-Ergänzung
-def _sanitize_label_style(value: dict) -> dict:
-    defaults = DEFAULTS["editor.label_style"]
-    result = dict(defaults)
-    if isinstance(value, dict):
+def sanitize_text_style(raw: Any, default: dict) -> dict:
+    """Gemeinsame Bereinigung eines Schriftbilds (Größe 6–80, Bool-Flags,
+    Farbe nur als #rrggbb; Ungültiges fällt auf den Standard zurück)."""
+    entry = dict(default)
+    if not isinstance(raw, dict):
+        return entry
+    try:
+        size = float(raw.get("font_size", default["font_size"]))
+        entry["font_size"] = max(6, min(80, size))
+    except (TypeError, ValueError):
+        pass
+    for flag in ("bold", "italic"):
         try:
-            size = float(value.get("font_size", defaults["font_size"]))
-            result["font_size"] = max(6, min(80, size))
-        except (TypeError, ValueError):
+            entry[flag] = parse_bool(raw.get(flag, default[flag]))
+        except ValueError:
             pass
-        result["bold"] = bool(value.get("bold", defaults["bold"]))
-        result["italic"] = bool(value.get("italic", defaults["italic"]))
-        color = str(value.get("color", defaults["color"]))[:16]
-        if color.startswith("#"):
-            result["color"] = color
-    return result
+    color = str(raw.get("color", default["color"]))
+    if _COLOR_RE.match(color):
+        entry["color"] = color
+    return entry
+
+
+def _sanitize_label_style(value: dict) -> dict:
+    return sanitize_text_style(value, DEFAULTS["editor.label_style"])
 
 
 def _sanitize_room_text_styles(value: dict) -> dict:
     defaults = DEFAULTS["editor.room_text_styles"]
-    result = {}
-    for key, default in defaults.items():
-        entry = dict(default)
-        raw = value.get(key) if isinstance(value, dict) else None
-        if isinstance(raw, dict):
-            try:
-                size = float(raw.get("font_size", default["font_size"]))
-                entry["font_size"] = max(6, min(80, size))
-            except (TypeError, ValueError):
-                pass
-            entry["bold"] = bool(raw.get("bold", default["bold"]))
-            entry["italic"] = bool(raw.get("italic", default["italic"]))
-            color = str(raw.get("color", default["color"]))[:16]
-            if color.startswith("#"):
-                entry["color"] = color
-        result[key] = entry
-    return result
+    source = value if isinstance(value, dict) else {}
+    return {key: sanitize_text_style(source.get(key), default) for key, default in defaults.items()}
 
 
+# Dict-Einstellungen mit eigener Validierung/Default-Ergänzung
 _DICT_SANITIZERS = {
     "editor.object_sizes": _sanitize_object_sizes,
     "editor.object_hover": _sanitize_object_hover,
@@ -219,54 +266,169 @@ _DICT_SANITIZERS = {
 }
 
 
-def get(db: Session, key: str) -> Any:
-    row = db.get(Setting, key)
-    if row is None:
-        return DEFAULTS.get(key)
+def _check_base_url(value: str) -> None:
+    if value and not re.match(r"^https?://[^\s/?#]+(/[^\s?#]*)?$", value):
+        raise ValueError("Bitte eine vollständige URL angeben, z. B. https://buchung.firma.de")
+
+
+# Wertebereiche einzelner Einstellungen (ValueError → 422)
+_RANGES: dict[str, tuple[int, int]] = {
+    "booking.horizon_days": (1, 3650),
+    "booking.day_start": (0, 23),
+    "booking.day_end": (1, 24),
+    "booking.limit_self_per_day": (0, 1000),
+    "booking.limit_others_per_day": (0, 1000),
+    "ldap.port": (1, 65535),
+    "mail.port": (1, 65535),
+    "reminder.lead_hours": (1, 24 * 30),
+}
+_CHOICES: dict[str, tuple[str, ...]] = {
+    "mail.security": ("none", "starttls", "ssl"),
+}
+_STR_CHECKS = {
+    "app.base_url": _check_base_url,
+}
+
+
+def _decode(key: str, raw: str) -> Any:
+    """Gespeicherten JSON-Wert lesen; Dict-Einstellungen mit dem Default mergen.
+    Unlesbare Werte fallen auf den Default zurück."""
     try:
-        value = json.loads(row.value)
+        value = json.loads(raw)
     except (ValueError, TypeError):
         return DEFAULTS.get(key)
-    # Dict-Einstellungen mit dem Default mergen (neu hinzugekommene Schlüssel ergänzen)
     sanitizer = _DICT_SANITIZERS.get(key)
     if sanitizer and isinstance(value, dict):
         return sanitizer(value)
     return value
 
 
+def get(db: Session, key: str) -> Any:
+    row = db.get(Setting, key)
+    if row is None:
+        return DEFAULTS.get(key)
+    return _decode(key, row.value)
+
+
 def get_all(db: Session) -> dict[str, Any]:
     values = dict(DEFAULTS)
     for row in db.scalars(select(Setting)):
         if row.key in values:
-            try:
-                loaded = json.loads(row.value)
-            except (ValueError, TypeError):
-                continue
-            sanitizer = _DICT_SANITIZERS.get(row.key)
-            if sanitizer and isinstance(loaded, dict):
-                loaded = sanitizer(loaded)
-            values[row.key] = loaded
+            values[row.key] = _decode(row.key, row.value)
     return values
 
 
-def set_value(db: Session, key: str, value: Any) -> None:
+def normalize(key: str, value: Any) -> Any:
+    """Typ- und Wertebereichsprüfung anhand des Default-Werts; ValueError/TypeError
+    bei ungültigen Eingaben."""
     if key not in DEFAULTS:
         raise ValueError(f"Unbekannte Einstellung: {key}")
     default = DEFAULTS[key]
-    # Typprüfung anhand des Default-Werts (bool vor int prüfen!)
+    # bool vor int prüfen (bool ist Unterklasse von int)
     if isinstance(default, bool):
-        value = bool(value)
-    elif isinstance(default, int):
-        value = int(value)
-    elif isinstance(default, str):
-        value = str(value)
-    elif isinstance(default, dict):
+        return parse_bool(value)
+    if isinstance(default, int):
+        value = _parse_int(value)
+        if key in _RANGES:
+            low, high = _RANGES[key]
+            if not low <= value <= high:
+                raise ValueError(f"Wert muss zwischen {low} und {high} liegen")
+        return value
+    if isinstance(default, str):
+        if value is None or isinstance(value, (dict, list)):
+            raise ValueError("Text erwartet")
+        value = str(value).strip() if key in _STR_CHECKS or key in _CHOICES else str(value)
+        if key in _CHOICES and value not in _CHOICES[key]:
+            raise ValueError(f"Erlaubt sind: {', '.join(_CHOICES[key])}")
+        if key in _STR_CHECKS:
+            _STR_CHECKS[key](value)
+        return value
+    if isinstance(default, dict):
         if not isinstance(value, dict):
             raise ValueError("Objekt (dict) erwartet")
         sanitizer = _DICT_SANITIZERS.get(key)
-        value = sanitizer(value) if sanitizer else dict(value)
+        return sanitizer(value) if sanitizer else dict(value)
+    return value
+
+
+def _store(db: Session, key: str, value: Any) -> None:
     row = db.get(Setting, key)
     if row is None:
         db.add(Setting(key=key, value=json.dumps(value)))
     else:
         row.value = json.dumps(value)
+
+
+def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -> None:
+    """Feldübergreifende Regeln (ValueError bei Verstoß). changed: geänderte
+    Schlüssel – Regeln werden nur geprüft, wenn einer ihrer Schlüssel betroffen ist
+    (ein Altbestand blockiert so keine fremden Änderungen)."""
+    keys = {"booking.day_start", "booking.day_end"}
+    if (changed is None or changed & keys) and values["booking.day_start"] >= values["booking.day_end"]:
+        raise ValueError("Der Buchungsbeginn (booking.day_start) muss vor dem Ende "
+                         "(booking.day_end) liegen")
+
+
+# Gespeicherte Passwörter und das Verbindungsziel, an das sie gesendet werden.
+# Ändert sich das Ziel, muss das Passwort neu eingegeben werden – sonst ließe es
+# sich per geändertem Host (oder ohne Verschlüsselung) ausleiten.
+SECRET_TARGETS = {
+    "ldap.bind_password": ("ldap.host", "ldap.port", "ldap.use_ssl", "ldap.use_starttls", "ldap.verify_cert"),
+    "mail.password": ("mail.host", "mail.port", "mail.security"),
+}
+
+
+def _target_value(key: str, value: Any) -> Any:
+    return value.strip().lower() if isinstance(value, str) and key.endswith(".host") else value
+
+
+def check_secret_targets(current: dict[str, Any], merged: dict[str, Any], updates: dict[str, Any]) -> None:
+    for secret, keys in SECRET_TARGETS.items():
+        if not current[secret] or updates.get(secret):
+            continue  # kein gespeichertes Passwort bzw. wird gerade neu gesetzt
+        host_key = keys[0]
+        if not merged[host_key].strip():
+            continue  # Ziel entfernt: nichts, wohin das Passwort gehen könnte
+        changed = [k for k in keys if _target_value(k, merged[k]) != _target_value(k, current[k])]
+        if changed:
+            label = "Bind-Passwort (LDAP)" if secret.startswith("ldap.") else "Passwort des Mailservers"
+            raise ValueError(
+                f"Das Verbindungsziel wurde geändert ({', '.join(changed)}). Bitte das {label} "
+                "erneut eingeben – das gespeicherte Passwort wird an ein neues Ziel nicht übertragen."
+            )
+
+
+def changed_keys(db: Session, updates: dict[str, Any]) -> set[str]:
+    """Schlüssel, deren Wert sich durch updates tatsächlich ändern würde.
+    Ungültige Werte zählen als Änderung (die Prüfung meldet sie später)."""
+    current = get_all(db)
+    changed = set()
+    for key, value in updates.items():
+        try:
+            if normalize(key, value) != current.get(key):
+                changed.add(key)
+        except (ValueError, TypeError):
+            changed.add(key)
+    return changed
+
+
+def set_value(db: Session, key: str, value: Any) -> None:
+    set_many(db, {key: value})
+
+
+def set_many(db: Session, updates: dict[str, Any]) -> None:
+    """Prüft und speichert mehrere Einstellungen gemeinsam (alles oder nichts).
+    ValueError nennt den betroffenen Schlüssel."""
+    normalized = {}
+    for key, value in updates.items():
+        try:
+            normalized[key] = normalize(key, value)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"Ungültiger Wert für {key}: {exc}") from exc
+    current = get_all(db)
+    merged = dict(current)
+    merged.update(normalized)
+    check_consistency(merged, set(normalized))
+    check_secret_targets(current, merged, normalized)
+    for key, value in normalized.items():
+        _store(db, key, value)

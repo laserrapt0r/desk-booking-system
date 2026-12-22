@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Objekte – Administration</title>
-  <link rel="stylesheet" href="/css/app.css?v=0.15.0">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -36,6 +36,7 @@
             <tbody id="object-sizes-body"></tbody>
           </table>
         </div>
+        <div id="apply-room-box" hidden>
         <div class="field">
           <label for="apply-room-select">Zimmer-Schriftbild auf alle Zimmer eines Bereichs anwenden</label>
           <select id="apply-room-select"></select>
@@ -44,7 +45,8 @@
           Standard-Schriftbild auf diesen Bereich anwenden</button>
         <p class="hint">Überschreibt das Schriftbild <strong>aller Zimmer</strong> des gewählten
           Bereichs (inkl. eines gespeicherten Entwurfs) mit dem zuletzt <strong>gespeicherten</strong>
-          Standard-Schriftbild aus der Zeile „Zimmer (Raum)".</p>
+          Standard-Schriftbild aus der Zeile „Zimmer".</p>
+        </div>
         <button type="submit">Speichern</button>
         <button type="button" class="secondary" id="sizes-reset">Auf Standardwerte zurücksetzen</button>
       </div>
@@ -56,6 +58,6 @@
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>
-  <script type="module" src="/js/admin-objektmasse.js?v=0.15.0"></script>
+  <script type="module" src="/js/admin-objektmasse.js"></script>
 </body>
 </html>

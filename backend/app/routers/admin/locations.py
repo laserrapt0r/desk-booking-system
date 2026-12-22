@@ -1,0 +1,116 @@
+"""Administration: Standorte und Stockwerke."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ...db import get_db
+from ...deps import require_perms
+from ...models import Floor, Location, Room, User
+
+router = APIRouter()
+
+
+# --- Standorte & Stockwerke -----------------------------------------------------
+
+class LocationPayload(BaseModel):
+    name: str = Field(default="Standort", min_length=1, max_length=255)
+    address: str = Field(default="", max_length=1000)
+    sort_order: int = 0
+
+
+class FloorPayload(BaseModel):
+    location_id: int
+    name: str = Field(default="Stockwerk", min_length=1, max_length=255)
+    sort_order: int = 0
+
+
+@router.get("/locations")
+def list_locations(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.rooms"))):
+    locations = db.scalars(
+        select(Location).order_by(Location.sort_order, Location.name)
+    ).all()
+    return [
+        {
+            "id": loc.id, "name": loc.name, "address": loc.address, "sort_order": loc.sort_order,
+            "floors": [
+                {"id": f.id, "name": f.name, "sort_order": f.sort_order,
+                 "room_count": db.scalar(select(func.count(Room.id)).where(Room.floor_id == f.id))}
+                for f in loc.floors
+            ],
+        }
+        for loc in locations
+    ]
+
+
+@router.post("/locations", status_code=201)
+def create_location(payload: LocationPayload, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = Location(**payload.model_dump())
+    db.add(location)
+    db.flush()
+    return {"id": location.id}
+
+
+@router.put("/locations/{location_id}")
+def update_location(location_id: int, payload: LocationPayload, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    location.name = payload.name
+    location.address = payload.address
+    location.sort_order = payload.sort_order
+    return {"ok": True}
+
+
+@router.delete("/locations/{location_id}")
+def delete_location(location_id: int, db: Session = Depends(get_db),
+                    _: User = Depends(require_perms("admin.rooms"))):
+    location = db.get(Location, location_id)
+    if location is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor_ids = [f.id for f in location.floors]
+    if floor_ids and db.scalar(select(Room).where(Room.floor_id.in_(floor_ids)).limit(1)):
+        raise HTTPException(status_code=409,
+                            detail="Der Standort enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+    db.delete(location)
+    return {"ok": True}
+
+
+@router.post("/floors", status_code=201)
+def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    if db.get(Location, payload.location_id) is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor = Floor(**payload.model_dump())
+    db.add(floor)
+    db.flush()
+    return {"id": floor.id}
+
+
+@router.put("/floors/{floor_id}")
+def update_floor(floor_id: int, payload: FloorPayload, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    floor = db.get(Floor, floor_id)
+    if floor is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+    if db.get(Location, payload.location_id) is None:
+        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+    floor.location_id = payload.location_id
+    floor.name = payload.name
+    floor.sort_order = payload.sort_order
+    return {"ok": True}
+
+
+@router.delete("/floors/{floor_id}")
+def delete_floor(floor_id: int, db: Session = Depends(get_db),
+                 _: User = Depends(require_perms("admin.rooms"))):
+    floor = db.get(Floor, floor_id)
+    if floor is None:
+        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+    if db.scalar(select(Room).where(Room.floor_id == floor_id).limit(1)):
+        raise HTTPException(status_code=409,
+                            detail="Das Stockwerk enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+    db.delete(floor)
+    return {"ok": True}

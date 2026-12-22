@@ -6,17 +6,21 @@ import { showStatus, escapeHtml } from "./common.js";
 const status = document.getElementById("page-status");
 let roles = [];
 let editUser = null;
+let ownPerms = new Set();  // Rollen mit fremden Rechten darf der Handelnde nicht zuweisen/entziehen
 
 function roleCheckboxes(container, prefix, selectedIds = []) {
   container.innerHTML = roles
-    .map(
-      (role) => `
+    .map((role) => {
+      // Wie backend services/authz.py: nur admin.*-Rechte werden verglichen
+      const locked = role.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p));
+      return `
       <div class="checkbox-row">
         <input type="checkbox" id="${prefix}-role-${role.id}" value="${role.id}"
-               ${selectedIds.includes(role.id) ? "checked" : ""}>
-        <label for="${prefix}-role-${role.id}">${escapeHtml(role.name)}</label>
-      </div>`
-    )
+               ${selectedIds.includes(role.id) ? "checked" : ""} ${locked ? "disabled" : ""}>
+        <label for="${prefix}-role-${role.id}">${escapeHtml(role.name)}${locked
+          ? ' <span class="hint">– enthält Administrationsrechte, die Sie selbst nicht besitzen</span>' : ""}</label>
+      </div>`;
+    })
     .join("");
 }
 
@@ -79,7 +83,8 @@ function openEdit(user) {
 }
 
 async function init() {
-  await initAdmin("benutzer", "admin.users");
+  const me = await initAdmin("benutzer", "admin.users");
+  ownPerms = new Set(me.user.permissions);
   roles = (await api("/api/admin/roles")).roles;
   roleCheckboxes(document.getElementById("new-roles"), "new",
     roles.filter((r) => r.name === "Benutzer").map((r) => r.id));

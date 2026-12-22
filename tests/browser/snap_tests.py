@@ -39,7 +39,10 @@ import websocket
 BASE = os.environ.get("TEST_BASE_URL", "http://localhost:8080")
 CHROMIUM = os.environ.get("CHROMIUM", "/snap/bin/chromium")
 ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
-ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "Bitte-aendern!1")
+# Pflicht: kein Passwort im Quelltext (Startpasswort kommt aus der Testumgebung)
+ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "")
+if not ADMIN_PASSWORD:
+    raise SystemExit("TEST_ADMIN_PASSWORD ist nicht gesetzt (Admin-Passwort der Testumgebung).")
 PORT = int(os.environ.get("CDP_PORT", "9399"))
 
 

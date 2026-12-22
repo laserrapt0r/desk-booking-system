@@ -7,8 +7,20 @@ const status = document.getElementById("login-status");
 
 function nextTarget() {
   const next = new URLSearchParams(location.search).get("next") || "/";
-  // Nur relative Ziele erlauben (Open-Redirect vermeiden)
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  // Nur Ziele auf DIESER Origin erlauben (Open-Redirect vermeiden). Eine reine
+  // Präfixprüfung reicht nicht: "/\evil.com" wird vom Browser wie
+  // "//evil.com" (fremder Host) behandelt.
+  try {
+    const url = new URL(next, location.origin);
+    // Fremde Origin oder Pfad, der mit "//" beginnt (sähe nach fremdem Host aus): Startseite
+    if (url.origin !== location.origin || url.pathname.startsWith("//")) return "/";
+    // Vollständige URL zurückgeben: pathname allein könnte zu "//evil.com"
+    // normalisiert sein (z. B. next=/.//evil.com), was der Browser als fremden
+    // Host deutet. url.href ist absolut und gehört geprüft zur eigenen Origin.
+    return url.href;
+  } catch {
+    return "/";
+  }
 }
 
 async function init() {

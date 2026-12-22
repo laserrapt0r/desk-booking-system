@@ -132,7 +132,7 @@ gelöscht** – weiter zurück reicht kein Verlauf.
 
 - Ihre Kontodaten und Berechtigungen im Überblick.
 - **Passwort ändern** (nur lokale Konten): aktuelles Passwort eingeben, neues Passwort
-  zweimal eingeben (mindestens 10 Zeichen). AD-Passwörter verwaltet Ihre Windows-Anmeldung.
+  zweimal eingeben (mindestens 10 Zeichen, anders als das bisherige). AD-Passwörter verwaltet Ihre Windows-Anmeldung.
 
 ## 4a. Passwort vergessen
 

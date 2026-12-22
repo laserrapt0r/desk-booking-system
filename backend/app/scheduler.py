@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from . import config, mailer, settings_service
 from .db import SessionLocal
 from .models import Booking, Presence
+from .services.booking_rules import STATUS_ACTIVE
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ def process_auto_presence() -> None:
             today_start = datetime.combine(date.today(), time.min)
             bookings = db.scalars(
                 select(Booking).where(
-                    Booking.status == "active",
+                    Booking.status == STATUS_ACTIVE,
                     Booking.auto_presence.is_(True),
                     Booking.auto_presence_done.is_(False),
                     Booking.start_at < today_start + timedelta(days=1),
@@ -44,8 +45,7 @@ def process_auto_presence() -> None:
                 room_number = booking.desk.room.room_number if booking.desk and booking.desk.room else ""
                 existing = db.get(Presence, booking.user_id)
                 if existing is None:
-                    db.add(Presence(user_id=booking.user_id, room_number=room_number,
-                                    since=now, auto=True))
+                    db.add(Presence(user_id=booking.user_id, room_number=room_number, auto=True))
                 booking.auto_presence_done = True
             db.commit()
         except Exception:  # noqa: BLE001
@@ -91,7 +91,7 @@ def process_reminders() -> None:
             now = datetime.now()
             bookings = db.scalars(
                 select(Booking).where(
-                    Booking.status == "active",
+                    Booking.status == STATUS_ACTIVE,
                     Booking.reminder_sent.is_(False),
                     Booking.start_at > now,
                     Booking.start_at <= now + lead,
@@ -120,6 +120,9 @@ def process_reminders() -> None:
                 try:
                     mailer.send_mail(db, user.email, f"Erinnerung: Buchung {desk.name if desk else ''}", body)
                     booking.reminder_sent = True
+                    # Sofort festschreiben: Scheitert eine spätere Mail bzw. der
+                    # Job, würde diese Erinnerung sonst erneut verschickt
+                    db.commit()
                     log.info("Erinnerung für Buchung %s an %s gesendet", booking.id, user.email)
                 except Exception as exc:  # noqa: BLE001
                     log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking.id, exc)

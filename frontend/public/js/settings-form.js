@@ -4,6 +4,38 @@
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 
+// Sicherheitskritische Einstellungen (Spiegel von settings_service.SECURITY_CRITICAL_*):
+// ändern dürfen sie nur Volladministratoren; das Backend antwortet sonst mit 403.
+const CRITICAL_PREFIXES = ["ldap.", "kerberos."];
+const CRITICAL_KEYS = new Set([
+  "mail.host", "mail.port", "mail.security", "mail.username", "mail.password",
+  "mail.use_client_cert", "app.base_url", "security.cookie_secure",
+]);
+export const FULL_ADMIN_HINT = "Nur Volladministratoren (alle Administrationsrechte) dürfen dies ändern.";
+
+export function isSecurityCritical(key) {
+  return CRITICAL_KEYS.has(key) || CRITICAL_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+/** Volladministrator = alle Administrationsrechte (wie User.has_all_admin_perms). */
+export function isFullAdmin(me) {
+  return ["admin.rooms", "admin.users", "admin.settings"].every((p) => me.user.permissions.includes(p));
+}
+
+/** Für Teil-Admins sicherheitskritische Felder und die übergebenen Schaltflächen
+    sperren. Gesperrte Felder werden beim Speichern unverändert mitgeschickt –
+    das lässt das Backend zu, die Seite bleibt also speicherbar.
+    Gibt true zurück, wenn etwas gesperrt wurde. */
+export function lockSecurityFields(form, me, extraElements = []) {
+  if (isFullAdmin(me)) return false;
+  const inputs = [...form.querySelectorAll("[data-key]")].filter((i) => isSecurityCritical(i.dataset.key));
+  for (const element of [...inputs, ...extraElements]) {
+    element.disabled = true;
+    element.title = FULL_ADMIN_HINT;
+  }
+  return inputs.length + extraElements.length > 0;
+}
+
 export function fillSettings(form, settings) {
   for (const input of form.querySelectorAll("[data-key]")) {
     const value = settings[input.dataset.key];

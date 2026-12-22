@@ -64,7 +64,16 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Dokument nicht vorhanden.")
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    html = markdown.markdown(
-        text, extensions=["tables", "fenced_code", "toc", "sane_lists"], output_format="html"
+    return {"key": key, "title": title, "html": render_markdown(text)}
+
+
+def render_markdown(text: str) -> str:
+    """Markdown → HTML OHNE rohes HTML: Eingebettete HTML-Blöcke und -Tags aus
+    den Dokumenten werden als Text ausgegeben (escaped), nicht interpretiert –
+    das Ergebnis landet per innerHTML im Hilfe-Viewer."""
+    md = markdown.Markdown(
+        extensions=["tables", "fenced_code", "toc", "sane_lists"], output_format="html"
     )
-    return {"key": key, "title": title, "html": html}
+    md.preprocessors.deregister("html_block")
+    md.inlinePatterns.deregister("html")
+    return md.convert(text)

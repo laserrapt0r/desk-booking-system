@@ -3,7 +3,14 @@ import { api } from "./api.js";
 import { showStatus } from "./common.js";
 
 const status = document.getElementById("reset-status");
-const token = new URLSearchParams(location.search).get("token");
+// Token kommt als URL-Fragment (#token=…), damit es nicht in Server-/Proxy-Logs
+// landet; ?token= wird übergangsweise noch akzeptiert (ältere Mails).
+const token = new URLSearchParams(location.hash.slice(1)).get("token")
+  || new URLSearchParams(location.search).get("token");
+if (token) {
+  // Token aus Adresszeile und Verlauf entfernen (Referrer, Lesezeichen, Bildschirmfotos)
+  history.replaceState(null, "", location.pathname);
+}
 
 if (token) {
   document.getElementById("confirm-form").hidden = false;

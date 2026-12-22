@@ -1,0 +1,287 @@
+/* Raumplan: Kamera (Pan + Zoom), Zeichnen, Tooltips und Symbol-Legende. */
+import { el, escapeHtml, fmtBookingTime } from "../common.js";
+import { TYPE_LABELS } from "../object-types.js";
+import { RESCUE_SIGNS, SVG_NS, deskFeatureText, deskVisual, elementShape } from "../plan-render.js";
+import { openDialog } from "./dialog.js";
+import { STATE_COLORS, STATE_LABELS, deskState, settings, state } from "./state.js";
+
+export function planLayout() {
+  return state.currentRoom?.layout || { width: 1000, height: 600, elements: [] };
+}
+
+export function updatePlanView() {
+  const svg = el("plan-svg");
+  if (!state.planView) return;
+  svg.setAttribute("viewBox", `${state.planView.x} ${state.planView.y} ${state.planView.w} ${state.planView.h}`);
+  const layout = planLayout();
+  el("zoom-level").textContent = `${Math.round((layout.width / state.planView.w) * 100)} %`;
+}
+
+export function fitPlanView() {
+  const layout = planLayout();
+  state.planView = { x: 0, y: 0, w: layout.width, h: layout.height };
+  updatePlanView();
+}
+
+export function zoomPlanAt(point, factor) {
+  if (!state.planView) fitPlanView();
+  const layout = planLayout();
+  const newW = Math.min(layout.width * 4, Math.max(layout.width / 8, state.planView.w * factor));
+  const scale = newW / state.planView.w;
+  state.planView.x = point.x - (point.x - state.planView.x) * scale;
+  state.planView.y = point.y - (point.y - state.planView.y) * scale;
+  state.planView.w *= scale;
+  state.planView.h *= scale;
+  updatePlanView();
+}
+
+export function planSvgPoint(event) {
+  const svg = el("plan-svg");
+  const p = svg.createSVGPoint();
+  p.x = event.clientX;
+  p.y = event.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+/** Zentriert den Plan auf ein Zimmer (behält den aktuellen Zoom bei). */
+export function centerPlanOnZimmer(zimmer) {
+  if (!zimmer) return;
+  if (!state.planView) fitPlanView();
+  const cx = zimmer.x + zimmer.w / 2;
+  const cy = zimmer.y + zimmer.h / 2;
+  state.planView.x = cx - state.planView.w / 2;
+  state.planView.y = cy - state.planView.h / 2;
+  updatePlanView();
+}
+
+/* Tooltip beim Überfahren eines Schreibtischs: wer hat wann gebucht */
+
+let tooltipEl = null;
+
+export function deskTooltip() {
+  if (!tooltipEl) {
+    tooltipEl = document.createElement("div");
+    tooltipEl.className = "desk-tooltip";
+    tooltipEl.hidden = true;
+    tooltipEl.setAttribute("aria-hidden", "true");  // Screenreader nutzen das aria-label des Tischs
+    document.body.appendChild(tooltipEl);
+  }
+  return tooltipEl;
+}
+
+export function deskTooltipHtml(desk) {
+  const occupancy = deskState(desk);
+  const lines = [];
+  if (occupancy === "inactive") {
+    lines.push("Dieser Schreibtisch ist nicht buchbar.");
+  } else if (occupancy === "assigned") {
+    lines.push(`Fester Arbeitsplatz${desk.assigned_to ? `: ${escapeHtml(desk.assigned_to)}` : ""}`);
+  } else {
+    const bookings = state.availability.bookings?.[desk.id] || [];
+    if (!bookings.length) {
+      lines.push("Keine Buchungen am gewählten Tag.");
+    }
+    for (const b of bookings) {
+      const time = fmtBookingTime(b);
+      // Ist "Buchende anzeigen" deaktiviert, liefert die API keinen Namen
+      lines.push(`${time}: ${b.booked_for ? escapeHtml(b.booked_for) : "belegt"}`);
+    }
+  }
+  return `<strong>${escapeHtml(desk.name)}</strong> – ${STATE_LABELS[occupancy]}<br>${lines.join("<br>")}`;
+}
+
+export function moveDeskTooltip(event) {
+  const tip = deskTooltip();
+  const pad = 14;
+  const rect = tip.getBoundingClientRect();
+  let x = event.clientX + pad;
+  let y = event.clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = event.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - pad;
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
+}
+
+export function hideDeskTooltip() {
+  if (tooltipEl) tooltipEl.hidden = true;
+}
+
+/** Zeigt ein Layout-Objekt ein Mouseover? Objekt-Einstellung ("on"/"off")
+ *  übersteuert das Standardverhalten aus Administration → Objekte. */
+export function elementHoverEnabled(element) {
+  if (element.hover === "on") return true;
+  if (element.hover === "off") return false;
+  return Boolean(settings().object_hover?.[element.type]);
+}
+
+export function attachElementTooltip(shape, element) {
+  const label = TYPE_LABELS[element.type] || element.type;
+  const text = element.text && element.text !== label
+    ? `${escapeHtml(label)} – ${escapeHtml(element.text)}`
+    : escapeHtml(label);
+  shape.addEventListener("pointerenter", (event) => {
+    const tip = deskTooltip();
+    tip.innerHTML = text;
+    tip.hidden = false;
+    moveDeskTooltip(event);
+  });
+  shape.addEventListener("pointermove", moveDeskTooltip);
+  shape.addEventListener("pointerleave", hideDeskTooltip);
+}
+
+export function renderPlan() {
+  const svg = el("plan-svg");
+  svg.innerHTML = "";
+  if (!state.currentRoom) return;
+  const layout = planLayout();
+  if (!state.planView) fitPlanView();
+  else updatePlanView();
+
+  // a11y-Name als aria-label statt <title>-Element: ein <title> erzeugt beim
+  // Hovern einen nativen Browser-Tooltip („Raumplan …“), der die eigenen
+  // Schreibtisch-/Objekt-Tooltips nach kurzer Zeit überblendet
+  svg.setAttribute("aria-label", `Raumplan ${state.currentRoom.name} (${state.currentRoom.room_number})`);
+
+  // Boden; das Verschieben (Pan) fängt der pointerdown-Handler des SVG ab
+  const floor = document.createElementNS(SVG_NS, "rect");
+  floor.setAttribute("x", -10000);
+  floor.setAttribute("y", -10000);
+  floor.setAttribute("width", 20000 + layout.width);
+  floor.setAttribute("height", 20000 + layout.height);
+  floor.setAttribute("fill", "#fafaf9");
+  floor.classList.add("pan-surface");
+  svg.appendChild(floor);
+
+  // Gangabschnitte immer zuunterst, dann Zimmer, dann alles andere
+  const order = { corridor: 0, room: 1 };
+  const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
+  for (const element of sorted) {
+    const shape = elementShape(element);
+    if (elementHoverEnabled(element)) attachElementTooltip(shape, element);
+    svg.appendChild(shape);
+  }
+
+  for (const desk of state.currentRoom.desks) {
+    const occupancy = deskState(desk);
+    const bookings = state.availability.bookings?.[desk.id] || [];
+    // Anwählbar nur, wenn buchbar: feste Plätze nie; ganztägig belegte nur,
+    // wenn man selbst gebucht hat oder für einen gebucht wurde (zum Stornieren)
+    const selectable = occupancy !== "assigned" && occupancy !== "inactive"
+      && (occupancy !== "booked" || bookings.some((b) => b.mine));
+    const shape = deskVisual(desk, { fill: STATE_COLORS[occupancy] });
+    const features = deskFeatureText(desk);
+    const baseLabel = `Schreibtisch ${desk.name}, ${STATE_LABELS[occupancy]}${features ? ", " + features : ""}`;
+    if (selectable) {
+      shape.classList.add("desk-shape");
+      shape.setAttribute("tabindex", "0");
+      shape.setAttribute("role", "button");
+      shape.setAttribute("aria-label", baseLabel);
+    } else {
+      // Nicht anwählbar: kein Klickziel (Pan funktioniert darüber), nur Anzeige
+      shape.setAttribute("role", "img");
+      shape.setAttribute("aria-label", `${baseLabel} – nicht anwählbar`);
+    }
+
+    const cx = desk.x + desk.w / 2;
+    const cy = desk.y + desk.h / 2;
+    const name = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    name.classList.add("desk-label");
+    name.setAttribute("x", cx);
+    name.setAttribute("y", cy + 2);
+    name.setAttribute("text-anchor", "middle");
+    name.textContent = desk.name;
+    const stateText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    stateText.classList.add("desk-state");
+    stateText.setAttribute("x", cx);
+    stateText.setAttribute("y", cy + 18);
+    stateText.setAttribute("text-anchor", "middle");
+    stateText.textContent = occupancy === "assigned" ? (desk.assigned_to || STATE_LABELS[occupancy]) : STATE_LABELS[occupancy];
+    // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen
+    shape.appendChild(name);
+    shape.appendChild(stateText);
+
+    if (selectable) {
+      const open = () => { hideDeskTooltip(); openDialog(desk); };
+      shape.addEventListener("click", open);
+      shape.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+    }
+    // Tooltip: Buchungen (wer, wann) beim Überfahren mit der Maus
+    shape.addEventListener("pointerenter", (event) => {
+      const tip = deskTooltip();
+      tip.innerHTML = deskTooltipHtml(desk);
+      tip.hidden = false;
+      moveDeskTooltip(event);
+    });
+    shape.addEventListener("pointermove", moveDeskTooltip);
+    shape.addEventListener("pointerleave", hideDeskTooltip);
+    svg.appendChild(shape);
+  }
+}
+
+/** Ansicht verschieben (Pan). Ein reiner Klick auf die Fläche bleibt wirkungslos;
+ *  Tische bleiben klickbar, da sie über der Fangfläche liegen. */
+export function startPlanPan(event) {
+  event.preventDefault();
+  const svg = el("plan-svg");
+  const startView = { ...state.planView };
+  const rect = svg.getBoundingClientRect();
+  const unitPerPxX = startView.w / rect.width;
+  const unitPerPxY = startView.h / rect.height;
+  const startClient = { x: event.clientX, y: event.clientY };
+  svg.classList.add("panning");
+  const move = (evt) => {
+    state.planView.x = startView.x - (evt.clientX - startClient.x) * unitPerPxX;
+    state.planView.y = startView.y - (evt.clientY - startClient.y) * unitPerPxY;
+    updatePlanView();
+  };
+  // Loslassen oder abgebrochener Zeiger (pointercancel) beenden das Verschieben
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    svg.classList.remove("panning");
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+}
+
+/** Legenden-Symbole für Sicherheits-Schilder aus den ECHTEN Piktogrammen des
+ *  Plans befüllen (RESCUE_SIGNS), damit Legende und Plan identisch aussehen. */
+export function fillLegendSigns() {
+  document.querySelectorAll("#symbol-legend svg[data-sign]").forEach((svg) => {
+    const sign = RESCUE_SIGNS[svg.dataset.sign];
+    if (!sign) return;
+    svg.setAttribute("viewBox", sign.viewBox);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.innerHTML = sign.markup;
+  });
+}
+
+/** Symbol-Legende: nur Symbole zeigen, die im angezeigten Bereich vorkommen. */
+export function updateSymbolLegend() {
+  const elements = state.currentRoom?.layout?.elements || [];
+  const desks = state.currentRoom?.desks || [];
+  const present = {
+    height: desks.some((d) => ["true", "false"].includes(d.params?.["Höhenverstellbar"])),
+    webcam: desks.some((d) => d.params?.["Webcam"] === "true"),
+    beamer: elements.some((e) => e.type === "room" && e.beamer),
+    viko: elements.some((e) => e.type === "room" && e.viko),
+    first_aid: elements.some((e) => e.type === "first_aid"),
+    fire: elements.some((e) => e.type === "fire_extinguisher"),
+    defi: elements.some((e) => e.type === "defibrillator"),
+  };
+  const row = el("symbol-legend");
+  let any = false;
+  row.querySelectorAll("[data-symbol]").forEach((span) => {
+    const show = Boolean(present[span.dataset.symbol]);
+    span.hidden = !show;
+    if (show) any = true;
+  });
+  row.hidden = !any;
+}
