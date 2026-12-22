@@ -4,6 +4,40 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.18.0 (22.12.2026)
+
+### Behoben: Raumeditor mit komplexen Räumen
+- **Zimmer über die X/Y-Felder verschieben** ließ die Tische stehen; das Speichern schlug
+  danach fehl. Die Tische wandern jetzt mit.
+- **Tische außerhalb eines Zimmers** (z. B. nach dem Umformen des Zimmers) sind sofort rot
+  markiert, statt erst beim Speichern aufzufallen.
+- **L-, U- und T-förmige Zimmer:** Beschriftung sowie Beamer- und Viko-Symbol konnten
+  außerhalb des Zimmers liegen, auch auf der Buchungsseite.
+- **Griffe:** Der Beschriftungsgriff verdeckte den Griff der oberen Wand, der Drehgriff
+  schmaler Gangabschnitte lag unter dem Kantengriff. In der Gesamtansicht großer Pläne
+  behalten Griffe eine greifbare Größe.
+- **Überschnittene Zimmerformen:** Wird eine Ecke über die gegenüberliegende Wand gezogen,
+  springt sie beim Loslassen auf die letzte gültige Form zurück.
+- **Speichern** hält gedrehte Objekte im 1-cm-Raster und lässt das Bild nicht mehr
+  springen. Ist der Plan zu groß (über 200 m), sagt der Editor das verständlich.
+- **Rechteckform:** Ecken eines Rechteck-Zimmers lassen sich per Rechtsklick entfernen; beim
+  Zurückwandeln in ein Rechteck bleiben keine festen Eckwinkel zurück.
+
+### Behoben: übrige Anwendung
+- **Raumplan am Handy:** Zwei Finger zoomen den Plan, statt ihn zu verschieben. Bei hohen
+  Plänen folgt der Plan beim Ziehen genau dem Zeiger.
+- **Buchungsdialog:** Lag das buchbare Zeitfenster außerhalb von 8–17 Uhr, konnten die
+  Uhrzeitfelder leer sein.
+- **Mail-Zertifikat:** Passen Zertifikat und Schlüssel nicht zusammen, wird das neue Paar
+  abgelehnt und das bisherige bleibt in Betrieb.
+- **Fehlermeldungen** zu Eingaben erscheinen durchgehend auf Deutsch.
+- **Seite „Standorte"** war am Handy breiter als das Display.
+
+### Dokumentation
+- **Datensicherung:** Die Betriebsanleitung empfahl, die Dateien der laufenden Datenbank zu
+  kopieren; das kann eine unbrauchbare Sicherung ergeben. Sie beschreibt jetzt Sicherung
+  und Wiederherstellung mit `pg_dump`. Bitte bestehende Sicherungen darauf prüfen.
+
 ## Version 0.17.0 (22.12.2026)
 
 ### Behoben

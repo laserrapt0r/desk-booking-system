@@ -224,6 +224,7 @@ Erstbefüllung bei leerer Datenbank:
 
 ### 3.10 `mailer.py`
 - `_ssl_context(cfg)` – lädt optional das Client-Zertifikat (`load_cert_chain`).
+- `check_client_cert()` – prüft vor dem Ersetzen, ob Zertifikat und Schlüssel zusammenpassen (sonst 422).
 - `send_mail(db, to, subject, body)` – SMTP mit `none`/`starttls`/`ssl`,
   Login optional, Client-Zertifikat optional.
 - `send_test_mail(db, to)`.
@@ -327,6 +328,7 @@ Erstbefüllung bei leerer Datenbank:
   Referrer-Policy, `Cache-Control: no-store`, API-CSP).
 - `reject_unsafe_json` (`fields.py`, Dependency aller Routen) – 422 bei NUL oder einzelnen
   Surrogaten im JSON-Body, auch in Schlüsselnamen.
+- `german_message()` (`fields.py`) – übersetzt Eingabefehler von Pydantic für die Oberfläche.
 - `EXPECTED_ERRORS`/`error_response()` – Datenbankfehler aus Handler ODER Commit als 409
   (Konflikt), 422 (ungültiger Wert) bzw. 503 (Datenbank nicht erreichbar).
 - OpenAPI/Swagger deaktiviert (`docs_url=None`, …).
@@ -579,7 +581,7 @@ Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Fel
 **Version 0.3** (`migrations.py`-Eintrag `0.3`): entfernt den Bereichsparameter
 `Beamer` (`DELETE FROM parameter_definitions WHERE name='Beamer' AND applies_to='room'`).
 Weitere Änderungen: **Buchungsplan** nutzt eine viewBox-Kamera mit Pan (Ziehen auf der
-`pan-surface`, Hand-Cursor) und Zoom (`booking/plan.js`: `planView`, `startPlanPan`,
+`pan-surface`, Hand-Cursor) und Zoom (`booking/plan.js`: `planView`, `startPlanPan` (ein Finger verschiebt, zwei zoomen),
 `zoomPlanAt`, `centerPlanOnZimmer`); „Zum Raumplan" zentriert über `zimmerContaining`
 (Punkt-in-Polygon). Anwesenheit ohne Zeitstempel; eigene Autocomplete-Liste
 (`setupRoomAutocomplete`, Quelle `GET /api/room-numbers`); Buttons zustandsabhängig
@@ -665,6 +667,7 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
   Kompatibilität**, Import-Validierung.
 - `test_regression_0161.py` – Korrekturen 0.16.1 und Zugriffsgrenzen einzelner Adminrechte.
 - `test_regression_0170.py` – Korrekturen 0.17.0 und Lücken aus einem Mutationstest.
+- `test_regression_0180.py` – Korrekturen 0.18.0 (Fehlermeldungen, Mail-Zertifikat).
 - `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
 - `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.

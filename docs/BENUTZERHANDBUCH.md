@@ -27,7 +27,7 @@ die Sitzung.
      Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = ganztägig belegt,
      lila = fester Arbeitsplatz, grau = nicht buchbar (der Status steht zusätzlich
      als Text am Tisch). Mit den
-     **Zoom**-Schaltflächen (oder Strg + Mausrad über dem Plan) vergrößern Sie den Plan. Wenn Sie mit
+     **Zoom**-Schaltflächen (oder Strg + Mausrad über dem Plan, am Handy mit zwei Fingern) vergrößern Sie den Plan. Wenn Sie mit
      der Maus **über einen Schreibtisch fahren**, zeigt ein Tooltip, wer ihn am gewählten
      Tag in welchem Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die
      Farben und Symbole.
