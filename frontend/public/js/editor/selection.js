@@ -1,7 +1,4 @@
-/** Noch nicht übernommene Eingabe im Eigenschaften-Panel anwenden, bevor das
- *  Panel neu aufgebaut wird: Beim Klick auf ein anderes Objekt feuert dessen
- *  pointerdown VOR dem blur/change des Eingabefelds – ohne diesen Flush ginge
- *  der eingegebene Wert (z. B. ein Tischname) verloren. */
+/* Auswahl, Mehrfachauswahl und Löschen. */
 import { showStatus } from "../common.js";
 import { desksInRoom } from "./placement.js";
 import { hideContextMenu, hideRotateIndicator, hideWallEditor } from "./popups.js";
@@ -10,11 +7,25 @@ import { render } from "./render.js";
 import { markDirty, state, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
+// Feld im Eigenschaften-Panel mit begonnener, noch nicht übernommener Eingabe
+let pendingInput = null;
+
+/** Eingaben im Panel verfolgen (einmalig beim Start aufrufen). */
+export function trackPropEdits(panel) {
+  panel.addEventListener("input", (event) => { pendingInput = event.target; });
+  panel.addEventListener("change", () => { pendingInput = null; }, true);
+}
+
+/** Noch nicht übernommene Eingabe im Eigenschaften-Panel anwenden, bevor das
+ *  Panel neu aufgebaut wird: Beim Klick auf ein anderes Objekt feuert dessen
+ *  pointerdown VOR dem blur/change des Eingabefelds – ohne diesen Flush ginge
+ *  der eingegebene Wert (z. B. ein Tischname) verloren. Bloß fokussierte Felder
+ *  bleiben unberührt: sonst entstünden Änderungen durch Runden der Anzeige. */
 export function flushPendingPropEdit() {
-  const active = document.activeElement;
-  if (active && (active.tagName === "INPUT" || active.tagName === "SELECT"
-      || active.tagName === "TEXTAREA") && active.closest("#props-panel")) {
-    active.dispatchEvent(new Event("change", { bubbles: false }));
+  const input = pendingInput;
+  pendingInput = null;
+  if (input && input === document.activeElement) {
+    input.dispatchEvent(new Event("change", { bubbles: false }));
   }
 }
 

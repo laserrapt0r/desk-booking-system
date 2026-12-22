@@ -13,19 +13,32 @@ import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, u
 import { loadPresence, loadRoomNumbers, loadTodayBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
 import { settings, state, status } from "./state.js";
 
-export async function loadHolidays() {
-  const today = todayIso();
-  const end = addDaysIso(today, Math.max(60, settings().horizon_days + 7));
-  try {
-    const entries = await api(`/api/holidays?start=${today}&end=${end}`);
-    state.holidayMap = Object.fromEntries(entries.map((e) => [e.date, e.name]));
-  } catch { state.holidayMap = {}; }
+// Feiertage jahresweise nachladen – so gilt die Anzeige auch für beliebig weit
+// zurückliegende Tage der Vergangenheitsansicht
+const holidayYears = new Map();  // Jahr -> laufende/erledigte Anfrage
+
+export function loadHolidays(year) {
+  if (!holidayYears.has(year)) {
+    const request = api(`/api/holidays?start=${year}-01-01&end=${year}-12-31`)
+      .then((entries) => {
+        for (const entry of entries) state.holidayMap[entry.date] = entry.name;
+      })
+      .catch(() => { holidayYears.delete(year); });  // Hinweis optional; beim nächsten Mal erneut versuchen
+    holidayYears.set(year, request);
+  }
+  return holidayYears.get(year);
 }
 
-export function updateHolidayHint() {
+export async function updateHolidayHint() {
   const hint = el("holiday-hint");
-  const name = state.holidayMap[el("booking-date").value];
-  hint.textContent = name ? `Feiertag: ${name} (Buchung trotzdem möglich)` : "";
+  const date = el("booking-date").value;
+  hint.textContent = "";
+  if (!date) return;
+  await loadHolidays(date.slice(0, 4));
+  if (el("booking-date").value !== date) return;  // inzwischen anderes Datum gewählt
+  const name = state.holidayMap[date];
+  const note = date >= todayIso() ? " (Buchung trotzdem möglich)" : "";
+  hint.textContent = name ? `Feiertag: ${name}${note}` : "";
 }
 
 /** Nächster Arbeitstag (Mo–Fr; heute zählt, Feiertage zählen als Arbeitstag). */
@@ -40,7 +53,7 @@ export function renderAll() {
   renderList();
   updateSymbolLegend();
   el("room-info").textContent = state.currentRoom
-    ? `${state.currentRoom.name} (Raumnummer ${state.currentRoom.room_number})${state.currentRoom.description ? " – " + state.currentRoom.description : ""}`
+    ? `${state.currentRoom.name} (Kennung ${state.currentRoom.room_number})${state.currentRoom.description ? " – " + state.currentRoom.description : ""}`
     : "";
 }
 
@@ -113,7 +126,9 @@ export function setupControls() {
   el("zoom-in").addEventListener("click", () => zoomCenter(1 / 1.25));
   el("zoom-out").addEventListener("click", () => zoomCenter(1.25));
   el("zoom-reset").addEventListener("click", fitPlanView);
+  // Zoom nur mit Strg (bzw. Cmd) + Mausrad: ohne Taste scrollt die Seite normal
   el("plan-svg").addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     zoomPlanAt(planSvgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
@@ -134,7 +149,7 @@ export async function init() {
   setupPresence();
   setupRoomAutocomplete();
   state.rooms = await api("/api/rooms");
-  loadHolidays().then(updateHolidayHint);
+  updateHolidayHint();
   loadTodayBookings();
   loadPresence();
   loadRoomNumbers();

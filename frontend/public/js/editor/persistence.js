@@ -70,6 +70,7 @@ export async function saveDraft() {
     // Nur als gespeichert markieren, wenn seit dem Absenden nichts geändert wurde
     state.dirty = state.changeSeq !== seq;
     render();
+    renderProps(false);  // normalizeForSave kann den Plan verschoben haben
     showStatus(status(), state.dirty
       ? "Entwurf gespeichert – spätere Änderungen sind noch nicht gespeichert."
       : "Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar.", "success");

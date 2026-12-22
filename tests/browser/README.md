@@ -1,28 +1,47 @@
-# Browser-Tests (Editor-Interaktion)
+# Browser-Tests
 
-Diese Tests prüfen Funktionen, die reine **Editor-Interaktion** sind (Maus-Drags,
-magnetisches Snapping) und deshalb von den API-E2E-Tests in `tests/` nicht
-erreicht werden. Sie steuern einen echten headless **Chromium** über das
-Chrome-DevTools-Protokoll und messen die Ergebnisse in Weltkoordinaten
-(1 px = 1 cm; Bestehensgrenze < 0,8 px).
-
-## Voraussetzungen
-
-- Laufendes System: `docker compose up -d` (Standard: `http://localhost:8080`)
-- Chromium (Snap-Installation unter `/snap/bin/chromium`; anderer Pfad über
-  die Umgebungsvariable `CHROMIUM`)
-- Python-Pakete: `requests`, `websocket-client`
-
-## Aufruf
+Prüfen, was die API-Tests in `tests/` nicht sehen: die Oberfläche in einem echten
+**Chromium**. Alles läuft in Containern, auf dem Rechner wird nur Docker gebraucht.
 
 ```bash
-python tests/browser/snap_tests.py
+tests/browser/lauf.sh                 # alles (Exitcode ≠ 0 bei Fehlern)
+tests/browser/lauf.sh -k rundlauf     # Auswahl; Argumente gehen an pytest
+STACK_BEHALTEN=1 tests/browser/lauf.sh   # Stack für den nächsten Lauf stehen lassen
 ```
 
-Umgebungsvariablen: `TEST_BASE_URL`, `CHROMIUM`, `TEST_ADMIN_USER`,
-`TEST_ADMIN_PASSWORD`, `CDP_PORT`.
+Das Skript baut das Test-Image (`Dockerfile`: Chromium aus Debian, Playwright als
+Steuerung), startet einen eigenen Wegwerf-Stack (`tests/stack.sh`), führt die Tests mit
+vier Browsern parallel aus (stumm, höchstens 3 GB ohne Swap, eigenes Docker-Netz) und
+entfernt den Stack wieder. `docker` wird direkt benutzt, sonst `sudo -n docker` – es
+läuft damit unverändert in GitHub Actions.
 
-## Abgedeckte Testfälle (`snap_tests.py`)
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `TEST_PROJECT`, `TEST_PORT` | `rbbrowser`, `18081` | eigener Stack; für mehrere Läufe gleichzeitig ändern |
+| `BROWSER_PROZESSE` | `4` | gleichzeitige Browser |
+| `BROWSER_IMAGE` | `raumbuchung-browsertest` | Name des Test-Images |
+| `STACK_BEHALTEN` | – | gesetzt: Stack danach nicht entfernen |
+
+## Was geprüft wird
+
+| Datei | Inhalt |
+|---|---|
+| `test_seiten.py` | jede HTML-Seite lädt fehlerfrei; Bearbeiten-Formulare; Teil-Admins mit genau einem Recht (erlaubte Seiten heil, fremde gesperrt, Sicherheitsfelder schreibgeschützt) |
+| `test_editor.py` | **Rundlauf je Objekttyp** der Werkzeugleiste: jede Eigenschaft im Panel zweimal setzen, einmal als Entwurf und einmal veröffentlicht speichern, neu laden, gleiche Anzeige; Öffnen und Fokussieren ändert nichts; offene Eingaben, Löschen, Rückgängig, Wiederherstellen |
+| `test_buchen.py` | Buchen (Plan per Tastatur, Liste, Zeitspanne), Stornieren, `can_cancel`, Listengruppen, Strg + Mausrad, Feiertage, Import-Hinweise, Uhrzeit der Anwesenheit, Bereich deaktivieren |
+| `test_texte.py` | HTML in Namen, Räumen, Buchungen, Meldungen … erscheint nur als Text; Fehlermeldung mit Screenshot |
+| `test_konto.py` | Anmeldung, Abmeldung, erzwungener Passwortwechsel |
+| `test_einrasten.py` | bindet `snap_tests.py` ein (magnetisches Einrasten, siehe unten) |
+
+Jede über die Fixture `oeffne` geöffnete Seite sammelt JS-, Konsolen- und HTTP-Fehler;
+`pruefe_seite` sucht zusätzlich nach beschädigten Vorlagen (Attribute wie
+`state.selected`, `undefined`, doppelte IDs). Erwartete Statuscodes trägt ein Test in
+`page.erlaubt` ein. Neue Objekttypen und Seiten werden automatisch mitgeprüft; neue
+Admin-Seiten brauchen einen Eintrag in `RECHT` (`test_seiten.py`).
+
+## Einrasten im Editor (`snap_tests.py`)
+
+Misst nach echten Maus-Zügen in Weltkoordinaten (1 px = 1 cm; Bestehensgrenze < 0,8 px).
 
 | Fall | Interaktion | Erwartung |
 |---|---|---|
@@ -35,6 +54,4 @@ Umgebungsvariablen: `TEST_BASE_URL`, `CHROMIUM`, `TEST_ADMIN_USER`,
 | G | **Zimmer verschieben**, nahe einem anderen Zimmer loslassen | Umriss rastet auf Umriss ein – die **Wandstriche überlagern sich** zu einer gemeinsamen Wand |
 | H | **Zimmer verschieben**, nahe einem Gangabschnitt loslassen | Sichtbarer **Außenrand** des Zimmer-Wandstrichs dockt an der Gangkante an |
 
-Die Tests laufen im Editor von Bereich 1, speichern/veröffentlichen nichts und
-hinterlassen daher keine Änderungen (Verlassen-Dialoge werden automatisch
-bestätigt und verwerfen den Zwischenstand).
+Die Fälle laufen im Editor von Bereich 1 und speichern nichts.

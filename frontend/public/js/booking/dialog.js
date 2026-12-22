@@ -86,11 +86,28 @@ export function openDialog(desk) {
   dialog.showModal();
 }
 
-/** Von/Bis-Felder im Dialog nur bei Buchungsart "Zeitspanne" zeigen. */
+/** Von/Bis-Felder im Dialog nur bei Buchungsart "Zeitspanne" zeigen;
+ *  Uhrzeiten der Anwesenheitsanzeige auf die gewählte Zeit begrenzen. */
 export function syncDialogHourFields() {
   const hourly = el("booking-mode").value === "hours";
   el("hour-from-field").hidden = !hourly;
   el("hour-to-field").hidden = !hourly;
+  syncPresenceHours();
+}
+
+/** Uhrzeiten für "automatisch anwesend": nur vor dem Buchungsende (sonst lehnt
+ *  der Server ab). Standard 8 Uhr; liegt das nicht davor, der Buchungsbeginn. */
+function syncPresenceHours() {
+  const select = el("auto-presence-time");
+  const interval = dialogInterval();
+  const end = interval.fullDay ? 24 : interval.to;
+  let hour = Number(select.value || 8);
+  if (hour >= end) hour = Math.min(interval.from, end - 1);
+  select.innerHTML = "";
+  for (let h = 0; h < end; h += 1) {
+    select.insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
+  }
+  select.value = String(hour);
 }
 
 const searchUsers = latestOnly((query) => api(`/api/users/search?q=${encodeURIComponent(query)}`));
@@ -111,14 +128,10 @@ export function setupDialog() {
   }
   modeSelect.addEventListener("change", syncDialogHourFields);
   fillHourSelects();
+  for (const id of ["hour-from", "hour-to"]) el(id).addEventListener("change", syncPresenceHours);
   syncDialogHourFields();
 
-  // Auto-Anwesenheit: Uhrzeitwahl (Default 8 Uhr), nur sichtbar wenn aktiviert
-  const timeSelect = el("auto-presence-time");
-  for (let h = 0; h < 24; h += 1) {
-    timeSelect.insertAdjacentHTML("beforeend",
-      `<option value="${h}" ${h === 8 ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`);
-  }
+  // Auto-Anwesenheit: Uhrzeitwahl nur sichtbar, wenn aktiviert
   el("auto-presence").addEventListener("change", (event) => {
     el("auto-presence-time-box").hidden = !event.target.checked;
   });

@@ -1,6 +1,6 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, fmtBookingLabel, isFuture, guard } from "./common.js";
+import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard } from "./common.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
@@ -22,7 +22,7 @@ async function load() {
       <td>${escapeHtml(b.booked_for)}</td>
       <td>${escapeHtml(b.booked_by)}</td>
       <td></td>`;
-    if (isFuture(b.end)) {
+    if (canCancel(b)) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "small danger";

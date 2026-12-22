@@ -2,7 +2,7 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, isFuture } from "./common.js";
+import { showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
 import { initAdmin } from "./admin-common.js";
 
 const status = document.getElementById("page-status");
@@ -38,7 +38,7 @@ async function load() {
       <td>${escapeHtml(b.booked_by)}</td>
       <td><span class="badge ${badge}">${statusLabel}</span></td>
       <td></td>`;
-    if (b.status === "active" && isFuture(b.end)) {
+    if (b.status === "active" && canCancel(b)) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "small danger";

@@ -1,7 +1,7 @@
 /* Startseite: heutige Reservierungen, Anwesenheit und
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
+import { canCancel, clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
 
@@ -24,6 +24,8 @@ export async function loadTodayBookings() {
       const forWhom = b.for_me ? "" : ` – für ${escapeHtml(b.booked_for)}`;
       const place = b.zimmer ? `Raum ${escapeHtml(b.zimmer)}` : `Bereich ${escapeHtml(b.room_number)}`;
       item.innerHTML = `${place}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
+      list.appendChild(item);
+      if (!canCancel(b)) continue;
       const release = document.createElement("button");
       release.type = "button";
       release.className = "small danger";
@@ -40,7 +42,6 @@ export async function loadTodayBookings() {
         }
       });
       item.appendChild(release);
-      list.appendChild(item);
     }
     box.appendChild(list);
   } catch (err) {
