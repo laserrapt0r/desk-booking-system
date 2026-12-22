@@ -151,7 +151,8 @@ def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, notices: list[st
     if not dp.assigned_username.strip():
         desk.assigned_user_id = None
         return
-    assigned = get_or_fetch_user(db, dp.assigned_username, purpose="für feste Zuweisung")
+    assigned = get_or_fetch_user(db, dp.assigned_username, purpose="für feste Zuweisung",
+                                 keep_id=desk.assigned_user_id)
     if desk.id and desk.assigned_user_id != assigned.id:
         cancelled = cancel_future_bookings(db, desk_id=desk.id, except_user_id=assigned.id)
         if cancelled:

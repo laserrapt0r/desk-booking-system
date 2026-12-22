@@ -1,0 +1,43 @@
+# Echte Verzeichnis-/Kerberos-Server für tests/integration (siehe lauf.sh).
+# Hängt sich an das Netz des Teststacks; keine Ports nach außen, keine
+# zusätzlichen Rechte, überall Speichergrenzen.
+x-grenzen: &grenzen
+  security_opt: ["no-new-privileges:true"]
+  networks: [stack]
+services:
+  openldap:
+    <<: *grenzen
+    build: {context: ., target: openldap}
+    hostname: ldap.firma.test
+    mem_limit: 256m
+    memswap_limit: 256m
+    volumes: ["zertifikate:/zertifikate"]
+    networks:
+      stack:
+        aliases: [ldap.firma.test, falsch.firma.test]
+  samba:
+    <<: *grenzen
+    build: {context: ., target: samba}
+    hostname: dc1.ad.test
+    mem_limit: 1g
+    memswap_limit: 1g
+    volumes: ["zertifikate:/zertifikate"]
+    networks:
+      stack:
+        aliases: [dc1.ad.test, ad.test]
+  kdc:
+    <<: *grenzen
+    build: {context: ., target: kdc}
+    hostname: kdc.firma.test
+    mem_limit: 256m
+    memswap_limit: 256m
+    volumes: ["zertifikate:/zertifikate", ".:/tests:ro"]
+    networks:
+      stack:
+        aliases: [kdc.firma.test]
+networks:
+  stack:
+    external: true
+    name: ${STACK_NETZ:-rbldap_default}
+volumes:
+  zertifikate:

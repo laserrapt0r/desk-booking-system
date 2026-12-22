@@ -8,6 +8,11 @@ from sqlalchemy.orm import Session
 
 from .models import Setting
 
+# Filterteil: keine Computerkonten (im AD ebenfalls objectClass=user), keine
+# deaktivierten Konten (userAccountControl, Bit 2)
+LDAP_ACTIVE_PERSON = ("(!(objectClass=computer))"
+                      "(!(userAccountControl:1.2.840.113556.1.4.803:=2))")
+
 DEFAULTS: dict[str, Any] = {
     # Allgemein
     "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
@@ -38,7 +43,7 @@ DEFAULTS: dict[str, Any] = {
     "ldap.base_dn": "",
     # Anmeldung mit UPN ODER sAMAccountName; derselbe Filter löst auch den
     # Kerberos-Principal (Kurzname ohne Realm) nach dem SSO-Handshake auf
-    "ldap.user_filter": "(&(objectClass=user)(|(userPrincipalName={username})(sAMAccountName={username})))",
+    "ldap.user_filter": f"(&(objectClass=user){LDAP_ACTIVE_PERSON}(|(userPrincipalName={{username}})(sAMAccountName={{username}})))",
     "ldap.attr_uuid": "objectGUID",             # eindeutige Zuordnung (UUID/GUID)
     "ldap.attr_upn": "userPrincipalName",       # User Principal Name (UPN)
     "ldap.attr_display_name": "displayName",

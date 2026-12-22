@@ -1,10 +1,11 @@
 """Login (lokal + LDAP), Logout, Kerberos-SSO, /api/me und Passwort vergessen."""
+import html
 import logging
 import secrets
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -22,6 +23,7 @@ router = APIRouter()
 def _no_nul(value: str) -> str:
     if "\x00" in value:
         raise ValueError("Unzulässiges Zeichen")
+    value.encode()  # einzelne Surrogate (nur per \\u-Escape möglich): UnicodeEncodeError → 422
     return value
 
 
@@ -104,31 +106,50 @@ def auth_methods(db: Session = Depends(get_db)):
     }
 
 
+_TOO_MANY_FAILURES = "Zu viele Fehlversuche. Bitte warten Sie 15 Minuten und versuchen Sie es erneut."
+
+
 @router.post("/auth/login")
 def login(payload: LoginPayload, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = _client_ip(request)
     username = payload.username.strip()
     if security.is_login_blocked(db, username, ip):
-        raise HTTPException(
-            status_code=429,
-            detail="Zu viele Fehlversuche. Bitte warten Sie 15 Minuten und versuchen Sie es erneut.",
-        )
+        raise HTTPException(status_code=429, detail=_TOO_MANY_FAILURES)
 
     user: User | None = None
+    account: str | None = None  # Anmeldename des im Verzeichnis gefundenen Kontos
     local = db.scalar(select(User).where(User.username == username.lower()))
-    if local and local.auth_source == "local" and local.is_active and local.password_hash:
+    is_local = local is not None and local.auth_source == "local"
+    if is_local and local.is_active and local.password_hash:
         if security.verify_password(local.password_hash, payload.password):
             user = local
     else:
         # Gleiche Laufzeit wie bei einem lokalen Konto (keine Konten-Ermittlung)
         security.burn_verify(payload.password)
     if user is None:
-        user = ldap_auth.authenticate(db, username, payload.password)
+        try:
+            info = ldap_auth.fetch_user(db, username)
+            if info is not None:
+                account = info["username"]
+                if security.is_login_blocked(db, username, ip, account):
+                    raise HTTPException(status_code=429, detail=_TOO_MANY_FAILURES)
+                if ldap_auth.verify_password(db, info["dn"], payload.password):
+                    user = user_service.login_directory_user(db, info)
+        except ldap_auth.DirectoryUnavailable as exc:
+            # Kein Fehlversuch: Das Passwort wurde nicht geprüft. Ausnahme sind lokale
+            # Konten – dort war es falsch, und ein AD-Ausfall darf das Raten nicht freigeben
+            if is_local:
+                security.record_login_failure(db, username, ip)
+            raise HTTPException(status_code=503, detail=user_service.DIRECTORY_DOWN) from exc
+        except ldap_auth.AccountConflict as exc:
+            log.error("LDAP-Anmeldung von %r abgelehnt: %s", username, exc)
 
     if user is None or not user.is_active:
-        security.record_login_failure(db, username, ip)
+        security.record_login_failure(db, username, ip, account)
         raise HTTPException(status_code=401, detail="Anmeldung fehlgeschlagen. Bitte prüfen Sie Benutzername und Passwort.")
 
+    if account:
+        security.clear_login_failures(db, account, ip)
     security.clear_login_failures(db, username, ip)
     security.cleanup_expired_sessions(db)
     token, csrf = security.create_session(db, user)
@@ -143,31 +164,43 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+def _sso_page(status: int, message: str, negotiate: str | None = None) -> HTMLResponse:
+    """Antwort für Menschen: /auth/sso wird direkt im Browser geöffnet. Ohne Ticket
+    zeigt er den Inhalt der 401-Antwort an – mit Weg zurück zur Passwort-Anmeldung."""
+    return HTMLResponse(
+        f"""<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows-Anmeldung nicht möglich</title></head>
+<body>
+<main>
+<h1>Windows-Anmeldung nicht möglich</h1>
+<p>{html.escape(message)}</p>
+<p><a href="/login.html">Mit Benutzername und Passwort anmelden</a></p>
+</main>
+</body>
+</html>
+""",
+        status_code=status,
+        headers={"WWW-Authenticate": negotiate} if negotiate else None,
+    )
+
+
 @router.get("/auth/sso")
 def sso(request: Request, db: Session = Depends(get_db)):
     """Kerberos-SSO per HTTP Negotiate (SPNEGO)."""
+    try:
+        return _sso_login(request, db)
+    except HTTPException as exc:
+        return _sso_page(exc.status_code, exc.detail)
+
+
+def _sso_login(request: Request, db: Session) -> Response:
     cfg = settings_service.get_all(db)
     if not cfg["kerberos.enabled"]:
-        raise HTTPException(status_code=404, detail="SSO ist nicht aktiviert")
+        raise HTTPException(status_code=404, detail="SSO ist nicht aktiviert.")
     if not kerberos_auth.GSSAPI_AVAILABLE or not kerberos_auth.keytab_present():
-        raise HTTPException(status_code=503, detail="SSO ist nicht vollständig konfiguriert (Keytab fehlt)")
-
-    auth_header = request.headers.get("authorization", "")
-    if not auth_header.startswith("Negotiate "):
-        return Response(
-            status_code=401,
-            headers={"WWW-Authenticate": "Negotiate"},
-            content="Kerberos-Authentifizierung erforderlich",
-        )
-
-    principal, out_token = kerberos_auth.accept_negotiate(
-        auth_header, cfg["kerberos.service_principal"]
-    )
-    if principal is None:
-        headers = {"WWW-Authenticate": f"Negotiate {out_token}" if out_token else "Negotiate"}
-        return Response(status_code=401, headers=headers, content="SSO fehlgeschlagen")
-
-    username, realm = kerberos_auth.split_principal(principal)
+        raise HTTPException(status_code=503, detail="SSO ist nicht vollständig konfiguriert (Keytab fehlt).")
     allowed_realm = kerberos_auth.expected_realm(cfg)
     if not allowed_realm:
         # Ohne erwarteten Realm könnte ein Principal aus einem vertrauten Fremd-Realm
@@ -177,6 +210,19 @@ def sso(request: Request, db: Session = Depends(get_db)):
             "setzen oder den Service-Principal mit @REALM angeben."
         )
         raise HTTPException(status_code=403, detail="SSO ist nicht vollständig konfiguriert (Kerberos-Realm fehlt).")
+
+    auth_header = request.headers.get("authorization", "")
+    if not auth_header.startswith("Negotiate "):
+        return _sso_page(401, "Ihr Browser hat keine Windows-Anmeldung (Kerberos-Ticket) übermittelt.",
+                         "Negotiate")
+    principal, out_token = kerberos_auth.accept_negotiate(
+        auth_header, kerberos_auth.service_principal(cfg)
+    )
+    if principal is None:
+        return _sso_page(401, "Die Windows-Anmeldung (Kerberos) ist fehlgeschlagen.",
+                         f"Negotiate {out_token}" if out_token else "Negotiate")
+
+    username, realm = kerberos_auth.split_principal(principal)
     if realm.upper() != allowed_realm.upper():
         log.error("SSO abgelehnt: Principal %r gehört nicht zum Realm %r.", principal, allowed_realm)
         raise HTTPException(status_code=403, detail="SSO-Anmeldung aus diesem Realm ist nicht zulässig.")
@@ -184,7 +230,7 @@ def sso(request: Request, db: Session = Depends(get_db)):
     # Konto ermitteln (AD-Abgleich, keine Übernahme lokaler Konten)
     user = user_service.sso_user(db, username, cfg)
     if not user.is_active:
-        raise HTTPException(status_code=403, detail="Konto ist deaktiviert")
+        raise HTTPException(status_code=403, detail="Das Konto ist deaktiviert.")
 
     token, _ = security.create_session(db, user)
     redirect = RedirectResponse("/", status_code=303)
@@ -204,6 +250,17 @@ class PasswordChangePayload(BaseModel):
     new_password: str = Field(min_length=10, max_length=1024)
 
 
+def _set_new_password(db: Session, user: User, new_password: str, keep_token: str | None = None) -> None:
+    """Neues Passwort setzen (eigener Wechsel und Reset-Link). Auch beim erzwungenen
+    Wechsel darf das bisherige, womöglich bekannte Passwort nicht bleiben. Beendet
+    alle Sitzungen außer keep_token und entwertet offene Reset-Links."""
+    if user.password_hash and security.verify_password(user.password_hash, new_password):
+        raise HTTPException(status_code=422, detail="Das neue Passwort muss sich vom bisherigen unterscheiden.")
+    user.password_hash = security.hash_password(new_password)
+    user.must_change_password = False
+    security.revoke_credentials(db, user, keep_token=keep_token)
+
+
 @router.post("/api/me/password")
 def change_own_password(
     payload: PasswordChangePayload,
@@ -220,13 +277,7 @@ def change_own_password(
     if not security.verify_password(user.password_hash, payload.current_password):
         security.record_password_change_failure(db, user.id)
         raise HTTPException(status_code=403, detail="Das aktuelle Passwort ist nicht korrekt.")
-    if payload.new_password == payload.current_password:
-        # Auch beim erzwungenen Wechsel: das (ggf. bekannte) Startpasswort darf nicht bleiben
-        raise HTTPException(status_code=422, detail="Das neue Passwort muss sich vom bisherigen unterscheiden.")
-    user.password_hash = security.hash_password(payload.new_password)
-    user.must_change_password = False
-    # Andere Sitzungen (z. B. eines Angreifers) beenden, Reset-Links entwerten
-    security.revoke_credentials(db, user, keep_token=request.cookies.get(config.SESSION_COOKIE))
+    _set_new_password(db, user, payload.new_password, keep_token=request.cookies.get(config.SESSION_COOKIE))
     return {"ok": True}
 
 
@@ -317,10 +368,7 @@ def password_reset_confirm(payload: ResetConfirmPayload, db: Session = Depends(g
     user = reset.user
     if user is None or user.auth_source != "local" or not user.is_active:
         raise HTTPException(status_code=400, detail="Der Link ist ungültig.")
-    user.password_hash = security.hash_password(payload.new_password)
-    user.must_change_password = False
+    _set_new_password(db, user, payload.new_password)
     reset.used = True
-    # Alle Sitzungen beenden und weitere offene Reset-Links entwerten
-    security.revoke_credentials(db, user)
     security.clear_login_failures(db, user.username)
     return {"ok": True}

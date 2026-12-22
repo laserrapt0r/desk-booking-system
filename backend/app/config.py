@@ -25,5 +25,7 @@ LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_MINUTES = 15
 
 KEYTAB_PATH = os.path.join(DATA_DIR, "krb5.keytab")
+# Optional: Zertifikat(e) der internen Zertifizierungsstelle für LDAPS/StartTLS (PEM)
+LDAP_CA_PATH = os.path.join(DATA_DIR, "ldap-ca.pem")
 MAIL_CERT_PATH = os.path.join(DATA_DIR, "mail_client_cert.pem")
 MAIL_KEY_PATH = os.path.join(DATA_DIR, "mail_client_key.pem")
