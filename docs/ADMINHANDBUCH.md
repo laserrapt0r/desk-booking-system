@@ -112,6 +112,11 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 - **Schreibtische** dürfen nur **innerhalb von Zimmern** platziert werden; Tische,
   Schränke und Spinde dürfen sich **nicht überlappen** – ungültige Positionen werden rot
   markiert und beim Loslassen zurückgesetzt; auch beim Speichern wird dies geprüft.
+  Maßgeblich ist der **Mittelpunkt** des Tisches. Wird ein Zimmer umgeformt oder
+  verkleinert, bleiben seine Tische stehen; liegt einer danach in keinem Zimmer mehr,
+  ist er **rot markiert**, bis er verschoben oder das Zimmer angepasst ist.
+- **Größe:** Ein Plan darf einschließlich Rand höchstens **200 m × 200 m** groß sein;
+  der Editor meldet es beim Speichern, wenn Objekte weiter auseinander liegen.
 
 ### 4.2 Objekte
 
@@ -209,9 +214,15 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   ein **kleines Feld direkt an der Wand**, in das Sie die Länge in Metern eintragen –
   beim Abwählen verschwindet es. Alle Wandlängen stehen zusätzlich in den Eigenschaften.
 - **Zimmer-Beschriftung:** Name, Raumnummer und m²-Angabe rotieren mit dem Zimmer und
-  lassen sich über den gelben Griff **frei verschieben**.
+  lassen sich über den gelben Griff **frei verschieben**. Ohne eigene Lage steht der
+  Block im Rechteck oben in der Mitte, sonst mittig **im** Zimmer – auch bei L-, U- und
+  T-Form. Die Symbole für Beamer und Viko-Anlage sitzen in der Zimmerecke oben rechts,
+  bei freien Formen in der nächstgelegenen Ecke, in die sie passen.
+- **Griffe:** In weit herausgezoomten Ansichten großer Pläne behalten die Griffe eine
+  greifbare Mindestgröße; für feine Arbeiten an kleinen Objekten hineinzoomen.
 - **Zimmerecken (Trapez):** Zusätzlich hat jedes Zimmer **Eckgriffe** (grün). Ziehen einer
-  Ecke formt das Zimmer frei – auch **trapezförmig**. Die Ecken rasten auf **90°-Winkel**
+  Ecke formt das Zimmer frei – auch **trapezförmig**. Wände dürfen sich dabei nicht
+  überschneiden: Eine solche Form wird rot markiert und beim Loslassen zurückgesetzt. Die Ecken rasten auf **90°-Winkel**
   (zu den Nachbarecken) sowie an Wänden anderer Zimmer und an Gangkanten ein. Beim ersten
   Eckzug wird ein Rechteck automatisch zur freien Form; über **„In Rechteckform
   umwandeln"** (Eigenschaften) kehren Sie zum Rechteck zurück. Die m²-Anzeige und die
@@ -236,7 +247,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   symmetrisch. Auch die verschobene Kante rastet ein: Sie legt sich **exakt durch
   nahe Zimmer- und Wand-Ecken** bzw. **bündig an die Außenkante von Wänden**
   (der Fangradius passt sich dem Zoom an).
-  Der **Rotationsgriff** (Kreis oberhalb des Abschnitts) **dreht** den ganzen Abschnitt
+  Der **Rotationsgriff** (Kreis im Abschnitt, bei schmalen Abschnitten darüber) **dreht** den ganzen Abschnitt
   um seinen Mittelpunkt (15°-Schritte; mit Shift/Strg gradgenau). Exakte Breiten geben Sie in Metern in den
   Eigenschaften ein.
   **„Gangabschnitt anfügen (Anfang/Ende)"** erzeugt einen neuen, trennbaren Abschnitt an
