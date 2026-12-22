@@ -26,7 +26,7 @@ import { addObject } from "./objects.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
-import { deleteSelected } from "./selection.js";
+import { deleteSelected, trackPropEdits } from "./selection.js";
 import { GRID, markDirty, state, status } from "./state.js";
 import { pushUndo, snapshotState, undo } from "./undo.js";
 
@@ -92,6 +92,7 @@ export async function init() {
   state.adminSettings = config.settings;
 
   setupNavigation();
+  trackPropEdits(el("props-panel"));
   applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
 
   for (const button of document.querySelectorAll("[data-add]")) {

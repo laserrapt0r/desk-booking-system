@@ -117,7 +117,7 @@ export function addObject(type, at = null) {
       element.font_size = Number(style.font_size) || 14;
       element.bold = !!style.bold;
       element.italic = !!style.italic;
-      if (!element.color) element.color = style.color || "#334155";
+      element.color = style.color || element.color || "#334155";
     }
     if (type === "room" && state.adminSettings["editor.room_text_styles"]) {
       // Standard-Schriftbild der Zimmer-Textausgaben laut Administration

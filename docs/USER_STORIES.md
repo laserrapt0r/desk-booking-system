@@ -125,7 +125,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-509 (M)** – Als *Benutzer* möchte ich im Raumplan **die Monitore auf den Tischen sehen** und am **↕-Icon erkennen, ob ein Tisch höhenverstellbar** ist, um die Ausstattung auf einen Blick zu erfassen.
 - AK1: Die Informationen sind auch als Text verfügbar (Listenansicht, aria-Labels).
 
-**US-510 (M)** – Als *Benutzer* möchte ich den Raumplan **zoomen** können (Schaltflächen und Mausrad), um auch große Grundrisse bequem zu betrachten.
+**US-510 (M)** – Als *Benutzer* möchte ich den Raumplan **zoomen** können (Schaltflächen und Strg + Mausrad), um auch große Grundrisse bequem zu betrachten.
 
 ---
 

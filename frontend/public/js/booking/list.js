@@ -59,33 +59,32 @@ export function renderList() {
   tbody.innerHTML = "";
   if (!state.currentRoom) return;
 
-  // Nach Raum gruppieren; Gruppen aufsteigend nach Raumnummer sortiert,
+  // Je Zimmer-Element eine Gruppe (nicht je Nummer/Beschriftung: zwei gleich
+  // benannte Zimmer bleiben getrennt); Gruppen aufsteigend nach Raumnummer,
   // Tische innerhalb der Gruppe aufsteigend nach Name
-  const groups = new Map();
-  const zimmerOf = new Map();  // Tisch -> Zimmer-Element (für Beamer-Filter)
+  const groups = new Map();  // Zimmer-Element (null = ohne) -> { key, zimmerEl, zimmer, desks }
   for (const desk of state.currentRoom.desks) {
-    const zimmerEl = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
-    zimmerOf.set(desk, zimmerEl || null);
-    const zimmer = zimmerEl
-      ? ((zimmerEl.room_number || "").trim() || (zimmerEl.text || "").trim()) : "";
-    if (!groups.has(zimmer)) groups.set(zimmer, []);
-    groups.get(zimmer).push(desk);
+    const zimmerEl = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2) || null;
+    if (!groups.has(zimmerEl)) {
+      const zimmer = (zimmerEl?.room_number || "").trim() || (zimmerEl?.text || "").trim();
+      groups.set(zimmerEl, { key: String(groups.size), zimmerEl, zimmer, desks: [] });
+    }
+    groups.get(zimmerEl).desks.push(desk);
   }
-  const sortedGroups = [...groups.keys()].sort((a, b) => {
-    if (!a) return 1;   // Tische ohne Zimmer ("Raum –") ans Ende
-    if (!b) return -1;
-    return a.localeCompare(b, "de", { numeric: true });
+  const sortedGroups = [...groups.values()].sort((a, b) => {
+    // Tische ohne Zimmer bzw. unbenannte Zimmer ("Raum –") ans Ende
+    if (!a.zimmer || !b.zimmer) return Number(!a.zimmer) - Number(!b.zimmer);
+    return a.zimmer.localeCompare(b.zimmer, "de", { numeric: true });
   });
 
-  for (const zimmer of sortedGroups) {
+  for (const { key, zimmerEl, zimmer, desks } of sortedGroups) {
     const groupRow = document.createElement("tr");
     groupRow.className = "desk-group";
-    groupRow.dataset.group = zimmer;
+    groupRow.dataset.group = key;
     groupRow.innerHTML = `<th scope="colgroup" colspan="5">Raum ${escapeHtml(zimmer || "–")}</th>`;
     tbody.appendChild(groupRow);
 
-    const desks = groups.get(zimmer)
-      .sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+    desks.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
     for (const desk of desks) {
       const occupancy = deskState(desk);
       const stateLabel = occupancy === "assigned" && desk.assigned_to
@@ -103,15 +102,15 @@ export function renderList() {
         <td></td>`;
       // Suchtext (nur Schreibtisch + Raum) und Ausstattungs-Flags für die Filter
       const params = desk.params || {};
-      row.dataset.group = zimmer;
+      row.dataset.group = key;
       row.dataset.search = `${desk.name} ${zimmer}`.toLowerCase();
       row.dataset.min2 = Number(params["Anzahl Bildschirme"] || 0) >= 2 ? "1" : "0";
       row.dataset.dock = params["Dockingstation"] === "true" ? "1" : "0";
       row.dataset.height = params["Höhenverstellbar"] === "true" ? "1" : "0";
       // Einzelbüro: der Tisch steht alleine in seinem Zimmer
-      row.dataset.single = zimmer && groups.get(zimmer).length === 1 ? "1" : "0";
+      row.dataset.single = zimmerEl && desks.length === 1 ? "1" : "0";
       // Beamer: Eigenschaft des Zimmers, in dem der Tisch steht
-      row.dataset.beamer = zimmerOf.get(desk)?.beamer ? "1" : "0";
+      row.dataset.beamer = zimmerEl?.beamer ? "1" : "0";
       row.dataset.webcam = params["Webcam"] === "true" ? "1" : "0";
       const actions = row.lastElementChild;
       if (occupancy !== "inactive") {

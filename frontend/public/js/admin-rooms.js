@@ -88,6 +88,20 @@ async function loadRooms() {
   }
 }
 
+/** Bereich speichern. Beim Deaktivieren mit künftigen Buchungen verlangt der
+ *  Server eine Bestätigung (409); sie werden dann storniert. null = abgebrochen. */
+async function saveRoom(roomId, body) {
+  const path = `/api/admin/rooms/${roomId}`;
+  try {
+    return await api(path, { method: "PUT", body });
+  } catch (err) {
+    const marker = "BESTAETIGUNG_ERFORDERLICH: ";
+    if (err.status !== 409 || !err.message.startsWith(marker)) throw err;
+    if (!confirm(`${err.message.slice(marker.length)}\n\nBereich trotzdem deaktivieren?`)) return null;
+    return api(path, { method: "PUT", body: { ...body, cancel_bookings: true } });
+  }
+}
+
 async function init() {
   await initAdmin("raeume", "admin.rooms");
   await loadFloorOptions();
@@ -107,8 +121,11 @@ async function init() {
     };
     try {
       if (roomId) {
-        await api(`/api/admin/rooms/${roomId}`, { method: "PUT", body });
-        showStatus(status, "Bereich gespeichert.", "success");
+        const saved = await saveRoom(roomId, body);
+        if (!saved) return;  // Rückfrage verneint: Formular bleibt stehen
+        const cancelled = saved.cancelled_bookings
+          ? ` ${saved.cancelled_bookings} künftige Buchung(en) wurden storniert.` : "";
+        showStatus(status, `Bereich gespeichert.${cancelled}`, "success");
       } else {
         const room = await api("/api/admin/rooms", { method: "POST", body });
         showStatus(status, `Bereich angelegt. Gestalten Sie ihn jetzt im grafischen Editor.`, "success");
@@ -141,6 +158,16 @@ async function init() {
         `${s.desks_deactivated} deaktiviert, ${s.parameters_created} Parameter neu.`,
         "success"
       );
+      // Hinweise des Servers (z. B. stornierte Buchungen), je Zeile einer
+      const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      if (warnings.length) {
+        const list = document.createElement("ul");
+        for (const warning of warnings) {
+          list.appendChild(document.createElement("li")).textContent = String(warning);
+        }
+        result.classList.replace("success", "warning");
+        result.append(" Bitte beachten:", list);
+      }
       input.value = "";
       await loadRooms();
     } catch (err) {

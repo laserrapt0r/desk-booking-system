@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { el, escapeHtml, latestOnly, showStatus } from "../common.js";
 import { roomCorners, roomPolygon } from "../geometry.js";
-import { FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.js";
+import { ELEMENT_COLORS, FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.js";
 import { roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
 import { applyCarry, carriedDesks, resizeKeepingAnchor } from "./drag.js";
@@ -21,6 +21,15 @@ export function numField(id, label, value, step = 0.1) {
       <label for="${id}">${label}</label>
       <input type="number" id="${id}" value="${escapeHtml(value)}" step="${step}">
     </div>`;
+}
+
+/** Farbe für <input type="color">: dieses kennt nur #rrggbb und zeigte Kurz-
+ *  (#rgb) und Alpha-Formen (#rrggbbaa, z. B. aus Importen) sonst als Schwarz. */
+function colorInputValue(color, fallback = "#e5e7eb") {
+  const hex = /^#[0-9a-f]+$/i.test(color || "") ? color.slice(1) : "";
+  if (hex.length >= 6) return `#${hex.slice(0, 6).toLowerCase()}`;
+  if (hex.length >= 3) return `#${[...hex.slice(0, 3)].map((c) => c + c).join("").toLowerCase()}`;
+  return fallback;
 }
 
 export function renderProps(rebuild = true) {
@@ -125,7 +134,7 @@ export function renderProps(rebuild = true) {
   // keine Farbwahl (Katalog: object-types.js, fixedColor)
   if (isDesk || !FIXED_COLOR_TYPES.has(item.type)) {
     html += `<div class="field"><label for="prop-color">Farbe</label>
-      <input type="color" id="prop-color" value="${escapeHtml(item.color || "#e5e7eb")}"></div>`;
+      <input type="color" id="prop-color" value="${colorInputValue(item.color, ELEMENT_COLORS[item.type])}"></div>`;
   }
   if (item.type === "label") {
     html += numField("prop-font-size", "Schriftgröße", item.font_size || 14, 1);
@@ -187,7 +196,7 @@ export function renderProps(rebuild = true) {
           <input type="number" id="prop-ts-${key}-size" min="6" max="80" step="1"
                  value="${style.font_size}" class="w-6"></div>
         <div class="field"><label for="prop-ts-${key}-color">${label}: Schriftfarbe</label>
-          <input type="color" id="prop-ts-${key}-color" value="${escapeHtml(style.color)}"></div>
+          <input type="color" id="prop-ts-${key}-color" value="${colorInputValue(style.color)}"></div>
         <div class="checkbox-row">
           <input type="checkbox" id="prop-ts-${key}-bold" ${style.bold ? "checked" : ""}>
           <label for="prop-ts-${key}-bold">${label}: Fett</label>

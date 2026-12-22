@@ -4,13 +4,8 @@ Diese Tests steuern einen echten (headless) Chromium über das
 Chrome-DevTools-Protokoll, weil das Snapping reine Editor-Interaktion
 (Maus-Drags) ist und von den API-E2E-Tests nicht erreicht wird.
 
-Voraussetzungen:
-  - laufendes System (docker compose up) unter TEST_BASE_URL
-  - Chromium (Snap: /snap/bin/chromium; überschreibbar via CHROMIUM)
-  - Python-Pakete: requests, websocket-client
-
-Aufruf:
-  python tests/browser/snap_tests.py
+Aufruf über tests/browser/lauf.sh (test_einrasten.py); benötigt TEST_BASE_URL,
+TEST_ADMIN_PASSWORD und CHROMIUM.
 
 Abgedeckte Fälle (jeweils Messung in Weltkoordinaten, Toleranz < 0,8 px = 1 cm):
   A  Gang verschieben  -> Gangkante rastet an der Wand-AUSSENKANTE ein (nicht Mitte)
@@ -59,8 +54,8 @@ class Driver:
         self.cmd("Emulation.setDeviceMetricsOverride",
                  {"width": 1400, "height": 950, "deviceScaleFactor": 1, "mobile": False})
         cn, cv = self.cookie
-        self.cmd("Network.setCookie", {"name": cn, "value": cv, "domain": "localhost",
-                                       "path": "/", "httpOnly": True})
+        self.cmd("Network.setCookie", {"name": cn, "value": cv, "url": BASE,
+                                       "httpOnly": True})
 
     def cmd(self, method, params=None):
         self._id += 1
@@ -443,7 +438,7 @@ def main():
     profile = f"/tmp/snap-tests-profile-{PORT}"
     subprocess.run(["rm", "-rf", profile])
     browser = subprocess.Popen(
-        [CHROMIUM, "--headless=new", "--no-sandbox", f"--remote-debugging-port={PORT}",
+        [CHROMIUM, "--headless=new", "--no-sandbox", "--mute-audio", f"--remote-debugging-port={PORT}",
          f"--user-data-dir={profile}", "--remote-allow-origins=*", "--window-size=1400,900"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(5)

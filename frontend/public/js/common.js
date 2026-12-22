@@ -197,6 +197,12 @@ export function isFuture(iso) {
   return parseServerDate(iso).getTime() > Date.now();
 }
 
+/** Darf die Buchung storniert werden? Maßgeblich ist can_cancel des Servers;
+ *  liefert er das Feld nicht, gelten eigene, noch nicht beendete Buchungen. */
+export function canCancel(booking) {
+  return booking.can_cancel ?? isFuture(booking.end);
+}
+
 /** Heutiges Datum (YYYY-MM-DD) in Berliner Zeit. */
 export function todayIso() {
   const f = berlinFields(new Date());
