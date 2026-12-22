@@ -31,6 +31,7 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   gelten. Ein bloßer Klick erzeugt keinen Rückgängig-Schritt und löscht keine
   Überlappungsmarkierung. Leere Zahlenfelder behalten ihren Wert. „Wiederherstellen" fragt nach,
   bevor es einen fremden Entwurf ersetzt.
+- **Große Pläne im Editor** werden beim Bearbeiten schneller neu gezeichnet.
 - **Buchen:** Verspätete Antworten landen nicht mehr im falschen Dialog. Wechselt in einem
   anderen Tab das Konto, bucht die Seite nicht unbemerkt für die andere Person. Deaktivierte,
   gelöschte oder fest vergebene Tische führen zum Neuladen des Plans.

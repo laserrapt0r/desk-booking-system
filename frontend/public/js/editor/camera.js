@@ -77,19 +77,24 @@ export function fitView() {
   updateView();
 }
 
+let gripRadius = 9;
+
 export function updateView() {
   const svg = el("editor-svg");
   svg.setAttribute("viewBox", `${state.view.x} ${state.view.y} ${state.view.w} ${state.view.h}`);
   // 100 % = eingepasst (bei jedem Ansichtswinkel und Seitenverhältnis)
-  const percent = Math.round((viewScale() / viewScale(displaySurface())) * 100);
+  const scale = viewScale();
+  gripRadius = Math.max(9, 7 / scale);
+  const percent = Math.round((scale / viewScale(displaySurface())) * 100);
   el("zoom-level").textContent = `${percent} %`;
 }
 
 /** Radius der Griffe in Welt-px: 9 cm, in weit herausgezoomten Ansichten
  *  (große Pläne) aber mindestens 7 Bildschirm-px – sonst wären die Griffe dort
- *  nur noch Punkte und nicht zu greifen. */
+ *  nur noch Punkte und nicht zu greifen. Bestimmt in updateView: Eine Messung
+ *  mitten im Zeichnen ließe den Browser den ganzen Plan zusätzlich berechnen. */
 export function handleRadius() {
-  return Math.max(9, 7 / viewScale());
+  return gripRadius;
 }
 
 /** Nach einer Zoom-Änderung: Griffe der Auswahl in passender Größe neu zeichnen. */

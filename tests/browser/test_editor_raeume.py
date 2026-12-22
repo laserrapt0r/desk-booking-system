@@ -295,11 +295,16 @@ def test_grosser_plan_bleibt_bedienbar(oeffne, admin, neuer_bereich):
     assert stand(page)["l"]["elements"][16]["h"] > 700
     dauer = page.evaluate("""async () => {
       const { render } = await import("/js/editor/render.js");
-      const start = performance.now();
-      for (let i = 0; i < 10; i += 1) render();
-      return (performance.now() - start) / 10;
+      // Schnellster Durchgang: misst das Zeichnen, nicht die Auslastung des Rechners
+      let best = Infinity;
+      for (let i = 0; i < 20; i += 1) {
+        const start = performance.now();
+        render();
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
     }""")
-    assert dauer < 150, dauer
+    assert dauer < 100, dauer
     # Hineingezoomt haben die Griffe wieder ihr Maß von 9 cm
     for _ in range(12):
         page.click("#zoom-in")
