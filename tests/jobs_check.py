@@ -115,6 +115,7 @@ def check_unreadable_settings(db) -> None:
 
 def check_ad_admins(db, user) -> None:
     """Volladmins, deren Rechte nur aus AD-Gruppen stammen, gelten nicht als sicher."""
+    settings_service.set_value(db, "kerberos.enabled", True)  # sonst zählen AD-Konten gar nicht
     full = db.scalar(select(Role).where(Role.name == "Administrator"))
     before = authz.count_full_admins(db)
     user.roles = [full]
