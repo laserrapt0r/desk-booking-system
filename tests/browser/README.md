@@ -28,6 +28,7 @@ läuft damit unverändert in GitHub Actions.
 |---|---|
 | `test_seiten.py` | jede HTML-Seite lädt fehlerfrei; Bearbeiten-Formulare; Teil-Admins mit genau einem Recht (erlaubte Seiten heil, fremde gesperrt, Sicherheitsfelder schreibgeschützt) |
 | `test_editor.py` | **Rundlauf je Objekttyp** der Werkzeugleiste: jede Eigenschaft im Panel zweimal setzen, einmal als Entwurf und einmal veröffentlicht speichern, neu laden, gleiche Anzeige; Öffnen und Fokussieren ändert nichts; offene Eingaben, Löschen, Rückgängig, Wiederherstellen |
+| `test_editor_drehung.py` | **gedrehte Ansicht**: dieselbe Handlung (Ziehen, Griffe, Einrasten, Mehrfachauswahl) ergibt bei jedem Winkel dieselben Daten; Pfeiltasten, Wand-/Eckfeld, Zoom/Verschieben bei hohem Ausschnitt, Einfügen, Eckzug, „Zurücksetzen“, Speichern ohne Bildsprung |
 | `test_buchen.py` | Buchen (Plan per Tastatur, Liste, Zeitspanne), Stornieren, `can_cancel`, Listengruppen, Strg + Mausrad, Feiertage, Import-Hinweise, Uhrzeit der Anwesenheit, Bereich deaktivieren |
 | `test_gleichzeitig.py` | Doppelklicks legen nichts doppelt an; zwei offene Editoren überschreiben sich nur nach Rückfrage |
 | `test_rechenregeln.py` | Geometrie im Browser wie im Server; Berliner Zeit in fremden Zeitzonen |

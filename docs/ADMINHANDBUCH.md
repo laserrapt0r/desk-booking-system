@@ -265,7 +265,11 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   stellt 0° her). Bei gedrehter Ansicht werden **neue Objekte passend zum Drehwinkel
   eingefügt**, es wird **am Mauszeiger korrekt gezoomt**, und das **Verschieben mit
   den Pfeiltasten folgt der Bildschirm-Richtung** – so lassen sich real schräg
-  stehende Gebäudeteile naturgetreu zeichnen.
+  stehende Gebäudeteile naturgetreu zeichnen. Die **Eckgriffe** eines in der gedrehten
+  Ansicht gezeichneten Zimmers oder Gangabschnitts rasten dabei auf die
+  **Bildschirm-Waagerechte/-Senkrechte** der Nachbarecken (rechte Winkel wie bei 0°).
+  „Zurücksetzen" dreht um die Bildmitte zurück – die bearbeitete Stelle bleibt im Bild;
+  **Speichern und Veröffentlichen** lassen Drehung, Zoom und Ausschnitt unverändert.
 - **Treppenhaus:** Das Objekt zeigt einen **mittigen Richtungspfeil** (keine
   Beschriftung „Treppenhaus"). Über die Eigenschaft **Treppenrichtung** wählen Sie
   **Hinauf ↑** oder **Hinab ↓**.
