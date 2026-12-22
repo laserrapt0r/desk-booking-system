@@ -1,10 +1,9 @@
 /* Integrierter Markdown-Viewer: zeigt die vom Backend gerenderte Dokumentation an. */
 import { api } from "./api.js";
-import { initShell, showStatus, guard } from "./common.js";
+import { initShell, showStatus, guard, latestOnly } from "./common.js";
 
 const status = document.getElementById("page-status");
 let docs = [];
-let activeKey = null;
 
 function renderTabs() {
   const tabs = document.getElementById("doc-tabs");
@@ -13,17 +12,22 @@ function renderTabs() {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", String(doc.key === activeKey));
+    button.dataset.key = doc.key;
     button.textContent = doc.title;
     button.addEventListener("click", guard(() => loadDoc(doc.key), status));
     tabs.appendChild(button);
   });
 }
 
+const fetchDoc = latestOnly((key) => api(`/api/help/docs/${key}`));
+
 async function loadDoc(key) {
-  activeKey = key;
-  renderTabs();
-  const doc = await api(`/api/help/docs/${key}`);
+  for (const tab of document.querySelectorAll("#doc-tabs button")) {
+    tab.setAttribute("aria-selected", String(tab.dataset.key === key));
+  }
+  const response = await fetchDoc(key);
+  if (response.stale) return;
+  const doc = response.value;
   // HTML stammt vom eigenen Backend (Markdown aus dem Projekt-Repository)
   document.getElementById("doc-content").innerHTML = doc.html;
 }
@@ -35,6 +39,7 @@ async function init() {
     showStatus(status, "Keine Dokumente verfügbar.", "info");
     return;
   }
+  renderTabs();
   await loadDoc(docs[0].key);
 }
 

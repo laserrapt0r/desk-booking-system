@@ -2,7 +2,7 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
+import { clearStatus, latestOnly, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
 import { initAdmin } from "./admin-common.js";
 
 const status = document.getElementById("page-status");
@@ -14,13 +14,24 @@ const PAGE_SIZE = 500;
 let bookings = [];
 let shown = 0;
 
+// Beim schnellen Ändern der Spanne zählt nur die zuletzt gestellte Anfrage
+const fetchBookings = latestOnly((start, end) => api(`/api/admin/bookings?start=${start}&end=${end}`));
+
+/** Laden auf Wunsch des Benutzers: eine frühere Meldung ist damit überholt. */
+function reload() {
+  clearStatus(status);
+  return load();
+}
+
 async function load({ keepShown = false } = {}) {
   const start = document.getElementById("range-start").value;
   const end = document.getElementById("range-end").value;
   if (!start || !end) return;
   let data;
   try {
-    data = await api(`/api/admin/bookings?start=${start}&end=${end}`);
+    const response = await fetchBookings(start, end);
+    if (response.stale) return;
+    data = response.value;
   } catch (err) {
     showStatus(status, err.message, "error");
     return;
@@ -87,9 +98,9 @@ async function init() {
   startInput.value = addDaysIso(todayIso(), -30);
   endInput.value = addDaysIso(todayIso(), 30);
   startInput.min = addDaysIso(todayIso(), -30);
-  document.getElementById("range-apply").addEventListener("click", () => load());
-  startInput.addEventListener("change", () => load());
-  endInput.addEventListener("change", () => load());
+  document.getElementById("range-apply").addEventListener("click", reload);
+  startInput.addEventListener("change", reload);
+  endInput.addEventListener("change", reload);
   moreButton.addEventListener("click", () => showMore());
   await load();
 }

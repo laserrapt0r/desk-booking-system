@@ -1,8 +1,7 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
 import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus } from "../common.js";
-import { loadAvailability } from "./main.js";
-import { loadTodayBookings } from "./presence.js";
+import { reloadBookings } from "./presence.js";
 import { deskState, settings, state, status } from "./state.js";
 
 export function dialogInterval() {
@@ -31,6 +30,37 @@ export function bookingListHtml(deskId) {
   return `<ul>${items}</ul>`;
 }
 
+/** Buchungen des Tischs samt Storno-Knöpfen; "Buchen" nur, wenn noch etwas frei ist. */
+function renderDialogBookings(desk) {
+  const occupancy = deskState(desk);
+  el("dialog-bookings").innerHTML = occupancy === "unknown"
+    ? "<p>Die Belegung konnte nicht geladen werden.</p>" : bookingListHtml(desk.id);
+  el("dialog-book").disabled = ["booked", "assigned", "inactive", "unknown"].includes(occupancy)
+    || !state.me.user.permissions.includes("booking.create");
+  el("dialog-bookings").querySelectorAll("[data-cancel]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!confirm("Diese Buchung wirklich stornieren?")) return;
+      try {
+        await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
+        await reloadBookings();
+        openDialog(desk);
+      } catch (err) {
+        await showOutdated(desk, err);
+      }
+    });
+  });
+}
+
+/** Meldung im Dialog; war der angezeigte Stand überholt (inzwischen gebucht oder
+ *  storniert), Plan und Buchungsliste erneuern – die Eingaben bleiben stehen. */
+async function showOutdated(desk, err) {
+  if ([404, 409].includes(err.status)) {
+    await reloadBookings();
+    renderDialogBookings(desk);
+  }
+  showStatus(el("dialog-status"), err.message, "error");
+}
+
 export function openDialog(desk) {
   state.selectedDesk = desk;
   state.selectedUser = null;
@@ -42,20 +72,8 @@ export function openDialog(desk) {
   el("dialog-body").innerHTML = `
     ${params ? `<h3>Ausstattung</h3><ul>${params}</ul>` : ""}
     <h3>Buchungen am ${fmtDate(el("booking-date").value)}</h3>
-    ${bookingListHtml(desk.id)}`;
-
-  el("dialog-body").querySelectorAll("[data-cancel]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!confirm("Diese Buchung wirklich stornieren?")) return;
-      try {
-        await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
-        await loadAvailability();
-        openDialog(desk);
-      } catch (err) {
-        showStatus(el("dialog-status"), err.message, "error");
-      }
-    });
-  });
+    <div id="dialog-bookings"></div>`;
+  renderDialogBookings(desk);
 
   const canBookOthers = state.me.user.permissions.includes("booking.others");
   el("for-whom-box").hidden = !canBookOthers;
@@ -81,9 +99,7 @@ export function openDialog(desk) {
     showStatus(el("dialog-status"),
       `Fester Arbeitsplatz${desk.assigned_to ? ` von ${desk.assigned_to}` : ""} – nicht frei buchbar.`, "info");
   }
-  el("dialog-book").disabled = occupancy === "booked" || occupancy === "assigned"
-    || !state.me.user.permissions.includes("booking.create");
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 
 /** Von/Bis-Felder im Dialog nur bei Buchungsart "Zeitspanne" zeigen;
@@ -223,10 +239,10 @@ export function setupDialog() {
       el("desk-dialog").close();
       const deskName = state.selectedDesk.name;
       // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
-      await Promise.all([loadAvailability(), loadTodayBookings()]);
+      await reloadBookings();
       showStatus(status(), `Buchung für Schreibtisch ${deskName} wurde angelegt.`, "success");
     } catch (err) {
-      showStatus(el("dialog-status"), err.message, "error");
+      await showOutdated(state.selectedDesk, err);
     }
   });
 }

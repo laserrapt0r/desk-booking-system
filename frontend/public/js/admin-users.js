@@ -74,7 +74,7 @@ function openEdit(user) {
   document.getElementById("edit-display").value = user.display_name;
   document.getElementById("edit-email").value = user.email;
   document.getElementById("edit-password").value = "";
-  document.getElementById("edit-must-change").checked = false;
+  document.getElementById("edit-must-change").checked = user.must_change_password;
   document.getElementById("edit-password-field").hidden = user.auth_source !== "local";
   document.getElementById("edit-active").checked = user.is_active;
   roleCheckboxes(document.getElementById("edit-roles"), "edit", user.roles.map((r) => r.id));

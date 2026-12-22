@@ -1,13 +1,17 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard } from "./common.js";
+import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard, latestOnly } from "./common.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
 
+const fetchBookings = latestOnly((includePast) => api(`/api/bookings/mine?include_past=${includePast}`));
+
 async function load() {
   const includePast = document.getElementById("include-past").checked;
-  const data = await api(`/api/bookings/mine?include_past=${includePast}`);
+  const response = await fetchBookings(includePast);
+  if (response.stale) return;
+  const data = response.value;
   document.getElementById("past-toggle-box").hidden = !data.history_enabled;
 
   tbody.innerHTML = "";

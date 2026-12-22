@@ -10,17 +10,17 @@ from datetime import date, datetime, time, timedelta
 sys.path.insert(0, "/srv")
 
 from fastapi import HTTPException  # noqa: E402
-from sqlalchemy import create_engine, delete, select, text  # noqa: E402
+from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import config, mailer, main as app_main, scheduler, settings_service  # noqa: E402
+from app import config, mailer, main as app_main, migrations, scheduler, settings_service  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, rooms as rooms_router  # noqa: E402
 from app.routers.admin import users as users_router  # noqa: E402
 from app.routers.admin.feedback import delete_bugreport  # noqa: E402
 from app.routers.admin.users import _rename_ad_role  # noqa: E402
-from app.services import authz, layout  # noqa: E402
+from app.services import authz, layout, users as user_service  # noqa: E402
 from app.services.bookings import BookingPayload, create_booking  # noqa: E402
 from app.services.booking_rules import cancel_booking, cancel_future_bookings  # noqa: E402
 
@@ -182,6 +182,64 @@ def check_presence_only_for_self(db, desk, user) -> None:
     db.rollback()
 
 
+def check_round_0210(db, user) -> None:
+    """Prüfrunde 0.21.0: SSO-Konto per UPN, AD-Adresse, Umlaut-Empfänger, Fremdschlüssel."""
+    cfg = {**settings_service.get_all(db), "kerberos.realm": "FIRMA.DE", "ldap.enabled": False}
+    upn = User(username="mmuster@firma.de", display_name="M", auth_source="ldap", email="m@firma.local")
+    db.add(upn)
+    db.flush()
+    assert user_service.sso_user(db, "MMuster", cfg).id == upn.id
+    try:
+        user_service.sso_user(db, "mmuster", {**cfg, "kerberos.realm": "ANDERS.DE"})
+        raise AssertionError("fremde Domäne angemeldet")
+    except HTTPException as exc:
+        assert exc.status_code == 403
+    assert user_service.sso_user(db, "neu", cfg).username == "neu"
+
+    admin = db.scalar(select(User).where(User.username == "admin"))
+    users_router.update_user(upn.id, users_router.UserUpdate(email="m@firma.local", is_active=False), None, db, admin)
+    assert not upn.is_active
+    try:
+        users_router.update_user(upn.id, users_router.UserUpdate(email="keine"), None, db, admin)
+        raise AssertionError("ungültige Adresse angenommen")
+    except HTTPException as exc:
+        assert exc.status_code == 422
+    db.rollback()
+
+    class Server:  # Mailserver ohne SMTPUTF8
+        sent = []
+        def __init__(self, *_, **__): pass
+        def ehlo_or_helo_if_needed(self): pass
+        def has_extn(self, _name): return False
+        def send_message(self, msg): self.sent.append(msg["To"])
+        def quit(self): pass
+    settings_service.set_many(db, {"mail.enabled": True, "mail.host": "x", "mail.security": "none", "mail.username": ""})
+    real, smtplib.SMTP = smtplib.SMTP, Server
+    try:
+        mailer.send_mail(db, "a@b.de", "s", "t")
+        try:
+            mailer.send_mail(db, "müller@b.de", "s", "t")
+            raise AssertionError("Umlaut-Adresse angenommen")
+        except mailer.AddressNotSupported as exc:
+            assert mailer.is_rejected(exc) and not mailer.is_outage(exc)
+    finally:
+        smtplib.SMTP = real
+        db.rollback()
+    assert Server.sent == ["a@b.de"]
+
+    # Altbestand ohne Fremdschlüssel: verwaiste Zuweisung wird gelöst, Verweis ergänzt
+    conn = db.connection()
+    name = next(fk["name"] for fk in inspect(conn).get_foreign_keys("desks")
+                if fk["constrained_columns"] == ["assigned_user_id"])
+    conn.execute(text(f'ALTER TABLE desks DROP CONSTRAINT "{name}"'))
+    conn.execute(text("UPDATE desks SET assigned_user_id = 999999 WHERE id = (SELECT min(id) FROM desks)"))
+    migrations._add_missing_foreign_keys(conn)
+    assert conn.scalar(text("SELECT count(*) FROM desks WHERE assigned_user_id = 999999")) == 0
+    assert any(fk["constrained_columns"] == ["assigned_user_id"] and fk["options"].get("ondelete") == "SET NULL"
+               for fk in inspect(conn).get_foreign_keys("desks"))
+    db.rollback()
+
+
 def check_reminder_failures(db, desk, other_desk, user, day) -> None:
     """Endgültige Ablehnung: kein neuer Versuch. Serverstörung: Pause statt Dauerfeuer."""
     reset(db)
@@ -249,6 +307,9 @@ def check_mail_subject(db) -> None:
     messages = []
 
     class FakeSmtp:
+        def ehlo_or_helo_if_needed(self):
+            pass
+
         def __init__(self, *_, **__): pass
         def login(self, *_): pass
         def quit(self): pass
@@ -283,6 +344,7 @@ def main() -> None:
         check_bugreport_folder(db, user)
         check_presence_only_for_self(db, desk, user)
         check_mail_subject(db)
+        check_round_0210(db, user)
         # Der echte Minutenjob soll nicht dazwischenfunken: Zieltag weit in der Zukunft
         day = TODAY + 10 * DAY
 

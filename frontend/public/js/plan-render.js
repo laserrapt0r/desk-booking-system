@@ -845,9 +845,16 @@ function roomSpan(corners, c, axis) {
   return Number.isFinite(before) && Number.isFinite(after) ? 2 * Math.min(before, after) - 14 : null;
 }
 
+// Zuletzt gezeichnete Zimmer, deren hochkant gestellte Beschriftung zur Mitte gerückt ist
+const labelShifts = new WeakMap();
+
+/** Wie weit die Beschriftung unter ihrem Ankerpunkt gezeichnet wurde (für den Griff). */
+export const roomLabelShift = (element) => labelShifts.get(element) || 0;
+
 /** Beschriftungsblock in schmale Zimmer einpassen: hochkant stellen, wenn das
  *  mehr Platz bietet, sonst verkleinern (höchstens auf 40 %). */
 function fitRoomLabel(element, block) {
+  labelShifts.delete(element);
   const texts = [...block.children];
   if (!texts.length || element.label_rotation) return;
   const width = Math.max(...texts.map((t) =>
@@ -863,6 +870,7 @@ function fitRoomLabel(element, block) {
   const upright = Math.min(1, (roomSpan(corners, to, "y") ?? 0) / width, (roomSpan(corners, to, "x") ?? 0) / (bottom - top));
   const turn = upright > flat * 1.3;
   const target = turn ? to : from;
+  if (turn) labelShifts.set(element, to.y - from.y);
   const scale = Math.max(0.4, turn ? upright : flat);
   block.setAttribute("transform",
     `translate(${target.x} ${target.y})${turn ? " rotate(-90)" : ""} scale(${scale}) translate(${-from.x} ${-from.y})`);

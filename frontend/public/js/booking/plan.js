@@ -72,6 +72,9 @@ export function deskTooltip() {
 export function deskTooltipHtml(desk) {
   const occupancy = deskState(desk);
   const lines = [];
+  if (occupancy === "unknown") {
+    return `<strong>${escapeHtml(desk.name)}</strong><br>${STATE_LABELS.unknown}`;
+  }
   if (occupancy === "inactive") {
     lines.push("Dieser Schreibtisch ist nicht buchbar.");
   } else if (occupancy === "assigned") {
@@ -166,9 +169,10 @@ export function renderPlan() {
     const bookings = state.availability.bookings?.[desk.id] || [];
     // Anwählbar nur, wenn buchbar: feste Plätze nie; ganztägig belegte nur,
     // wenn man selbst gebucht hat oder für einen gebucht wurde (zum Stornieren)
-    const selectable = occupancy !== "assigned" && occupancy !== "inactive"
+    const selectable = occupancy !== "assigned" && occupancy !== "inactive" && occupancy !== "unknown"
       && (occupancy !== "booked" || bookings.some((b) => b.mine));
     const shape = deskVisual(desk, { fill: STATE_COLORS[occupancy] });
+    shape.dataset.focusKey = `plan-${desk.id}`;
     const features = deskFeatureText(desk);
     const baseLabel = `Schreibtisch ${desk.name}, ${STATE_LABELS[occupancy]}${features ? ", " + features : ""}`;
     if (selectable) {

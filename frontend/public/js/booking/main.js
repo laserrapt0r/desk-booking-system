@@ -62,34 +62,57 @@ export function renderAll() {
 const fetchAvailability = latestOnly((date, roomId) =>
   api(`/api/availability?date=${date}&room_id=${roomId}`));
 
+/** Plan und Liste sperren, solange sie noch zum vorigen Datum oder Bereich gehören. */
+function setPlanBusy(busy) {
+  document.querySelector(".plan-wrap").inert = busy;
+  el("desk-table").inert = busy;
+}
+
 export async function loadAvailability() {
   if (!state.currentRoom) return;
   clearStatus(status());
+  const focusKey = document.activeElement?.dataset?.focusKey || state.focusKey;
+  state.focusKey = focusKey;  // überdauert mehrere kurz aufeinanderfolgende Ladevorgänge
+  setPlanBusy(true);
   try {
-    const response = await fetchAvailability(el("booking-date").value, state.currentRoom.id);
+    const date = el("booking-date").value;
+    if (!date) {
+      fetchAvailability.invalidate();
+      throw new Error("Bitte ein Datum wählen.");
+    }
+    const response = await fetchAvailability(date, state.currentRoom.id);
     if (response.stale) return;
     state.availability = response.value;
   } catch (err) {
-    state.availability = { bookings: {} };
+    state.availability = {};  // ohne "bookings": Belegung unbekannt
     showStatus(status(), err.message, "error");
   }
+  setPlanBusy(false);
   renderAll();
+  state.focusKey = null;
+  // Das Neuzeichnen hat das fokussierte Element ersetzt (Tastaturbedienung)
+  if (focusKey && document.activeElement === document.body) {
+    document.querySelector(`[data-focus-key="${focusKey}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 export function renderRoomTabs() {
   const tabs = el("room-tabs");
   tabs.innerHTML = "";
+  const marks = [];
   state.rooms.forEach((room) => {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", String(room === state.currentRoom));
+    const markSelected = () => button.setAttribute("aria-selected", String(room === state.currentRoom));
+    markSelected();
+    marks.push(markSelected);
     const prefix = [room.location, room.floor].filter(Boolean).join(" · ");
     button.textContent = `${prefix ? prefix + " – " : ""}${room.name} (${room.room_number})`;
     button.addEventListener("click", () => {
       state.currentRoom = room;
       state.planView = null;  // Kamera an den neuen Bereich anpassen
-      renderRoomTabs();
+      marks.forEach((mark) => mark());  // nicht neu aufbauen: der Fokus bliebe nicht erhalten
       loadAvailability();
     });
     tabs.appendChild(button);

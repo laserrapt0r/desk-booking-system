@@ -99,13 +99,15 @@ def clear_all_presence(db: Session) -> None:
     """Leert die Anwesenheitsliste und nimmt die automatische Anzeige bei allen
     Buchungen zurück: wenn die Liste ausgeschaltet oder für mehr Personen sichtbar
     wird – die Zustimmung galt nur für den bisherigen Kreis."""
-    db.execute(delete(Presence))
+    # Erst die Buchungen, dann die Liste – in dieser Reihenfolge sperren auch Storno und
+    # Minutenjob; ein gerade laufender Job hat seine Einträge danach festgeschrieben
     db.execute(
         update(Booking)
         .where(or_(Booking.auto_presence.is_(True), Booking.auto_presence_done.is_(True)))
         .values(auto_presence=False, auto_presence_done=False, auto_presence_hour=8)
         .execution_options(synchronize_session=False)
     )
+    db.execute(delete(Presence))
 
 
 def reset_auto_presence(db: Session, until: datetime) -> None:

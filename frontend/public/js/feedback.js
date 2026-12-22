@@ -68,6 +68,7 @@ function setupFeatureActions(list) {
       const voted = button.dataset.voted === "true";
       await api(`/api/features/${button.dataset.vote}/vote`, { method: voted ? "DELETE" : "POST" });
       await loadFeatures();
+      list.querySelector(`[data-vote="${button.dataset.vote}"]`)?.focus({ preventScroll: true });
     } else if (button.dataset.toggleDone) {
       const done = button.dataset.done === "true";
       await api(`/api/admin/features/${button.dataset.toggleDone}`, { method: "PUT", body: { done: !done } });

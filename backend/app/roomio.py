@@ -292,6 +292,11 @@ def import_rooms(db: Session, data: dict) -> dict:
     if parsed.version not in SUPPORTED_VERSIONS:
         raise ImportError_(f"Nicht unterstützte Version {parsed.version}")
 
+    numbers = [r.room_number for r in parsed.rooms]
+    repeated = sorted({n for n in numbers if numbers.count(n) > 1})
+    if repeated:
+        # Der zweite Eintrag überschriebe den ersten und stornierte Buchungen
+        raise ImportError_(f"Die Datei enthält Bereichskennungen mehrfach: {', '.join(repeated)}")
     for r in parsed.rooms:
         names = [d.name for d in r.desks]
         duplicates = sorted({n for n in names if names.count(n) > 1})

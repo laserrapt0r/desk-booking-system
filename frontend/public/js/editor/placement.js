@@ -95,14 +95,31 @@ export function findFreeSpotNearViewCenter(w, h, rotation = 0) {
   return { x: baseX, y: baseY };
 }
 
-/** Tische, deren Mittelpunkt im Zimmer liegt (Polygon bzw. Rechteck) – sie
- *  gehören zum Zimmer und werden beim Verschieben mitgenommen. */
 /** Zimmer, dem ein Tisch gehört: das ERSTE Zimmer (Layout-Reihenfolge), das
  *  seinen Mittelpunkt enthält – bei überlappenden Zimmern also eindeutig. */
 export function ownerRoom(desk) {
   const cx = desk.x + desk.w / 2;
   const cy = desk.y + desk.h / 2;
   return state.layout.elements.find((e) => e.type === "room" && pointInRoom(e, cx, cy)) || null;
+}
+
+/** Zimmer, auf dessen Wand eine Tür oder ein Fenster sitzt: das mit der nächsten Wand,
+ *  bei einer gemeinsamen Wand das zuerst angelegte – nie beide. */
+function openingRoom(element) {
+  const center = itemCenter(element);
+  let best = null;
+  for (const room of roomsOf()) {
+    const distance = distanceToOutline(roomCorners(room), center);
+    if (distance <= 15 && (!best || distance < best.distance - 0.5)) best = { room, distance };
+  }
+  return best?.room;
+}
+
+/** Ungültige Lage, die sich inzwischen erledigt hat (Objekt oder Hindernis bewegt,
+ *  gelöscht, gedreht), nicht weiter markieren. */
+export function clearSolvedPlacement(ref) {
+  if (!ref._invalid || (ref.type && !FURNITURE_TYPES.has(ref.type))) return;
+  if (placementValid(ref, ref.type ? "element" : "desk", ref)) delete ref._invalid;
 }
 
 /** Gehört ein Objekt zur Ausstattung des Zimmers? Türen und Fenster sitzen auf
@@ -112,7 +129,8 @@ function furnishes(roomEl, element) {
   if (element.type === "room" || element.type === "corridor") return false;
   const toWall = distanceToOutline(roomCorners(roomEl), itemCenter(element));
   if (element.type === "door" || element.type === "window") {
-    if (toWall <= 15) return true;
+    const room = openingRoom(element);
+    if (room) return room === roomEl;
   }
   if (element.type === "wall" && toWall <= 15) return false;
   return ownerRoom(element) === roomEl;

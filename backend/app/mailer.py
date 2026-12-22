@@ -22,8 +22,14 @@ class MailConfigError(RuntimeError):
     """Mailversand ist nicht (vollständig) konfiguriert – Text ist für die Oberfläche."""
 
 
+class AddressNotSupported(RuntimeError):
+    """Empfängeradresse mit Umlauten o. Ä., die der Mailserver nicht annimmt (kein SMTPUTF8)."""
+
+
 def describe_error(exc: Exception) -> str:
     """Grobe, ungefährliche Fehlerkategorie für die Oberfläche (ohne Netzwerkdetails)."""
+    if isinstance(exc, AddressNotSupported):
+        return str(exc)
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return "Anmeldung am Mailserver fehlgeschlagen."
     if isinstance(exc, smtplib.SMTPException):
@@ -37,6 +43,8 @@ def describe_error(exc: Exception) -> str:
 
 def is_rejected(exc: Exception) -> bool:
     """Endgültig abgelehnt (Empfänger oder Inhalt, SMTP 5xx): Wiederholen ist zwecklos."""
+    if isinstance(exc, AddressNotSupported):
+        return True
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         return all(code >= 500 for code, _ in exc.recipients.values())
     return isinstance(exc, smtplib.SMTPDataError) and exc.smtp_code >= 500
@@ -101,6 +109,10 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
             server.starttls(context=ctx)
         if cfg["mail.username"]:
             server.login(cfg["mail.username"], cfg["mail.password"])
+        server.ehlo_or_helo_if_needed()
+        if not to.isascii() and not server.has_extn("smtputf8"):
+            # smtplib meldete das wie eine Serverstörung – betroffen ist aber nur diese Mail
+            raise AddressNotSupported("Der Mailserver unterstützt keine Umlaute oder Sonderzeichen in E-Mail-Adressen.")
         server.send_message(msg)
     finally:
         # quit() kann selbst scheitern (Verbindung bereits weg) – das darf den

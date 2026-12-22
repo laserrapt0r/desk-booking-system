@@ -5,6 +5,12 @@ import { canCancel, clearStatus, el, escapeHtml, fmtBookingTime, showStatus, tod
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
 
+/** Nach Buchung oder Storno alles erneuern, was davon abhängt: Plan, heutige
+ *  Reservierungen und die daraus automatisch gesetzte Anwesenheit. */
+export async function reloadBookings() {
+  await Promise.all([loadAvailability(), loadTodayBookings(), loadPresence()]);
+}
+
 export async function loadTodayBookings() {
   const box = el("today-bookings");
   try {
@@ -35,9 +41,10 @@ export async function loadTodayBookings() {
         try {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
           // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
-          await Promise.all([loadTodayBookings(), loadAvailability()]);
+          await reloadBookings();
           showStatus(status(), "Die Reservierung wurde freigegeben.", "success");
         } catch (err) {
+          if (err.status === 404) await reloadBookings();  // anderswo schon storniert
           showStatus(status(), err.message, "error");
         }
       });
@@ -88,7 +95,26 @@ export function setupRoomAutocomplete() {
   const input = el("presence-room");
   const listEl = el("room-ac-list");
 
+  function close() {
+    listEl.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  /** Markierung per Pfeiltaste weiterbewegen (am Ende von vorn). */
+  function moveActive(step) {
+    if (listEl.hidden) renderOptions();
+    const options = [...listEl.querySelectorAll('[role="option"]')];
+    if (!options.length) return;
+    const current = options.findIndex((o) => o.getAttribute("aria-selected") === "true");
+    const next = current < 0 ? (step > 0 ? 0 : options.length - 1) : (current + step + options.length) % options.length;
+    options.forEach((o, i) => o.setAttribute("aria-selected", String(i === next)));
+    options[next].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", options[next].id);
+  }
+
   function renderOptions() {
+    input.removeAttribute("aria-activedescendant");
     const query = input.value.trim().toLowerCase();
     if (!state.roomNumbers.length) {
       // Keine Datenbasis: erklären statt schweigen
@@ -106,7 +132,7 @@ export function setupRoomAutocomplete() {
       return;
     }
     listEl.innerHTML = matches
-      .map((n) => `<li role="option" tabindex="-1">${escapeHtml(n)}</li>`)
+      .map((n, i) => `<li role="option" id="room-ac-${i}" aria-selected="false">${escapeHtml(n)}</li>`)
       .join("");
     listEl.hidden = false;
     input.setAttribute("aria-expanded", "true");
@@ -115,23 +141,28 @@ export function setupRoomAutocomplete() {
   input.addEventListener("focus", renderOptions);
   input.addEventListener("input", renderOptions);
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") { listEl.hidden = true; input.setAttribute("aria-expanded", "false"); }
-  });
-  listEl.addEventListener("mousedown", (event) => {
-    // mousedown statt click, damit der Blur des Feldes die Auswahl nicht verhindert
-    const li = event.target.closest("li");
-    if (!li || li.classList.contains("ac-empty")) return;
-    event.preventDefault();
-    input.value = li.textContent;
-    listEl.hidden = true;
-    input.setAttribute("aria-expanded", "false");
-  });
-  document.addEventListener("click", (event) => {
-    if (!event.target.closest("#presence-room-field")) {
-      listEl.hidden = true;
-      input.setAttribute("aria-expanded", "false");
+    if (event.key === "Escape") close();
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      moveActive(event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "Enter" && !listEl.hidden) {
+      const active = listEl.querySelector('[aria-selected="true"]');
+      if (!active) return;
+      event.preventDefault();
+      input.value = active.textContent;
+      close();
     }
   });
+  input.addEventListener("blur", close);
+  listEl.addEventListener("mousedown", (event) => {
+    // mousedown statt click, damit der Blur des Feldes die Auswahl nicht verhindert
+    event.preventDefault();  // auch beim Greifen der Bildlaufleiste
+    const li = event.target.closest('[role="option"]');
+    if (!li) return;
+    input.value = li.textContent;
+    close();
+  });
+  input.addEventListener("click", () => { if (listEl.hidden) renderOptions(); });
 }
 
 export function setupPresence() {

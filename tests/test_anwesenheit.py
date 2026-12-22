@@ -46,6 +46,21 @@ def test_nur_berechtigte_rollen(admin, normal_user, suffix, sichtbarkeit):
     assert not liste(person)["me"]["present"] and name not in str(liste(admin)["present"])
 
 
+def test_recht_nachtraeglich_vergeben_leert_die_liste(admin, normal_user, suffix, sichtbarkeit):
+    sichtbarkeit("permission")
+    person = normal_user["client"]
+    assert eintragen(person) == 200
+    rolle = {"name": f"Empfang {suffix}", "permissions": ["booking.create"]}
+    kennung = admin.post("/api/admin/roles", json=rolle).json()["id"]
+    try:
+        admin.put(f"/api/admin/roles/{kennung}", json={**rolle, "description": "neu"})
+        assert liste(person)["me"]["present"]
+        r = admin.put(f"/api/admin/roles/{kennung}", json={**rolle, "permissions": ["booking.create", "presence.view"]})
+        assert r.status_code == 200 and not liste(person)["me"]["present"]
+    finally:
+        admin.delete(f"/api/admin/roles/{kennung}")
+
+
 def test_ausgeschaltet(normal_user, test_room, sichtbarkeit):
     person = normal_user["client"]
     assert eintragen(person) == 200

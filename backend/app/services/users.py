@@ -3,10 +3,10 @@ import json
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import ldap_auth, settings_service
+from .. import kerberos_auth, ldap_auth, settings_service
 from ..models import Role, User
 
 log = logging.getLogger(__name__)
@@ -88,6 +88,21 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
             log.error("SSO für %r abgelehnt: lokales Konto gleichen Namens.", principal_name)
             raise HTTPException(status_code=403, detail="SSO-Anmeldung für dieses Konto nicht möglich.")
         return existing
+    # Mit LDAP angelegte Konten heißen nach dem UPN (mmuster@firma.de): dasselbe Konto
+    # verwenden, sonst stünde die Person ohne ihre Buchungen und Rollen da
+    short = principal_name.lower()
+    known = list(db.scalars(select(User).where(
+        User.auth_source == "ldap",
+        or_(func.split_part(User.username, "@", 1) == short,
+            func.split_part(func.lower(User.upn), "@", 1) == short))))
+    upn = f"{short}@{kerberos_auth.expected_realm(cfg).lower()}"
+    matches = [u for u in known if upn in (u.username, u.upn.lower())]
+    if len(matches) == 1:
+        return matches[0]
+    if known:
+        # Andere Domäne oder mehrdeutig: weder ein fremdes Konto nehmen noch ein zweites anlegen
+        log.error("SSO für %r abgelehnt: vorhandene AD-Konten passen nicht eindeutig zu %r.", principal_name, upn)
+        raise HTTPException(status_code=403, detail="SSO-Anmeldung für dieses Konto nicht möglich.")
     user = ldap_auth.upsert_ldap_user(db, principal_name)
     _assign_default_role(db, user, cfg)
     return user

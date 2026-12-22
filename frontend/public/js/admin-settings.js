@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, appendUpload } from "./common.js";
-import { bindSettingsForm, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
+import { bindSettingsForm, fillSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
 
@@ -26,6 +26,8 @@ async function init() {
       const skipped = data.skipped.length ? ` Übersprungen: ${data.skipped.join(", ")}` : "";
       showStatus(result, `${data.imported} Einstellungen importiert.${skipped}`, "success");
       input.value = "";
+      // Sonst schriebe das nächste Speichern die alten Werte des Formulars zurück
+      fillSettings(document.getElementById("settings-form"), await api("/api/admin/settings"));
     } catch (err) {
       showStatus(result, err.message, "error");
     }

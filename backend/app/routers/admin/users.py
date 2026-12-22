@@ -20,17 +20,15 @@ from ...services.authz import (
     lock_accounts,
     role_perms,
 )
-from ...services.booking_rules import cancel_future_bookings
+from ...services.booking_rules import cancel_future_bookings, clear_all_presence
 
 router = APIRouter()
 
 
 # --- Benutzerverwaltung -----------------------------------------------------
 
-def _check_email(value: str | None) -> str | None:
+def _check_email(value: str) -> str:
     """Prüft das E-Mail-Format nur bei nicht-leerer Eingabe (leer = keine Prüfung)."""
-    if value is None:
-        return value
     value = value.strip()
     if not value:
         return ""
@@ -63,11 +61,6 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     must_change_password: bool | None = None
 
-    @field_validator("email")
-    @classmethod
-    def _valid_email(cls, value: str | None) -> str | None:
-        return _check_email(value)
-
 
 def _user_dict(u: User) -> dict:
     return {
@@ -77,6 +70,7 @@ def _user_dict(u: User) -> dict:
         "email": u.email,
         "auth_source": u.auth_source,
         "is_active": u.is_active,
+        "must_change_password": u.must_change_password,
         "roles": [{"id": r.id, "name": r.name} for r in u.roles],
     }
 
@@ -135,8 +129,13 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
     ensure_can_manage(actor, user)
     if payload.display_name is not None:
         user.display_name = payload.display_name
-    if payload.email is not None:
-        user.email = payload.email
+    # Unveränderte Adressen nicht prüfen: Das AD liefert auch solche, die der Prüfung nicht
+    # genügen (z. B. @firma.local) – das Konto muss trotzdem bearbeitbar bleiben
+    if payload.email is not None and payload.email.strip() != user.email:
+        try:
+            user.email = _check_email(payload.email)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     if payload.password:
         if user.auth_source != "local":
             raise HTTPException(status_code=400, detail="AD-Passwörter werden im Active Directory verwaltet.")
@@ -263,6 +262,8 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         role.permissions.remove(entry)
     for perm in sorted(perms - old_perms):
         role.permissions.append(RolePermission(permission=perm))
+    if "presence.view" in perms - old_perms and settings_service.get(db, "presence.visibility") == "permission":
+        clear_all_presence(db)  # mehr Personen sehen die Liste als beim Eintragen angegeben
     ensure_full_admin_remains(db, before)
     return _role_dict(role)
 

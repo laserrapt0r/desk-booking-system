@@ -90,7 +90,7 @@ export function renderList() {
       const stateLabel = occupancy === "assigned" && desk.assigned_to
         ? `fest: ${desk.assigned_to}` : STATE_LABELS[occupancy];
       const badge = occupancy === "free" ? "green"
-        : occupancy === "partial" || occupancy === "inactive" ? "gray"
+        : ["partial", "inactive", "unknown"].includes(occupancy) ? "gray"
         : occupancy === "assigned" ? "blue" : "red";
       const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
       const row = document.createElement("tr");
@@ -113,10 +113,11 @@ export function renderList() {
       row.dataset.beamer = zimmerEl?.beamer ? "1" : "0";
       row.dataset.webcam = params["Webcam"] === "true" ? "1" : "0";
       const actions = row.lastElementChild;
-      if (occupancy !== "inactive") {
+      if (occupancy !== "inactive" && occupancy !== "unknown") {
         // Nicht buchbare Tische: kein Buchen-Knopf (nur Anzeige + "Zum Raumplan")
         const details = document.createElement("button");
         details.type = "button";
+        details.dataset.focusKey = `list-${desk.id}`;
         details.className = "small";
         details.textContent = "Details / Buchen";
         details.addEventListener("click", () => openDialog(desk));

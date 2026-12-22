@@ -70,11 +70,15 @@ class FullAdmins(NamedTuple):
     total: int
 
 
+def directory_login_possible(cfg: dict) -> bool:
+    return bool((cfg["ldap.enabled"] and cfg["ldap.host"]) or cfg["kerberos.enabled"])
+
+
 def count_full_admins(db: Session) -> FullAdmins:
     # Bewusst per Abfrage statt über geladene Objekte: nach flush() der wahre Stand
     db.flush()
     cfg = settings_service.get_all(db)
-    directory_login = bool((cfg["ldap.enabled"] and cfg["ldap.host"]) or cfg["kerberos.enabled"])
+    directory_login = directory_login_possible(cfg)
     rows = db.execute(
         select(User.id, User.auth_source, User.ad_role_names, Role.name, RolePermission.permission)
         .join(user_roles, user_roles.c.user_id == User.id)
@@ -130,8 +134,8 @@ def ensure_full_admin_remains(db: Session, before: FullAdmins) -> None:
 
 
 def ensure_local_full_admin(db: Session) -> None:
-    """Beim Abschalten von LDAP: 409, wenn sich danach kein Volladministrator mehr
-    anmelden könnte (AD-Konten gehen ohne LDAP nicht, auch nicht mit manueller Rolle)."""
+    """Beim Abschalten der Verzeichnis-Anmeldung (LDAP, Kerberos): 409, wenn sich danach kein Volladministrator mehr
+    anmelden könnte (AD-Konten gehen dann nicht, auch nicht mit manueller Rolle)."""
     advisory_lock(db, ACCOUNTS)  # nicht gleichzeitig das letzte lokale Konto entfernen
     local = db.scalars(
         select(User).where(User.is_active.is_(True), User.auth_source == "local",
@@ -140,7 +144,7 @@ def ensure_local_full_admin(db: Session) -> None:
     if not any(user.has_all_admin_perms() for user in local):
         raise HTTPException(
             status_code=409,
-            detail="LDAP kann nicht abgeschaltet werden: Es gibt keinen aktiven Volladministrator mit "
+            detail="Die Anmeldung über das Verzeichnis (LDAP/Kerberos) kann nicht abgeschaltet werden: Es gibt keinen aktiven Volladministrator mit "
                    "lokalem Konto, danach könnte sich niemand mehr zur Verwaltung anmelden. "
                    "Bitte zuerst unter „Benutzer“ ein lokales Konto mit allen Administrationsrechten anlegen.",
         )

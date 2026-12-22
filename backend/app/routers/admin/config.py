@@ -19,6 +19,7 @@ from ...deps import require_full_admin, require_perms
 from ...fields import Name, parse_json_file
 from ...models import ParameterDefinition, Role, User
 from ...services.authz import (
+    directory_login_possible,
     ensure_can_change_settings,
     ensure_can_grant,
     ensure_local_full_admin,
@@ -102,16 +103,17 @@ def _store_settings(db: Session, actor: User, updates: dict[str, Any]) -> None:
     Anmeldbarkeit prüfen. Bei einem Fehler macht der Rollback alles rückgängig."""
     ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
     _check_default_role(db, actor, updates)
-    ldap_was_active = ldap_auth.is_configured(settings_service.get_all(db))
-    visibility_before = settings_service.get(db, "presence.visibility")
+    before = settings_service.get_all(db)
     try:
         settings_service.set_many(db, updates)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    visibility = settings_service.get(db, "presence.visibility")
-    if visibility != visibility_before and visibility != "permission":
+    after = settings_service.get_all(db)
+    visibility = after["presence.visibility"]
+    if visibility != before["presence.visibility"] and visibility != "permission":
         clear_all_presence(db)
-    if ldap_was_active and not ldap_auth.is_configured(settings_service.get_all(db)):
+    if (ldap_auth.is_configured(before) and not ldap_auth.is_configured(after)) or (
+            directory_login_possible(before) and not directory_login_possible(after)):
         ensure_local_full_admin(db)
 
 
@@ -215,7 +217,10 @@ def upload_keytab(file: UploadFile, db: Session = Depends(get_db), _: User = Dep
 
 
 @router.delete("/kerberos/keytab")
-def delete_keytab(_: User = Depends(require_full_admin)):
+def delete_keytab(db: Session = Depends(get_db), _: User = Depends(require_full_admin)):
+    cfg = settings_service.get_all(db)
+    if cfg["kerberos.enabled"] and not ldap_auth.is_configured(cfg):
+        ensure_local_full_admin(db)  # ohne Keytab meldet sich niemand mehr per SSO an
     if os.path.isfile(config.KEYTAB_PATH):
         os.remove(config.KEYTAB_PATH)
     kerberos_auth.reset_keytab_env()

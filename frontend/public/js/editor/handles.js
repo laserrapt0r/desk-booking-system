@@ -3,11 +3,11 @@
 import { showStatus } from "../common.js";
 import { midPt, movePt, pointInPolygon, polygonSelfIntersects, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
 import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
-import { ROOM_WALL_STROKE, SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight } from "../plan-render.js";
+import { ROOM_WALL_STROKE, SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight, roomLabelShift } from "../plan-render.js";
 import { currentViewAngle, handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
 import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
 import { resizeKeepingAnchor, startDrag } from "./drag.js";
-import { deskCrossesWall, deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
+import { clearSolvedPlacement, deskCrossesWall, deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
 import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { drawMarker, drawSelOutline, handleCircle, render } from "./render.js";
@@ -36,7 +36,9 @@ function watchRoomShape(item) {
       item._invalid = invalid(item.points);
       if (!item._invalid) lastValid = copy();
     },
-    /** Liefert, ob zurückgesetzt wurde und ob die Form sich geändert hat. */
+    /** Liefert, ob zurückgesetzt wurde und ob die Form sich geändert hat. Fest
+     *  vorgegebene Eckwinkel gelten auch nach dem Zug; ergäben sie überschnittene
+     *  Wände, wird der Zug verworfen. */
     finish() {
       const reverted = Boolean(item._invalid);
       if (reverted) {
@@ -44,6 +46,12 @@ function watchRoomShape(item) {
         syncRoomBBox(item);
       }
       delete item._invalid;
+      if (item.points.some((p, i) => !same(p, start[i])) && applyFixedCornerAngles(item) && invalid(item.points)) {
+        item.points = start;
+        syncRoomBBox(item);
+        showStatus(status(), "Mit den fest vorgegebenen Winkeln würden sich die Wände überschneiden – "
+          + "die Änderung wurde zurückgenommen.", "error");
+      }
       const changed = item.points.some((p, i) => !same(p, start[i]));
       if (!changed) {
         if (original === undefined) delete item.points;
@@ -64,6 +72,7 @@ function resizeCursor(degrees) {
 export function renderHandles(svg) {
   // Tische in ungültiger Lage markieren: mitgenommene (Überlappung) und alle,
   // die in keinem Zimmer mehr liegen – etwa nach dem Umformen eines Zimmers
+  for (const ref of [...state.desks, ...state.layout.elements]) clearSolvedPlacement(ref);
   const deskInvalid = (desk) => desk._invalid || deskOutsideRooms(desk);
   const selectedRefs = new Set([state.selected?.ref, ...state.multiSelection.map((e) => e.ref)]);
   for (const desk of state.desks) {
@@ -276,7 +285,7 @@ export function renderHandles(svg) {
             render();
             showWallEditor(item, i);
           } else {
-            if ((changed && applyFixedCornerAngles(item)) || reverted) markDirty();
+            if (changed || reverted) markDirty();
             render();
             renderProps();
           }
@@ -289,6 +298,7 @@ export function renderHandles(svg) {
     // verdeckte ihn (Rechteck-Zimmer: Beschriftung direkt unter der oberen
     // Wand), sitzt er unter dem Block
     const labelAnchor = roomLabelAnchor(item);
+    labelAnchor.y += roomLabelShift(item);
     const grip = handleRadius();
     const wallGrips = [...wallCorners, ...wallCorners.map((a, i) => midPt(a, wallCorners[(i + 1) % wallCorners.length]))];
     const clear = (y) => wallGrips.every((g) => Math.hypot(g.x - labelAnchor.x, g.y - y) > 2 * grip + 2);
@@ -334,8 +344,7 @@ export function renderHandles(svg) {
           markDirty(); render(); renderProps(false);
         }, () => {
           const { reverted, changed } = shape.finish();
-          // Fest vorgegebene Eckwinkel bleiben auch nach dem Ziehen erhalten
-          if ((changed && applyFixedCornerAngles(item)) || reverted) markDirty();
+          if (changed || reverted) markDirty();
           render();
           renderProps();  // aus dem Rechteck wurde eine freie Form ("In Rechteckform umwandeln")
         });

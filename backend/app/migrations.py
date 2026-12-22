@@ -19,7 +19,7 @@ import json
 import logging
 import re
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from . import config
 from .db import engine
@@ -50,6 +50,19 @@ def _backfill_seed_room_numbers(conn) -> None:
                 {"layout": json.dumps(layout), "id": room_id},
             )
             log.info("Raumnummern für Bereich %s nachgetragen.", room_id)
+
+
+def _add_missing_foreign_keys(conn) -> None:
+    """Die Migration 0.1 ergänzte zwei Verweise ohne Fremdschlüssel: Nach dem Löschen
+    eines Benutzers blieb sein fester Arbeitsplatz für immer „vergeben“."""
+    for table, column, target in (("desks", "assigned_user_id", "users"), ("rooms", "floor_id", "floors")):
+        if any(fk["constrained_columns"] == [column] for fk in inspect(conn).get_foreign_keys(table)):
+            continue
+        conn.execute(text(f"UPDATE {table} SET {column} = NULL WHERE {column} IS NOT NULL "
+                          f"AND {column} NOT IN (SELECT id FROM {target})"))
+        conn.execute(text(f"ALTER TABLE {table} ADD FOREIGN KEY ({column}) REFERENCES {target}(id) ON DELETE SET NULL"))
+        log.info("Fremdschlüssel %s.%s ergänzt.", table, column)
+
 
 # Chronologisch aufsteigende Migrationen: (Zielversion, idempotente SQL-Statements)
 MIGRATIONS: list[tuple[str, list[str]]] = [
@@ -237,6 +250,7 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "     AND p.permission IN ('admin.rooms', 'admin.users', 'admin.settings')) = 3 "
             "AND NOT EXISTS (SELECT 1 FROM role_permissions p WHERE p.role_id = r.id "
             "     AND p.permission = 'presence.view')",
+            _add_missing_foreign_keys,
         ],
     ),
 ]

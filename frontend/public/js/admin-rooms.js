@@ -15,8 +15,10 @@ async function loadFloorOptions() {
     }
   }
   const select = document.getElementById("room-floor");
+  const chosen = select.value;  // offenes Formular behält seine Auswahl
   select.innerHTML = '<option value="">(kein Stockwerk zugeordnet)</option>'
     + floorOptions.map((f) => `<option value="${f.id}">${escapeHtml(f.label)}</option>`).join("");
+  select.value = floorOptions.some((f) => String(f.id) === chosen) ? chosen : "";
 }
 
 function resetForm() {
@@ -59,7 +61,12 @@ async function loadRooms() {
       document.getElementById("room-number").value = room.room_number;
       document.getElementById("room-name").value = room.name;
       document.getElementById("room-desc").value = room.description;
-      document.getElementById("room-floor").value = room.floor_id || "";
+      const floorSelect = document.getElementById("room-floor");
+      if (room.floor_id && ![...floorSelect.options].some((o) => o.value === String(room.floor_id))) {
+        // Inzwischen in einem anderen Tab angelegt: sonst ginge die Zuordnung beim Speichern verloren
+        floorSelect.add(new Option(place, room.floor_id));
+      }
+      floorSelect.value = room.floor_id || "";
       document.getElementById("room-sort").value = room.sort_order || 0;
       document.getElementById("room-active").checked = room.is_active;
       document.getElementById("room-form-title").textContent = `Bereich '${room.name}' bearbeiten`;
@@ -169,6 +176,7 @@ async function init() {
         result.append(" Bitte beachten:", list);
       }
       input.value = "";
+      await loadFloorOptions();  // der Import kann Stockwerke anlegen
       await loadRooms();
     } catch (err) {
       showStatus(result, err.message, "error");

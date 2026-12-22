@@ -2,15 +2,16 @@
 import { el, parseServerDate } from "../common.js";
 import { pointInRoom } from "../geometry.js";
 
-export const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe", inactive: "#e2e8f0" };
-export const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz", inactive: "nicht buchbar" };
+export const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe", inactive: "#e2e8f0", unknown: "#e2e8f0" };
+export const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz", inactive: "nicht buchbar", unknown: "Belegung unbekannt" };
 
 /** Veränderlicher Seitenzustand (ein Objekt statt verstreuter Modulvariablen). */
 export const state = {
   me: null,             // Sitzung (/api/me) inkl. Buchungseinstellungen
   rooms: [],            // buchbare Bereiche
   currentRoom: null,    // angezeigter Bereich
-  availability: {},     // Buchungen des gewählten Tags je Tisch
+  availability: {},     // Buchungen des gewählten Tags je Tisch (ohne "bookings": unbekannt)
+  focusKey: null,       // Tisch, der nach dem Neuzeichnen wieder den Fokus erhält
   selectedDesk: null,   // Tisch im Buchungsdialog
   selectedUser: null,   // Buchung für Dritte: gewählte Person
   planView: null,       // Kamera des Buchungsplans (viewBox {x,y,w,h})
@@ -38,7 +39,8 @@ export function deskState(desk) {
   // Deaktivierte Tische werden angezeigt, sind aber nicht buchbar
   if (desk.is_active === false) return "inactive";
   if (desk.assigned_to) return "assigned";
-  const bookings = state.availability.bookings?.[desk.id] || [];
+  if (!state.availability.bookings) return "unknown";  // Laden gescheitert: nie als frei zeigen
+  const bookings = state.availability.bookings[desk.id] || [];
   if (!bookings.length) return "free";
   if (bookings.some((b) => b.is_full_day)) return "booked";
   // rot nur, wenn Stundenbuchungen das gesamte Buchungsfenster lückenlos abdecken

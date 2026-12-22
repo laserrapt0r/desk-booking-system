@@ -60,7 +60,8 @@ export function api(path, options = {}) {
   return pendingWrites.get(key);
 }
 
-async function request(path, { method = "GET", body, formData, raw = false, signal } = {}) {
+async function request(path, options = {}, retried = false) {
+  const { method = "GET", body, formData, raw = false, signal } = options;
   const headers = {};
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
     // CSRF-Token ist an die Sitzung gebunden: nach clearMe() (Passwortwechsel,
@@ -103,6 +104,15 @@ async function request(path, { method = "GET", body, formData, raw = false, sign
         && !location.pathname.startsWith("/profil")) {
       location.href = "/profil.html?pflicht=1";
       return new Promise(() => {});
+    }
+    // In einem anderen Tab neu angemeldet: Das hier gemerkte Token gehört zur alten Sitzung.
+    // Mit dem neuen wiederholen – aber nie unbemerkt unter einem anderen Konto speichern
+    if (error.status === 403 && error.message.startsWith("CSRF") && !retried && meCache) {
+      const userId = meCache.user.id;
+      const fresh = await fetchMe(true);
+      if (fresh.user.id === userId) return request(path, options, true);
+      throw new ApiError(403, "In einem anderen Tab hat sich inzwischen ein anderes Konto angemeldet. "
+        + "Bitte die Seite neu laden.");
     }
     throw error;
   }
