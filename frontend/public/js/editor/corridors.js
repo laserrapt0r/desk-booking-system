@@ -12,8 +12,8 @@ import { typeDefaults } from "./objects.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { select } from "./selection.js";
-import { flushSnapDelta, flushSnapTargets, snapToCandidates, wallSnapCandidates } from "./snapping.js";
-import { EDGE_SNAP, GRID, markDirty, state, status } from "./state.js";
+import { flushSnapDelta, flushSnapTargets, snapPointToAxes } from "./snapping.js";
+import { EDGE_SNAP, GRID, markDirty, snap, state, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 export const corridorQuad = (item) => (item.corners?.length >= 3 ? item.corners : null);
@@ -126,7 +126,8 @@ export function nearestOtherCorridorCorner(item, pos) {
 /** Ecke eines Gangabschnitts ziehen: rastet magnetisch exakt auf Ecken anderer
  *  Gangabschnitte (nahtloses Ankoppeln), dann bündig auf Wand-Enden/-Linien und
  *  Zimmerwände (gleicher Magnet wie beim Verschieben – so schließen Ganglängen
- *  exakt mit Wänden ab), sonst achsweise an Nachbarecken/Wänden. */
+ *  exakt mit Wänden ab), sonst achsweise an Nachbarecken/Wänden. Mit gedrückter
+ *  Shift-Taste ist der Magnet aus (nur 1-cm-Raster). */
 export function dragCorridorCorner(item, index, pos, magnetOff = false) {
   const corners = item.corners;
   const magnet = magnetOff ? null : nearestOtherCorridorCorner(item, pos);
@@ -140,14 +141,10 @@ export function dragCorridorCorner(item, index, pos, magnetOff = false) {
       x: Math.round(pos.x + flush.dx),
       y: Math.round(pos.y + flush.dy),
     };
+  } else if (magnetOff) {
+    corners[index] = { x: snap(pos.x), y: snap(pos.y) };
   } else {
-    const prev = corners[(index + 3) % 4];
-    const next = corners[(index + 1) % 4];
-    const walls = wallSnapCandidates(null);
-    corners[index] = {
-      x: snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]),
-      y: snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]),
-    };
+    corners[index] = snapPointToAxes(pos, corners, index, item);
   }
   syncCorridorBBox(item);
 }

@@ -1,8 +1,8 @@
 /** Nächstes Wandsegment (freistehende Wand oder Zimmerwand) zu einem Punkt.
  *  Liefert Mittellinien-Endpunkte, Dicke und den projizierten Punkt. */
-import { closestPointOnSegment, outerOutline, roomCorners, roomPolygon, rotatePointAround } from "../geometry.js";
+import { closestPointOnSegment, outerOutline, roomCorners, rotatePointAround } from "../geometry.js";
 import { ROOM_WALL_STROKE, corridorPoints } from "../plan-render.js";
-import { snapToleranceWorld } from "./camera.js";
+import { currentViewAngle, snapToleranceWorld } from "./camera.js";
 import { roomsOf } from "./placement.js";
 import { EDGE_SNAP, snap, state } from "./state.js";
 
@@ -247,26 +247,27 @@ export function nearestRoomEdge(pos, tolerance) {
   return best;
 }
 
-/** Snap-Kandidaten: Wandkoordinaten anderer Zimmer und Gangkanten. */
-export function wallSnapCandidates(excludeRoom) {
+/** Snap-Kandidaten: Wandkoordinaten anderer Zimmer und Gangkanten (ohne das
+ *  bearbeitete Element `exclude` – sonst rastete eine gezogene Ecke auf ihre
+ *  eigene vorige Lage ein und bliebe hinter dem Zeiger zurück) – in
+ *  Weltkoordinaten oder, mit toFrame, in einem gedrehten Achsensystem. */
+export function wallSnapCandidates(exclude, toFrame = null) {
   const xs = [];
   const ys = [];
+  const add = (p) => {
+    const q = toFrame ? toFrame(p) : p;
+    xs.push(q.x); ys.push(q.y);
+  };
   for (const room of roomsOf()) {
-    if (room === excludeRoom) continue;
-    const polygon = roomPolygon(room);
-    if (polygon) {
-      for (const p of polygon) { xs.push(p.x); ys.push(p.y); }
-    } else {
-      xs.push(room.x, room.x + room.w);
-      ys.push(room.y, room.y + room.h);
-    }
+    if (room !== exclude) roomCorners(room).forEach(add);
   }
   // Gangkanten als Snap-Ziele
-  for (const corridor of state.layout.elements.filter((e) => e.type === "corridor")) {
+  for (const corridor of state.layout.elements.filter((e) => e.type === "corridor" && e !== exclude)) {
     if (corridor.corners?.length) {
-      for (const p of corridor.corners) { xs.push(p.x); ys.push(p.y); }
+      corridor.corners.forEach(add);
       continue;
     }
+    if (toFrame) continue;
     // Altformat: je Segment die beiden Außenkanten (Mittellinie ± halbe Breite)
     const half = (corridor.h || 100) / 2;
     const pts = corridorPoints(corridor);
@@ -280,8 +281,9 @@ export function wallSnapCandidates(excludeRoom) {
   return { xs, ys };
 }
 
-export function snapToCandidates(value, candidates) {
-  let best = snap(value);
+/** Nächster Kandidat innerhalb der Fangweite (sonst null). */
+function nearestCandidate(value, candidates) {
+  let best = null;
   let bestDist = EDGE_SNAP + 1;
   for (const candidate of candidates) {
     const dist = Math.abs(value - candidate);
@@ -291,4 +293,39 @@ export function snapToCandidates(value, candidates) {
     }
   }
   return best;
+}
+
+/** Liegen alle Kanten (auf 2° genau) achsenparallel, nachdem sie um `degrees`
+ *  gedreht wurden (0 = Welt, Ansichtswinkel = Bildschirm)? */
+function axisAligned(edges, degrees) {
+  return edges.every(([a, b]) => {
+    const turns = ((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI + degrees) / 90;
+    return Math.abs(turns - Math.round(turns)) * 90 <= 2;
+  });
+}
+
+/** Achsweises Einrasten der gezogenen Ecke `index` eines Zimmers oder
+ *  Gangabschnitts: auf die X/Y-Koordinaten der Nachbarecken (die angrenzenden
+ *  Wände werden achsenparallel, die Ecke rechtwinklig) sowie auf fremde Zimmer-
+ *  und Gangecken. Achsen sind die der Welt – oder die des Bildschirms, wenn die
+ *  Ansicht schräg gedreht ist und die an die Nachbarecken anschließenden Wände
+ *  dazu parallel liegen: Ein in der gedrehten Ansicht gerade gezeichneter (real
+ *  schräg stehender) Gebäudeteil rastet so ein wie ein ungedrehter bei 0°. */
+export function snapPointToAxes(pos, points, index, exclude) {
+  const n = points.length;
+  const prev = points[(index + n - 1) % n];
+  const next = points[(index + 1) % n];
+  const fixedEdges = [[points[(index + n - 2) % n], prev], [next, points[(index + 2) % n]]];
+  const viewAngle = currentViewAngle();
+  const degrees = axisAligned(fixedEdges, viewAngle) && !axisAligned(fixedEdges, 0) ? viewAngle : 0;
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const toFrame = (p) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos });
+  const local = toFrame(pos);
+  const near = [toFrame(prev), toFrame(next)];
+  const far = wallSnapCandidates(exclude, degrees ? toFrame : null);
+  const x = nearestCandidate(local.x, [...near.map((p) => p.x), ...far.xs]) ?? local.x;
+  const y = nearestCandidate(local.y, [...near.map((p) => p.y), ...far.ys]) ?? local.y;
+  return { x: snap(x * cos + y * sin), y: snap(-x * sin + y * cos) };
 }

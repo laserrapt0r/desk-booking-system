@@ -6,7 +6,7 @@ import { FREE_LABEL_TYPES } from "../object-types.js";
 import { syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
-import { snapToCandidates, wallSnapCandidates } from "./snapping.js";
+import { snapPointToAxes } from "./snapping.js";
 import { SCALE, markDirty, snap } from "./state.js";
 import { pushUndo } from "./undo.js";
 
@@ -111,20 +111,12 @@ export function shiftCornerAngles(item, { removed = null, inserted = null }) {
 /** Ecke eines (Polygon-)Zimmers ziehen: rastet auf 90°-Winkel zu den Nachbarecken
  *  sowie an Wänden anderer Zimmer und an Gangkanten ein. */
 export function dragRoomCorner(item, index, pos, magnetOff = false) {
-  const points = item.points;
-  const count = points.length;
-  const prev = points[(index + count - 1) % count];
-  const next = points[(index + 1) % count];
   // 90°-Snap: Ecke auf die X/Y-Koordinaten der Nachbarecken ziehen
-  // (dadurch werden die angrenzenden Wände achsenparallel);
+  // (dadurch werden die angrenzenden Wände achsenparallel – bei einem in
+  // gedrehter Ansicht gezeichneten Zimmer parallel zu den Bildschirmachsen);
   // mit gedrückter Shift-Taste ist der Magnet aus (nur 1-cm-Raster)
-  if (magnetOff) {
-    points[index] = { x: snap(pos.x), y: snap(pos.y) };
-  } else {
-    const walls = wallSnapCandidates(item);
-    const x = snapToCandidates(pos.x, [prev.x, next.x, ...walls.xs]);
-    const y = snapToCandidates(pos.y, [prev.y, next.y, ...walls.ys]);
-    points[index] = { x, y };
-  }
+  item.points[index] = magnetOff
+    ? { x: snap(pos.x), y: snap(pos.y) }
+    : snapPointToAxes(pos, item.points, index, item);
   syncRoomBBox(item);
 }
