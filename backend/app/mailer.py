@@ -6,6 +6,7 @@ import logging
 import os
 import smtplib
 import ssl
+import tempfile
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 
@@ -48,12 +49,28 @@ def is_outage(exc: Exception) -> bool:
         exc, (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError))
 
 
+def check_client_cert(cert: bytes, key: bytes) -> None:
+    """ValueError, wenn Zertifikat und Schlüssel unlesbar sind oder nicht zusammenpassen –
+    sonst ersetzte ein Fehlgriff ein funktionierendes Paar und fiele erst beim Versand auf."""
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, name) for name in ("cert", "key")]
+        for path, data in zip(paths, (cert, key)):
+            with open(path, "wb") as fh:
+                fh.write(data)
+        try:
+            ssl.create_default_context().load_cert_chain(*paths, password="")
+        except (ssl.SSLError, OSError, ValueError) as exc:
+            raise ValueError("Zertifikat und Schlüssel sind nicht lesbar oder passen nicht zusammen. Erwartet "
+                             "werden zwei PEM-Dateien, der Schlüssel ohne Passwort.") from exc
+
+
 def _ssl_context(cfg: dict) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     if cfg["mail.use_client_cert"]:
         if not (os.path.isfile(config.MAIL_CERT_PATH) and os.path.isfile(config.MAIL_KEY_PATH)):
             raise MailConfigError("Client-Zertifikat aktiviert, aber nicht hochgeladen")
-        ctx.load_cert_chain(certfile=config.MAIL_CERT_PATH, keyfile=config.MAIL_KEY_PATH)
+        # password: sonst fragte OpenSSL bei verschlüsseltem Schlüssel am Terminal nach
+        ctx.load_cert_chain(certfile=config.MAIL_CERT_PATH, keyfile=config.MAIL_KEY_PATH, password="")
     return ctx
 
 

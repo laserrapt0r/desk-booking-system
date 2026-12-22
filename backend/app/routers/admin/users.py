@@ -37,7 +37,7 @@ def _check_email(value: str | None) -> str | None:
     try:
         return validate_email(value, check_deliverability=False).normalized
     except EmailNotValidError as exc:
-        raise ValueError(f"Ungültige E-Mail-Adresse: {exc}") from exc
+        raise ValueError("Ungültige E-Mail-Adresse.") from exc
 
 
 class UserCreate(BaseModel):

@@ -67,12 +67,39 @@ docker compose up -d --build backend                     # Backend aktualisieren
 
 ### 3.1 Datensicherung
 
+Gesichert werden **drei** Dinge: die Datenbank, `./data/app` (Keytab, Zertifikate,
+Screenshots, Logs) und die `.env`. Im laufenden Betrieb:
+
 ```bash
-docker compose exec db pg_dump -U deskbooking deskbooking > backup.sql
+docker compose exec -T db pg_dump -U deskbooking deskbooking > backup.sql
+sudo tar czf backup-app.tar.gz data/app .env
 ```
 
-Alternativ/zusätzlich genügt eine Dateisicherung des Verzeichnisses `./data/`
-(Datenbank, hochgeladene Keytab-/Zertifikatsdateien, Screenshots, Logs).
+`-T` ist wichtig für Aufrufe aus Skripten und cron. Prüfen Sie, dass `backup.sql` mit
+`PostgreSQL database dump complete` endet. Die Sicherungen enthalten Zugangsdaten und
+gehören an einen geschützten Ort.
+
+**`./data/db` nicht im laufenden Betrieb kopieren:** Die Dateien passen dann nicht
+zusammen, und die Kopie startet womöglich nicht. Wer das ganze Verzeichnis `./data/` sichern
+möchte, hält vorher alles an (`docker compose down`) und startet danach wieder.
+
+**Wiederherstellen** (ersetzt alle jetzigen Daten). Die Datenbank muss dafür leer und das
+Backend gestoppt sein; das Einspielen in eine laufende Anwendung vermischt alte und neue
+Daten:
+
+```bash
+sudo tar xzf backup-app.tar.gz                 # data/app und .env
+docker compose up -d db
+docker compose stop backend
+docker compose exec -T db dropdb -U deskbooking --force deskbooking
+docker compose exec -T db createdb -U deskbooking deskbooking
+docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U deskbooking -d deskbooking < backup.sql
+docker compose up -d
+```
+
+Die Sicherung darf aus einer älteren Version stammen: Das Backend hebt sie beim Start an.
+Eine Sicherung aus einer **neueren** Version nicht in eine ältere Anwendung einspielen.
+Zwischen `up -d db` und `dropdb` einige Sekunden warten, bis die Datenbank bereit ist.
 
 ### 3.2 HTTPS / Produktion
 

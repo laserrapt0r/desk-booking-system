@@ -243,6 +243,7 @@ export function fillHourSelects() {
   for (let h = cfg.day_start + 1; h <= cfg.day_end; h += 1) {
     to.insertAdjacentHTML("beforeend", `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`);
   }
-  from.value = String(Math.max(cfg.day_start, 8));
-  to.value = String(Math.min(cfg.day_end, 17));
+  // Üblich 8–17 Uhr, begrenzt auf das buchbare Zeitfenster (z. B. nur 18–22 Uhr)
+  from.value = String(Math.min(Math.max(cfg.day_start, 8), cfg.day_end - 1));
+  to.value = String(Math.max(Math.min(cfg.day_end, 17), Number(from.value) + 1));
 }

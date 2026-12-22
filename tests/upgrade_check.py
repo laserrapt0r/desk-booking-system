@@ -33,6 +33,10 @@ class Client:
 
 def anlegen() -> None:
     admin = Client("admin", PASSWORD)
+    if admin.call("GET", "/api/me")["user"].get("must_change_password"):  # ab 0.16.0
+        for old, new in ((PASSWORD, PASSWORD + "-Zw1!"), (PASSWORD + "-Zw1!", PASSWORD)):
+            admin.call("POST", "/api/me/password", {"current_password": old, "new_password": new})
+            admin = Client("admin", new)
     role = admin.call("POST", "/api/admin/roles", {
         "name": "Altrolle", "permissions": ["booking.create", "admin.rooms"]})
     ids = [admin.call("POST", "/api/admin/users", {
@@ -43,8 +47,11 @@ def anlegen() -> None:
     admin.call("PUT", f"/api/admin/users/{ids[1]}", {"is_active": False})
     desk = user.call("GET", "/api/rooms")[0]["desks"][3]
     user.call("POST", "/api/bookings", {"desk_id": desk["id"], "date": DAY, "full_day": True})
-    # Horizont über der heutigen Obergrenze: muss danach weiter speicherbar sein
-    admin.call("PUT", "/api/admin/settings", {"app.name": "Altbestand", "booking.horizon_days": 3650})
+    # Horizont über der heutigen Obergrenze (bis 0.15.2 möglich): muss danach weiter speicherbar sein
+    try:
+        admin.call("PUT", "/api/admin/settings", {"app.name": "Altbestand", "booking.horizon_days": 3650})
+    except SystemExit:
+        admin.call("PUT", "/api/admin/settings", {"app.name": "Altbestand", "booking.horizon_days": 365})
 
 
 def pruefen() -> None:

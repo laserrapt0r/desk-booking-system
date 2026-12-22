@@ -535,6 +535,7 @@ dialog h2 { margin-top: 0; }
 .text-center { text-align: center; }
 .block-label { display: block; font-weight: 600; }
 .flex-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.floor-row { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 .flex-start-row { display: flex; gap: 0.8rem; align-items: flex-start; }
 .flex-spacer { flex: 1; }
 .plain-list { list-style: none; padding: 0; }

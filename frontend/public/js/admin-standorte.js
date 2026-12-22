@@ -36,7 +36,7 @@ async function load() {
     const floorList = card.querySelector(`[data-floors="${location.id}"]`);
     location.floors.forEach((floor, floorIndex) => {
       const item = document.createElement("li");
-      item.style.cssText = "display:flex;gap:0.5rem;align-items:center;padding:0.3rem 0;border-bottom:1px solid var(--border)";
+      item.className = "flex-row floor-row";
       item.innerHTML = `
         <span>${escapeHtml(floor.name)} <span class="hint">(${floor.room_count} Bereiche)</span></span>
         <span class="flex-spacer"></span>

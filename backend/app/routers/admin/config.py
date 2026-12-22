@@ -226,6 +226,10 @@ def upload_mail_cert(cert: UploadFile, key: UploadFile,
     key_data = key.file.read(1_000_001)
     if not cert_data or not key_data or len(cert_data) > 1_000_000 or len(key_data) > 1_000_000:
         raise HTTPException(status_code=422, detail="Ungültige Zertifikats-/Schlüsseldatei.")
+    try:
+        mailer.check_client_cert(cert_data, key_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     _write_data_file(config.MAIL_CERT_PATH, cert_data, "Mail-Zertifikat")
     _write_data_file(config.MAIL_KEY_PATH, key_data, "Mail-Schlüssel")
     return {"ok": True}

@@ -15,7 +15,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from . import config, kerberos_auth, migrations, scheduler, security, settings_service
 from .db import Base, SessionLocal, engine
-from .fields import UNSAFE_DETAIL, reject_unsafe_json
+from .fields import UNSAFE_DETAIL, german_message, reject_unsafe_json
 from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
 
@@ -75,7 +75,7 @@ async def _validation_failed(request: Request, exc: RequestValidationError):
     """Wie FastAPIs Standardantwort, aber ohne Echo der Eingabe: Sie kann
     Passwörter enthalten oder NaN/Unendlich, das sich nicht als JSON ausgeben
     lässt (sonst 500 statt 422)."""
-    errors = [{k: v for k, v in err.items() if k not in ("input", "ctx", "url")}
+    errors = [{**{k: v for k, v in err.items() if k not in ("input", "ctx", "url")}, "msg": german_message(err)}
               for err in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 

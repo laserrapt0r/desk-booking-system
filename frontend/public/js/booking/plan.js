@@ -223,32 +223,53 @@ export function renderPlan() {
   }
 }
 
-/** Ansicht verschieben (Pan). Ein reiner Klick auf die Fläche bleibt wirkungslos;
- *  Tische bleiben klickbar, da sie über der Fangfläche liegen. */
-export function startPlanPan(event) {
-  event.preventDefault();
-  const svg = el("plan-svg");
-  const startView = { ...state.planView };
-  const rect = svg.getBoundingClientRect();
-  const unitPerPxX = startView.w / rect.width;
-  const unitPerPxY = startView.h / rect.height;
-  const startClient = { x: event.clientX, y: event.clientY };
-  svg.classList.add("panning");
-  const move = (evt) => {
-    state.planView.x = startView.x - (evt.clientX - startClient.x) * unitPerPxX;
-    state.planView.y = startView.y - (evt.clientY - startClient.y) * unitPerPxY;
-    updatePlanView();
+/* Ansicht verschieben (ein Zeiger) und zoomen (zwei Finger). Der Punkt unter den
+   Zeigern bleibt dabei unter ihnen – gemessen an der tatsächlichen Abbildung, die bei
+   hohen Plänen Ränder hat. Ein reiner Klick bleibt wirkungslos. */
+const pointers = new Map();  // Zeiger-ID -> letzte Position
+
+/** Mittelpunkt aller Zeiger und (bei zweien) ihr Abstand. */
+function gesture() {
+  const all = [...pointers.values()];
+  return {
+    clientX: all.reduce((sum, p) => sum + p.clientX, 0) / all.length,
+    clientY: all.reduce((sum, p) => sum + p.clientY, 0) / all.length,
+    spread: all.length === 2 ? Math.hypot(all[0].clientX - all[1].clientX, all[0].clientY - all[1].clientY) : 0,
   };
+}
+
+function movePlanPointer(event) {
+  if (!pointers.has(event.pointerId) || !state.planView) return;
+  const before = gesture();
+  pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+  const after = gesture();
+  const anchor = planSvgPoint(before);
+  if (before.spread && after.spread) zoomPlanAt(anchor, before.spread / after.spread);
+  const now = planSvgPoint(after);
+  state.planView.x += anchor.x - now.x;
+  state.planView.y += anchor.y - now.y;
+  updatePlanView();
+}
+
+function endPlanPointer(event) {
+  pointers.delete(event.pointerId);
+  if (pointers.size) return;
+  window.removeEventListener("pointermove", movePlanPointer);
   // Loslassen oder abgebrochener Zeiger (pointercancel) beenden das Verschieben
-  const up = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
-    window.removeEventListener("pointercancel", up);
-    svg.classList.remove("panning");
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", up);
+  window.removeEventListener("pointerup", endPlanPointer);
+  window.removeEventListener("pointercancel", endPlanPointer);
+  el("plan-svg").classList.remove("panning");
+}
+
+export function startPlanPan(event) {
+  if (pointers.size >= 2) return;
+  if (!pointers.size) {
+    window.addEventListener("pointermove", movePlanPointer);
+    window.addEventListener("pointerup", endPlanPointer);
+    window.addEventListener("pointercancel", endPlanPointer);
+    el("plan-svg").classList.add("panning");
+  }
+  pointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
 }
 
 /** Legenden-Symbole für Sicherheits-Schilder aus den ECHTEN Piktogrammen des

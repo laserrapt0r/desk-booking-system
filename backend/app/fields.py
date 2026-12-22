@@ -97,3 +97,30 @@ Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, ma
 ImportName = Annotated[SingleLine, Field(min_length=1, max_length=255), AfterValidator(_check_not_blank)]
 # Spaltentyp INTEGER
 SortOrder = Annotated[int, Field(ge=-2**31, le=2**31 - 1)]
+
+
+# Meldungen der Eingabeprüfung (Pydantic liefert nur Englisch), nach Fehlerart
+_MESSAGES = {
+    "missing": "Angabe fehlt",
+    "string_too_short": "mindestens {min_length} Zeichen",
+    "string_too_long": "höchstens {max_length} Zeichen",
+    "too_long": "höchstens {max_length} Einträge",
+    "greater_than": "muss größer als {gt} sein",
+    "greater_than_equal": "mindestens {ge}",
+    "less_than": "muss kleiner als {lt} sein",
+    "less_than_equal": "höchstens {le}",
+    "json_invalid": "kein gültiges JSON",
+}
+
+
+def german_message(error: dict) -> str:
+    """Verständliche Meldung zu einem Pydantic-Fehler: eigene Texte (ValueError) ohne
+    den Vorsatz "Value error, ", sonst Feldname und Regel."""
+    message = error["msg"]
+    if message.startswith("value is not a valid email address"):
+        return "Ungültige E-Mail-Adresse."
+    if error["type"] == "value_error":
+        return message.removeprefix("Value error, ")
+    field = next((str(part) for part in reversed(error["loc"]) if isinstance(part, str)), "")
+    rule = _MESSAGES.get(error["type"], "ungültiger Wert").format_map(error.get("ctx") or {})
+    return f"{field}: {rule}" if field and field != "body" else rule[0].upper() + rule[1:]

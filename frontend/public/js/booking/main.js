@@ -133,10 +133,14 @@ export function setupControls() {
     zoomPlanAt(planSvgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
   // Verschieben von überall in der Zeichnung aus – nicht nur von der freien Fläche.
-  // Tische bleiben Klickziele (dort startet kein Pan).
+  // Tische bleiben Klickziele: mit der Maus startet dort kein Pan; ein Finger darf dort
+  // ansetzen (Antippen öffnet weiterhin den Dialog, der Browser unterscheidet beides).
   el("plan-svg").addEventListener("pointerdown", (event) => {
     if (event.button !== 0 && event.button !== 1) return;
-    if (event.target.closest(".desk-shape")) return;
+    if (event.pointerType !== "touch") {
+      if (event.target.closest(".desk-shape")) return;
+      event.preventDefault();
+    }
     startPlanPan(event);
   });
 }
