@@ -1,6 +1,6 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard, latestOnly } from "./common.js";
+import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard, latestOnly, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
@@ -38,6 +38,7 @@ async function load() {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
           showStatus(status, "Die Buchung wurde storniert.", "success");
           await load();
+          refocus();
         } catch (err) {
           showStatus(status, err.message, "error");
         }

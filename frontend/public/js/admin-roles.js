@@ -1,12 +1,15 @@
 /* Admin: Rollen mit Berechtigungen sowie AD-Gruppen-Zuordnungen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 let catalog = {};
 let roles = [];
 let ownPerms = new Set();  // Rechte des Handelnden: nur diese darf er vergeben/entziehen
+
+const LOCKED_REASON = "Die Rolle enthält Administrationsrechte, die Sie selbst nicht besitzen";
+const isLocked = (role) => Boolean(role?.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p)));
 
 /** Rechte-Checkboxen. Gesperrt (Backend lehnt sonst mit 400/403 ab):
     - Rechte, die der Handelnde selbst nicht hat,
@@ -81,6 +84,8 @@ async function loadRoles() {
       deleteButton.className = "small danger";
       deleteButton.style.marginLeft = "0.4rem";
       deleteButton.textContent = "Löschen";
+      deleteButton.disabled = isLocked(role);
+      deleteButton.title = isLocked(role) ? LOCKED_REASON : "";
       deleteButton.addEventListener("click", async () => {
         if (!confirm(`Rolle '${role.name}' wirklich löschen?`)) return;
         try {
@@ -88,6 +93,7 @@ async function loadRoles() {
           showStatus(status, "Rolle gelöscht.", "success");
           await loadRoles();
           await loadMappings();
+          refocus();
         } catch (err) {
           showStatus(status, err.message, "error");
         }
@@ -97,7 +103,8 @@ async function loadRoles() {
     tbody.appendChild(row);
   }
   const select = document.getElementById("mapping-role");
-  select.innerHTML = roles.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+  select.innerHTML = roles.filter((r) => !isLocked(r))
+    .map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
 }
 
 async function loadMappings() {
@@ -113,10 +120,15 @@ async function loadMappings() {
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
     deleteButton.textContent = "Löschen";
+    const locked = isLocked(roles.find((r) => r.id === mapping.role?.id));
+    deleteButton.disabled = locked;
+    deleteButton.title = locked ? LOCKED_REASON : "";
     deleteButton.addEventListener("click", async () => {
       try {
         await api(`/api/admin/ad-mappings/${mapping.id}`, { method: "DELETE" });
+        showStatus(status, "Zuordnung gelöscht.", "success");
         await loadMappings();
+        refocus();
       } catch (err) {
         showStatus(status, err.message, "error");
       }

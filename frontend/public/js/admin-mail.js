@@ -22,12 +22,7 @@ async function init() {
   const me = await initAdmin("mail", "admin.settings");
   const settings = await api("/api/admin/settings");
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
-    // Nach dem Speichern den Passwort-Status auffrischen und das Feld leeren
-    // (leer = unverändert), damit sichtbar ist, dass das Passwort gesetzt ist
-    onSaved: async () => {
-      updatePasswordHint(await api("/api/admin/settings"));
-      document.getElementById("mail-pw").value = "";
-    },
+    onSaved: updatePasswordHint,
   });
   updateCertState(settings);
   updatePasswordHint(settings);

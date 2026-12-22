@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import settings_service
 from ..fields import check_single_line
 from ..models import Booking, Desk, User
-from .booking_rules import STATUS_ACTIVE, validate_date_in_range
+from .booking_rules import STATUS_ACTIVE, PresenceShown, ensure_presence_consent, validate_date_in_range
 from .users import get_or_fetch_user
 
 
@@ -25,6 +25,7 @@ class BookingPayload(BaseModel):
     # Automatische Anwesenheitsanzeige (Privacy by default: AUS)
     auto_presence: bool = False
     auto_presence_hour: int = Field(default=8, ge=0, le=23)
+    presence_shown: PresenceShown | None = None  # Personenkreis, den die Seite angezeigt hat
 
     @model_validator(mode="after")
     def check_hours(self):
@@ -160,6 +161,8 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
             status_code=422,
             detail="Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen.",
         )
+    if payload.auto_presence and for_self:
+        ensure_presence_consent(db, payload.presence_shown)
     _lock_people(db, actor, target_user)
     _check_daily_limit(db, cfg, actor, payload.date, for_self)
 

@@ -92,8 +92,9 @@ async function request(path, options = {}, retried = false) {
     // die Anmelde-Endpunkte selbst – dort ist 401 eine normale Fehlermeldung)
     if (error.status === 401 && !path.startsWith("/auth/")
         && !location.pathname.startsWith("/login")) {
-      if (hasUnsavedWork()) {
-        clearMe();  // nach erneuter Anmeldung neues CSRF-Token laden
+      // Beim Speichern nie umleiten: Die Eingaben gingen verloren. Das alte CSRF-Token
+      // bleibt gemerkt – nach der Neuanmeldung greift damit der Kontovergleich unten
+      if (method !== "GET" || hasUnsavedWork()) {
         throw new ApiError(401, SESSION_EXPIRED_MESSAGE);
       }
       redirectToLogin();

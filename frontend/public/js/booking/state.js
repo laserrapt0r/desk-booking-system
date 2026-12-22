@@ -16,6 +16,7 @@ export const state = {
   selectedDesk: null,   // Tisch im Buchungsdialog
   selectedUser: null,   // Buchung für Dritte: gewählte Person
   planView: null,       // Kamera des Buchungsplans (viewBox {x,y,w,h})
+  presenceShown: null,  // angezeigter Personenkreis der Anwesenheitsliste
   roomNumbers: [],      // Autocomplete-Quelle (Anwesenheit)
   holidayMap: {},       // Feiertage: Datum -> Name
 };

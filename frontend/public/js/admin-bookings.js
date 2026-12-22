@@ -2,7 +2,7 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { clearStatus, latestOnly, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
+import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
 import { initAdmin } from "./admin-common.js";
 
 const status = document.getElementById("page-status");
@@ -81,6 +81,7 @@ function showMore(count = PAGE_SIZE) {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
           showStatus(status, "Die Buchung wurde aufgehoben.", "success");
           await load({ keepShown: true });
+          refocus();
         } catch (err) {
           showStatus(status, err.message, "error");
         }

@@ -171,7 +171,8 @@ export async function restorePublished(overwrite = false) {
   setSaving(true);
   try {
     const base = overwrite ? "" : `?base_revision=${state.room.revision}`;
-    await api(`/api/admin/rooms/${state.roomId}/draft${base}`, { method: "DELETE" });
+    const discarded = await api(`/api/admin/rooms/${state.roomId}/draft${base}`, { method: "DELETE" });
+    state.room.revision = discarded.revision;
     applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
     state.dirty = false;
     showStatus(status(), "Der zuletzt veröffentlichte Stand wurde wiederhergestellt.", "success");

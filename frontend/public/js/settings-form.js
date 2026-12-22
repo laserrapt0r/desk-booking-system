@@ -1,6 +1,7 @@
 /* Generische Bindung von Einstellungs-Formularen:
    Eingabefelder tragen data-key="<einstellungs-schlüssel>"; Werte werden geladen
-   und beim Absenden gesammelt als PUT /api/admin/settings gespeichert. */
+   und beim Absenden als PUT /api/admin/settings gespeichert – nur die geänderten, damit
+   ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat. */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 
@@ -23,8 +24,7 @@ export function isFullAdmin(me) {
 }
 
 /** Für Teil-Admins sicherheitskritische Felder und die übergebenen Schaltflächen
-    sperren. Gesperrte Felder werden beim Speichern unverändert mitgeschickt –
-    das lässt das Backend zu, die Seite bleibt also speicherbar.
+    sperren. Die übrigen Felder bleiben speicherbar.
     Gibt true zurück, wenn etwas gesperrt wurde. */
 export function lockSecurityFields(form, me, extraElements = []) {
   if (isFullAdmin(me)) return false;
@@ -36,12 +36,23 @@ export function lockSecurityFields(form, me, extraElements = []) {
   return inputs.length + extraElements.length > 0;
 }
 
-export function fillSettings(form, settings) {
+const loaded = new WeakMap();  // Formular -> zuletzt geladene bzw. gespeicherte Werte
+
+/** Formular füllen. `only`: nur Felder, die noch diesen Wert haben (inzwischen
+ *  weiter bearbeitete bleiben stehen). */
+export function fillSettings(form, settings, only = null) {
+  const before = collectSettings(form);
   for (const input of form.querySelectorAll("[data-key]")) {
+    if (only && before[input.dataset.key] !== only[input.dataset.key]) continue;
     const value = settings[input.dataset.key];
     if (input.type === "checkbox") input.checked = Boolean(value);
     else if (value !== undefined) input.value = value;
   }
+  const after = collectSettings(form);
+  if (only) {
+    for (const key of Object.keys(after)) if (before[key] !== only[key]) after[key] = settings[key];
+  }
+  loaded.set(form, after);
 }
 
 export function collectSettings(form) {
@@ -54,16 +65,21 @@ export function collectSettings(form) {
   return payload;
 }
 
-export function bindSettingsForm(form, settings, statusElement, { onSaved, extra } = {}) {
+export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}) {
   fillSettings(form, settings);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      // Neben den data-key-Feldern optionale Zusatz-Einstellungen (z. B. dict-Werte)
-      const body = { ...collectSettings(form), ...(extra ? extra() : {}) };
+      const values = collectSettings(form);
+      const body = Object.fromEntries(Object.entries(values)
+        .filter(([key, value]) => value !== loaded.get(form)[key]));
       await api("/api/admin/settings", { method: "PUT", body });
       showStatus(statusElement, "Einstellungen gespeichert.", "success");
-      if (onSaved) await onSaved();
+      // Aktuellen Stand zeigen, auch inzwischen von anderen Geändertes; Passwortfelder
+      // werden dabei geleert (leer = unverändert)
+      const fresh = await api("/api/admin/settings");
+      fillSettings(form, fresh, values);
+      if (onSaved) onSaved(fresh);
     } catch (err) {
       showStatus(statusElement, err.message, "error");
     }

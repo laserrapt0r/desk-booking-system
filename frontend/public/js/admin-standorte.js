@@ -1,7 +1,7 @@
 /* Admin: Standorte (optional mit Adresse) und Stockwerke inkl. Sortierung. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard } from "./common.js";
+import { showStatus, escapeHtml, guard, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 let locations = [];
@@ -53,9 +53,9 @@ async function load() {
 
 
 /** Reihenfolge über sort_order persistieren (ein PUT je Eintrag). */
-async function saveOrder(list, path, extra = {}) {
+async function saveOrder(list, path) {
   for (let i = 0; i < list.length; i += 1) {
-    await api(`${path}/${list[i].id}`, { method: "PUT", body: { ...list[i], ...extra, sort_order: i } });
+    await api(`${path}/${list[i].id}`, { method: "PUT", body: { sort_order: i } });
   }
 }
 
@@ -86,7 +86,7 @@ const actions = {
     if (address === null) return;
     await api(`/api/admin/locations/${location.id}`, {
       method: "PUT",
-      body: { name: name.trim() || "Standort", address: address.trim(), sort_order: location.sort_order },
+      body: { name: name.trim() || "Standort", address: address.trim() },
     });
     await load();
   },
@@ -105,7 +105,7 @@ const actions = {
     if (name === null) return;
     await api(`/api/admin/floors/${floor.id}`, {
       method: "PUT",
-      body: { location_id: location.id, name: name.trim() || "Stockwerk", sort_order: floor.sort_order },
+      body: { name: name.trim() || "Stockwerk" },
     });
     await load();
   },
@@ -117,16 +117,16 @@ const actions = {
 };
 
 async function moveLocation(index, step) {
-  await moveEntry(locations, index, index + step, (list) => saveOrder(
-    list.map((l) => ({ id: l.id, name: l.name, address: l.address })), "/api/admin/locations"));
+  await moveEntry(locations, index, index + step, (list) => saveOrder(list, "/api/admin/locations"));
+  refocus(`[data-loc-${step < 0 ? "up" : "down"}="${index + step}"]`);
 }
 
 async function moveFloor(ref, step) {
   const [locId, indexRaw] = ref.split(":");
   const location = locations.find((l) => l.id === Number(locId));
   const index = Number(indexRaw);
-  await moveEntry(location.floors, index, index + step, (list) => saveOrder(
-    list.map((f) => ({ id: f.id, name: f.name })), "/api/admin/floors", { location_id: location.id }));
+  await moveEntry(location.floors, index, index + step, (list) => saveOrder(list, "/api/admin/floors"));
+  refocus(`[data-floor-${step < 0 ? "up" : "down"}="${locId}:${index + step}"]`);
 }
 
 function setupDelegation(box) {
@@ -134,7 +134,9 @@ function setupDelegation(box) {
     const button = event.target.closest("button");
     if (!button || !box.contains(button)) return;
     const key = Object.keys(actions).find((k) => button.dataset[k] !== undefined);
-    if (key) await actions[key](button);
+    if (!key) return;
+    await actions[key](button);
+    refocus(key.endsWith("Edit") ? `[data-${key === "locEdit" ? "loc" : "floor"}-edit="${button.dataset[key]}"]` : null);
   }, status));
   box.addEventListener("submit", guard(async (event) => {
     const form = event.target.closest("[data-floor-form]");

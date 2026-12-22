@@ -24,7 +24,9 @@ async function init() {
       await appendUpload(formData, "file", input.files[0], "Einstellungs-Datei");
       const data = await api("/api/admin/settings/import", { method: "POST", formData });
       const skipped = data.skipped.length ? ` Übersprungen: ${data.skipped.join(", ")}` : "";
-      showStatus(result, `${data.imported} Einstellungen importiert.${skipped}`, "success");
+      const cleared = data.cleared?.length
+        ? ` Anderer Server als bisher – bitte neu eingeben: ${data.cleared.join(", ")}.` : "";
+      showStatus(result, `${data.imported} Einstellungen importiert.${skipped}${cleared}`, cleared ? "warning" : "success");
       input.value = "";
       // Sonst schriebe das nächste Speichern die alten Werte des Formulars zurück
       fillSettings(document.getElementById("settings-form"), await api("/api/admin/settings"));

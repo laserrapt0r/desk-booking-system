@@ -6,11 +6,11 @@ python -m app.notzugang http                      Secure-Flag der Sitzungs-Cooki
 import getpass
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from . import security, settings_service
 from .db import SessionLocal
-from .models import User
+from .models import LoginFailure, User
 
 MIN_LENGTH = 10  # wie in der Oberfläche
 
@@ -26,6 +26,8 @@ def reset_password(db, username: str, password: str) -> None:
     user.must_change_password = True
     user.is_active = True
     security.clear_login_failures(db, user.username)
+    # Auch die Sperre je Adresse: Hinter einem Proxy teilen sich womöglich alle eine
+    db.execute(delete(LoginFailure).where(LoginFailure.key.startswith("ip:")))
 
 
 def allow_http(db) -> None:

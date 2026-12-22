@@ -230,6 +230,7 @@ export function setupDialog() {
       full_day: interval.fullDay,
       auto_presence: el("auto-presence").checked,
       auto_presence_hour: Number(el("auto-presence-time").value),
+      presence_shown: state.presenceShown,
     };
     if (!interval.fullDay) {
       payload.start_hour = interval.from;

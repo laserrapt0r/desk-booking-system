@@ -86,8 +86,9 @@ def cleanup_presence() -> None:
     automatischen Anwesenheit an den Buchungen des Tages (kein Verlauf)."""
     with SessionLocal() as db:
         try:
-            db.execute(delete(Presence))
+            # Reihenfolge wie clear_all_presence und Storno: erst Buchungen, dann die Liste
             reset_auto_presence(db, until=datetime.combine(date.today(), time.min) + timedelta(days=1))
+            db.execute(delete(Presence))
             db.commit()
             log.info("Anwesenheitsliste zum Tagesende geleert.")
         except Exception:  # noqa: BLE001
@@ -158,7 +159,7 @@ def process_reminders() -> None:
                     continue
                 subject, body = reminder_text(booking, cfg["app.name"])
                 try:
-                    mailer.send_mail(db, user.email, subject, body)
+                    mailer.send_mail(db, user.email, subject, body, patience=300)
                     booking.reminder_sent = True
                     # Sofort festschreiben: Scheitert eine spätere Mail bzw. der
                     # Job, würde diese Erinnerung sonst erneut verschickt

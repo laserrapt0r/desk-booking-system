@@ -14,7 +14,7 @@ st user setexpiry abgelaufen --days=0
 st user create mustchange "$P" --must-change-at-next-login
 st user create umlautä "$P" --given-name=Uwe --surname=Umlaut
 st user create upnlos "$P" --given-name=Otto --surname=Upnlos
-for i in $(seq 1 14); do st user create "massen$i" "$P" --given-name=Massen --surname="Test$i"; done
+for i in $(seq 1 15); do st user create "massen$i" "$P" --given-name=Massen --surname="Test$i"; done
 for g in Buchung-Admins Buchung-Aussen Buchung-Innen; do st group add "$g"; done
 # samba-tool scheitert an Kommas im Gruppennamen: direkt per LDIF anlegen
 ldbadd -H /var/lib/samba/private/sam.ldb >/dev/null <<'L'

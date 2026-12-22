@@ -1,7 +1,7 @@
 /* Admin: Fehlermeldungen einsehen, Status pflegen und Kommentare hinzufügen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard } from "./common.js";
+import { showStatus, escapeHtml, guard, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 const STATUSES = [["new", "neu"], ["in_progress", "in Bearbeitung"], ["resolved", "behoben"]];
@@ -9,6 +9,8 @@ const STATUSES = [["new", "neu"], ["in_progress", "in Bearbeitung"], ["resolved"
 async function load() {
   const reports = await api("/api/admin/bugreports");
   const box = document.getElementById("reports");
+  // Angefangene Kommentare zu anderen Meldungen überstehen das Neuzeichnen
+  const drafts = [...box.querySelectorAll("textarea")].filter((t) => t.value).map((t) => [t.id, t.value]);
   box.innerHTML = reports.length ? "" : '<p class="card hint">Keine Fehlermeldungen vorhanden.</p>';
   for (const report of reports) {
     const card = document.createElement("div");
@@ -44,6 +46,10 @@ async function load() {
       <button type="button" class="small secondary" data-comment="${report.id}">Kommentar speichern</button>`;
     box.appendChild(card);
   }
+  for (const [id, text] of drafts) {
+    const field = document.getElementById(id);
+    if (field) field.value = text;
+  }
 }
 
 /* Delegierte Listener (einmalig registriert) für die bei jedem Laden neu
@@ -70,14 +76,18 @@ function setupDelegation(box) {
         method: "POST", body: { text },
       });
       showStatus(status, "Kommentar gespeichert.", "success");
+      textarea.value = "";
       await load();
+      refocus(`[data-comment="${commentButton.dataset.comment}"]`);
       return;
     }
     const deleteButton = event.target.closest("[data-delete]");
     if (deleteButton) {
       if (!confirm("Fehlermeldung inklusive Anhängen löschen?")) return;
       await api(`/api/admin/bugreports/${deleteButton.dataset.delete}`, { method: "DELETE" });
+      showStatus(status, "Fehlermeldung gelöscht.", "success");
       await load();
+      refocus();
     }
   }, status));
 }

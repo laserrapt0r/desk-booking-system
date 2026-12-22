@@ -1,10 +1,11 @@
 /* Admin: Bereichsverwaltung (Gänge/Bereiche, CRUD) und JSON-Export/-Import. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, appendUpload } from "./common.js";
+import { showStatus, escapeHtml, appendUpload, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 let floorOptions = [];
+let editRoom = null;  // geladener Stand des Bereichs im Formular
 
 async function loadFloorOptions() {
   const locations = await api("/api/admin/locations");
@@ -22,6 +23,7 @@ async function loadFloorOptions() {
 }
 
 function resetForm() {
+  editRoom = null;
   document.getElementById("room-id").value = "";
   document.getElementById("room-form").reset();
   document.getElementById("room-active").checked = true;
@@ -57,6 +59,7 @@ async function loadRooms() {
     editButton.style.marginLeft = "0.4rem";
     editButton.textContent = "Bearbeiten";
     editButton.addEventListener("click", () => {
+      editRoom = room;
       document.getElementById("room-id").value = room.id;
       document.getElementById("room-number").value = room.room_number;
       document.getElementById("room-name").value = room.name;
@@ -85,7 +88,9 @@ async function loadRooms() {
       try {
         await api(`/api/admin/rooms/${room.id}`, { method: "DELETE" });
         showStatus(status, "Bereich gelöscht.", "success");
+        if (editRoom?.id === room.id) resetForm();
         await loadRooms();
+        refocus();
       } catch (err) {
         showStatus(status, err.message, "error");
       }
@@ -128,7 +133,10 @@ async function init() {
     };
     try {
       if (roomId) {
-        const saved = await saveRoom(roomId, body);
+        // Nur Geändertes senden: ein inzwischen anderswo deaktivierter Bereich bliebe sonst nicht so
+        const changes = Object.fromEntries(Object.entries(body)
+          .filter(([key, value]) => value !== (editRoom[key] ?? null)));
+        const saved = await saveRoom(roomId, changes);
         if (!saved) return;  // Rückfrage verneint: Formular bleibt stehen
         const cancelled = saved.cancelled_bookings
           ? ` ${saved.cancelled_bookings} künftige Buchung(en) wurden storniert.` : "";

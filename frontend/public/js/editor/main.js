@@ -24,6 +24,7 @@ import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
 import { addObject } from "./objects.js";
+import { markPlacement } from "./placement.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
@@ -77,7 +78,7 @@ function nudgeSelection(stepX, stepY) {
     const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
     const carry = carryFrom(nudgeSeries.contents);
     if (!applyMultiDelta(starts, dx, dy, carry)) applyMultiDelta(starts, 0, 0, carry);
-    for (const s of state.multiSelection) delete s.ref._invalid;
+    for (const s of state.multiSelection) markPlacement(s.ref);
   } else {
     moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.contents);
   }

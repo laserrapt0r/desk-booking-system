@@ -196,7 +196,10 @@ def test_saving_new_target_requires_password(admin):
         export["settings"]["mail.host"] = "angreifer.example"
         response = admin.post("/api/admin/settings/import", files={
             "file": ("e.json", io.BytesIO(json.dumps(export).encode()), "application/json")})
-        assert response.status_code == 422
+        # Der Import gelingt, das gespeicherte Passwort ist danach aber gelöscht
+        assert response.status_code == 200 and response.json()["cleared"] == ["Passwort des Mailservers"]
+        stand = admin.get("/api/admin/settings").json()
+        assert not stand["mail.password.is_set"] and stand["ldap.bind_password.is_set"]
         # Mit neu eingegebenem Passwort erlaubt; unveränderte Werte ebenfalls
         assert admin.put("/api/admin/settings", json={
             "mail.host": "smtp2.intern.example", "mail.password": "neu"}).status_code == 200

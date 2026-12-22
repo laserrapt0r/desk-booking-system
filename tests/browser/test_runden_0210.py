@@ -359,3 +359,115 @@ def test_wiederherstellen_fragt_bei_fremdem_entwurf(oeffne, admin, neuer_bereich
     page.click("#restore-btn")
     page.get_by_text("Stand wurde wiederhergestellt").wait_for()
     assert admin.get(pfad).json()["draft"] is None
+
+
+def test_klick_loescht_ueberlappungsmarkierung_nicht(oeffne, admin, neuer_bereich):
+    """Gefunden vom Zufallstest: Der Server lehnte ab, ohne dass etwas markiert war."""
+    page = editor_im_bild(oeffne, admin, neuer_bereich([
+        zimmer("a", 40, 40, 400, 300), zimmer("b", 40, 440, 400, 300)], [tisch("A1", 100, 100), tisch("B1", 100, 500)]))
+    waehle(page, "Zimmer Zimmer a")
+    ziehe(page, (380, 280), (380, 660))
+    markiert = page.locator("#editor-svg .invalid-marker")
+    assert markiert.count() >= 1
+    waehle(page, "Schreibtisch A1")
+    waehle(page, "Zimmer Zimmer b")
+    assert markiert.count() >= 1
+
+
+def test_veraltete_formulare_schreiben_nichts_zurueck(oeffne, admin, neuer_benutzer, neuer_bereich):
+    benutzer, _ = neuer_benutzer(rechte=["booking.create"])
+    bereich = neuer_bereich()
+    # Benutzer: inzwischen deaktiviert
+    page = oeffne(admin, "/admin/benutzer.html")
+    page.locator("tr", has_text=benutzer["username"]).get_by_role("button", name="Bearbeiten").click()
+    assert admin.put(f"/api/admin/users/{benutzer['id']}", json={"is_active": False, "role_ids": []}).ok
+    page.fill("#edit-email", "neu@example.org")
+    page.locator("#edit-form button[type=submit]").click()
+    page.get_by_text("Änderungen gespeichert.").wait_for()
+    page.wait_for_function("(id) => document.activeElement.dataset.edit === id", arg=str(benutzer["id"]))
+    neu = next(b for b in admin.get("/api/admin/users").json() if b["id"] == benutzer["id"])
+    assert neu["email"] == "neu@example.org" and not neu["is_active"] and not neu["roles"]
+    # Bereich: inzwischen deaktiviert
+    page.goto("/admin/raeume.html", wait_until="networkidle")
+    page.locator("#rooms-body tr", has_text=bereich["room_number"]).get_by_role("button", name="Bearbeiten").click()
+    assert admin.put(f"/api/admin/rooms/{bereich['id']}", json={"is_active": False}).ok
+    page.fill("#room-desc", "Geändert")
+    page.click("#room-submit")
+    page.get_by_text("Bereich gespeichert.").wait_for()
+    stand = admin.get(f"/api/admin/rooms/{bereich['id']}").json()
+    assert stand["description"] == "Geändert" and not stand["is_active"]
+
+
+def test_einstellungen_nur_geaendertes(oeffne, admin):
+    """Gesendet wird nur Geändertes; danach zeigt das Formular auch fremde Änderungen."""
+    page = oeffne(admin, None)
+    gesendet = []
+    anfang = admin.get("/api/admin/settings").json()
+    stand = [anfang]
+
+    def antwort(r):
+        if r.request.method == "PUT":
+            gesendet.append(r.request.post_data_json)
+            r.fulfill(json={"ok": True})
+        else:
+            r.fulfill(json=stand[0])
+    page.route("**/api/admin/settings", antwort)
+    page.goto("/admin/einstellungen.html", wait_until="networkidle")
+    stand[0] = {**anfang, "booking.limit_self_per_day": 7, "booking.horizon_days": 33}
+    page.fill("#horizon", "33")
+    page.locator("#settings-form button[type=submit]").click()
+    page.wait_for_function("() => document.getElementById('limit-self').value === '7'")
+    assert gesendet == [{"booking.horizon_days": 33}]
+    page.fill("#limit-self", "")  # geleert ist nicht "unbegrenzt"
+    page.locator("#settings-form button[type=submit]").click()
+    page.wait_for_timeout(100)
+    assert len(gesendet) == 1
+
+
+def test_abgelaufene_sitzung_behaelt_eingaben(oeffne, neuer_benutzer):
+    konto = neuer_benutzer(rechte=["booking.create"])
+    client = anmelden(*konto)
+    page = oeffne(client, "/feedback.html")
+    page.erlaubt |= {401, 403}
+    feld = page.locator("#feature-title")
+    feld.fill("Mein langer Wunsch")
+    client.post("/auth/logout")
+    page.locator("form", has=feld).locator("button[type=submit]").click()
+    page.get_by_text("Ihre Sitzung ist abgelaufen").wait_for()
+    assert feld.input_value() == "Mein langer Wunsch"
+    fremd, passwort = neuer_benutzer(rechte=["booking.create"])
+    for (benutzer, kennwort), meldung in (((fremd, passwort), "ein anderes Konto angemeldet"), (konto, None)):
+        assert page.request.post("/auth/login", data=json.dumps({"username": benutzer["username"], "password": kennwort}),
+                                 headers={"Content-Type": "application/json"}).ok
+        page.locator("form", has=feld).locator("button[type=submit]").click()
+        if meldung:
+            page.get_by_text(meldung).wait_for()
+    page.wait_for_function("() => document.getElementById('feature-title').value === ''")
+
+
+def test_kommentarentwurf_und_standortfokus(oeffne, admin, suffix):
+    for nummer in (1, 2):
+        r = admin.post("/api/bugreports", data={"title": f"Fehler {nummer} {suffix}", "description": "x"})
+        assert r.status_code == 201, r.text
+    orte = [admin.post("/api/admin/locations", json={"name": f"Ort{i} {suffix}", "sort_order": 900 + i}).json()["id"] for i in (1, 2)]
+    page = oeffne(admin, "/admin/fehlermeldungen.html")
+    karten = [page.locator(".card", has_text=f"Fehler {n} {suffix}") for n in (1, 2)]
+    karten[0].locator("textarea").fill("Entwurf")
+    karten[1].locator("textarea").fill("Fertig")
+    karten[1].get_by_role("button", name="Kommentar speichern").click()
+    page.get_by_text("Kommentar gespeichert.").wait_for()
+    karten[1].locator("li", has_text="Fertig").wait_for()
+    assert karten[0].locator("textarea").input_value() == "Entwurf"
+    assert karten[1].locator("textarea").input_value() == ""
+    for karte in karten:
+        karte.get_by_role("button", name="Löschen").click()
+        karte.wait_for(state="detached")
+    page.goto("/admin/standorte.html", wait_until="networkidle")
+    karte = page.locator("#locations .card", has_text=f"Ort2 {suffix}")
+    karte.get_by_role("button", name="Standort nach oben").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("""(s) => { const n = [...document.querySelectorAll("#locations .loc-title")].map((e) => e.textContent);
+      return n.indexOf(`Ort2 ${s}`) < n.indexOf(`Ort1 ${s}`)
+        && document.activeElement.closest(".card")?.textContent.includes(`Ort2 ${s}`); }""", arg=suffix)
+    for ort in orte:
+        admin.delete(f"/api/admin/locations/{ort}")

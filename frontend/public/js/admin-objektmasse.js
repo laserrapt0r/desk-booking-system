@@ -279,18 +279,25 @@ async function init() {
   // (Bereiche lesen/ändern); ohne dieses Recht wird der Block nicht angezeigt
   if (me.user.permissions.includes("admin.rooms")) await setupApplyRoomStyles();
 
+  // Nur geänderte Gruppen senden: sonst schriebe ein länger offenes Formular zurück,
+  // was inzwischen jemand anderes geändert hat
+  const collect = () => ({
+    "editor.object_sizes": collectSizes(),
+    "editor.object_hover": collectHover(),
+    "editor.label_style": collectLabelStyle(),
+    "editor.room_text_styles": collectRoomTextStyles(),
+  });
+  let saved = collect();
   document.getElementById("sizes-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
+      const values = collect();
       await api("/api/admin/settings", {
         method: "PUT",
-        body: {
-          "editor.object_sizes": collectSizes(),
-          "editor.object_hover": collectHover(),
-          "editor.label_style": collectLabelStyle(),
-          "editor.room_text_styles": collectRoomTextStyles(),
-        },
+        body: Object.fromEntries(Object.entries(values)
+          .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key]))),
       });
+      saved = values;
       showStatus(status, "Objekt-Einstellungen gespeichert.", "success");
     } catch (err) {
       showStatus(status, err.message, "error");

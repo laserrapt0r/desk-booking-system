@@ -15,8 +15,8 @@ from .. import config, geometry, holidays as holidays_mod, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..fields import Title
-from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Role, RolePermission, Room, User
-from ..services.booking_rules import purge_stale_presence
+from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
+from ..services.booking_rules import PresenceShown, ensure_presence_consent, presence_audience, purge_stale_presence
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -47,13 +47,6 @@ def holidays(
 # Wer sie sieht, legt die Einstellung presence.visibility fest: alle Angemeldeten,
 # nur Rollen mit dem Recht presence.view oder niemand (Funktion ausgeschaltet).
 
-def _presence_audience(db: Session) -> list[str]:
-    """Namen der Rollen, die die beschränkte Anwesenheitsliste sehen."""
-    return list(db.scalars(
-        select(Role.name).join(RolePermission, RolePermission.role_id == Role.id)
-        .where(RolePermission.permission == "presence.view").distinct().order_by(Role.name)))
-
-
 @router.get("/presence")
 def presence_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     visibility = settings_service.get(db, "presence.visibility")
@@ -72,7 +65,7 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
         "visibility": visibility,
         "can_view": can_view,
         # Transparenz: Wer sich einträgt, erfährt, welche Rollen die Angabe sehen
-        "audience": _presence_audience(db) if visibility == "permission" else [],
+        "audience": presence_audience(db) if visibility == "permission" else [],
         "me": {
             "present": me_entry is not None,
             "room_number": me_entry.room_number if me_entry else "",
@@ -108,6 +101,7 @@ def room_numbers(db: Session = Depends(get_db), user: User = Depends(get_current
 class PresencePayload(BaseModel):
     present: bool
     room_number: str = Field(default="", max_length=64)
+    shown: PresenceShown | None = None  # Personenkreis, den die Seite angezeigt hat
 
 
 @router.post("/presence")
@@ -120,6 +114,7 @@ def set_presence(
     if payload.present:
         if settings_service.get(db, "presence.visibility") == "off":
             raise HTTPException(status_code=409, detail="Die Anwesenheitsliste ist ausgeschaltet.")
+        ensure_presence_consent(db, payload.shown)
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
         if room_number and room_number not in _existing_room_numbers(db):

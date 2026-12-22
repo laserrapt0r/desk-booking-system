@@ -58,6 +58,7 @@ raumbuchungssystem/
 │       ├── mailer.py         # SMTP inkl. Client-Zertifikat
 │       ├── scheduler.py      # Hintergrundjobs (Mails, Auto-Anwesenheit, Löschfristen)
 │       ├── migrations.py     # versionierter Upgradepfad (schema_info)
+│       ├── notzugang.py      # Notbefehle auf dem Server (Admin-Passwort, HTTP-Zugang)
 │       ├── geometry.py       # Layout-Geometrie: Zimmer, Punkt-in-Zimmer, Platzierungsregeln
 │       ├── roomio.py         # JSON-Austauschformat: Export/-Import der Raumkonfiguration
 │       ├── services/         # Geschäftslogik (von Routern genutzt, keine HTTP-Routen)
@@ -102,7 +103,7 @@ raumbuchungssystem/
 ## 3. Backend-Module
 
 ### 3.1 `config.py`
-Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `INITIAL_ADMIN_PASSWORD`
+Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `DATABASE_PASSWORD`, `INITIAL_ADMIN_PASSWORD`
 (Pflicht bei leerer Datenbank, kein Standardwert), `PUBLIC_BASE_URL` (Fallback für
 `app.base_url`), `DATA_DIR`, `DOCS_DIR`, `SESSION_COOKIE` (= `sdb_session`), `SESSION_LIFETIME_HOURS` (12),
 `LOGIN_MAX_FAILURES` (10) / `LOGIN_WINDOW_MINUTES` (15), Pfade `KEYTAB_PATH`,
@@ -672,6 +673,9 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_regression_0180.py` – Korrekturen 0.18.0 (Fehlermeldungen, Mail-Zertifikat).
 - `test_anwesenheit.py` – Sichtbarkeit der Anwesenheitsliste je Stufe.
 - `test_regression_0200.py` – Buchungsübersicht, Prüfung überschnittener Zimmerwände, Aufzug.
+- `test_runden_0210.py` – Korrekturen 0.21.0 (Import, veraltete Formulare, Anwesenheit).
+- `browser/test_runden_0210.py` – dieselbe Version in der Oberfläche.
+- `browser/test_editor_zufall.py` – zufällige Editor-Abläufe (`ZUFALL=von-bis`, Standard 1–6).
 - `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
 - `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.

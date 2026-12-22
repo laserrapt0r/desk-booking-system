@@ -61,6 +61,7 @@ export async function loadPresence() {
     const data = await api("/api/presence");
     // Zwischenzeitlich in der Administration umgestellt: Dialog zieht mit
     state.me.settings.presence_visibility = data.visibility;
+    state.presenceShown = { visibility: data.visibility, audience: data.audience };
     el("presence-card").hidden = data.visibility === "off";
     el("presence-details").hidden = !data.can_view;
     el("presence-audience").textContent = data.visibility === "permission"
@@ -172,11 +173,12 @@ export function setupPresence() {
     try {
       await api("/api/presence", {
         method: "POST",
-        body: { present: true, room_number: el("presence-room").value.trim() },
+        body: { present: true, room_number: el("presence-room").value.trim(), shown: state.presenceShown },
       });
       el("presence-room").value = "";
       await loadPresence();
     } catch (err) {
+      if (err.status === 409) await loadPresence();  // zeigt den jetzigen Personenkreis
       showStatus(presenceStatus, err.message, "error");
     }
   });

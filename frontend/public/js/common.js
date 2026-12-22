@@ -72,6 +72,19 @@ export function clearStatus(element) {
 /** Kurzform für document.getElementById. */
 export const el = (id) => document.getElementById(id);
 
+/** Nach dem Neuzeichnen einer Liste: Fokus auf das gleiche (bzw. neue) Element, sonst auf
+ *  die Überschrift – der bisher fokussierte Knopf existiert nicht mehr. */
+export function refocus(selector = null) {
+  const active = document.activeElement;
+  if (active && active !== document.body && !active.closest("dialog:not([open])")) return;
+  let target = selector && document.querySelector(selector);
+  if (!target || target.disabled) {
+    target = document.querySelector("h1");
+    target.tabIndex = -1;
+  }
+  target.focus({ preventScroll: true });
+}
+
 /** Umhüllt einen (asynchronen) Ereignis-Handler: Fehler werden nicht
  *  verschluckt (unbehandelte Promise-Ablehnung), sondern als Statusmeldung
  *  angezeigt. statusEl darf auch eine Funktion sein, die das Element liefert. */

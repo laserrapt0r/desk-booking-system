@@ -29,7 +29,7 @@
           </div>
           <div class="field">
             <label for="mail-port">Port</label>
-            <input type="number" id="mail-port" data-key="mail.port" min="1" max="65535">
+            <input type="number" id="mail-port" data-key="mail.port" min="1" max="65535" required>
           </div>
           <div class="field">
             <label for="mail-security">Verschlüsselung</label>
@@ -77,7 +77,7 @@
           </div>
           <div class="field">
             <label for="reminder-lead">Vorlauf (Stunden vor Buchungsbeginn)</label>
-            <input type="number" id="reminder-lead" data-key="reminder.lead_hours" min="1" max="168">
+            <input type="number" id="reminder-lead" data-key="reminder.lead_hours" min="1" max="168" required>
           </div>
           <p class="hint">Erinnerungen werden an die E-Mail-Adresse des Benutzers gesendet,
             für den gebucht wurde. Jede Buchung wird höchstens einmal erinnert.</p>

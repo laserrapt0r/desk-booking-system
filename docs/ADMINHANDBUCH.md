@@ -18,8 +18,9 @@ und verlinkt in alle Verwaltungsbereiche.
 
 - **Lokale Benutzer anlegen**: Benutzername, Anzeigename, E-Mail (optional, mit Formatprüfung),
   Passwort (mindestens 10 Zeichen; wird ausschließlich als Hash gespeichert) und Rollen.
-- **Bearbeiten**: Anzeigename, E-Mail, Rollen und Aktiv-Status ändern; für lokale Konten
-  kann ein **neues Passwort** gesetzt werden (Passwort-Reset). Dabei werden alle
+- **Bearbeiten**: Anzeigename, E-Mail (beides nur bei lokalen Konten, sonst aus dem AD),
+  Rollen und Aktiv-Status ändern; für lokale Konten kann ein **neues Passwort** gesetzt
+  werden (Passwort-Reset). Dabei werden alle
   laufenden Sitzungen des Kontos beendet.
 - **AD-Benutzer** erscheinen automatisch nach ihrer ersten Anmeldung. Ihre Passwörter und
   Stammdaten verwaltet das Active Directory; Rollen erhalten sie über das
@@ -479,9 +480,10 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
   niemals ein **lokales** Konto gleichen Namens (z. B. `admin`); eine solche
   Kollision wird abgelehnt und im Backend-Log vermerkt.
 - **Gespeichertes Bind-Passwort und neues Ziel:** Ändern Sie Server, Port,
-  LDAPS/StartTLS oder die Zertifikatsprüfung, verlangen Speichern, Einstellungs-Import
-  und „Verbindung testen" die **erneute Eingabe des Bind-Passworts** – so lässt sich
-  das gespeicherte Passwort nicht an einen anderen Server oder unverschlüsselt senden.
+  LDAPS/StartTLS oder die Zertifikatsprüfung, verlangen Speichern und „Verbindung
+  testen" die **erneute Eingabe des Bind-Passworts** – so lässt sich das gespeicherte
+  Passwort nicht an einen anderen Server oder unverschlüsselt senden. Ein
+  Einstellungs-Import mit anderem Ziel **löscht** das gespeicherte Passwort und meldet das.
   Dasselbe gilt für das Passwort des Mailservers (Server, Port, Verschlüsselung).
 - **Standardrolle:** Als Standardrolle für AD-Benutzer lassen sich nur Rollen wählen,
   deren Administrationsrechte Sie selbst besitzen.

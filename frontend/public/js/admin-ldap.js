@@ -23,11 +23,7 @@ async function init() {
   const settings = await api("/api/admin/settings");
   const form = document.getElementById("settings-form");
   bindSettingsForm(form, settings, status, {
-    // Nach dem Speichern den Passwort-Status auffrischen und das Feld leeren
-    onSaved: async () => {
-      updatePasswordHint(await api("/api/admin/settings"));
-      document.getElementById("ldap-bind-pw").value = "";
-    },
+    onSaved: updatePasswordHint,
   });
   updateKeytabState(settings);
   updatePasswordHint(settings);

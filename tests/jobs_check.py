@@ -158,7 +158,7 @@ def check_reminder_reload(db, desk, other_desk, user, day) -> None:
     first, second = book(db, desk, user, day, day + DAY), book(db, other_desk, user, day, day + DAY)
     pending, sent = {first.id, second.id}, []
 
-    def send(_db, _to, subject, _body):
+    def send(_db, _to, subject, _body, **_kw):
         sent.append(subject)
         with SessionLocal() as other:
             for booking in other.scalars(select(Booking).where(Booking.id.in_(pending))):
@@ -218,10 +218,12 @@ def check_round_0210(db, user) -> None:
     admin = db.scalar(select(User).where(User.username == "admin"))
     # LDAP nachträglich eingeschaltet: das per Kerberos angelegte Konto bleibt dasselbe
     neu = db.scalar(select(User).where(User.username == "neu"))
-    info = {"username": "neu@firma.de", "groups": [], "details": {"ldap_uuid": "u-neu", "upn": "neu@firma.de"}}
-    user_service._adopt_kerberos_account(db, "neu", info)
+    info = {"username": "neu@firma.de", "groups": [], "dn": "CN=Neu,OU=X,DC=firma,DC=de", "short_name": "Neu", "details": {"ldap_uuid": "u-neu", "upn": "neu@firma.de"}}
+    settings_service.set_value(db, "kerberos.realm", "ANDERS.DE")
+    user_service._adopt_kerberos_account(db, info)
+    assert neu.username == "neu"  # Eintrag aus einer anderen Domäne: nicht übernehmen
+    settings_service.set_value(db, "kerberos.realm", "FIRMA.DE")
     assert user_service.login_directory_user(db, info).id == neu.id
-    user_service._adopt_kerberos_account(db, "neu", info)  # zweite Anmeldung: nichts zu tun
     assert user_service.login_directory_user(db, info).id == neu.id
 
     users_router.update_user(upn.id, users_router.UserUpdate(email="m@firma.local", is_active=False), None, db, admin)
@@ -275,7 +277,7 @@ def check_reminder_failures(db, desk, other_desk, user, day) -> None:
     book(db, other_desk, user, day, day + DAY)
     attempts, error = [], None
 
-    def send(*_):
+    def send(*_, **_kw):
         attempts.append(1)
         raise error
 
@@ -454,7 +456,7 @@ def main() -> None:
         _, body = scheduler.reminder_text(booking, "App")
         assert "Raum: G1.02\n" in body and "(G1)" in body, body
         sent = []
-        mailer.send_mail = lambda _db, to, *_: sent.append(to)
+        mailer.send_mail = lambda _db, to, *_, **_kw: sent.append(to)
         for key in ("reminder.enabled", "mail.enabled"):
             settings_service.set_value(db, key, True)
         user.is_active = False

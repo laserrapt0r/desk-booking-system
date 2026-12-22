@@ -17,6 +17,7 @@ from ... import config, kerberos_auth, ldap_auth, mailer, settings_service
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
 from ...fields import Name, parse_json_file
+from ...locks import ACCOUNTS, advisory_lock
 from ...models import ParameterDefinition, Role, User
 from ...services.authz import (
     directory_login_possible,
@@ -92,6 +93,7 @@ def _check_default_role(db: Session, actor: User, updates: dict[str, Any]) -> No
     new = updates.get("ldap.default_role")
     if new is None or new == settings_service.get(db, "ldap.default_role"):
         return
+    advisory_lock(db, ACCOUNTS)  # die Rolle nicht gleichzeitig löschen oder umbenennen
     role = db.scalar(select(Role).where(Role.name == str(new)))
     if role is None:
         raise HTTPException(status_code=422, detail=f"Die Standardrolle '{new}' gibt es nicht.")
@@ -308,5 +310,9 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
             accepted[key] = settings_service.normalize(key, value)
         except (ValueError, TypeError):
             skipped.append(key)
-    _store_settings(db, actor, accepted)
-    return {"ok": True, "imported": len(accepted), "skipped": skipped}
+    # Zeigt der Import auf einen anderen Server, darf das gespeicherte Passwort nicht dorthin
+    current = settings_service.get_all(db)
+    cleared = list(settings_service.moved_secret_targets(current, {**current, **accepted}))
+    _store_settings(db, actor, {**accepted, **dict.fromkeys(cleared, "")})
+    return {"ok": True, "imported": len(accepted), "skipped": skipped,
+            "cleared": [settings_service.SECRET_LABELS[key] for key in cleared]}

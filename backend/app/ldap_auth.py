@@ -448,6 +448,7 @@ def fetch_user(db: Session, username: str) -> dict | None:
         "dn": entry.entry_dn,
         "groups": _groups(entry, cfg["ldap.attr_groups"]),
         "username": _login_name(entry, cfg, username),
+        "short_name": _attr(entry, "sAMAccountName"),
         "details": {
             "display_name": _attr(entry, cfg["ldap.attr_display_name"]),
             "first_name": _attr(entry, cfg["ldap.attr_first_name"]),

@@ -1,18 +1,27 @@
 /* Admin: Benutzerverwaltung (lokal anlegen, bearbeiten, Rollen zuweisen, Passwort zurücksetzen). */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml } from "./common.js";
+import { showStatus, escapeHtml, refocus } from "./common.js";
 
 const status = document.getElementById("page-status");
 let roles = [];
 let editUser = null;
+let ownId = null;
 let ownPerms = new Set();  // Rollen mit fremden Rechten darf der Handelnde nicht zuweisen/entziehen
+
+// Wie backend services/authz.py: nur admin.*-Rechte werden verglichen
+const isLocked = (role) => role.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p));
+
+/** Schaltfläche sperren, wenn das Backend die Aktion ohnehin ablehnt. */
+function disable(button, reason) {
+  button.disabled = Boolean(reason);
+  button.title = reason || "";
+}
 
 function roleCheckboxes(container, prefix, selectedIds = []) {
   container.innerHTML = roles
     .map((role) => {
-      // Wie backend services/authz.py: nur admin.*-Rechte werden verglichen
-      const locked = role.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p));
+      const locked = isLocked(role);
       return `
       <div class="checkbox-row">
         <input type="checkbox" id="${prefix}-role-${role.id}" value="${role.id}"
@@ -42,23 +51,29 @@ async function loadUsers() {
       <td><span class="badge ${user.is_active ? "green" : "red"}">${user.is_active ? "aktiv" : "deaktiviert"}</span></td>
       <td></td>`;
     const actions = row.lastElementChild;
+    const foreign = user.id !== ownId && user.roles.some((r) => isLocked(roles.find((x) => x.id === r.id) || { permissions: [] }))
+      ? "Dieses Konto hat Administrationsrechte, die Sie selbst nicht besitzen" : "";
 
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
     editButton.textContent = "Bearbeiten";
+    editButton.dataset.edit = user.id;
     editButton.addEventListener("click", () => openEdit(user));
+    disable(editButton, foreign);
     actions.appendChild(editButton);
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
     deleteButton.style.marginLeft = "0.4rem";
     deleteButton.textContent = "Löschen";
+    disable(deleteButton, user.id === ownId ? "Das eigene Konto kann nicht gelöscht werden" : foreign);
     deleteButton.addEventListener("click", async () => {
       if (!confirm(`Benutzer '${user.username}' wirklich löschen?`)) return;
       try {
         await api(`/api/admin/users/${user.id}`, { method: "DELETE" });
         showStatus(status, "Benutzer gelöscht.", "success");
         await loadUsers();
+        refocus();
       } catch (err) {
         showStatus(status, err.message, "error");
       }
@@ -73,6 +88,11 @@ function openEdit(user) {
   document.getElementById("edit-title").textContent = `Benutzer '${user.username}' bearbeiten`;
   document.getElementById("edit-display").value = user.display_name;
   document.getElementById("edit-email").value = user.email;
+  // AD-Angaben überschreibt die nächste Anmeldung ohnehin
+  const fromDirectory = user.auth_source === "ldap";
+  document.getElementById("edit-display").disabled = fromDirectory;
+  document.getElementById("edit-email").disabled = fromDirectory;
+  document.getElementById("edit-directory-hint").hidden = !fromDirectory;
   document.getElementById("edit-password").value = "";
   document.getElementById("edit-must-change").checked = user.must_change_password;
   document.getElementById("edit-password-field").hidden = user.auth_source !== "local";
@@ -85,6 +105,7 @@ function openEdit(user) {
 async function init() {
   const me = await initAdmin("benutzer", "admin.users");
   ownPerms = new Set(me.user.permissions);
+  ownId = me.user.id;
   roles = (await api("/api/admin/roles")).roles;
   roleCheckboxes(document.getElementById("new-roles"), "new",
     roles.filter((r) => r.name === "Benutzer").map((r) => r.id));
@@ -116,22 +137,28 @@ async function init() {
 
   document.getElementById("edit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const body = {
-      display_name: document.getElementById("edit-display").value.trim(),
-      email: document.getElementById("edit-email").value.trim(),
-      role_ids: selectedRoleIds(document.getElementById("edit-roles")),
-      is_active: document.getElementById("edit-active").checked,
-    };
+    // Nur Geändertes senden: Hat inzwischen jemand anderes das Konto deaktiviert oder eine
+    // Rolle entzogen, machte das veraltete Formular das sonst rückgängig
+    const body = {};
+    const change = (key, value, before) => { if (value !== before) body[key] = value; };
+    change("display_name", document.getElementById("edit-display").value.trim(), editUser.display_name);
+    change("email", document.getElementById("edit-email").value.trim(), editUser.email);
+    change("is_active", document.getElementById("edit-active").checked, editUser.is_active);
+    const roleIds = selectedRoleIds(document.getElementById("edit-roles"));
+    const sorted = (ids) => [...ids].sort((a, b) => a - b).join();
+    if (sorted(roleIds) !== sorted(editUser.roles.map((r) => r.id))) body.role_ids = roleIds;
     const password = document.getElementById("edit-password").value;
     if (password) body.password = password;
     if (editUser.auth_source === "local") {
-      body.must_change_password = document.getElementById("edit-must-change").checked;
+      const mustChange = document.getElementById("edit-must-change").checked;
+      change("must_change_password", mustChange, password ? null : editUser.must_change_password);
     }
     try {
       await api(`/api/admin/users/${editUser.id}`, { method: "PUT", body });
       document.getElementById("edit-dialog").close();
       showStatus(status, "Änderungen gespeichert.", "success");
       await loadUsers();
+      refocus(`[data-edit="${editUser.id}"]`);
     } catch (err) {
       showStatus(document.getElementById("edit-status"), err.message, "error");
     }

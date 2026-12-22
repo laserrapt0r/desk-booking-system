@@ -419,18 +419,26 @@ def _target_value(key: str, value: Any) -> Any:
     return value.strip().lower() if isinstance(value, str) and key.endswith(".host") else value
 
 
-def check_secret_targets(current: dict[str, Any], merged: dict[str, Any], updates: dict[str, Any]) -> None:
+def moved_secret_targets(current: dict[str, Any], merged: dict[str, Any]) -> dict[str, list[str]]:
+    """Gespeicherte Passwörter, deren Verbindungsziel sich ändert, mit den betroffenen Schlüsseln."""
+    moved = {}
     for secret, keys in SECRET_TARGETS.items():
-        if not current[secret] or updates.get(secret):
-            continue  # kein gespeichertes Passwort bzw. wird gerade neu gesetzt
-        host_key = keys[0]
-        if not merged[host_key].strip():
-            continue  # Ziel entfernt: nichts, wohin das Passwort gehen könnte
-        changed = [k for k in keys if _target_value(k, merged[k]) != _target_value(k, current[k])]
-        if changed:
-            label = "Bind-Passwort (LDAP)" if secret.startswith("ldap.") else "Passwort des Mailservers"
+        # Ziel entfernt: nichts, wohin das Passwort gehen könnte
+        if current[secret] and merged[keys[0]].strip():
+            changed = [k for k in keys if _target_value(k, merged[k]) != _target_value(k, current[k])]
+            if changed:
+                moved[secret] = changed
+    return moved
+
+
+SECRET_LABELS = {"ldap.bind_password": "Bind-Passwort (LDAP)", "mail.password": "Passwort des Mailservers"}
+
+
+def check_secret_targets(current: dict[str, Any], merged: dict[str, Any], updates: dict[str, Any]) -> None:
+    for secret, changed in moved_secret_targets(current, merged).items():
+        if secret not in updates:  # sonst: wird gerade neu gesetzt oder (Import) gelöscht
             raise ValueError(
-                f"Das Verbindungsziel wurde geändert ({', '.join(changed)}). Bitte das {label} "
+                f"Das Verbindungsziel wurde geändert ({', '.join(changed)}). Bitte das {SECRET_LABELS[secret]} "
                 "erneut eingeben – das gespeicherte Passwort wird an ein neues Ziel nicht übertragen."
             )
 

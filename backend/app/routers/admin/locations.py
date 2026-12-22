@@ -26,6 +26,17 @@ class FloorPayload(BaseModel):
     sort_order: SortOrder = 0
 
 
+class FloorUpdate(FloorPayload):
+    location_id: int | None = None
+
+
+# Beim Ändern gelten nur die mitgeschickten Felder: Umsortieren schreibt sonst Namen und
+# Adressen zurück, die inzwischen jemand anderes geändert hat
+def _apply(target: Location | Floor, payload: BaseModel) -> None:
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(target, key, value)
+
+
 @router.get("/locations")
 def list_locations(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.rooms"))):
     locations = db.scalars(
@@ -59,9 +70,7 @@ def update_location(location_id: int, payload: LocationPayload, db: Session = De
     location = db.get(Location, location_id)
     if location is None:
         raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
-    location.name = payload.name
-    location.address = payload.address
-    location.sort_order = payload.sort_order
+    _apply(location, payload)
     return {"ok": True}
 
 
@@ -91,16 +100,15 @@ def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
 
 
 @router.put("/floors/{floor_id}")
-def update_floor(floor_id: int, payload: FloorPayload, db: Session = Depends(get_db),
+def update_floor(floor_id: int, payload: FloorUpdate, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
     floor = db.get(Floor, floor_id)
     if floor is None:
         raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
-    if db.get(Location, payload.location_id) is None:
+    if "location_id" in payload.model_fields_set and (
+            payload.location_id is None or db.get(Location, payload.location_id) is None):
         raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
-    floor.location_id = payload.location_id
-    floor.name = payload.name
-    floor.sort_order = payload.sort_order
+    _apply(floor, payload)
     return {"ok": True}
 
 

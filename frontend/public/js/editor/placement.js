@@ -116,11 +116,19 @@ function openingRoom(element) {
   return best?.room;
 }
 
+/** Markierung nach der tatsächlichen Lage setzen – auch ein bloßer Klick darf die
+ *  einer weiter bestehenden Überlappung nicht löschen. */
+export function markPlacement(ref) {
+  const furniture = !ref.type || FURNITURE_TYPES.has(ref.type);
+  if (furniture && !placementValid(ref, ref.type ? "element" : "desk", ref)) ref._invalid = true;
+  else delete ref._invalid;
+}
+
 /** Ungültige Lage, die sich inzwischen erledigt hat (Objekt oder Hindernis bewegt,
  *  gelöscht, gedreht), nicht weiter markieren. */
 export function clearSolvedPlacement(ref) {
   if (!ref._invalid || (ref.type && !FURNITURE_TYPES.has(ref.type))) return;
-  if (placementValid(ref, ref.type ? "element" : "desk", ref)) delete ref._invalid;
+  markPlacement(ref);
 }
 
 /** Gehört ein Objekt zur Ausstattung des Zimmers? Türen und Fenster sitzen auf

@@ -130,3 +130,14 @@ def test_sso_nach_deaktivierung(ad_sso):
     assert sso(env, host="buchung.ad.test")[0] == 303
     with deaktiviert("Massen Test14"):
         assert sso(env, host="buchung.ad.test")[0] == 403
+
+
+def test_kerberos_konto_bleibt_bei_ad_anbindung(ad_sso, ad, konto):
+    """Vor der AD-Anbindung per Kerberos angelegt: dieselbe Person behält ihr Konto."""
+    kerberos = {"kerberos.enabled": True, "kerberos.service_principal": SPN}
+    ad({**kerberos, "ldap.enabled": False})
+    assert sso(ticket("massen15@AD.TEST"), host="buchung.ad.test")[0] == 303
+    vorher = konto("massen15")
+    ad(kerberos)
+    assert anmelden("massen15").ok
+    assert konto("massen15") is None and konto("massen15@ad.test")["id"] == vorher["id"]

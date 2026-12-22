@@ -35,6 +35,13 @@ class RoomPayload(BaseModel):
     cancel_bookings: bool = False
 
 
+class RoomUpdate(RoomPayload):
+    """Nur mitgeschickte Felder ändern: Ein länger offenes Formular soll nicht
+    zurückschreiben, was inzwischen jemand anderes geändert hat."""
+    name: Name = ""
+    room_number: Annotated[Name, Field(max_length=64)] = ""
+
+
 def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
     location, floor = location_floor_names(r)
     data = {
@@ -136,11 +143,12 @@ def create_room(payload: RoomPayload, db: Session = Depends(get_db),
 
 
 @router.put("/rooms/{room_id}")
-def update_room(room_id: int, payload: RoomPayload, db: Session = Depends(get_db),
+def update_room(room_id: int, payload: RoomUpdate, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
     room = _get_room(db, room_id)
-    other = db.scalar(select(Room).where(Room.room_number == payload.room_number, Room.id != room_id))
-    if other:
+    changes = payload.model_dump(exclude_unset=True, exclude={"cancel_bookings"})
+    if "room_number" in changes and db.scalar(
+            select(Room).where(Room.room_number == payload.room_number, Room.id != room_id)):
         raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
     _check_floor(db, payload.floor_id)
     cancelled = 0
@@ -154,12 +162,8 @@ def update_room(room_id: int, payload: RoomPayload, db: Session = Depends(get_db
                 "future_bookings": future,
             })
         cancelled = cancel_future_bookings(db, room_id=room.id)
-    room.name = payload.name
-    room.room_number = payload.room_number
-    room.description = payload.description
-    room.is_active = payload.is_active
-    room.sort_order = payload.sort_order
-    room.floor_id = payload.floor_id
+    for key, value in changes.items():
+        setattr(room, key, value)
     db.flush()
     return {**_room_dict(db, room, include_desks=False), "cancelled_bookings": cancelled}
 
@@ -207,7 +211,7 @@ def discard_draft(room_id: int, base_revision: int | None = None, db: Session = 
     room = _get_room(db, room_id)
     layout_service.advance_revision(db, room, base_revision)
     room.draft = None
-    return {"ok": True}
+    return {"ok": True, "revision": room.revision}
 
 
 @router.put("/rooms/{room_id}/layout")

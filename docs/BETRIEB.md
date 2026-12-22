@@ -34,7 +34,7 @@ Docker Compose sie.
 **Datenbankpasswort später ändern:** neuen Wert in die `.env` eintragen, dann
 
 ```bash
-docker compose up -d db
+docker compose up -d --wait db
 docker compose exec db passwort-uebernehmen      # Wert aus der .env in die Datenbank
 docker compose up -d
 ```
@@ -104,7 +104,7 @@ Daten:
 
 ```bash
 sudo tar xzf backup-app.tar.gz                 # data/app und .env
-docker compose up -d db
+docker compose up -d --wait db
 docker compose stop backend
 docker compose exec -T db dropdb -U deskbooking --force deskbooking
 docker compose exec -T db createdb -U deskbooking deskbooking
@@ -115,7 +115,6 @@ docker compose up -d
 
 Die Sicherung darf aus einer älteren Version stammen: Das Backend hebt sie beim Start an.
 Eine Sicherung aus einer **neueren** Version nicht in eine ältere Anwendung einspielen.
-Zwischen `up -d db` und `dropdb` einige Sekunden warten, bis die Datenbank bereit ist.
 
 ### 3.2 HTTPS / Produktion
 
@@ -333,7 +332,9 @@ git pull && docker compose build --pull && docker compose up -d
 ```
 
 Eigene Anpassungen gehören in die `.env` oder in `docker-compose.override.yml`, nicht in
-`docker-compose.yml` – sonst kann `git pull` abbrechen.
+`docker-compose.yml` – sonst kann `git pull` abbrechen. Wer dort bisher `127.0.0.1:8080:80`
+eingetragen hatte: **zuerst** `HTTP_BIND=127.0.0.1:8080` in die `.env` schreiben, dann die eigene
+Änderung mit `git checkout docker-compose.yml` zurücknehmen und aktualisieren.
 
 Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
 anhängen (niemals bestehende ändern), Changelog pflegen und `tests/upgrade.sh` ausführen.

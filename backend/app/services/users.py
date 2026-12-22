@@ -1,6 +1,7 @@
 """Benutzer-Auflösung: lokal, aus dem AD nachladen, SSO-Anmeldung."""
 import json
 import logging
+import re
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
@@ -30,6 +31,25 @@ def get_or_fetch_user(db: Session, username: str, *, purpose: str = "") -> User:
     return user
 
 
+def _adopt_kerberos_account(db: Session, info: dict) -> None:
+    """Vor dem Einschalten von LDAP per Kerberos angelegte Konten heißen nach dem Kurznamen
+    und haben weder UUID noch UPN. Dieselbe Person behält ihr Konto samt Buchungen, statt
+    ein zweites zu erhalten – nur, wenn der Eintrag aus der Domäne des Realms stammt."""
+    name, uuid = info["username"].lower(), info["details"]["ldap_uuid"]
+    short = (info.get("short_name") or "").lower()
+    domain = ".".join(re.findall(r"(?:^|,)\s*dc=([^,]+)", info["dn"], re.IGNORECASE)).lower()
+    if not short or name == short or domain != kerberos_auth.expected_realm(settings_service.get_all(db)).lower():
+        return
+    known = or_(User.username == name, User.ldap_uuid == uuid) if uuid else User.username == name
+    if db.scalar(select(User.id).where(known).limit(1)):
+        return
+    user = db.scalar(select(User).where(
+        User.username == short, User.auth_source == "ldap", User.ldap_uuid.is_(None), User.upn == ""))
+    if user is not None:
+        user.username = name
+        db.flush()
+
+
 def _import_from_directory(db: Session, uname: str, suffix: str) -> User:
     try:
         info = ldap_auth.fetch_user(db, uname)
@@ -37,6 +57,7 @@ def _import_from_directory(db: Session, uname: str, suffix: str) -> User:
         raise HTTPException(status_code=503, detail=DIRECTORY_DOWN) from exc
     if info is None:
         raise HTTPException(status_code=404, detail=f"Benutzer '{uname}'{suffix} nicht gefunden.")
+    _adopt_kerberos_account(db, info)
     try:
         return ldap_auth.upsert_ldap_user(db, info["username"], **info["details"])
     except ldap_auth.AccountConflict as exc:
@@ -48,6 +69,7 @@ def login_directory_user(db: Session, info: dict) -> User:
     """Konto zu einem authentifizierten AD-Benutzer (ldap_auth.fetch_user) anlegen
     bzw. auffrischen und die Rollen aus seinen Gruppen übernehmen. AccountConflict,
     wenn der Name schon anders vergeben ist."""
+    _adopt_kerberos_account(db, info)
     user = ldap_auth.upsert_ldap_user(db, info["username"], **info["details"])
     ldap_auth.sync_ad_roles(db, user, info["groups"], settings_service.get_all(db))
     return user
@@ -58,21 +80,6 @@ def _assign_default_role(db: Session, user: User, cfg: dict) -> None:
     if role:
         user.roles = [role]
         user.ad_role_names = json.dumps([role.name])
-
-
-def _adopt_kerberos_account(db: Session, short: str, info: dict) -> None:
-    """Vor dem Einschalten von LDAP per Kerberos angelegte Konten heißen nach dem
-    Kurznamen und haben weder UUID noch UPN. Dieselbe Person behält ihr Konto samt
-    Buchungen, statt ein zweites zu erhalten."""
-    name, uuid = info["username"].lower(), info["details"]["ldap_uuid"]
-    if name == short or db.scalar(select(User.id).where(
-            or_(User.username == name, User.ldap_uuid == uuid) if uuid else User.username == name)):
-        return
-    user = db.scalar(select(User).where(
-        User.username == short, User.auth_source == "ldap", User.ldap_uuid.is_(None), User.upn == ""))
-    if user is not None:
-        user.username = name
-        db.flush()
 
 
 def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
@@ -91,7 +98,7 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
         if info is None:
             log.warning("SSO für %r abgelehnt: kein nutzbares AD-Konto.", principal_name)
             raise HTTPException(status_code=403, detail="SSO-Anmeldung nicht möglich (kein aktives Konto im Verzeichnis gefunden).")
-        _adopt_kerberos_account(db, principal_name.lower(), info)
+        info["short_name"] = info.get("short_name") or principal_name
         try:
             return login_directory_user(db, info)
         except ldap_auth.AccountConflict as exc:

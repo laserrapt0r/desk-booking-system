@@ -4,7 +4,7 @@ import { roomCorners } from "../geometry.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
 import { snapToleranceWorld, svgPoint } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
-import { roomContents, placementValid, syncRoomBBox } from "./placement.js";
+import { markPlacement, placementValid, roomContents, syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { shiftRoomLabel } from "./rooms.js";
@@ -77,10 +77,7 @@ export function carryFrom(refs) {
  *  einem fremden Tisch oder außerhalb jedes Zimmers) werden markiert. */
 export function applyCarry(carry, dx, dy) {
   for (const c of carry) applySnapshotDelta(c.ref, c.start, dx, dy);
-  for (const { ref } of carry) {
-    if (placementValid(ref, ref.type ? "element" : "desk", ref)) delete ref._invalid;
-    else ref._invalid = true;
-  }
+  for (const { ref } of carry) markPlacement(ref);
 }
 
 export function enableMoveDrag(shape, item, kind) {
@@ -121,7 +118,7 @@ export function enableMoveDrag(shape, item, kind) {
         if (state.multiSelection.some((s) => s.ref._invalid)) {
           applyMultiDelta(starts, lastValid.dx, lastValid.dy, carry);
         }
-        for (const s of state.multiSelection) delete s.ref._invalid;
+        for (const s of state.multiSelection) markPlacement(s.ref);
         render(); renderProps(false);
       });
       return;
@@ -242,7 +239,7 @@ export function enableMoveDrag(shape, item, kind) {
       markDirty(); render(); renderProps(false);
     }, () => {
       if (shiftClick && !shiftMoved) {
-        delete item._invalid;
+        markPlacement(item);
         shiftClickEnd();
         return;
       }
@@ -252,7 +249,7 @@ export function enableMoveDrag(shape, item, kind) {
         applyLabel();
         applyCarry(carry, item.x - start.x, item.y - start.y);
       }
-      delete item._invalid;
+      markPlacement(item);
       // Türen und Fenster docken an der nächstgelegenen Wand an
       // (Dicke, Ausrichtung, deckend) – nicht bei gedrückter Shift-Taste
       if (!magnetOff && (item.type === "door" || item.type === "window")

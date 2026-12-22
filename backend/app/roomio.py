@@ -356,7 +356,9 @@ def import_rooms(db: Session, data: dict) -> dict:
     )))
 
     for r in parsed.rooms:
-        room = db.scalar(select(Room).where(Room.room_number == r.room_number))
+        # Sperren: ein gleichzeitig gespeicherter Entwurf zählt sonst dieselbe Revision hoch
+        room = db.scalar(select(Room).where(Room.room_number == r.room_number)
+                         .with_for_update().execution_options(populate_existing=True))
         if room is None:
             room = Room(room_number=r.room_number, name=r.name)
             db.add(room)

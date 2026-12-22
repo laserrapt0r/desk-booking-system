@@ -9,11 +9,37 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 ### Neu
 - **Anwesenheitsliste einstellbar** (Administration → Buchung & System): für alle Angemeldeten,
   nur für Rollen mit dem neuen Recht „Anwesenheitsliste einsehen" oder ausgeschaltet. Die
-  Startseite zeigt, wer die eigene Angabe sieht.
+  Startseite zeigt, wer die eigene Angabe sieht. Ändert sich der Personenkreis, während die
+  Seite offen ist, fragt sie vor dem Eintragen erneut.
+- **Notzugang auf dem Server**, wenn sich kein Administrator mehr anmelden kann
+  ([BETRIEB.md](BETRIEB.md)).
+- **Datenbankpasswort ändern** mit einem Befehl; Sonderzeichen im Passwort sind erlaubt.
+- **`HTTP_BIND`** in der `.env` legt Adresse und Port fest. Wer dafür bisher eine eigene
+  Override-Datei nutzt, liest vor dem Update den Hinweis in [BETRIEB.md](BETRIEB.md).
+
+### Geändert
+- `POSTGRES_PASSWORD` muss in der `.env` gesetzt sein, sonst startet die Anwendung nicht.
+- **Einstellungs-Import mit anderem LDAP- oder Mailserver** gelingt jetzt. Das gespeicherte
+  Passwort wird dabei gelöscht und muss neu eingegeben werden.
+- **Name und E-Mail von AD-Konten** sind in der Benutzerverwaltung gesperrt, weil die nächste
+  Anmeldung sie ohnehin aus dem AD überschreibt.
 
 ### Behoben
 - **Pfeiltasten bei gedrehter Ansicht** folgen auch nach vielen Schritten genau der Richtung:
   Gerundet wird nur noch die Ziellage, nicht mehr jeder einzelne Schritt.
+- **Raumeditor:** Bündig stehende Tische lassen sich schräg drehen, ohne als überlappend zu
+  gelten. Ein bloßer Klick erzeugt keinen Rückgängig-Schritt und löscht keine
+  Überlappungsmarkierung. Leere Zahlenfelder behalten ihren Wert. „Wiederherstellen" fragt nach,
+  bevor es einen fremden Entwurf ersetzt.
+- **Buchen:** Verspätete Antworten landen nicht mehr im falschen Dialog. Wechselt in einem
+  anderen Tab das Konto, bucht die Seite nicht unbemerkt für die andere Person. Deaktivierte,
+  gelöschte oder fest vergebene Tische führen zum Neuladen des Plans.
+- **Verwaltung:** Formulare speichern nur noch geänderte Felder und überschreiben damit keine
+  gleichzeitigen Änderungen anderer. Leere Zahlenfelder gelten nicht mehr als „unbegrenzt". Läuft
+  die Sitzung beim Speichern ab, bleiben die Eingaben erhalten.
+- **AD und Kerberos:** Ein vor der AD-Anbindung per Kerberos angelegtes Konto wird bei der
+  ersten AD-Anmeldung weitergeführt, statt doppelt angelegt zu werden.
+- **E-Mail:** Ein langsamer Mailserver hält die Hintergrundjobs nicht mehr auf.
 
 ## Version 0.20.0 (22.12.2026)
 

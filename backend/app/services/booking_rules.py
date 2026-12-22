@@ -3,11 +3,12 @@ und die daran hängende automatische Anwesenheit."""
 from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import settings_service
-from ..models import Booking, Desk, Presence
+from ..models import Booking, Desk, Presence, Role, RolePermission
 
 STATUS_ACTIVE = "active"
 STATUS_CANCELLED = "cancelled"
@@ -108,6 +109,32 @@ def clear_all_presence(db: Session) -> None:
         .execution_options(synchronize_session=False)
     )
     db.execute(delete(Presence))
+
+
+class PresenceShown(BaseModel):
+    """Personenkreis, den die Oberfläche beim Eintragen angezeigt hat (aus GET /api/presence)."""
+    visibility: str = Field(max_length=32)
+    audience: list[str] = Field(default=[], max_length=1000)
+
+
+def presence_audience(db: Session) -> list[str]:
+    """Namen der Rollen, die die beschränkte Anwesenheitsliste sehen."""
+    return list(db.scalars(
+        select(Role.name).join(RolePermission, RolePermission.role_id == Role.id)
+        .where(RolePermission.permission == "presence.view").distinct().order_by(Role.name)))
+
+
+def ensure_presence_consent(db: Session, shown: PresenceShown | None) -> None:
+    """409, wenn die Liste inzwischen für einen anderen Kreis sichtbar ist, als die Seite
+    beim Eintragen angezeigt hat (None: Aufrufer ohne Oberfläche)."""
+    if shown is None:
+        return
+    visibility = settings_service.get(db, "presence.visibility")
+    audience = presence_audience(db) if visibility == "permission" else []
+    if (visibility, audience) != (shown.visibility, shown.audience):
+        raise HTTPException(status_code=409, detail=(
+            "Wer die Anwesenheitsliste sieht, wurde inzwischen geändert. Bitte prüfen Sie die Angabe "
+            "auf der Startseite und bestätigen Sie erneut."))
 
 
 def reset_auto_presence(db: Session, until: datetime) -> None:

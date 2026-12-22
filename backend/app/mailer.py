@@ -82,7 +82,10 @@ def _ssl_context(cfg: dict) -> ssl.SSLContext:
     return ctx
 
 
-def send_mail(db: Session, to: str, subject: str, body: str) -> None:
+def send_mail(db: Session, to: str, subject: str, body: str, *, patience: int = 50) -> None:
+    """`patience`: so viele Sekunden darf der verbundene Server für eine Antwort brauchen.
+    Manche prüfen die Mail erst auf Viren; bräche der Versand vorher ab, käme sie an und
+    ginge trotzdem beim nächsten Versuch noch einmal hinaus."""
     cfg = settings_service.get_all(db)
     if not cfg["mail.enabled"] or not cfg["mail.host"]:
         raise MailConfigError("Mailversand ist nicht konfiguriert/aktiviert")
@@ -113,6 +116,8 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
         if not to.isascii() and not server.has_extn("smtputf8"):
             # smtplib meldete das wie eine Serverstörung – betroffen ist aber nur diese Mail
             raise AddressNotSupported("Der Mailserver unterstützt keine Umlaute oder Sonderzeichen in E-Mail-Adressen.")
+        if getattr(server, "sock", None):
+            server.sock.settimeout(patience)
         server.send_message(msg)
     finally:
         # quit() kann selbst scheitern (Verbindung bereits weg) – das darf den
