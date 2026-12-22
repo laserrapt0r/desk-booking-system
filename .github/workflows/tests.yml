@@ -1,0 +1,41 @@
+# Alle automatischen Tests bei jedem Push/PR. Jeder Job baut seinen eigenen
+# Wegwerf-Stack (siehe tests/README.md); dieselben Skripte laufen auch lokal.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: API und Hintergrundjobs
+            run: tests/stack.sh test
+          - name: Update von 0.15.2
+            run: tests/upgrade.sh
+          - name: Browser
+            run: tests/browser/lauf.sh
+          - name: LDAP und Kerberos
+            run: tests/integration/lauf.sh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # der Update-Test baut die alte Version aus der Historie
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
