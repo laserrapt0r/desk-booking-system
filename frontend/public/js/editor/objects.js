@@ -44,14 +44,15 @@ export function addObject(type, at = null) {
       return;
     }
     if (at) {
-      // Rechtsklick-Position: Platzierungsregeln direkt prüfen
-      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: 0 };
+      // Rechtsklick-Position: Platzierungsregeln direkt prüfen (in der Drehung,
+      // mit der das Objekt eingefügt wird)
+      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: insertRotation };
       if (!centerInAnyRoom(x, y, defaults.w, defaults.h) || overlapsOther(candidate)) {
         showStatus(status(), "An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen und dürfen nichts überlappen.", "error");
         return;
       }
     } else {
-      const spot = findFreeSpotInRooms(defaults.w, defaults.h);
+      const spot = findFreeSpotInRooms(defaults.w, defaults.h, insertRotation);
       if (!spot) {
         showStatus(status(), "Kein freier Platz in den Zimmern gefunden. Bitte Zimmer vergrößern oder Objekte verschieben.", "error");
         return;
@@ -61,13 +62,13 @@ export function addObject(type, at = null) {
     }
   } else if (FURNITURE_TYPES.has(type)) {
     if (at) {
-      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: 0, type };
+      const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: insertRotation, type };
       if (overlapsOther(candidate)) {
         showStatus(status(), "An dieser Stelle nicht möglich: Das Objekt würde andere Einrichtung überlappen.", "error");
         return;
       }
     } else {
-      const spot = findFreeSpotNearViewCenter(defaults.w, defaults.h);
+      const spot = findFreeSpotNearViewCenter(defaults.w, defaults.h, insertRotation);
       x = spot.x;
       y = spot.y;
     }

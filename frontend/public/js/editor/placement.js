@@ -58,11 +58,13 @@ export function placementValid(candidate, kind, original = candidate) {
   return true;
 }
 
-export function findFreeSpotInRooms(w, h) {
+/** Freier Platz für einen neuen Tisch; `rotation` ist die Drehung, mit der er
+ *  eingefügt wird (bei gedrehter Ansicht ≠ 0) – geprüft wird die echte Lage. */
+export function findFreeSpotInRooms(w, h, rotation = 0) {
   for (const zimmer of roomsOf()) {
     for (let y = zimmer.y + GRID; y + h < zimmer.y + zimmer.h; y += GRID * 2) {
       for (let x = zimmer.x + GRID; x + w < zimmer.x + zimmer.w; x += GRID * 2) {
-        const candidate = { x, y, w, h, rotation: 0, is_active: true };
+        const candidate = { x, y, w, h, rotation, is_active: true };
         // Bei Polygon-Zimmern (Trapez) muss der Mittelpunkt in der Form liegen
         if (!overlapsOther(candidate) && centerInAnyRoom(x, y, w, h)) return { x, y };
       }
@@ -71,7 +73,7 @@ export function findFreeSpotInRooms(w, h) {
   return null;
 }
 
-export function findFreeSpotNearViewCenter(w, h) {
+export function findFreeSpotNearViewCenter(w, h, rotation = 0) {
   const center = worldViewCenter();
   const baseX = snap(center.x - w / 2);
   const baseY = snap(center.y - h / 2);
@@ -79,7 +81,7 @@ export function findFreeSpotNearViewCenter(w, h) {
     const y = baseY + ring * GRID * 2;
     for (let dx = 0; dx <= ring; dx += 1) {
       for (const x of [baseX + dx * GRID * 2, baseX - dx * GRID * 2]) {
-        const candidate = { x, y, w, h, rotation: 0, type: "cabinet" };
+        const candidate = { x, y, w, h, rotation, type: "cabinet" };
         if (!overlapsOther(candidate)) return { x, y };
       }
     }
