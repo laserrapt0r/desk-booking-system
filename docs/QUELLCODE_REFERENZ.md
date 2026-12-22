@@ -255,7 +255,7 @@ Erstbefüllung bei leerer Datenbank:
   (`TextStyle`/`RoomTextStyles`) für das Schriftbild der drei
   Zimmer-Textausgaben und `corner_angles` für fest vorgegebene
   Zimmer-Innenwinkel je Ecken-Index)/`ExportDesk`, `ExportParameter`, `Point`.
-  Formatkennung `shared-desk-buchung/rooms`, **Version 2**
+  Formatkennung `FORMAT_ID`, **Version 2**
   (`SUPPORTED_VERSIONS = (1, 2)`).
 - `export_rooms(db)` – vollständiger Export (Bereiche, Layouts, Tische, Parameterwerte).
 - `import_rooms(db, data)` – validiert, **upsertet** Bereiche per Raumnummer und Tische

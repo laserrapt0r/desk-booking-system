@@ -354,5 +354,5 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 ## 11. Abgrenzung (nicht gefordert)
 
 - Kein Check-in per QR/NFC, keine Auslastungs-Analytics, keine Kalender-Integration
-  (Microsoft 365/Google) – marktüblich, aber nicht Teil des Auftrags.
+  (Microsoft 365/Google) – marktüblich, aber nicht Teil des Projektumfangs.
 - Kein Mobile-Native-App; mobile Nutzung über den responsiven Browser-Client.
