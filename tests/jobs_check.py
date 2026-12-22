@@ -1,20 +1,25 @@
 """Prüfungen, die Datenbank und Uhrzeit brauchen (Hintergrundjobs). Läuft NUR im
 Backend-Container eines Wegwerf-Teststacks (tests/stack.sh test)."""
+import asyncio
 import json
+import os
 import sys
 from datetime import date, datetime, time, timedelta
 
 sys.path.insert(0, "/srv")
 
 from fastapi import HTTPException  # noqa: E402
-from sqlalchemy import delete, select, text  # noqa: E402
+from sqlalchemy import create_engine, delete, select, text  # noqa: E402
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import mailer, scheduler, settings_service  # noqa: E402
-from app.db import SessionLocal  # noqa: E402
-from app.models import Booking, Desk, Presence, Role, Room, Setting, User  # noqa: E402
+from app import config, mailer, main as app_main, scheduler, settings_service  # noqa: E402
+from app.db import SessionLocal, engine  # noqa: E402
+from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, rooms as rooms_router  # noqa: E402
+from app.routers.admin import users as users_router  # noqa: E402
+from app.routers.admin.feedback import delete_bugreport  # noqa: E402
 from app.routers.admin.users import _rename_ad_role  # noqa: E402
-from app.services import layout  # noqa: E402
+from app.services import authz, layout  # noqa: E402
 from app.services.booking_rules import cancel_booking, cancel_future_bookings  # noqa: E402
 
 DAY = timedelta(days=1)
@@ -59,7 +64,148 @@ def shown(db) -> dict[int, str]:
     return {p.user_id: p.room_number for p in db.scalars(select(Presence))}
 
 
+def call(path: str) -> tuple[int, dict, dict]:
+    """GET direkt gegen die ASGI-Anwendung (ohne Server): Status, Kopfzeilen, JSON."""
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
+             "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "", "headers": [],
+             "client": ("127.0.0.1", 1), "server": ("test", 80)}
+    asyncio.run(app_main.app(scope, receive, send))
+    body = b"".join(m.get("body", b"") for m in sent[1:])
+    return sent[0]["status"], {k.decode(): v.decode() for k, v in sent[0]["headers"]}, json.loads(body)
+
+
+def check_database_errors() -> None:
+    """Datenbankausfall → 503, Fehler erst beim Commit → 409/422/503 statt 500."""
+    try:
+        SessionLocal.configure(bind=create_engine("postgresql+psycopg://x:x@127.0.0.1:1/x"))
+        status, headers, _ = call("/api/health")
+        assert status == 503 and headers["x-frame-options"] == "DENY", status
+    finally:
+        SessionLocal.configure(bind=engine)
+    real = SessionLocal.class_.commit
+    for error, expected in ((IntegrityError, 409), (DataError, 422), (OperationalError, 503)):
+        def failing(_self, error=error):
+            raise error("COMMIT", {}, Exception("geheimer Wert"))
+        SessionLocal.class_.commit = failing
+        try:
+            status, headers, body = call("/api/health")
+        finally:
+            SessionLocal.class_.commit = real
+        assert (status, headers["x-frame-options"]) == (expected, "DENY"), (error, status)
+        assert "geheim" not in body["detail"]
+
+
+def check_unreadable_settings(db) -> None:
+    """Bereits gespeicherte unzulässige Zeichen legen Ausgabe und Formular nicht lahm."""
+    db.merge(Setting(key="app.name", value='"A\\ud800\\u0000B\\nC"'))
+    db.flush()
+    name = settings_service.get_all(db)["app.name"]
+    assert name.encode("utf-8").decode() == "A\ufffd\ufffdB C", ascii(name)
+    settings_service.set_many(db, {"app.name": name})
+    db.rollback()
+
+
+def check_ad_admins(db, user) -> None:
+    """Volladmins, deren Rechte nur aus AD-Gruppen stammen, gelten nicht als sicher."""
+    full = db.scalar(select(Role).where(Role.name == "Administrator"))
+    before = authz.count_full_admins(db)
+    user.roles = [full]
+    user.ad_role_names = json.dumps([full.name])
+    after = authz.count_full_admins(db)
+    assert (after.safe, after.total) == (before.safe, before.total + 1), (before, after)
+    try:  # der letzte sichere geht, ein AD-Admin bliebe: abgelehnt
+        authz.ensure_full_admin_remains(db, authz.FullAdmins(safe=after.safe + 1, total=after.total + 1))
+        for other in db.scalars(select(User).where(User.auth_source == "local")):
+            other.is_active = False
+        authz.ensure_full_admin_remains(db, after)
+        raise AssertionError("letzter sicherer Volladmin entfernt")
+    except HTTPException as exc:
+        assert exc.status_code == 409
+    # Ohne sicheren Volladmin bleibt die Verwaltung bedienbar, nur die letzte
+    # Zuordnung mit vollen Rechten nicht löschbar
+    only_ad = authz.count_full_admins(db)
+    assert only_ad.safe == 0 and only_ad.total >= 1
+    authz.ensure_full_admin_remains(db, only_ad)
+    db.execute(delete(AdGroupMapping))
+    mappings = [AdGroupMapping(group_dn=f"CN={n}", role_id=full.id) for n in "ab"]
+    db.add_all(mappings)
+    db.flush()
+    users_router.delete_mapping(mappings[0].id, db=db, actor=user)
+    try:
+        users_router.delete_mapping(mappings[1].id, db=db, actor=user)
+        raise AssertionError("letzte Admin-Zuordnung gelöscht")
+    except HTTPException as exc:
+        assert exc.status_code == 409
+    user.ad_role_names = "[]"  # dieselbe Rolle von Hand vergeben: sicher
+    assert authz.count_full_admins(db).safe == 1
+    db.rollback()
+
+
+def check_reminder_reload(db, desk, other_desk, user, day) -> None:
+    """Wird während des Versands storniert, geht für diese Buchung keine Mail mehr raus."""
+    reset(db)
+    first, second = book(db, desk, user, day, day + DAY), book(db, other_desk, user, day, day + DAY)
+    pending, sent = {first.id, second.id}, []
+
+    def send(_db, _to, subject, _body):
+        sent.append(subject)
+        with SessionLocal() as other:
+            for booking in other.scalars(select(Booking).where(Booking.id.in_(pending))):
+                if booking.desk.name not in subject:
+                    booking.status = "cancelled"
+            other.commit()
+
+    mailer.send_mail = send
+    scheduler.process_reminders()
+    assert len(sent) == 1, sent
+
+
+def check_bugreport_folder(db, user) -> None:
+    report = BugReport(user_id=user.id, title="Ordner")
+    db.add(report)
+    db.flush()
+    folder = os.path.join(config.DATA_DIR, "bugreports", str(report.id))
+    os.makedirs(folder)
+    path = os.path.join(folder, "a.png")
+    open(path, "wb").close()
+    db.add(BugReportImage(report_id=report.id, filename="a.png", content_type="image/png", path=path))
+    db.commit()
+    db.expire_all()
+    delete_bugreport(report.id, db=db, _=user)
+    db.commit()
+    assert not os.path.exists(folder)
+
+
+def check_mail_subject(db) -> None:
+    messages = []
+
+    class FakeSmtp:
+        def __init__(self, *_, **__): pass
+        def login(self, *_): pass
+        def quit(self): pass
+        def send_message(self, msg): messages.append(msg)
+
+    real, mailer.smtplib.SMTP = mailer.smtplib.SMTP, FakeSmtp
+    try:
+        settings_service.set_many(db, {"mail.enabled": True, "mail.host": "x", "mail.security": "none",
+                                       "mail.password": "x", "mail.from": "a@example.org"})
+        mailer.send_mail(db, "b@example.org", "Tisch\r\nBcc: c@example.org", "Text")
+    finally:
+        mailer.smtplib.SMTP = real
+        db.rollback()
+    assert messages[0]["Subject"] == "Tisch Bcc: c@example.org" and messages[0]["Bcc"] is None
+
+
 def main() -> None:
+    check_database_errors()
     with SessionLocal() as db:
         area = db.scalar(select(Room).where(Room.room_number == "G1"))
         desk, other_desk = (db.scalar(select(Desk).where(Desk.room_id == area.id, Desk.name == n))
@@ -70,6 +216,10 @@ def main() -> None:
         db.add(user)
         db.commit()
         uid = user.id
+        check_unreadable_settings(db)
+        check_ad_admins(db, user)
+        check_bugreport_folder(db, user)
+        check_mail_subject(db)
         # Der echte Minutenjob soll nicht dazwischenfunken: Zieltag weit in der Zukunft
         day = TODAY + 10 * DAY
 
@@ -149,6 +299,7 @@ def main() -> None:
         db.commit()
         scheduler.process_reminders()
         assert sent == ["job@example.org"]
+        check_reminder_reload(db, desk, other_desk, user, day)
 
         # Beendete Buchungen: nicht stornierbar
         reset(db)

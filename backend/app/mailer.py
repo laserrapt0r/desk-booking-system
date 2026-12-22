@@ -11,6 +11,7 @@ from email.message import EmailMessage
 from sqlalchemy.orm import Session
 
 from . import config, settings_service
+from .fields import to_single_line
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
     msg = EmailMessage()
     msg["From"] = cfg["mail.from"] or cfg["mail.username"]
     msg["To"] = to
-    msg["Subject"] = subject
+    msg["Subject"] = to_single_line(subject)  # Namen aus Altbeständen
     msg.set_content(body)
 
     host, port = cfg["mail.host"], int(cfg["mail.port"])

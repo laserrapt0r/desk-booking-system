@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from . import config, geometry, mailer, settings_service
 from .db import SessionLocal
@@ -44,10 +45,12 @@ def process_auto_presence() -> None:
                 )
                 if now < trigger:
                     continue
-                if db.get(Presence, booking.user_id) is None:
-                    db.add(Presence(user_id=booking.user_id, auto=True,
-                                    room_number=geometry.zimmer_number_for_desk(booking.desk)))
-                    db.flush()
+                # Eine vorhandene (selbst eingetragene) Anwesenheit bleibt
+                db.execute(
+                    pg_insert(Presence).values(user_id=booking.user_id, auto=True,
+                                               room_number=geometry.zimmer_number_for_desk(booking.desk))
+                    .on_conflict_do_nothing(index_elements=["user_id"])
+                )
                 booking.auto_presence_done = True
             db.commit()
         except Exception:  # noqa: BLE001
@@ -114,15 +117,16 @@ def process_reminders() -> None:
                 return
             lead = timedelta(hours=int(cfg["reminder.lead_hours"]))
             now = datetime.now()
-            bookings = db.scalars(
-                select(Booking).where(
-                    Booking.status == STATUS_ACTIVE,
-                    Booking.reminder_sent.is_(False),
-                    Booking.start_at > now,
-                    Booking.start_at <= now + lead,
-                )
-            ).all()
-            for booking in bookings:
+            due = (Booking.status == STATUS_ACTIVE, Booking.reminder_sent.is_(False),
+                   Booking.start_at > now, Booking.start_at <= now + lead)
+            for booking_id in db.scalars(select(Booking.id).where(*due)).all():
+                # Jede Mail kann Sekunden dauern: die Buchung unmittelbar vorher neu
+                # lesen – sie kann inzwischen storniert, der Bereich gelöscht sein
+                db.commit()
+                db.expire_all()
+                booking = db.scalar(select(Booking).where(Booking.id == booking_id, *due))
+                if booking is None or not (booking.desk.is_active and booking.desk.room.is_active):
+                    continue
                 user = booking.user
                 if user is None or not user.email:
                     booking.reminder_sent = True  # keine Zustellmöglichkeit
@@ -136,9 +140,10 @@ def process_reminders() -> None:
                     # Sofort festschreiben: Scheitert eine spätere Mail bzw. der
                     # Job, würde diese Erinnerung sonst erneut verschickt
                     db.commit()
-                    log.info("Erinnerung für Buchung %s an %s gesendet", booking.id, user.email)
+                    log.info("Erinnerung für Buchung %s an %s gesendet", booking_id, user.email)
                 except Exception as exc:  # noqa: BLE001
-                    log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking.id, exc)
+                    db.rollback()
+                    log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, exc)
             db.commit()
         except Exception:  # noqa: BLE001
             log.exception("Fehler im Erinnerungsjob")

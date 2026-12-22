@@ -50,6 +50,8 @@ def all_bookings(
         start = earliest
     if end < start:
         raise HTTPException(status_code=422, detail="Das Ende der Datumsspanne liegt vor dem Beginn.")
+    if end == date.max:  # der Folgetag wäre nicht mehr darstellbar
+        raise HTTPException(status_code=422, detail="Das Ende der Datumsspanne liegt zu weit in der Zukunft.")
     window_start = datetime.combine(start, time.min)
     window_end = datetime.combine(end, time.min) + timedelta(days=1)
     bookings = db.scalars(

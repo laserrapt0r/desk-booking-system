@@ -1,12 +1,14 @@
 """Administration: Fehlermeldungen (Status, Kommentare, Bilder) und Featurewünsche."""
 import os
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ... import config
 from ...db import get_db
 from ...deps import require_perms
 from ...models import BugReport, BugReportComment, FeatureRequest, User
@@ -45,7 +47,7 @@ class BugStatusPayload(BaseModel):
 
 
 class BugCommentPayload(BaseModel):
-    text: str = Field(min_length=1, max_length=8000)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
 
 
 @router.post("/bugreports/{report_id}/comments", status_code=201)
@@ -56,7 +58,7 @@ def add_bugreport_comment(report_id: int, payload: BugCommentPayload,
     report = db.get(BugReport, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Fehlermeldung nicht gefunden.")
-    db.add(BugReportComment(report_id=report.id, user_id=actor.id, text=payload.text.strip()))
+    db.add(BugReportComment(report_id=report.id, user_id=actor.id, text=payload.text))
     return {"ok": True}
 
 
@@ -81,6 +83,10 @@ def delete_bugreport(report_id: int, db: Session = Depends(get_db),
             os.remove(image.path)
         except OSError:
             pass
+    try:
+        os.rmdir(os.path.join(config.DATA_DIR, "bugreports", str(report.id)))
+    except OSError:
+        pass  # keine Bilder oder nicht leer
     db.delete(report)
     return {"ok": True}
 

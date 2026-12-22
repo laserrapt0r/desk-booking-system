@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ...db import get_db
 from ...deps import require_perms
+from ...fields import Name, SortOrder
 from ...models import Floor, Location, Room, User
 
 router = APIRouter()
@@ -14,15 +15,15 @@ router = APIRouter()
 # --- Standorte & Stockwerke -----------------------------------------------------
 
 class LocationPayload(BaseModel):
-    name: str = Field(default="Standort", min_length=1, max_length=255)
+    name: Name = "Standort"
     address: str = Field(default="", max_length=1000)
-    sort_order: int = 0
+    sort_order: SortOrder = 0
 
 
 class FloorPayload(BaseModel):
     location_id: int
-    name: str = Field(default="Stockwerk", min_length=1, max_length=255)
-    sort_order: int = 0
+    name: Name = "Stockwerk"
+    sort_order: SortOrder = 0
 
 
 @router.get("/locations")
