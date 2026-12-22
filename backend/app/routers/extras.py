@@ -3,6 +3,7 @@ import logging
 import os
 import uuid
 from datetime import date, datetime, timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from .. import config, geometry, holidays as holidays_mod
 from ..db import get_db
 from ..deps import get_current_user
+from ..fields import Title
 from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
 from ..services.booking_rules import purge_stale_presence
 
@@ -96,7 +98,6 @@ def set_presence(
     user: User = Depends(get_current_user),
 ):
     purge_stale_presence(db)
-    existing = db.get(Presence, user.id)
     if payload.present:
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
@@ -106,20 +107,20 @@ def set_presence(
                 detail=f"Die Raumnummer '{room_number}' existiert nicht. "
                        "Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.",
             )
-        if existing is None:
-            db.add(Presence(user_id=user.id, room_number=room_number, auto=False))
-        else:
-            existing.room_number = room_number
-            existing.auto = False
-    elif existing is not None:
-        db.delete(existing)
+        # Atomar: parallele Klicks dürfen nicht an der Eindeutigkeit scheitern
+        db.execute(
+            pg_insert(Presence).values(user_id=user.id, room_number=room_number, auto=False)
+            .on_conflict_do_update(index_elements=["user_id"], set_={"room_number": room_number, "auto": False})
+        )
+    else:
+        db.execute(delete(Presence).where(Presence.user_id == user.id))
     return {"ok": True}
 
 
 # --- Featurewünsche mit Voting -------------------------------------------------
 
 class FeaturePayload(BaseModel):
-    title: str = Field(min_length=3, max_length=255)
+    title: Title
     description: str = Field(default="", max_length=4000)
 
 
@@ -150,7 +151,7 @@ def create_feature(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    feature = FeatureRequest(user_id=user.id, title=payload.title.strip(),
+    feature = FeatureRequest(user_id=user.id, title=payload.title,
                              description=payload.description.strip())
     db.add(feature)
     db.flush()
@@ -200,7 +201,7 @@ MAX_BUGREPORTS_PER_DAY = 20
 
 @router.post("/bugreports", status_code=201)
 def create_bugreport(
-    title: str = Form(min_length=3, max_length=255),
+    title: Annotated[Title, Form()],
     description: str = Form(default="", max_length=8000),
     steps: str = Form(default="", max_length=8000),
     files: list[UploadFile] = File(default=[]),
@@ -232,7 +233,7 @@ def create_bugreport(
             raise HTTPException(status_code=422, detail="Bilder dürfen höchstens 5 MB groß sein.")
         images.append((upload, data))
 
-    report = BugReport(user_id=user.id, title=title.strip(),
+    report = BugReport(user_id=user.id, title=title,
                        description=description.strip(), steps=steps.strip())
     db.add(report)
     db.flush()
@@ -256,6 +257,10 @@ def create_bugreport(
                 os.remove(path)
             except OSError:
                 pass
+        try:
+            os.rmdir(target_dir)
+        except OSError:
+            pass
         if isinstance(exc, OSError):
             log.error("Screenshot konnte nicht gespeichert werden: %s", exc)
             raise HTTPException(status_code=500,

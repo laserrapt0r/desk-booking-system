@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import geometry, roomio, settings_service
+from ..fields import Name
 from ..models import Booking, Desk, Room
 from .assignments import assign_desk
 from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
@@ -18,7 +19,7 @@ from .users import get_or_fetch_user
 
 class DeskPayload(BaseModel):
     id: int | None = None
-    name: str = Field(min_length=1, max_length=255)
+    name: Name
     desk_type: str = Field(default="desk", pattern="^(desk|meeting)$")
     x: roomio.Coord = 0
     y: roomio.Coord = 0

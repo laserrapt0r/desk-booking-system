@@ -48,6 +48,8 @@ raumbuchungssystem/
 │       ├── db.py             # SQLAlchemy-Engine, Session, get_db()
 │       ├── models.py         # ORM-Datenmodell
 │       ├── security.py       # Hashing, Sessions, CSRF-Token, Brute-Force-Schutz
+│       ├── fields.py         # Eingabetypen (einzeilige Namen, Sortierung), Prüfung auf unspeicherbare Zeichen
+│       ├── locks.py          # Transaktionsweite Advisory-Locks (Konten, Einstellungen, Raum-Import)
 │       ├── deps.py           # FastAPI-Dependencies (Auth, Berechtigungen)
 │       ├── settings_service.py # Key-Value-Systemeinstellungen inkl. Defaults
 │       ├── seed.py           # Erstbefüllung (Rollen, Admin, Parameter, 2 Gänge)
@@ -167,7 +169,8 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `INITIAL_ADMIN_PASSWORD`
   Strings wie „false" explizit), Wertebereiche (`_RANGES`), Auswahlwerte
   (`mail.security`), URL-Prüfung (`app.base_url`); `ValueError` bei Ungültigem.
 - `set_many(db, updates)` / `set_value(db, key, value)` – prüft alles, dann
-  `check_consistency()` (z. B. `day_start < day_end`), erst danach speichern.
+  `check_consistency()` (z. B. `day_start < day_end`), erst danach speichern
+  (Advisory-Lock ordnet parallele Änderungen, `ON CONFLICT DO UPDATE`).
 - `sanitize_text_style()` – gemeinsame Bereinigung von Schriftbildern
   (Größe 6–80, Farbe nur `#rrggbb`).
 
@@ -283,10 +286,14 @@ Erstbefüllung bei leerer Datenbank:
   `lock_desks_of_rooms()` (Tische nach ID sortiert per `FOR NO KEY UPDATE` sperren –
   Editor und Import, damit Stornierung und gleichzeitige Buchung sich nicht überholen).
 - `authz.py` – `ensure_can_grant()`, `ensure_can_manage()`, `role_perms()`:
-  verglichen werden nur `admin.*`-Rechte.
+  verglichen werden nur `admin.*`-Rechte. `lock_accounts()` vor und
+  `ensure_full_admin_remains()` nach jeder Änderung an Benutzern, Rollen und Zuordnungen:
+  Advisory-Lock, erneute Rechteprüfung, 409 beim Verlust des letzten Volladministrators
+  (Rollen aus `ad_role_names` zählen nicht als sicher).
 - `bookings.py` – `BookingPayload`, `create_booking(db, payload, actor)` inkl.
-  Tageslimits (Zeile des Buchenden wird per `FOR NO KEY UPDATE` gesperrt – verträgt
-  sich mit Fremdschlüssel-Sperren, kein Deadlock bei Kreuzbuchungen) und
+  Tageslimits (`_lock_people()` sperrt Buchenden und Zielperson nach ID sortiert per
+  `FOR NO KEY UPDATE` – ordnet auch Löschen/Deaktivieren der Person, verträgt sich mit
+  Fremdschlüssel-Sperren, kein Deadlock bei Kreuzbuchungen) und
   Doppelbuchungsschutz (Tisch per `FOR NO KEY UPDATE`, aktueller Stand per
   `populate_existing`).
 - `assignments.py` – feste Arbeitsplätze für Editor und Import: `find_assignee()`,
@@ -311,6 +318,10 @@ Erstbefüllung bei leerer Datenbank:
   Passwort-Reset); ② Commit vor dem Senden der Antwort (Status < 400), sonst Rollback;
   ③ Security-Header auf **jeder** Antwort, auch auf 403 (nosniff, X-Frame-Options,
   Referrer-Policy, `Cache-Control: no-store`, API-CSP).
+- `reject_unsafe_json` (`fields.py`, Dependency aller Routen) – 422 bei NUL oder einzelnen
+  Surrogaten im JSON-Body, auch in Schlüsselnamen.
+- `EXPECTED_ERRORS`/`error_response()` – Datenbankfehler aus Handler ODER Commit als 409
+  (Konflikt), 422 (ungültiger Wert) bzw. 503 (Datenbank nicht erreichbar).
 - OpenAPI/Swagger deaktiviert (`docs_url=None`, …).
 - `GET /api/health` – Statusendpunkt.
 
@@ -370,7 +381,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert; Konten mit Rechten, die der Handelnde nicht hat, sind tabu; Passwort-Reset beendet die Sessions des Kontos; Löschen storniert künftige Buchungen der Person) | `admin.users` |
 | Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; nur eigene Rechte vergeb-/entziehbar; Systemrollen unlöschbar, nicht umbenennbar, keine Rechte entziehbar) | `admin.users` |
 | AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` (nur auf Rollen mit eigenen Rechten) | `admin.users` |
-| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `geometry.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
+| Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen; Deaktivieren mit solchen → 409 `BESTAETIGUNG_ERFORDERLICH` mit `future_bookings`, mit `cancel_bookings: true` werden sie storniert), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `geometry.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
 | Editor-Daten | `GET /editor-config` (`{parameters, settings}` – Parameterkatalog und nur die `editor.*`-Einstellungen) | `admin.rooms` |
 | Parameter | `GET/POST /parameters`, `DELETE /parameters/{id}` | `admin.settings` |
 | Einstellungen | `GET /settings` (Geheimnisse maskiert + `.is_set`-Flags, Keytab-/Zertifikatsstatus), `PUT /settings` (partiell, alles-oder-nichts; Typen/Wertebereiche geprüft → 422; leeres Passwort = unverändert; neues LDAP-/Mail-Ziel bei gespeichertem Passwort nur mit Neueingabe, sonst 422; `ldap.default_role` nur mit eigenen Admin-Rechten, sonst 403), `GET /settings/export`, `POST /settings/import` | `admin.settings` |

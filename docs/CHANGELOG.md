@@ -21,6 +21,15 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Import und feste Arbeitsplätze:** Unbekannte oder deaktivierte Personen brechen den
   Import mit Namensnennung ab; bisher wurden ihre Plätze unbemerkt frei buchbar.
   AD-Konten, die sich noch nie angemeldet haben, werden im AD nachgeschlagen.
+- **Lahmlegen über Sonderzeichen:** Nicht speicherbare Zeichen (NUL, halbe UTF-16-Zeichen)
+  in den Einstellungen konnten Anmeldung und Anwendung dauerhaft blockieren. Alle
+  JSON-Eingaben und Import-Dateien mit solchen Zeichen werden abgelehnt, vorhandene
+  beim Lesen ersetzt. Einzeilige Namen (Tisch, Bereich, Standort, Rolle, Anzeigename,
+  Titel, Anwendungsname) dürfen keine Zeilenumbrüche enthalten und nicht leer sein.
+- **Letzter Volladministrator:** Der letzte aktive Volladministrator lässt sich nicht mehr
+  entfernen – auch nicht durch Entzug der eigenen Rolle oder wenn zwei Administratoren
+  sich gleichzeitig die Rechte nehmen. Rechte allein aus AD-Gruppen zählen nicht als
+  Absicherung. Entzogene Rechte gelten auch für bereits wartende Anfragen.
 - **Changelog in der Hilfe** nur noch für Volladministratoren (nennt Betriebsdetails).
 
 ### Behoben
@@ -36,7 +45,21 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   (Buchungshorizont 365 Tage, Tageslimits 100); höhere Altwerte gelten als Höchstwert.
   Tages- und Stundenbuchung lassen sich nicht mehr gleichzeitig abschalten.
 
+- **Gleichzeitige Änderungen:** Löschen eines Bereichs oder Benutzers verliert keine gerade
+  entstehende Buchung mehr und hinterlässt keine ohne Person. Parallel geänderte
+  Buchungszeiten können sich nicht mehr widersprechen, parallele Importe legen Standorte
+  nicht mehr doppelt an.
+- **Fehlermeldungen statt „Interner Fehler":** Konflikte (409), ungültige Werte (422) und eine
+  nicht erreichbare Datenbank (503) werden auch dann gemeldet, wenn sie erst beim
+  Speichern auffallen. Dasselbe gilt für extreme Datums-, Zahlen- und Maßangaben sowie
+  zu tief verschachtelte Import-Dateien.
+- **Erinnerungsmail** entfällt, wenn die Buchung während des Versands storniert wird.
+- Beim Löschen einer Fehlermeldung wird auch ihr Bilderordner entfernt.
+
 ### Geändert
+- **Bereich deaktivieren** mit künftigen Buchungen verlangt eine Bestätigung und storniert
+  sie dann; bisher blieben sie unsichtbar bestehen. Der Import storniert sie und nennt die
+  Anzahl in den Hinweisen.
 - **Import** meldet Verstöße gegen die Platzierungsregeln als Hinweise.
 
 ### Technisch

@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import settings_service
+from ..fields import check_single_line
 from ..models import Booking, Desk, User
 from .booking_rules import STATUS_ACTIVE, validate_date_in_range
 from .users import get_or_fetch_user
@@ -33,7 +34,7 @@ class BookingPayload(BaseModel):
             if self.end_hour <= self.start_hour:
                 raise ValueError("Das Ende muss nach dem Beginn liegen.")
         if self.external_name is not None:
-            self.external_name = self.external_name.strip()
+            self.external_name = check_single_line(self.external_name.strip())
             if not self.external_name:
                 raise ValueError("Der Name der externen Person darf nicht leer sein.")
         if self.for_username and self.external_name:
@@ -79,15 +80,29 @@ def _time_window(payload: BookingPayload, cfg: dict) -> tuple[datetime, datetime
     return start_at, end_at
 
 
+def _lock_people(db: Session, actor: User, target: User | None) -> None:
+    """Sperrt Buchenden und Zielperson und prüft, dass es beide noch gibt: Löschen
+    oder Deaktivieren (admin/users.py) wartet so auf diese Buchung bzw. sie auf jenes –
+    sonst bliebe eine Buchung ohne Person zurück. Zugleich zählen parallele Anfragen
+    desselben Buchenden die Tageslimits nacheinander.
+    Feste Reihenfolge (ID) und FOR NO KEY UPDATE (verträgt sich mit den Sperren der
+    Fremdschlüssel) – sonst Deadlock, wenn A für B und gleichzeitig B für A bucht."""
+    db.flush()
+    ids = {actor.id} | ({target.id} if target else set())
+    active = dict(db.execute(
+        select(User.id, User.is_active).where(User.id.in_(ids)).order_by(User.id)
+        .with_for_update(key_share=True)
+    ).tuples().all())
+    if not active.get(actor.id):
+        raise HTTPException(status_code=401, detail="Nicht angemeldet")
+    if target is not None and not active.get(target.id):
+        raise HTTPException(status_code=404,
+                            detail=f"Das Konto '{target.username}' wurde gelöscht oder deaktiviert.")
+
+
 def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self: bool) -> None:
     """Tageslimits (0 = unbegrenzt): eigene Buchungen zählen pro Person,
-    Buchungen für andere pro Buchendem."""
-    # Zeile des Buchenden sperren, damit parallele Anfragen das Limit nicht
-    # gemeinsam überschreiten (Zählen + Anlegen werden so serialisiert)
-    # key_share=True (FOR NO KEY UPDATE): verträgt sich mit den KEY-SHARE-Sperren,
-    # die Fremdschlüssel beim Anlegen von Buchungen setzen – sonst Deadlock, wenn
-    # A für B und gleichzeitig B für A bucht
-    db.execute(select(User.id).where(User.id == actor.id).with_for_update(key_share=True))
+    Buchungen für andere pro Buchendem. Voraussetzung: _lock_people()."""
     day_begin = datetime.combine(day, time.min)
     day_filter = (
         Booking.status == STATUS_ACTIVE,
@@ -145,6 +160,7 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
             status_code=422,
             detail="Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen.",
         )
+    _lock_people(db, actor, target_user)
     _check_daily_limit(db, cfg, actor, payload.date, for_self)
 
     conflict = db.scalar(

@@ -1,20 +1,21 @@
 """Administration: Bereiche (Gänge), Editor (Layout, Entwurf, Textstile) und
 Export/Import der Raumkonfiguration."""
 import json
-from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ... import geometry, roomio, settings_service
 from ...db import get_db
 from ...deps import require_perms
-from ...models import Booking, Desk, Floor, ParameterDefinition, Room, User
+from ...fields import Name, SortOrder, parse_json_file
+from ...models import Floor, ParameterDefinition, Room, User
 from ...services import layout as layout_service
-from ...services.booking_rules import STATUS_ACTIVE
+from ...services.booking_rules import cancel_future_bookings, count_future_bookings, lock_desks_of_rooms
 from ...services.layout import LayoutPayload
 from ...services.parameters import params_for_desks, room_params
 from ...services.rooms import default_layout, layout_or_default, location_floor_names
@@ -24,12 +25,14 @@ router = APIRouter()
 
 
 class RoomPayload(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    room_number: str = Field(min_length=1, max_length=64)
+    name: Name
+    room_number: Annotated[Name, Field(max_length=64)]
     description: str = ""
     is_active: bool = True
     floor_id: int | None = None
-    sort_order: int = 0
+    sort_order: SortOrder = 0
+    # Bestätigung: beim Deaktivieren künftige Buchungen des Bereichs stornieren
+    cancel_bookings: bool = False
 
 
 def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
@@ -139,24 +142,33 @@ def update_room(room_id: int, payload: RoomPayload, db: Session = Depends(get_db
     if other:
         raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
     _check_floor(db, payload.floor_id)
+    cancelled = 0
+    if not payload.is_active:
+        lock_desks_of_rooms(db, [room.id])
+        future = count_future_bookings(db, room.id)
+        if future and not payload.cancel_bookings:
+            return JSONResponse(status_code=409, content={
+                "detail": f"BESTAETIGUNG_ERFORDERLICH: Der Bereich hat noch {future} künftige Buchung(en), "
+                          "die beim Deaktivieren storniert werden.",
+                "future_bookings": future,
+            })
+        cancelled = cancel_future_bookings(db, room_id=room.id)
     room.name = payload.name
     room.room_number = payload.room_number
     room.description = payload.description
     room.is_active = payload.is_active
     room.sort_order = payload.sort_order
     room.floor_id = payload.floor_id
-    return _room_dict(db, room, include_desks=False)
+    db.flush()
+    return {**_room_dict(db, room, include_desks=False), "cancelled_bookings": cancelled}
 
 
 @router.delete("/rooms/{room_id}")
 def delete_room(room_id: int, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
     room = _get_room(db, room_id)
-    future = db.scalar(
-        select(func.count(Booking.id))
-        .join(Desk, Booking.desk_id == Desk.id)
-        .where(Desk.room_id == room_id, Booking.status == STATUS_ACTIVE, Booking.end_at > datetime.now())
-    )
+    lock_desks_of_rooms(db, [room.id])
+    future = count_future_bookings(db, room.id)
     if future:
         raise HTTPException(
             status_code=409,
@@ -222,10 +234,7 @@ def import_config(file: UploadFile, db: Session = Depends(get_db),
     raw = file.file.read(MAX_IMPORT_SIZE + 1)
     if len(raw) > MAX_IMPORT_SIZE:
         raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+    data = parse_json_file(raw)
     try:
         result = roomio.import_rooms(db, data)
     except roomio.ImportError_ as exc:

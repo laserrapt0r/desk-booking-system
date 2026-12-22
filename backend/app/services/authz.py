@@ -3,10 +3,18 @@
 Verglichen werden bewusst nur admin.*-Berechtigungen: Reine Benutzerverwalter
 sollen normale Benutzer verwalten und z. B. die Rolle "Benutzer" vergeben
 können, aber sich und anderen keine Administrationsrechte verschaffen."""
+import json
+from typing import NamedTuple
+
 from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .. import settings_service
-from ..models import Role, User
+from ..locks import ACCOUNTS, advisory_lock
+from ..models import Role, RolePermission, User, user_roles
+
+FULL_ADMIN_PERMS = {"admin.rooms", "admin.users", "admin.settings"}
 
 
 def admin_perms(perms: set[str]) -> set[str]:
@@ -47,4 +55,70 @@ def ensure_can_change_settings(actor: User, changed: set[str]) -> None:
             status_code=403,
             detail="Diese Einstellungen dürfen nur Volladministratoren (alle Administrationsrechte) "
                    f"ändern: {', '.join(critical)}.",
+        )
+
+
+# --- Letzter Volladministrator ------------------------------------------------
+
+class FullAdmins(NamedTuple):
+    """Anzahl aktiver Volladministratoren. safe: deren Rechte nicht am AD hängen –
+    lokale Konten sowie AD-Konten mit von Hand vergebenen Rollen. Aus AD-Gruppen
+    übernommene Rollen kann eine Änderung im AD (oder an den Zuordnungen) jederzeit
+    entziehen, ohne dass die Anwendung es verhindern könnte."""
+    safe: int
+    total: int
+
+
+def count_full_admins(db: Session) -> FullAdmins:
+    # Bewusst per Abfrage statt über geladene Objekte: nach flush() der wahre Stand
+    db.flush()
+    rows = db.execute(
+        select(User.id, User.auth_source, User.ad_role_names, Role.name, RolePermission.permission)
+        .join(user_roles, user_roles.c.user_id == User.id)
+        .join(Role, Role.id == user_roles.c.role_id)
+        .join(RolePermission, RolePermission.role_id == Role.id)
+        .where(User.is_active.is_(True), RolePermission.permission.in_(FULL_ADMIN_PERMS))
+    )
+    everything: dict[int, set[str]] = {}
+    safe: dict[int, set[str]] = {}
+    for user_id, source, ad_role_names, role_name, permission in rows:
+        everything.setdefault(user_id, set()).add(permission)
+        if source == "local" or role_name not in _ad_roles(ad_role_names):
+            safe.setdefault(user_id, set()).add(permission)
+    return FullAdmins(*(sum(perms == FULL_ADMIN_PERMS for perms in group.values())
+                        for group in (safe, everything)))
+
+
+def _ad_roles(raw: str) -> list[str]:
+    try:
+        return json.loads(raw or "[]")
+    except ValueError:
+        return []
+
+
+def lock_accounts(db: Session, actor: User) -> FullAdmins:
+    """Vor jeder Änderung an Benutzern, Rollen und Zuordnungen: ordnet parallele
+    Änderungen und prüft das Recht des Handelnden erneut – es kann ihm während des
+    Wartens entzogen worden sein. Rückgabe: Stand für ensure_full_admin_remains()."""
+    actor_id = actor.id
+    advisory_lock(db, ACCOUNTS)
+    db.expire_all()  # alles vor der Sperre Gelesene kann veraltet sein
+    current = db.get(User, actor_id)
+    if current is None or not current.is_active:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet")
+    if not current.has_perm("admin.users"):
+        raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Aktion")
+    return count_full_admins(db)
+
+
+def ensure_full_admin_remains(db: Session, before: FullAdmins) -> None:
+    """Nach der Änderung: 409, wenn sie den letzten Volladministrator beseitigt.
+    Installationen, die nie einen „sicheren" hatten, bleiben bedienbar, solange
+    überhaupt einer übrig ist."""
+    after = count_full_admins(db)
+    if (before.safe and not after.safe) or (before.total and not after.total):
+        raise HTTPException(
+            status_code=409,
+            detail="Es muss mindestens ein aktiver Volladministrator bestehen bleiben, dessen Rechte "
+                   "nicht aus einer AD-Gruppe stammen (lokales Konto oder von Hand zugewiesene Rolle).",
         )

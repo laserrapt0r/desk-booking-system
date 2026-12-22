@@ -3,7 +3,7 @@ und die daran hängende automatische Anwesenheit."""
 from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import settings_service
@@ -33,10 +33,11 @@ def validate_date_in_range(db: Session, day: date, *, for_booking: bool, cfg: di
 
 def cancel_future_bookings(
     db: Session, *, user_id: int | None = None, desk_id: int | None = None,
-    except_user_id: int | None = None,
+    room_id: int | None = None, except_user_id: int | None = None,
 ) -> int:
     """Storniert aktive, noch nicht beendete Buchungen einer Person (user_id) bzw.
-    an einem Tisch (desk_id; optional außer denen von except_user_id).
+    an einem Tisch (desk_id; optional außer denen von except_user_id) oder in einem
+    Bereich (room_id).
     Rückgabe: Anzahl stornierter Buchungen."""
     now = datetime.now()
     conditions = [Booking.status == STATUS_ACTIVE, Booking.end_at > now]
@@ -44,6 +45,8 @@ def cancel_future_bookings(
         conditions.append(Booking.user_id == user_id)
     if desk_id is not None:
         conditions.append(Booking.desk_id == desk_id)
+    if room_id is not None:
+        conditions.append(Booking.desk_id.in_(select(Desk.id).where(Desk.room_id == room_id)))
     if except_user_id is not None:
         conditions.append(or_(Booking.user_id.is_(None), Booking.user_id != except_user_id))
     shown = set(db.scalars(select(Booking.user_id).where(
@@ -53,6 +56,15 @@ def cancel_future_bookings(
     )
     clear_auto_presence(db, shown)
     return result.rowcount or 0
+
+
+def count_future_bookings(db: Session, room_id: int) -> int:
+    """Aktive, noch nicht beendete Buchungen im Bereich. Vorher die Tische sperren
+    (lock_desks_of_rooms), sonst fehlt eine gerade entstehende Buchung."""
+    return db.scalar(
+        select(func.count(Booking.id)).join(Desk, Booking.desk_id == Desk.id)
+        .where(Desk.room_id == room_id, Booking.status == STATUS_ACTIVE, Booking.end_at > datetime.now())
+    ) or 0
 
 
 def cancel_booking(db: Session, booking: Booking) -> None:

@@ -25,6 +25,10 @@ und verlinkt in alle Verwaltungsbereiche.
   Stammdaten verwaltet das Active Directory; Rollen erhalten sie über das
   AD-Gruppen-Mapping (siehe unten).
 - Das eigene Konto kann nicht gelöscht oder deaktiviert werden.
+- Mindestens ein aktiver **Volladministrator** (alle drei Administrationsrechte) muss
+  bestehen bleiben, dessen Rechte nicht am AD hängen: ein lokales Konto oder ein AD-Konto
+  mit von Hand zugewiesener Rolle. Änderungen an Benutzern oder Rollen, die den letzten
+  beseitigen, werden abgelehnt.
 - **Löschen** oder **Deaktivieren** eines Benutzers storniert dessen laufende und
   künftige Buchungen (die Tische werden wieder frei). Deaktivieren beendet außerdem sofort
   alle Sitzungen und entwertet offene Links zum Zurücksetzen des Passworts; beim
@@ -93,6 +97,8 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 
 ### 4.1 Grundprinzip
 
+- **Deaktivieren** eines Bereichs mit laufenden oder künftigen Buchungen muss bestätigt
+  werden; die Buchungen werden dabei storniert.
 - Ein Bereich zeigt in der Mitte einen **Flur (Gang)**; an den Seiten liegen **Zimmer**.
   Der Flur kann **ums Eck** geführt werden, und nicht überall müssen Zimmer liegen.
 - **Maßstab:** 1 m = 100 px. Der Editor bietet eine **freie Grundfläche**: Sie können in
@@ -296,7 +302,8 @@ Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import ak
 Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exportdateien
 (Version 1) werden automatisch übernommen. Doppelte Tischnamen innerhalb eines Bereichs und
 ungültige Farbangaben werden mit einer Fehlermeldung abgelehnt; Tische, die durch den
-Import deaktiviert werden, verlieren ihre künftigen Buchungen.
+Import deaktiviert werden, verlieren ihre künftigen Buchungen. Ist ein ganzer Bereich in
+der Datei deaktiviert, werden seine künftigen Buchungen storniert und in den Hinweisen gezählt.
 
 - **Feste Arbeitsplätze:** Kennt das System eine zugewiesene Person nicht (auch nicht im
   AD) oder ist ihr Konto deaktiviert, wird der gesamte Import mit Nennung des Namens

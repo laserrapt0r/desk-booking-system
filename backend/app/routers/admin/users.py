@@ -10,8 +10,16 @@ from sqlalchemy.orm import Session
 from ... import config, security, settings_service
 from ...db import get_db
 from ...deps import require_perms
+from ...fields import Name
 from ...models import AdGroupMapping, Presence, Role, RolePermission, User
-from ...services.authz import ensure_can_grant, ensure_can_manage, role_perms
+from ...services.authz import (
+    FULL_ADMIN_PERMS,
+    ensure_can_grant,
+    ensure_can_manage,
+    ensure_full_admin_remains,
+    lock_accounts,
+    role_perms,
+)
 from ...services.booking_rules import cancel_future_bookings
 
 router = APIRouter()
@@ -34,7 +42,7 @@ def _check_email(value: str | None) -> str | None:
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=2, max_length=255, pattern=r"^[a-zA-Z0-9._-]+$")
-    display_name: str = Field(min_length=1, max_length=255)
+    display_name: Name
     email: str = Field(default="", max_length=255)
     password: str = Field(min_length=10, max_length=1024)
     role_ids: list[int] = []
@@ -48,7 +56,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    display_name: str | None = Field(default=None, max_length=255)
+    display_name: Name | None = None
     email: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=10, max_length=1024)
     role_ids: list[int] | None = None
@@ -97,6 +105,7 @@ def _roles_for_assignment(db: Session, actor: User, current: list[Role], role_id
 @router.post("/users", status_code=201)
 def create_user(payload: UserCreate, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
+    lock_accounts(db, actor)
     if db.scalar(select(User).where(User.username == payload.username.lower())):
         raise HTTPException(status_code=409, detail="Benutzername ist bereits vergeben.")
     user = User(
@@ -117,7 +126,10 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db),
 @router.put("/users/{user_id}")
 def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
-    user = db.get(User, user_id)
+    before = lock_accounts(db, actor)
+    # Sperrt die Zeile auch gegen gleichzeitige Buchungen (create_booking): Beim
+    # Deaktivieren käme sonst eine nach dem Stornieren noch durch
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update(key_share=True))
     if user is None:
         raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
     ensure_can_manage(actor, user)
@@ -147,14 +159,16 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
             security.revoke_credentials(db, user)
             cancel_future_bookings(db, user_id=user.id)
             db.execute(delete(Presence).where(Presence.user_id == user.id))
-    db.flush()
+    ensure_full_admin_remains(db, before)
     return _user_dict(user)
 
 
 @router.delete("/users/{user_id}")
 def delete_user(user_id: int, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
-    user = db.get(User, user_id)
+    before = lock_accounts(db, actor)
+    # Laufende Buchungen für die Person abwarten, neue scheitern danach
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
     if user is None:
         raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
     if user.id == actor.id:
@@ -164,13 +178,14 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
     # ohne Person die Tische)
     cancel_future_bookings(db, user_id=user.id)
     db.delete(user)
+    ensure_full_admin_remains(db, before)
     return {"ok": True}
 
 
 # --- Rollen & Berechtigungen -------------------------------------------------
 
 class RolePayload(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: Name
     description: str = Field(default="", max_length=512)
     permissions: list[str] = []
 
@@ -203,6 +218,7 @@ def _validate_perms(perms: list[str]) -> list[str]:
 @router.post("/roles", status_code=201)
 def create_role(payload: RolePayload, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
+    lock_accounts(db, actor)
     if db.scalar(select(Role).where(Role.name == payload.name)):
         raise HTTPException(status_code=409, detail="Eine Rolle mit diesem Namen existiert bereits.")
     perms = _validate_perms(payload.permissions)
@@ -217,6 +233,7 @@ def create_role(payload: RolePayload, db: Session = Depends(get_db),
 @router.put("/roles/{role_id}")
 def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
+    before = lock_accounts(db, actor)
     role = db.get(Role, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
@@ -246,7 +263,7 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         role.permissions.remove(entry)
     for perm in sorted(perms - old_perms):
         role.permissions.append(RolePermission(permission=perm))
-    db.flush()
+    ensure_full_admin_remains(db, before)
     return _role_dict(role)
 
 
@@ -274,6 +291,7 @@ def _ensure_not_default_role(db: Session, role: Role, action: str) -> None:
 @router.delete("/roles/{role_id}")
 def delete_role(role_id: int, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
+    before = lock_accounts(db, actor)
     role = db.get(Role, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
@@ -282,6 +300,7 @@ def delete_role(role_id: int, db: Session = Depends(get_db),
     _ensure_not_default_role(db, role, "gelöscht")
     ensure_can_grant(actor, role_perms(role))
     db.delete(role)
+    ensure_full_admin_remains(db, before)
     return {"ok": True}
 
 
@@ -303,6 +322,7 @@ def list_mappings(db: Session = Depends(get_db), _: User = Depends(require_perms
 @router.post("/ad-mappings", status_code=201)
 def create_mapping(payload: MappingPayload, db: Session = Depends(get_db),
                    actor: User = Depends(require_perms("admin.users"))):
+    lock_accounts(db, actor)
     role = db.get(Role, payload.role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
@@ -317,10 +337,21 @@ def create_mapping(payload: MappingPayload, db: Session = Depends(get_db),
 @router.delete("/ad-mappings/{mapping_id}")
 def delete_mapping(mapping_id: int, db: Session = Depends(get_db),
                    actor: User = Depends(require_perms("admin.users"))):
+    before = lock_accounts(db, actor)
     mapping = db.get(AdGroupMapping, mapping_id)
     if mapping is None:
         raise HTTPException(status_code=404, detail="Zuordnung nicht gefunden.")
     if mapping.role:
         ensure_can_grant(actor, role_perms(mapping.role))
     db.delete(mapping)
+    db.flush()
+    # Hängen alle Volladministratoren am AD, wirkt das Entfernen der letzten
+    # Zuordnung erst bei ihrer nächsten Anmeldung – dann aber endgültig
+    if mapping.role and FULL_ADMIN_PERMS <= role_perms(mapping.role) and not before.safe and not any(
+            m.role and FULL_ADMIN_PERMS <= role_perms(m.role) for m in db.scalars(select(AdGroupMapping))):
+        raise HTTPException(
+            status_code=409,
+            detail="Diese Zuordnung vergibt als letzte die vollen Administrationsrechte. Bitte zuerst einen "
+                   "Volladministrator mit lokalem Konto oder von Hand zugewiesener Rolle anlegen.",
+        )
     return {"ok": True}

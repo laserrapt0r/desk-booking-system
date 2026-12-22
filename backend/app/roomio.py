@@ -11,6 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import geometry
+from .fields import ImportName, SingleLine, SortOrder
+from .locks import ROOM_IMPORT, advisory_lock
 from .models import Desk, Floor, Location, ParameterDefinition, Room, User
 from .services.assignments import assign_desk, find_assignee
 from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
@@ -51,7 +53,7 @@ MAX_PARAMS = 200
 
 
 class ExportParameter(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: ImportName
     applies_to: Literal["desk", "room", "both"] = "desk"
     value_type: Literal["int", "bool", "text"] = "text"
 
@@ -140,7 +142,7 @@ class ExportLayout(BaseModel):
 
 
 class ExportDesk(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: ImportName
     desk_type: Literal["desk", "meeting"] = "desk"
     x: Coord = 0
     y: Coord = 0
@@ -154,13 +156,13 @@ class ExportDesk(BaseModel):
 
 
 class ExportRoom(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
-    room_number: str = Field(min_length=1, max_length=64)
+    name: ImportName
+    room_number: Annotated[ImportName, Field(max_length=64)]
     description: str = ""
     is_active: bool = True
-    location: str = ""   # Standortname
-    floor: str = ""      # Stockwerkname
-    sort_order: int = 0
+    location: SingleLine = ""   # Standortname
+    floor: SingleLine = ""      # Stockwerkname
+    sort_order: SortOrder = 0
     layout: ExportLayout = ExportLayout()
     desks: list[ExportDesk] = Field(default=[], max_length=MAX_DESKS)
     params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
@@ -277,7 +279,8 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Fl
 def import_rooms(db: Session, data: dict) -> dict:
     """Importiert eine Raumkonfiguration. Bereiche werden anhand der Kennung aktualisiert
     oder neu angelegt; Schreibtische anhand ihres Namens im Raum.
-    Rückgabe: {"stats": Zähler, "warnings": Hinweise zur Platzierung}."""
+    Rückgabe: {"stats": Zähler, "warnings": Hinweise zu Stornierungen und
+    zur Platzierung}."""
     try:
         parsed = ExportFile.model_validate(data)
     except ValidationError as exc:
@@ -304,15 +307,23 @@ def import_rooms(db: Session, data: dict) -> dict:
             y0 = max(0.0, min(d.y for d in r.desks) - 40)
             x1 = max(d.x + d.w for d in r.desks) + 40
             y1 = max(d.y + d.h for d in r.desks) + 40
-            r.layout.elements.append(ExportElement(
-                id="auto-zimmer", type="room", x=x0, y=y0, w=x1 - x0, h=y1 - y0,
-                text="Zimmer", color="#f8fafc",
-            ))
+            try:
+                r.layout.elements.append(ExportElement(
+                    id="auto-zimmer", type="room", x=x0, y=y0, w=x1 - x0, h=y1 - y0,
+                    text="Zimmer", color="#f8fafc",
+                ))
+            except ValidationError as exc:
+                raise ImportError_(f"Bereich '{r.room_number}': Die Schreibtische liegen außerhalb "
+                                   "des darstellbaren Bereichs.") from exc
 
+    # Parallele Importe nacheinander: Standorte und Stockwerke werden per Name
+    # gesucht und sonst angelegt – ohne Eindeutigkeit in der Datenbank
+    advisory_lock(db, ROOM_IMPORT)
     warnings = _placement_warnings(parsed.rooms)
     # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
     assignees = _find_assignees(db, parsed.rooms)
 
+    cancellations: list[str] = []
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}
 
@@ -341,6 +352,11 @@ def import_rooms(db: Session, data: dict) -> dict:
             stats["rooms_updated"] += 1
         room.name = r.name
         room.description = r.description
+        if not r.is_active and room.id:
+            cancelled = cancel_future_bookings(db, room_id=room.id)
+            if cancelled:
+                cancellations.append(f"Bereich '{r.room_number}' ist deaktiviert; "
+                                     f"{cancelled} künftige Buchung(en) wurden storniert.")
         room.is_active = r.is_active
         room.sort_order = r.sort_order
         room.layout = r.layout.model_dump()
@@ -379,4 +395,4 @@ def import_rooms(db: Session, data: dict) -> dict:
         apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
 
     db.flush()
-    return {"stats": stats, "warnings": warnings}
+    return {"stats": stats, "warnings": cancellations + warnings}

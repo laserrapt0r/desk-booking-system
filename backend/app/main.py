@@ -4,16 +4,18 @@ import os
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, IntegrityError, InterfaceError, OperationalError, TimeoutError as PoolTimeout
+from sqlalchemy.orm.exc import StaleDataError
 
 from . import config, kerberos_auth, migrations, scheduler, security, settings_service
 from .db import Base, SessionLocal, engine
+from .fields import UNSAFE_DETAIL, reject_unsafe_json
 from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
 
@@ -64,7 +66,8 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 
-app = FastAPI(title=config.APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title=config.APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
+              dependencies=[Depends(reject_unsafe_json)])
 
 
 @app.exception_handler(RequestValidationError)
@@ -77,13 +80,43 @@ async def _validation_failed(request: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
-@app.exception_handler(DataError)
-async def _invalid_data(request: Request, exc: DataError):
-    """Werte, die PostgreSQL ablehnt (z. B. NUL-Zeichen, zu lange Texte), sind
-    Eingabefehler – kein 500 mit Stacktrace im Log."""
-    log.warning("Ungültige Eingabe abgelehnt (%s %s): %s", request.method, request.url.path,
-                type(exc.orig).__name__ if exc.orig is not None else "DataError")
-    return JSONResponse(status_code=422, content={"detail": "Ungültige Eingabe (unzulässige Zeichen oder Werte)."})
+# Fehler, die auf Eingaben, Gleichzeitigkeit oder den Betriebszustand zurückgehen und
+# kein Programmfehler sind. Sie treten im Handler auf ODER erst beim Commit in der
+# Middleware – beide Wege nutzen error_response().
+EXPECTED_ERRORS = (DataError, IntegrityError, StaleDataError, OperationalError, InterfaceError,
+                   PoolTimeout, UnicodeEncodeError, RecursionError)
+# SQLSTATE: Serialisierungsfehler, Deadlock, Sperre nicht verfügbar
+RETRY_STATES = {"40001", "40P01", "55P03"}
+
+
+def error_response(request: Request, exc: Exception) -> JSONResponse:
+    """Übersetzt EXPECTED_ERRORS in 409/422/503; das Log nennt nur die Fehlerart
+    (die Meldung der Datenbank enthält die Eingabewerte)."""
+    cause = getattr(exc, "orig", None) or exc
+    if isinstance(exc, (IntegrityError, StaleDataError)) or getattr(cause, "sqlstate", None) in RETRY_STATES:
+        status = 409
+        detail = "Die Daten wurden gleichzeitig geändert. Bitte neu laden und erneut versuchen."
+    elif isinstance(exc, (OperationalError, InterfaceError, PoolTimeout)):
+        status = 503
+        detail = "Die Datenbank ist derzeit nicht erreichbar. Bitte später erneut versuchen."
+    elif isinstance(exc, UnicodeEncodeError):
+        status, detail = 422, UNSAFE_DETAIL
+    elif isinstance(exc, RecursionError):
+        status, detail = 422, "Die Daten sind zu tief verschachtelt."
+    else:
+        status, detail = 422, "Ungültige Eingabe (unzulässige Zeichen oder Werte)."
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+    log.warning("%s %s -> %s: %s%s", request.method, request.url.path, status,
+                type(cause).__name__, f" ({constraint})" if constraint else "")
+    return JSONResponse(status_code=status, content={"detail": detail})
+
+
+async def _expected_error(request: Request, exc: Exception):
+    return error_response(request, exc)
+
+
+for _error in EXPECTED_ERRORS:
+    app.add_exception_handler(_error, _expected_error)
 
 # Zustandsändernde Methoden, die einen CSRF-Token benötigen
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -132,6 +165,11 @@ def _finish(db, success: bool) -> None:
             db.commit()
         else:
             db.rollback()
+    except EXPECTED_ERRORS:
+        # Beim Verwerfen (z. B. Verbindung bereits weg) gibt es nichts zu melden;
+        # ein gescheiterter Commit dagegen muss zur Fehlerantwort werden
+        if success:
+            raise
     finally:
         db.close()
 
@@ -143,6 +181,16 @@ async def request_middleware(request: Request, call_next):
     Fehlerstatus Rollback. Sicherheits-Header kommen auf JEDE Antwort.
     Sämtliche DB-Arbeit läuft im Threadpool, nie im Event-Loop: Ist der
     Verbindungspool ausgelastet, warten nur Worker-Threads, nicht der Server."""
+    try:
+        response = await _handle(request, call_next)
+    except EXPECTED_ERRORS as exc:
+        response = error_response(request, exc)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers[name] = value
+    return response
+
+
+async def _handle(request: Request, call_next):
     try:
         csrf_failed = await run_in_threadpool(_open_and_check_csrf, request)
     except Exception:
@@ -163,8 +211,6 @@ async def request_middleware(request: Request, call_next):
         await run_in_threadpool(_finish, db, False)
         raise
     await run_in_threadpool(_finish, db, not csrf_failed and response.status_code < 400)
-    for name, value in SECURITY_HEADERS.items():
-        response.headers[name] = value
     return response
 
 

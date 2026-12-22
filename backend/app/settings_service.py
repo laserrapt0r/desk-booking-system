@@ -4,8 +4,11 @@ import re
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
+from .locks import SETTINGS, advisory_lock
 from .models import Setting
 
 DEFAULTS: dict[str, Any] = {
@@ -201,7 +204,7 @@ def _sanitize_object_sizes(value: dict) -> dict:
         try:
             w = max(1, min(2000, int(dims.get("w", 100))))
             h = max(1, min(2000, int(dims.get("h", 100))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):  # Overflow: 1e999
             continue
         result[key] = {"w": w, "h": h}
     # Fehlende Typen aus dem Default ergänzen
@@ -234,7 +237,7 @@ def sanitize_text_style(raw: Any, default: dict) -> dict:
     try:
         size = float(raw.get("font_size", default["font_size"]))
         entry["font_size"] = max(6, min(80, size))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         pass
     for flag in ("bold", "italic"):
         try:
@@ -242,7 +245,7 @@ def sanitize_text_style(raw: Any, default: dict) -> dict:
         except ValueError:
             pass
     color = str(raw.get("color", default["color"]))
-    if _COLOR_RE.match(color):
+    if _COLOR_RE.fullmatch(color):
         entry["color"] = color
     return entry
 
@@ -305,6 +308,9 @@ def _decode(key: str, raw: str) -> Any:
     if key in _RANGES and isinstance(value, int):
         low, high = _RANGES[key]
         return max(low, min(high, value))
+    if isinstance(value, str):
+        # Altbestand: darf weder die Ausgabe noch das Einstellungsformular blockieren
+        return replace_unsafe(value) if key in SECRET_KEYS else to_single_line(value)
     return value
 
 
@@ -325,9 +331,10 @@ def get_all(db: Session) -> dict[str, Any]:
 
 def normalize(key: str, value: Any) -> Any:
     """Typ- und Wertebereichsprüfung anhand des Default-Werts; ValueError/TypeError
-    bei ungültigen Eingaben."""
+    bei ungültigen Eingaben, 422 bei nicht speicherbaren Zeichen."""
     if key not in DEFAULTS:
         raise ValueError(f"Unbekannte Einstellung: {key}")
+    ensure_safe_text(value)
     default = DEFAULTS[key]
     # bool vor int prüfen (bool ist Unterklasse von int)
     if isinstance(default, bool):
@@ -343,6 +350,8 @@ def normalize(key: str, value: Any) -> Any:
         if value is None or isinstance(value, (dict, list)):
             raise ValueError("Text erwartet")
         value = str(value).strip() if key in _STR_CHECKS or key in _CHOICES else str(value)
+        if key not in SECRET_KEYS:
+            check_single_line(value)
         if key in _CHOICES and value not in _CHOICES[key]:
             raise ValueError(f"Erlaubt sind: {', '.join(_CHOICES[key])}")
         if key in _STR_CHECKS:
@@ -357,11 +366,20 @@ def normalize(key: str, value: Any) -> Any:
 
 
 def _store(db: Session, key: str, value: Any) -> None:
-    row = db.get(Setting, key)
-    if row is None:
-        db.add(Setting(key=key, value=json.dumps(value)))
-    else:
-        row.value = json.dumps(value)
+    insert = pg_insert(Setting).values(key=key, value=json.dumps(value))
+    db.scalars(
+        insert.on_conflict_do_update(index_elements=["key"], set_={"value": insert.excluded.value})
+        .returning(Setting),
+        execution_options={"populate_existing": True},
+    ).one()
+
+
+def _lock_and_reload(db: Session) -> dict[str, Any]:
+    """Ordnet parallele Änderungen und liefert den danach gültigen Stand: Sonst
+    prüfte jede Anfrage Regeln über mehrere Felder gegen veraltete Werte."""
+    advisory_lock(db, SETTINGS)
+    db.scalars(select(Setting), execution_options={"populate_existing": True}).all()
+    return get_all(db)
 
 
 def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -> None:
@@ -410,7 +428,7 @@ def check_secret_targets(current: dict[str, Any], merged: dict[str, Any], update
 def changed_keys(db: Session, updates: dict[str, Any]) -> set[str]:
     """Schlüssel, deren Wert sich durch updates tatsächlich ändern würde.
     Ungültige Werte zählen als Änderung (die Prüfung meldet sie später)."""
-    current = get_all(db)
+    current = _lock_and_reload(db)
     changed = set()
     for key, value in updates.items():
         try:
@@ -434,7 +452,7 @@ def set_many(db: Session, updates: dict[str, Any]) -> None:
             normalized[key] = normalize(key, value)
         except (ValueError, TypeError) as exc:
             raise ValueError(f"Ungültiger Wert für {key}: {exc}") from exc
-    current = get_all(db)
+    current = _lock_and_reload(db)
     merged = dict(current)
     merged.update(normalized)
     check_consistency(merged, {k for k, v in normalized.items() if v != current.get(k)})
