@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.16.2 (22.12.2026)
+
+### Geändert
+- **Standardrolle bleibt neben manuellen Rollen:** AD-Benutzer verloren die automatisch
+  vergebene Standardrolle (meist „Benutzer") bei der nächsten Anmeldung, sobald ihnen von
+  Hand eine weitere Rolle zugewiesen wurde. Jetzt behalten sie beide. Wird die
+  Standardrolle von Hand entzogen, bleibt sie weg, solange eine andere Rolle besteht.
+  Wer sie früher auf diesem Weg verloren hat, bekommt sie nicht automatisch zurück:
+  bitte unter *Benutzer* einmal zuweisen.
+- **Abhängigkeiten:** argon2-cffi 25.1 (vorhandene Passwörter gelten weiter); die
+  Mindestversionen von uvicorn, pydantic, email-validator und python-multipart sowie
+  die GitHub Actions checkout und setup-python sind angehoben.
+
 ## Version 0.16.1 (22.12.2026)
 
 ### Behoben (Sicherheit und Datenschutz)

@@ -203,8 +203,9 @@ Erstbefüllung bei leerer Datenbank:
   mit `AdGroupMapping` (ohne Standardrollen-Fallback).
 - `sync_ad_roles(db, user, groups, cfg)` – synchronisiert bei der Anmeldung NUR die
   AD-verwalteten Rollen (Merker `users.ad_role_names`): gemappte Rollen werden
-  gesetzt/entzogen, **manuell zugewiesene bleiben erhalten**; Standardrolle nur,
-  wenn sonst keine Rolle übrig bleibt (zählt als AD-verwaltet).
+  gesetzt/entzogen, **manuell zugewiesene bleiben erhalten**; Standardrolle, solange
+  keine Gruppe eine Rolle liefert, auch neben manuellen Rollen (zählt als AD-verwaltet;
+  von Hand entzogen bleibt sie weg, solange eine andere Rolle besteht).
 - `upsert_ldap_user(...)` – legt AD-Konten an bzw. aktualisiert sie (Zuordnung über
   UUID, sonst Anmeldename). Übernimmt **nur** Konten mit `auth_source = "ldap"`;
   Kollision mit einem lokalen Konto → `AccountConflict` (Anmeldung abgelehnt).

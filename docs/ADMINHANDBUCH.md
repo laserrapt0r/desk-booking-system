@@ -81,8 +81,10 @@ zugewiesene Rollen bleiben von dieser Synchronisation unberührt und überstehen
 Anmeldungen – auch wenn dieselbe Rolle später zusätzlich aus einer Gruppe folgt.
 Berücksichtigt werden nur **direkte** Mitgliedschaften (`memberOf`), keine
 verschachtelten Gruppen und nicht die primäre Gruppe (meist „Domänen-Benutzer").
-Ohne passende Zuordnung und ohne manuelle Rollen greift die
-konfigurierte Standardrolle (siehe LDAP-Einstellungen).
+Ohne passende Gruppen-Zuordnung gilt die konfigurierte **Standardrolle** (siehe
+LDAP-Einstellungen). Sie bleibt auch bestehen, wenn Sie dem Benutzer von Hand weitere
+Rollen geben. Möchten Sie das nicht, entfernen Sie sie beim Benutzer: Solange er eine
+andere Rolle hat, kommt sie bei der Anmeldung nicht zurück.
 
 ## 3a. Standorte & Stockwerke
 

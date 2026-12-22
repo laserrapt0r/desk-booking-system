@@ -133,6 +133,31 @@ def test_manuelle_rolle_bleibt(einstellen, admin, rolle, konto):
     assert {r["name"] for r in konto("gruppen@firma.test")["roles"]} == {r1["name"]}
 
 
+def test_standardrolle_neben_manueller_rolle(einstellen, admin, verzeichnis, rolle, zuordnen, konto, neuer_name):
+    """Die Standardrolle bleibt neben einer von Hand vergebenen Rolle bestehen, weicht
+    nur einer Gruppenrolle und kommt nach einem Entzug von Hand nicht zurück."""
+    manuell, gruppe = rolle(), rolle()
+    zuordnen(f"g-{neuer_name}", gruppe)
+    dn = person(verzeichnis, neuer_name)
+
+    def rollen():
+        for _ in range(2):  # auch die zweite Anmeldung ändert nichts mehr
+            assert anmelden(neuer_name).ok
+            namen = {r["name"] for r in konto(f"{neuer_name}@firma.test")["roles"]}
+        return namen
+    assert rollen() == {"Benutzer"}
+    u = konto(f"{neuer_name}@firma.test")
+    url, standard = f"/api/admin/users/{u['id']}", u["roles"][0]["id"]
+    assert admin.put(url, json={"role_ids": [standard, manuell["id"]]}).ok
+    assert rollen() == {"Benutzer", manuell["name"]}
+    verzeichnis.modify(dn, {"memberOf": [("MODIFY_REPLACE", [f"CN=g-{neuer_name},{GRUPPEN}"])]})
+    assert rollen() == {gruppe["name"], manuell["name"]}
+    verzeichnis.modify(dn, {"memberOf": [("MODIFY_REPLACE", [])]})
+    assert rollen() == {"Benutzer", manuell["name"]}
+    assert admin.put(url, json={"role_ids": [manuell["id"]]}).ok
+    assert rollen() == {manuell["name"]}
+
+
 def test_ldap_nicht_ohne_lokalen_admin_abschalten(einstellen, admin, konto):
     """Hängen alle Volladministratoren am AD, sperrte das Abschalten jeden aus."""
     assert anmelden("jmüller").ok

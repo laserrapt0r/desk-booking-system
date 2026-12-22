@@ -295,7 +295,9 @@ def sync_ad_roles(db: Session, user: User, groups: list[str], cfg: dict) -> None
     neu gesetzt und manuelle Zuweisungen gingen verloren. Der Merker
     user.ad_role_names haelt fest, welche Rollen zuletzt aus dem AD kamen:
     genau diese werden ersetzt bzw. entzogen, wenn sich die Gruppen aendern.
-    Die Standardrolle greift nur, wenn sonst keine Rolle uebrig bleibt."""
+    Die Standardrolle gilt, solange keine Gruppe eine Rolle liefert, auch neben
+    manuellen Rollen. Hat ein Administrator sie entzogen, bleibt es dabei,
+    solange der Benutzer eine andere Rolle hat."""
     mapped = _map_roles(db, groups)
     try:
         previously_ad = set(json.loads(user.ad_role_names or "[]"))
@@ -309,9 +311,11 @@ def sync_ad_roles(db: Session, user: User, groups: list[str], cfg: dict) -> None
     # Eine schon manuell zugewiesene Rolle bleibt manuell, auch wenn sie zusätzlich
     # aus einer Gruppe folgt – sonst ginge sie beim Wegfall der Gruppe verloren
     ad_names = {r.name for r in mapped} - {r.name for r in manual}
-    if not result:
-        default = db.scalar(select(Role).where(Role.name == cfg["ldap.default_role"]))
-        if default:
+    default = db.scalar(select(Role).where(Role.name == cfg["ldap.default_role"]))
+    if default and not mapped and default.name not in result:
+        withdrawn = default.name in previously_ad and default not in user.roles
+        # Leerer Merker = rein manuell gepflegtes Konto: nichts ungefragt ergaenzen
+        if not manual or (previously_ad and not withdrawn):
             result[default.name] = default
             ad_names.add(default.name)  # Fallback zaehlt als AD-verwaltet (ersetzbar)
     user.roles = list(result.values())
