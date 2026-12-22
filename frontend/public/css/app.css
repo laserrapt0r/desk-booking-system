@@ -559,8 +559,8 @@ button.vote-active { background: var(--primary-light); border-color: var(--prima
   overflow: auto;
 }
 .editor-svg { display: block; touch-action: none; width: 100%; height: 72vh; }
-/* Freie Fläche im Editor: Hand-Cursor signalisiert Zieh-Möglichkeit */
-.editor-svg .pan-surface { cursor: grab; }
+/* Freie Fläche im Editor (auch außerhalb der Grundfläche): Hand-Cursor signalisiert Zieh-Möglichkeit */
+.editor-svg, .editor-svg .pan-surface { cursor: grab; }
 .editor-svg.panning, .editor-svg.panning .pan-surface { cursor: grabbing; }
 .editor-props .field { margin-bottom: 0.55rem; }
 .editor-toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }

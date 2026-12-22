@@ -23,6 +23,21 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Rechteckform:** Ecken eines Rechteck-Zimmers lassen sich per Rechtsklick entfernen; beim
   Zurückwandeln in ein Rechteck bleiben keine festen Eckwinkel zurück.
 
+- **Klick auf eine Wand** (für die Längeneingabe) machte aus einem Rechteck-Zimmer eine
+  freie Form und verschob die Beschriftung.
+
+### Behoben: Raumeditor mit gedrehter Ansicht
+- **Neue Tische und Schränke** wurden bei gedrehter Ansicht überlappend eingefügt; der Plan
+  ließ sich danach nicht speichern.
+- **Verschieben des Plans** folgte dem Zeiger nicht, wenn der Ausschnitt hoch und schmal war
+  (z. B. bei 90°); auch Magnet und Zoomanzeige rechneten falsch.
+- **Leere Ränder:** Außerhalb der Grundfläche lässt sich der Plan jetzt ebenfalls ziehen,
+  ein Klick wählt ab.
+- **„Zurücksetzen" der Drehung** behält die Bildmitte, **Veröffentlichen** behält Drehung,
+  Zoom und Ausschnitt.
+- **Ecken ziehen:** Schräg stehende Zimmer rasten in passend gedrehter Ansicht auf 90° ein.
+  Gang-Ecken folgen dem Zeiger genau (auch ohne Drehung); mit Umschalt ist der Magnet aus.
+
 ### Behoben: übrige Anwendung
 - **Raumplan am Handy:** Zwei Finger zoomen den Plan, statt ihn zu verschieben. Bei hohen
   Plänen folgt der Plan beim Ziehen genau dem Zeiger.

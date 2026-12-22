@@ -19,6 +19,14 @@ export function pushUndo(snapshot = snapshotState()) {
   updateUndoButton();
 }
 
+/** Letzten Schritt verwerfen, wenn seitdem nichts geändert wurde (Klick auf
+ *  einen Griff ohne Ziehen) – sonst bliebe "Rückgängig" einmal wirkungslos. */
+export function dropUnchangedUndo() {
+  if (state.undoStack[state.undoStack.length - 1] !== snapshotState()) return;
+  state.undoStack.pop();
+  updateUndoButton();
+}
+
 export function undo() {
   if (!state.undoStack.length) return;
   const restored = JSON.parse(state.undoStack.pop());

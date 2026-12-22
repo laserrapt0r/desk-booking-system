@@ -259,6 +259,24 @@ def test_zimmerform_ecken(oeffne, admin, neuer_bereich):
     page.get_by_text("mindestens drei Ecken").wait_for()
 
 
+def test_klick_auf_wand_laesst_rechteck(oeffne, admin, neuer_bereich):
+    bereich = neuer_bereich([zimmer("a", 40, 40, 600, 400)])
+    page = editor_im_bild(oeffne, admin, bereich)
+    waehle(page, "Zimmer Zimmer a")
+    vorher = stand(page)
+    page.mouse.click(*schirm(page, 640, 240))
+    page.locator("#wall-editor-input").wait_for()
+    page.mouse.click(*schirm(page, 640, 440))
+    page.wait_for_timeout(100)
+    assert stand(page) == vorher
+    assert page.locator("#undo-btn").is_disabled()
+    # Ecke genau auf die Nachbarecke: keine Wand mit 0 m
+    ziehe(page, (640, 440), (640, 40))
+    ecken = [(p["x"], p["y"]) for p in stand(page)["l"]["elements"][0].get("points") or []]
+    assert len(set(ecken)) == len(ecken)
+    assert page.locator("#editor-svg .invalid-marker").count() == 0
+
+
 def test_grosser_plan_bleibt_bedienbar(oeffne, admin, neuer_bereich):
     """25 Zimmer, 225 Tische, 58 m breit: Griffe bleiben greifbar, Zeichnen bleibt flüssig."""
     elemente, tische = [], []

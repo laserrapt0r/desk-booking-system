@@ -14,20 +14,28 @@ import { drawSelOutline, handleCircle, render } from "./render.js";
 import { applyFixedCornerAngles, dragRoomCorner, shiftCornerAngles } from "./rooms.js";
 import { flushSnapTargets } from "./snapping.js";
 import { GRID, markDirty, snap, state, status } from "./state.js";
-import { pushUndo } from "./undo.js";
+import { dropUnchangedUndo, pushUndo } from "./undo.js";
 
 /** Zimmerform während eines Ecken- oder Wandzugs überwachen: Überschneiden
- *  sich Wände (Ecke über die gegenüberliegende Wand gezogen), ist die Form
- *  ungültig – rot markiert und beim Loslassen auf die letzte gültige zurück. */
+ *  sich Wände (Ecke über die gegenüberliegende Wand gezogen) oder fallen zwei
+ *  Nachbarecken zusammen (Wand mit 0 m), ist die Form ungültig – rot markiert
+ *  und beim Loslassen auf die letzte gültige zurück. Ein Rechteck wird für den
+ *  Zug zum Polygon; ändert sich nichts (bloßer Klick), bleibt es ein Rechteck. */
 function watchRoomShape(item) {
+  const wasRectangle = !roomPolygon(item);
+  if (wasRectangle) item.points = roomCorners(item);
   const copy = () => item.points.map((p) => ({ ...p }));
+  const start = copy();
   let lastValid = copy();
+  const same = (a, b) => a.x === b.x && a.y === b.y;
+  const invalid = (points) => polygonSelfIntersects(points)
+    || points.some((p, i) => same(p, points[(i + 1) % points.length]));
   return {
     check() {
-      item._invalid = polygonSelfIntersects(item.points);
+      item._invalid = invalid(item.points);
       if (!item._invalid) lastValid = copy();
     },
-    /** Liefert true, wenn zurückgesetzt wurde. */
+    /** Liefert, ob zurückgesetzt wurde und ob die Form sich geändert hat. */
     finish() {
       const reverted = Boolean(item._invalid);
       if (reverted) {
@@ -35,7 +43,12 @@ function watchRoomShape(item) {
         syncRoomBBox(item);
       }
       delete item._invalid;
-      return reverted;
+      const changed = item.points.some((p, i) => !same(p, start[i]));
+      if (!changed) {
+        if (wasRectangle) delete item.points;
+        dropUnchangedUndo();
+      }
+      return { reverted, changed };
     },
   };
 }
@@ -247,29 +260,30 @@ export function renderHandles(svg) {
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
-        if (!roomPolygon(item)) item.points = roomCorners(item);
+        const shape = watchRoomShape(item);
         const startA = { ...item.points[i] };
         const startB = { ...item.points[(i + 1) % item.points.length] };
         const startMid = midPt(startA, startB);
-        const shape = watchRoomShape(item);
         let moved = false;
         startDrag(event, (pos) => {
           const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
           if (dist !== 0) moved = true;
+          if (!moved) return;
           item.points[i] = movePt(startA, n, dist);
           item.points[(i + 1) % item.points.length] = movePt(startB, n, dist);
           syncRoomBBox(item);
           shape.check();
           markDirty(); render(); renderProps(false);
         }, () => {
-          const reverted = shape.finish();
+          const { reverted, changed } = shape.finish();
           if (!moved) {
             // Klick: Wand auswählen und Längenfeld anzeigen
             state.selectedWallIndex = i;
             render();
             showWallEditor(item, i);
           } else {
-            if (applyFixedCornerAngles(item) || reverted) { markDirty(); render(); }
+            if ((changed && applyFixedCornerAngles(item)) || reverted) markDirty();
+            render();
             renderProps();
           }
         });
@@ -318,17 +332,17 @@ export function renderHandles(svg) {
         if (event.button !== 0) return;
         hideCornerEditor();
         pushUndo();
-        // Rechteck beim ersten Eckzug in ein Polygon umwandeln
-        if (!roomPolygon(item)) item.points = roomCorners(item);
+        // wandelt ein Rechteck beim ersten Eckzug in ein Polygon um
         const shape = watchRoomShape(item);
         startDrag(event, (pos, evt) => {
           dragRoomCorner(item, index, pos, Boolean(evt?.shiftKey));
           shape.check();
           markDirty(); render(); renderProps(false);
         }, () => {
-          const reverted = shape.finish();
+          const { reverted, changed } = shape.finish();
           // Fest vorgegebene Eckwinkel bleiben auch nach dem Ziehen erhalten
-          if (applyFixedCornerAngles(item) || reverted) { markDirty(); render(); }
+          if ((changed && applyFixedCornerAngles(item)) || reverted) markDirty();
+          render();
           renderProps();  // aus dem Rechteck wurde eine freie Form ("In Rechteckform umwandeln")
         });
       });

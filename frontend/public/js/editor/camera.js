@@ -63,7 +63,16 @@ export function displaySurface() {
   return { x: minX, y: minY, w: Math.max(...xs) - minX, h: Math.max(...ys) - minY };
 }
 
+/** Bildschirm-px je Anzeige-Einheit für einen Ausschnitt: Das SVG zeigt den
+ *  viewBox vollständig und mittig, maßgeblich ist also die knappere Richtung –
+ *  nicht immer die Breite (hoher Inhalt, z. B. nach Drehen der Ansicht um 90°). */
+export function viewScale(box = state.view) {
+  const svg = el("editor-svg");
+  return Math.min((svg?.clientWidth || 1000) / box.w, (svg?.clientHeight || 600) / box.h);
+}
+
 export function fitView() {
+  hideWallEditor();
   state.view = { ...displaySurface() };
   updateView();
 }
@@ -71,7 +80,8 @@ export function fitView() {
 export function updateView() {
   const svg = el("editor-svg");
   svg.setAttribute("viewBox", `${state.view.x} ${state.view.y} ${state.view.w} ${state.view.h}`);
-  const percent = Math.round((displaySurface().w / state.view.w) * 100);
+  // 100 % = eingepasst (bei jedem Ansichtswinkel und Seitenverhältnis)
+  const percent = Math.round((viewScale() / viewScale(displaySurface())) * 100);
   el("zoom-level").textContent = `${percent} %`;
 }
 
@@ -79,9 +89,7 @@ export function updateView() {
  *  (große Pläne) aber mindestens 7 Bildschirm-px – sonst wären die Griffe dort
  *  nur noch Punkte und nicht zu greifen. */
 export function handleRadius() {
-  const svg = el("editor-svg");
-  const zoom = Math.min((svg?.clientWidth || 1000) / state.view.w, (svg?.clientHeight || 600) / state.view.h);
-  return Math.max(9, 7 / zoom);
+  return Math.max(9, 7 / viewScale());
 }
 
 /** Nach einer Zoom-Änderung: Griffe der Auswahl in passender Größe neu zeichnen. */
@@ -93,9 +101,10 @@ function refreshView() {
 export function zoomAt(point, factor) {
   hideWallEditor();
   // point ist im ANZEIGE-Raum (viewBox). factor < 1 = hineinzoomen.
-  const surface = displaySurface();
-  const newW = Math.min(surface.w * 8, Math.max(surface.w / 16, state.view.w * factor));
-  const scale = newW / state.view.w;
+  // Grenzen relativ zur eingepassten Ansicht: 12,5 % bis 1600 %
+  const fit = viewScale(displaySurface());
+  const current = viewScale();
+  const scale = current / Math.min(fit * 16, Math.max(fit / 8, current / factor));
   state.view.x = point.x - (point.x - state.view.x) * scale;
   state.view.y = point.y - (point.y - state.view.y) * scale;
   state.view.w *= scale;
@@ -119,9 +128,7 @@ export function worldViewCenter() {
  *  bei starkem Hineinzoomen schrumpft er – so "fühlt" sich der Magnet immer
  *  gleich an und greift auch in der eingepassten Gesamtansicht zuverlässig. */
 export function snapToleranceWorld(screenPx = 14) {
-  const svg = el("editor-svg");
-  const zoom = (svg?.clientWidth || 1000) / state.view.w;  // Bildschirm-px je Welt-px
-  return Math.min(80, Math.max(8, screenPx / zoom));
+  return Math.min(80, Math.max(8, screenPx / viewScale()));
 }
 
 /** Zentriert die Ansicht auf ein Objekt (z. B. ein frisch eingefügtes),
@@ -159,8 +166,7 @@ export function startPan(event, { deselectOnClick = false } = {}) {
   const svg = el("editor-svg");
   const startView = { ...state.view };
   const startClient = { x: event.clientX, y: event.clientY };
-  const rect = svg.getBoundingClientRect();
-  const pxPerUnit = rect.width / state.view.w;
+  const pxPerUnit = viewScale();
   let moved = false;
   svg.classList.add("panning");
   const move = (evt) => {
@@ -226,8 +232,14 @@ export function rotateView(delta) {
   updateRotationLabel();
 }
 
+/** Drehung der Ansicht aufheben. Wie beim Drehen bleibt die Bildmitte stehen,
+ *  damit die Stelle, an der gearbeitet wird, im Bild bleibt. */
 export function resetViewRotation() {
+  hideWallEditor();
+  const center = worldViewCenter();
   state.worldTransform = new DOMMatrix();
+  state.view.x = center.x - state.view.w / 2;
+  state.view.y = center.y - state.view.h / 2;
   render();
   updateRotationLabel();
 }
@@ -251,9 +263,12 @@ export function setupNavigation() {
     zoomAt(displayPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
 
-  // Ansicht verschieben mit der mittleren Maustaste (überall)
+  // Ansicht verschieben mit der mittleren Maustaste (überall). Außerhalb der
+  // Grundfläche (Rand; bei gedrehter Ansicht die Zwickel in den Bildecken) wirkt
+  // die linke Taste wie auf der freien Fläche: Ziehen verschiebt, Klick wählt ab
   svg.addEventListener("pointerdown", (event) => {
     if (event.button === 1) startPan(event);
+    else if (event.button === 0 && event.target === svg) startPan(event, { deselectOnClick: true });
   });
   // Autoscroll der mittleren Maustaste unterdrücken
   svg.addEventListener("auxclick", (event) => {

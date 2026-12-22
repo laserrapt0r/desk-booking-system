@@ -398,6 +398,9 @@ export function renderProps(rebuild = true) {
     pushUndo();
     delete item.points;
     delete item.corner_angles;
+    // Mit dem Zimmer gedrehte Beschriftung (in gedrehter Ansicht eingefügt)
+    // steht im Rechteck wieder gerade
+    delete item.label_rotation;
     markDirty();
     select({ kind: "element", ref: item });
   });
