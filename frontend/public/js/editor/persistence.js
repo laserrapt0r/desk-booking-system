@@ -10,13 +10,25 @@ import { resetTransientUi } from "./selection.js";
 import { state, status } from "./state.js";
 import { updateUndoButton } from "./undo.js";
 
+// Größte speicherbare Grundfläche in px (= cm); muss zu ExportLayout in
+// backend/app/roomio.py passen
+const MAX_LAYOUT_SIZE = 20000;
+
 export function normalizeForSave() {
   // Inhalt in den positiven Koordinatenbereich verschieben und die
   // gespeicherte Grundfläche auf den Inhalt zuschneiden (Auto-Größe).
   const M = 40;
   const box = contentBBox();
-  const dx = M - box.x;
-  const dy = M - box.y;
+  if (Math.max(box.w, box.h) + 2 * M > MAX_LAYOUT_SIZE) {
+    const meters = (px) => String(Math.ceil(px / 10) / 10).replace(".", ",");
+    throw new Error(`Der Plan ist mit ${meters(box.w)} m × ${meters(box.h)} m zu groß – speichern lassen sich `
+      + `höchstens ${meters(MAX_LAYOUT_SIZE - 2 * M)} m je Richtung. Bitte weit entfernte oder übergroße Objekte `
+      + "näher heranrücken, verkleinern oder löschen.");
+  }
+  // Nur um ganze cm verschieben: Das Hüllrechteck gedrehter Objekte ist krumm,
+  // und der Plan soll auf dem 1-cm-Raster bleiben
+  const dx = Math.round(M - box.x);
+  const dy = Math.round(M - box.y);
   if (dx !== 0 || dy !== 0) {
     for (const element of state.layout.elements) {
       element.x = (element.x || 0) + dx;
@@ -33,6 +45,10 @@ export function normalizeForSave() {
       desk.x += dx;
       desk.y += dy;
     }
+    // Ansicht mitnehmen, damit das Bild beim Speichern nicht springt
+    const t = state.worldTransform;
+    state.view.x += t.a * dx + t.c * dy;
+    state.view.y += t.b * dx + t.d * dy;
   }
   state.layout.width = Math.max(200, Math.round(box.w + 2 * M));
   state.layout.height = Math.max(200, Math.round(box.h + 2 * M));

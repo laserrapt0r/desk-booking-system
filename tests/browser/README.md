@@ -28,6 +28,7 @@ läuft damit unverändert in GitHub Actions.
 |---|---|
 | `test_seiten.py` | jede HTML-Seite lädt fehlerfrei; Bearbeiten-Formulare; Teil-Admins mit genau einem Recht (erlaubte Seiten heil, fremde gesperrt, Sicherheitsfelder schreibgeschützt) |
 | `test_editor.py` | **Rundlauf je Objekttyp** der Werkzeugleiste: jede Eigenschaft im Panel zweimal setzen, einmal als Entwurf und einmal veröffentlicht speichern, neu laden, gleiche Anzeige; Öffnen und Fokussieren ändert nichts; offene Eingaben, Löschen, Rückgängig, Wiederherstellen |
+| `test_editor_raeume.py` | realistische Räume mit Maus und Feldern: Zimmer per X/Y-Feld nimmt Tische mit; Beschriftung und Symbole liegen bei L-/U-/T-Form im Zimmer; Tisch außerhalb wird markiert; Griffe verdecken sich nicht; Speichern bleibt im 1-cm-Raster und lässt das Bild stehen; zu großer Plan; Ecken entfernen, Selbstüberschneidung; 25 Zimmer mit 225 Tischen |
 | `test_buchen.py` | Buchen (Plan per Tastatur, Liste, Zeitspanne), Stornieren, `can_cancel`, Listengruppen, Strg + Mausrad, Feiertage, Import-Hinweise, Uhrzeit der Anwesenheit, Bereich deaktivieren |
 | `test_gleichzeitig.py` | Doppelklicks legen nichts doppelt an; zwei offene Editoren überschreiben sich nur nach Rückfrage |
 | `test_rechenregeln.py` | Geometrie im Browser wie im Server; Berliner Zeit in fremden Zeitzonen |

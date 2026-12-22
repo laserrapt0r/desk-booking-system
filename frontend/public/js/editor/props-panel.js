@@ -67,7 +67,7 @@ export function renderProps(rebuild = true) {
   let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? "Besprechungstisch" : "Schreibtisch") : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>`;
   if (isDesk) {
     html += `<div class="field"><label for="prop-name">Name</label>
-      <input type="text" id="prop-name" value="${escapeHtml(item.name)}" required></div>`;
+      <input type="text" id="prop-name" value="${escapeHtml(item.name)}" maxlength="255" required></div>`;
   } else {
     if (isRoom) {
       // Wichtigstes Zimmer-Feld zuerst: die Raumnummer
@@ -78,7 +78,7 @@ export function renderProps(rebuild = true) {
       </div>`;
     }
     html += `<div class="field"><label for="prop-text">Beschriftung</label>
-      <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}"></div>`;
+      <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}" maxlength="5000"></div>`;
   }
 
   const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
@@ -89,7 +89,7 @@ export function renderProps(rebuild = true) {
         <strong>Eckgriffe</strong> formen den Abschnitt frei (auch trapezförmig) und rasten
         magnetisch an den Ecken anderer Gangabschnitte ein; <strong>Kantengriffe</strong>
         verschieben jede Seite einzeln (wie bei Zimmern); der <strong>Rotationsgriff</strong>
-        (Kreis oberhalb) dreht den Abschnitt in 15°-Schritten.</p>
+        (Kreis im Abschnitt, bei schmalen darüber) dreht den Abschnitt in 15°-Schritten.</p>
       <button type="button" class="secondary small" id="prop-add-start">Gangabschnitt anfügen (Anfang)</button>
       <button type="button" class="secondary small" id="prop-add-end">Gangabschnitt anfügen (Ende)</button>
       <button type="button" class="secondary small" id="prop-branch">Abzweig ab gewählter Ecke</button>
@@ -263,8 +263,9 @@ export function renderProps(rebuild = true) {
     }
     return true;
   };
-  // Zimmer-Verschiebung über X/Y: enthaltene Tische wandern mit. Erst NACH
-  // dem Undo-Schnappschuss anwenden, sonst enthielte er schon verschobene Tische.
+  // Zimmer-Verschiebung über X/Y: enthaltene Tische wandern mit (ermittelt am
+  // Zimmer selbst – der Kandidat ist nur eine Kopie und "besitzt" keine Tische).
+  // Erst NACH dem Undo-Schnappschuss anwenden, sonst enthielte er schon verschobene Tische.
   let pendingCarry = null;
   const bind = (id, apply, live = false) => {
     const input = el(id);
@@ -299,7 +300,7 @@ export function renderProps(rebuild = true) {
   bind("prop-x", (c, input) => {
     const newX = toPx(Number(input.value));
     const dx = newX - c.x;
-    pendingCarry = { carry: carriedDesks([c]), dx, dy: 0 };
+    pendingCarry = { carry: carriedDesks([item]), dx, dy: 0 };
     if (roomPolygon(c)) {
       c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y }));
     }
@@ -309,7 +310,7 @@ export function renderProps(rebuild = true) {
   bind("prop-y", (c, input) => {
     const newY = toPx(Number(input.value));
     const dy = newY - c.y;
-    pendingCarry = { carry: carriedDesks([c]), dx: 0, dy };
+    pendingCarry = { carry: carriedDesks([item]), dx: 0, dy };
     if (roomPolygon(c)) {
       c.points = c.points.map((p) => ({ x: p.x, y: p.y + dy }));
     }
@@ -392,9 +393,11 @@ export function renderProps(rebuild = true) {
     });
   }
   el("prop-rectify")?.addEventListener("click", () => {
-    // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln
+    // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln; fest
+    // vorgegebene Eckwinkel gehörten zur alten Form
     pushUndo();
     delete item.points;
+    delete item.corner_angles;
     markDirty();
     select({ kind: "element", ref: item });
   });

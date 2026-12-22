@@ -3,7 +3,7 @@ import { el } from "../common.js";
 import { roomCorners, rotatedCorners } from "../geometry.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { SVG_NS, deskVisual, elementShape } from "../plan-render.js";
-import { baseSurface, startPan, updateView } from "./camera.js";
+import { baseSurface, handleRadius, startPan, updateView } from "./camera.js";
 import { enableMoveDrag } from "./drag.js";
 import { renderHandles } from "./handles.js";
 import { select } from "./selection.js";
@@ -87,7 +87,7 @@ export function handleCircle(svg, x, y, title, className = "handle") {
   const circle = document.createElementNS(SVG_NS, "circle");
   circle.setAttribute("cx", x);
   circle.setAttribute("cy", y);
-  circle.setAttribute("r", "9");
+  circle.setAttribute("r", handleRadius());
   circle.setAttribute("class", className);
   const t = document.createElementNS(SVG_NS, "title");
   t.textContent = title;
