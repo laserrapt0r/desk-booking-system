@@ -7,6 +7,7 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,20 @@ def describe_error(exc: Exception) -> str:
     return "Versand fehlgeschlagen."
 
 
+def is_rejected(exc: Exception) -> bool:
+    """Endgültig abgelehnt (Empfänger oder Inhalt, SMTP 5xx): Wiederholen ist zwecklos."""
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        return all(code >= 500 for code, _ in exc.recipients.values())
+    return isinstance(exc, smtplib.SMTPDataError) and exc.smtp_code >= 500
+
+
+def is_outage(exc: Exception) -> bool:
+    """Störung, die jede Mail trifft: Server nicht erreichbar, TLS, Anmeldung, Absender,
+    Konfiguration. (SMTPException ist selbst ein OSError.)"""
+    return isinstance(exc, (OSError, MailConfigError)) and not isinstance(
+        exc, (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError))
+
+
 def _ssl_context(cfg: dict) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     if cfg["mail.use_client_cert"]:
@@ -51,6 +66,10 @@ def send_mail(db: Session, to: str, subject: str, body: str) -> None:
     msg["From"] = cfg["mail.from"] or cfg["mail.username"]
     msg["To"] = to
     msg["Subject"] = to_single_line(subject)  # Namen aus Altbeständen
+    # Ohne Date und Message-ID stufen viele Mailserver die Mail als Spam ein
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=parseaddr(str(msg["From"]))[1].partition("@")[2] or "localhost")
+    msg["Auto-Submitted"] = "auto-generated"  # keine Abwesenheitsantworten
     msg.set_content(body)
 
     host, port = cfg["mail.host"], int(cfg["mail.port"])

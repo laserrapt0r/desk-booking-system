@@ -49,13 +49,14 @@ def cancel_future_bookings(
         conditions.append(Booking.desk_id.in_(select(Desk.id).where(Desk.room_id == room_id)))
     if except_user_id is not None:
         conditions.append(or_(Booking.user_id.is_(None), Booking.user_id != except_user_id))
-    shown = set(db.scalars(select(Booking.user_id).where(
-        *conditions, Booking.auto_presence_done.is_(True), Booking.user_id.is_not(None))))
-    result = db.execute(
-        update(Booking).where(*conditions).values(status=STATUS_CANCELLED, cancelled_at=now).execution_options(synchronize_session="fetch")
-    )
-    clear_auto_presence(db, shown)
-    return result.rowcount or 0
+    # RETURNING statt vorherigem SELECT: der Anwesenheitsjob kann dazwischen gelaufen sein
+    cancelled = db.execute(
+        update(Booking).where(*conditions).values(status=STATUS_CANCELLED, cancelled_at=now)
+        .returning(Booking.user_id, Booking.auto_presence_done)
+        .execution_options(synchronize_session="fetch")
+    ).all()
+    clear_auto_presence(db, {user_id for user_id, shown in cancelled if shown and user_id is not None})
+    return len(cancelled)
 
 
 def count_future_bookings(db: Session, room_id: int) -> int:

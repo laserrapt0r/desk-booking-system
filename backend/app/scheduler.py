@@ -4,7 +4,7 @@ import logging
 from datetime import date, datetime, time, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from . import config, geometry, mailer, settings_service
@@ -35,6 +35,9 @@ def process_auto_presence() -> None:
                     Booking.start_at < today_start + timedelta(days=1),
                     Booking.end_at > now,
                 )
+                # Gerade in Stornierung (gesperrt): überspringen, sonst erschiene die Person
+                # trotz Freigabe als anwesend. Nicht warten (Deadlock mit Sammelstornos)
+                .with_for_update(of=Booking, skip_locked=True)
             ).all()
             for booking in bookings:
                 if booking.user is None or not booking.user.is_active:
@@ -109,7 +112,23 @@ def reminder_text(booking: Booking, app_name: str) -> tuple[str, str]:
     )
 
 
+MAIL_PAUSE = timedelta(minutes=5)
+_mail_paused_until = datetime.min
+
+
+def _pause_mail(exc: Exception) -> None:
+    global _mail_paused_until
+    _mail_paused_until = datetime.now() + MAIL_PAUSE
+    log.warning("Mailversand gestört, Erinnerungen pausieren %d Minuten: %s",
+                MAIL_PAUSE.total_seconds() // 60, exc)
+
+
 def process_reminders() -> None:
+    """Verschickt fällige Erinnerungen. Lehnt der Mailserver eine Mail endgültig ab,
+    wird sie nicht wiederholt; ist er selbst gestört, pausiert der Versand – sonst
+    liefe bis zum Buchungsbeginn jede Minute derselbe Fehlversuch."""
+    if datetime.now() < _mail_paused_until:
+        return
     with SessionLocal() as db:
         try:
             cfg = settings_service.get_all(db)
@@ -143,7 +162,15 @@ def process_reminders() -> None:
                     log.info("Erinnerung für Buchung %s an %s gesendet", booking_id, user.email)
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()
-                    log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, exc)
+                    if mailer.is_rejected(exc):
+                        db.execute(update(Booking).where(Booking.id == booking_id).values(reminder_sent=True))
+                        db.commit()
+                        log.warning("Erinnerung für Buchung %s abgelehnt, kein neuer Versuch: %s", booking_id, exc)
+                    elif mailer.is_outage(exc):
+                        _pause_mail(exc)
+                        return
+                    else:
+                        log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, exc)
             db.commit()
         except Exception:  # noqa: BLE001
             log.exception("Fehler im Erinnerungsjob")

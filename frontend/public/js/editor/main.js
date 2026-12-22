@@ -98,8 +98,8 @@ export async function init() {
   for (const button of document.querySelectorAll("[data-add]")) {
     button.addEventListener("click", () => addObject(button.dataset.add));
   }
-  el("draft-btn").addEventListener("click", saveDraft);
-  el("publish-btn").addEventListener("click", () => publish(false));
+  el("draft-btn").addEventListener("click", () => saveDraft());
+  el("publish-btn").addEventListener("click", () => publish());
   el("restore-btn").addEventListener("click", restorePublished);
   el("undo-btn").addEventListener("click", undo);
   el("discard-btn").addEventListener("click", () => {

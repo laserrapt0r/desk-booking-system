@@ -36,6 +36,8 @@ class LayoutPayload(BaseModel):
     layout: roomio.ExportLayout
     desks: list[DeskPayload] = Field(default=[], max_length=roomio.MAX_DESKS)
     room_params: dict[str, str] = Field(default={}, max_length=roomio.MAX_PARAMS)
+    # Stand (Room.revision), auf dem die Bearbeitung beruht; None = ohne Prüfung überschreiben
+    base_revision: int | None = None
     # Bestätigung: entfernte Tische mit heutigen/zukünftigen Buchungen wirklich
     # löschen (inklusive aller Buchungen)
     confirm_desk_deletion: bool = False
@@ -51,10 +53,23 @@ def _validated(payload: LayoutPayload) -> tuple[dict, list[dict]]:
     return layout, desks
 
 
-def save_draft(room: Room, payload: LayoutPayload) -> None:
+def advance_revision(db: Session, room: Room, expected: int | None = None) -> None:
+    """Vor jeder Änderung an layout/draft: sperrt den Bereich, prüft den erwarteten
+    Stand und zählt ihn hoch. Tische immer VOR dem Bereich sperren (sonst Deadlock)."""
+    db.refresh(room, with_for_update=True)
+    if expected is not None and expected != room.revision:
+        raise HTTPException(
+            status_code=409,
+            detail="BEREICH_GEAENDERT: Der Bereich wurde zwischenzeitlich an anderer Stelle geändert.",
+        )
+    room.revision += 1
+
+
+def save_draft(db: Session, room: Room, payload: LayoutPayload) -> None:
     """Speichert den Editor-Stand als unveröffentlichten Entwurf (gleiche Regeln
     wie beim Veröffentlichen, damit Entwürfe konsistent bleiben)."""
     layout, desks = _validated(payload)
+    advance_revision(db, room, payload.base_revision)
     room.draft = {"layout": layout, "desks": desks, "room_params": payload.room_params}
 
 
@@ -99,6 +114,7 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     if duplicates:
         raise HTTPException(status_code=422, detail=f"Doppelter Schreibtischname: '{duplicates[0]}'")
     lock_desks_of_rooms(db, [room.id])
+    advance_revision(db, room, payload.base_revision)
     room.layout = layout
     room.draft = None  # Veröffentlichen löst den Entwurf ab
 
@@ -174,6 +190,7 @@ def apply_room_text_styles(db: Session, room: Room) -> int:
                 count += 1
         return data, count
 
+    advance_revision(db, room)
     room.layout, updated = apply(room.layout)
     if isinstance(room.draft, dict) and room.draft.get("layout"):
         draft = copy.deepcopy(room.draft)

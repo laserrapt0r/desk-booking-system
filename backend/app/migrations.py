@@ -220,6 +220,13 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "AND user_id IN (SELECT id FROM users WHERE NOT is_active)",
         ],
     ),
+    (
+        "0.17.0",
+        [
+            # Stand des Raumplans: erkennt gleichzeitige Bearbeitung im Editor
+            "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1",
+        ],
+    ),
 ]
 
 

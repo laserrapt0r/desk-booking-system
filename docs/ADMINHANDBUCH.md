@@ -285,7 +285,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   alle Nutzer live; beim Löschen bebuchter Tische erscheint weiterhin die Warnung),
   **„Letzten Entwurf wiederherstellen"** (verwirft Entwurf und aktuelle Bearbeitung und
   stellt den zuletzt veröffentlichten Stand wieder her) sowie **„Verwerfen und zurück
-  zur Bereichsliste"**. Ein gespeicherter Entwurf wird beim nächsten Öffnen des Editors
+  zur Bereichsliste"**. Hat inzwischen
+  jemand anderes denselben Bereich gespeichert, fragt der Editor vor dem Überschreiben nach. Ein gespeicherter Entwurf wird beim nächsten Öffnen des Editors
   automatisch geladen (mit Hinweis).
 
 ### 4.4 Schreibtische

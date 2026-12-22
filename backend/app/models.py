@@ -142,6 +142,9 @@ class Room(Base):
     layout: Mapped[dict] = mapped_column(JSONB, default=dict)
     # Unveröffentlichter Editor-Entwurf ({layout, desks, room_params}); None = keiner
     draft: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Zählt jede Änderung an layout/draft: erkennt im Editor, dass zwischenzeitlich
+    # jemand anderes gespeichert hat
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     floor: Mapped["Floor | None"] = relationship(lazy="selectin")

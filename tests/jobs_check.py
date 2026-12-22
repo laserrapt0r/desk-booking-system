@@ -3,6 +3,7 @@ Backend-Container eines Wegwerf-Teststacks (tests/stack.sh test)."""
 import asyncio
 import json
 import os
+import smtplib
 import sys
 from datetime import date, datetime, time, timedelta
 
@@ -20,6 +21,7 @@ from app.routers.admin import users as users_router  # noqa: E402
 from app.routers.admin.feedback import delete_bugreport  # noqa: E402
 from app.routers.admin.users import _rename_ad_role  # noqa: E402
 from app.services import authz, layout  # noqa: E402
+from app.services.bookings import BookingPayload, create_booking  # noqa: E402
 from app.services.booking_rules import cancel_booking, cancel_future_bookings  # noqa: E402
 
 DAY = timedelta(days=1)
@@ -169,6 +171,64 @@ def check_reminder_reload(db, desk, other_desk, user, day) -> None:
     assert len(sent) == 1, sent
 
 
+def check_presence_only_for_self(db, desk, user) -> None:
+    """Niemand kann für eine andere Person die automatische Anwesenheit einschalten."""
+    admin = db.scalar(select(User).where(User.username == "admin"))
+    reset(db)
+    for days, name in ((1, user.username), (2, None)):
+        booking = create_booking(db, BookingPayload(
+            desk_id=desk.id, date=RealDate.today() + days * DAY, for_username=name, auto_presence=True), admin)
+        assert booking.auto_presence is (name is None), name
+    db.rollback()
+
+
+def check_reminder_failures(db, desk, other_desk, user, day) -> None:
+    """Endgültige Ablehnung: kein neuer Versuch. Serverstörung: Pause statt Dauerfeuer."""
+    reset(db)
+    first = book(db, desk, user, day, day + DAY)
+    book(db, other_desk, user, day, day + DAY)
+    attempts, error = [], None
+
+    def send(*_):
+        attempts.append(1)
+        raise error
+
+    mailer.send_mail = send
+    for error, per_run in ((ConnectionRefusedError("weg"), 1), (smtplib.SMTPAuthenticationError(535, b"nein"), 1)):
+        attempts.clear()
+        scheduler._mail_paused_until = datetime.min
+        for _ in range(3):
+            scheduler.process_reminders()
+        db.expire_all()
+        assert len(attempts) == per_run and not first.reminder_sent, (error, attempts)
+    scheduler._mail_paused_until = datetime.min
+    # Vorübergehend (450, Greylisting) wird je Mail wiederholt, 550 nicht
+    for code, expected in ((450, 4), (550, 2)):
+        attempts.clear()
+        error = smtplib.SMTPRecipientsRefused({"a@b.de": (code, b"x")})
+        for _ in range(2):
+            scheduler.process_reminders()
+        assert len(attempts) == expected, (code, attempts)
+    db.expire_all()
+    assert first.reminder_sent
+
+
+def check_presence_during_cancel(db, desk, user, day) -> None:
+    """Während eine Stornierung läuft, trägt der Job die Person nicht als anwesend ein;
+    kommt der Job zuvor, räumt die Stornierung den Eintrag wieder ab."""
+    reset(db)
+    booking = book(db, desk, user, day, day + DAY, auto_presence=True, auto_presence_hour=0)
+    set_clock(day + timedelta(hours=9))
+    with SessionLocal() as other:
+        bookings_router.cancel_booking(booking.id, db=other, user=other.get(User, user.id))
+        other.flush()
+        scheduler.process_auto_presence()
+        other.commit()
+    scheduler.process_auto_presence()
+    assert shown(db) == {}, shown(db)
+    set_clock(day - timedelta(hours=2))
+
+
 def check_bugreport_folder(db, user) -> None:
     report = BugReport(user_id=user.id, title="Ordner")
     db.add(report)
@@ -203,6 +263,7 @@ def check_mail_subject(db) -> None:
         mailer.smtplib.SMTP = real
         db.rollback()
     assert messages[0]["Subject"] == "Tisch Bcc: c@example.org" and messages[0]["Bcc"] is None
+    assert messages[0]["Date"] and messages[0]["Message-ID"].endswith("@example.org>"), messages[0].items()
 
 
 def main() -> None:
@@ -220,6 +281,7 @@ def main() -> None:
         check_unreadable_settings(db)
         check_ad_admins(db, user)
         check_bugreport_folder(db, user)
+        check_presence_only_for_self(db, desk, user)
         check_mail_subject(db)
         # Der echte Minutenjob soll nicht dazwischenfunken: Zieltag weit in der Zukunft
         day = TODAY + 10 * DAY
@@ -301,6 +363,8 @@ def main() -> None:
         scheduler.process_reminders()
         assert sent == ["job@example.org"]
         check_reminder_reload(db, desk, other_desk, user, day)
+        check_reminder_failures(db, desk, other_desk, user, day)
+        check_presence_during_cancel(db, desk, user, day)
 
         # Beendete Buchungen: nicht stornierbar
         reset(db)

@@ -4,6 +4,33 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.17.0 (22.12.2026)
+
+### Behoben
+- **Gleichzeitige Bearbeitung im Raumeditor:** Speicherten zwei Personen (oder zwei
+  Browser-Tabs) denselben Bereich, überschrieb die zweite Speicherung die erste ohne
+  Warnung; dort neu angelegte Tische wurden gelöscht. Jetzt fragt der Editor nach,
+  bevor er einen fremden Stand überschreibt. Das gilt auch für Entwürfe und nach einem Import.
+- **Doppelklicks:** Standorte, Featurewünsche und Fehlermeldungen wurden bei schnellem
+  doppeltem Absenden zweimal angelegt.
+- **Erinnerungsmails:** Lehnte der Mailserver eine Adresse endgültig ab, wurde die Mail
+  bis zum Buchungsbeginn jede Minute erneut versucht. Endgültige Ablehnungen werden nicht
+  mehr wiederholt; ist der Mailserver selbst gestört, pausiert der Versand fünf Minuten.
+- **Mails landen seltener im Spam:** Datum und Message-ID fehlten. Automatische
+  Abwesenheitsantworten auf Mails der Anwendung werden unterdrückt.
+- **Import:** Hinweise nennen jetzt auch stornierte Buchungen an einzelnen Tischen, die
+  deaktiviert oder fest vergeben wurden oder im Import fehlen.
+- **Anwesenheit:** Wurde eine Buchung genau während des Minutenjobs storniert, konnte die
+  Person trotzdem als anwesend erscheinen.
+- **Backend nicht erreichbar** (z. B. während eines Updates): Die Oberfläche meldet das
+  nach wenigen Sekunden verständlich, statt bis zu einer Minute zu hängen.
+- **Benutzersuche:** `%` und `_` wirkten als Platzhalter.
+
+### Tests
+- Modellbasierter Test mit zufälligen Buchungsabläufen, Vergleich der doppelt vorhandenen
+  Geometrieregeln (Browser/Server), Zeitumstellung in fremden Zeitzonen, Doppelklicks und
+  zwei offene Editoren; Lücken aus einem Mutationstest geschlossen.
+
 ## Version 0.16.2 (22.12.2026)
 
 ### Geändert

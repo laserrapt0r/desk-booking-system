@@ -76,7 +76,8 @@ def cancel_booking(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    booking = db.get(Booking, booking_id)
+    # Sperre: ordnet Stornierung und automatische Anwesenheit (scheduler.py)
+    booking = db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking))
     if booking is None or booking.status != STATUS_ACTIVE:
         raise HTTPException(status_code=404, detail="Buchung nicht gefunden.")
     allowed = user.id in (booking.user_id, booking.booked_by_id) or user.has_perm("admin.rooms")
@@ -97,12 +98,11 @@ def search_users(
     """Nutzersuche (lokal + AD) für 'Buchung für andere' und feste Zuweisungen."""
     if not (user.has_perm("booking.others") or user.has_any_admin_perm()):
         raise HTTPException(status_code=403, detail="Keine Berechtigung für die Benutzersuche.")
-    pattern = f"%{q}%"
     local = db.scalars(
         select(User)
         .where(
             User.is_active.is_(True),
-            or_(User.username.ilike(pattern), User.display_name.ilike(pattern)),
+            or_(User.username.icontains(q, autoescape=True), User.display_name.icontains(q, autoescape=True)),
         )
         .limit(10)
     ).all()

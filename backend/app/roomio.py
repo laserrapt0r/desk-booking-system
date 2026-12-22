@@ -326,6 +326,12 @@ def import_rooms(db: Session, data: dict) -> dict:
     assignees = _find_assignees(db, parsed.rooms)
 
     cancellations: list[str] = []
+
+    def note_cancelled(area, desk_name: str, reason: str, count: int) -> None:
+        if count:
+            cancellations.append(f"Bereich '{area.room_number}': Schreibtisch '{desk_name}' {reason}; "
+                                 f"{count} künftige Buchung(en) wurden storniert.")
+
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}
 
@@ -362,6 +368,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.is_active = r.is_active
         room.sort_order = r.sort_order
         room.layout = r.layout.model_dump()
+        room.revision = (room.revision or 0) + 1  # offene Editoren erkennen den neuen Stand
         room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
         if r.location or r.floor:
             room.floor_id = _get_or_create_floor(db, r.location or "Standort", r.floor or "Stockwerk").id
@@ -382,15 +389,17 @@ def import_rooms(db: Session, data: dict) -> dict:
             desk.rotation = dd.rotation
             desk.color = dd.color
             if desk.id and desk.is_active and not dd.is_active:
-                cancel_future_bookings(db, desk_id=desk.id)
+                note_cancelled(r, dd.name, "ist deaktiviert", cancel_future_bookings(db, desk_id=desk.id))
             desk.is_active = dd.is_active
-            assign_desk(db, desk, assignees.get(dd.assigned_username.strip()))
+            note_cancelled(r, dd.name, "ist jetzt fest vergeben",
+                           assign_desk(db, desk, assignees.get(dd.assigned_username.strip())))
             db.flush()
             apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs)
         # Nicht mehr enthaltene Tische deaktivieren (Buchungshistorie bleibt erhalten)
         for name, desk in existing.items():
             if name not in imported_names and desk.is_active:
-                cancel_future_bookings(db, desk_id=desk.id)
+                note_cancelled(r, name, "fehlt im Import und wurde deaktiviert",
+                               cancel_future_bookings(db, desk_id=desk.id))
                 desk.is_active = False
                 stats["desks_deactivated"] += 1
 

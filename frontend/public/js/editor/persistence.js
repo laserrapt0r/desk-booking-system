@@ -38,7 +38,7 @@ export function normalizeForSave() {
   state.layout.height = Math.max(200, Math.round(box.h + 2 * M));
 }
 
-export function layoutPayload(confirmDeletion = false) {
+export function layoutPayload({ confirmDeletion = false, overwrite = false } = {}) {
   return {
     layout: {
       width: state.layout.width,
@@ -54,19 +54,34 @@ export function layoutPayload(confirmDeletion = false) {
     })),
     room_params: state.roomParams,
     confirm_desk_deletion: confirmDeletion,
+    base_revision: overwrite ? null : state.room.revision,
   };
 }
 
+/** Hat inzwischen jemand anderes den Bereich gespeichert: nachfragen, ob dessen
+ *  Stand überschrieben werden soll. */
+function confirmOverwrite(err) {
+  return err.status === 409 && err.message.startsWith("BEREICH_GEAENDERT") && confirm(
+    "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).\n\n"
+    + "OK: mit Ihrem Stand überschreiben – die anderen Änderungen gehen verloren, dort neu angelegte "
+    + "Tische werden gelöscht.\nAbbrechen: nichts speichern. Laden Sie die Seite neu, um den anderen Stand zu sehen.");
+}
+
+const message = (err) => err.message.replace(/^[A-Z_]+: /, "");
+
 /** Entwurf speichern: Stand bleibt unveröffentlicht, "Buchen" zeigt weiterhin
  *  den zuletzt veröffentlichten Stand. */
-export async function saveDraft() {
+export async function saveDraft(overwrite = false) {
   const button = el("draft-btn");
   button.disabled = true;
   const seq = state.changeSeq;
   setSaving(true);
   try {
     normalizeForSave();
-    await api(`/api/admin/rooms/${state.roomId}/draft`, { method: "PUT", body: layoutPayload() });
+    const saved = await api(`/api/admin/rooms/${state.roomId}/draft`, {
+      method: "PUT", body: layoutPayload({ overwrite }),
+    });
+    state.room.revision = saved.revision;
     // Nur als gespeichert markieren, wenn seit dem Absenden nichts geändert wurde
     state.dirty = state.changeSeq !== seq;
     render();
@@ -75,7 +90,8 @@ export async function saveDraft() {
       ? "Entwurf gespeichert – spätere Änderungen sind noch nicht gespeichert."
       : "Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar.", "success");
   } catch (err) {
-    showStatus(status(), err.message, "error");
+    if (confirmOverwrite(err)) return await saveDraft(true);
+    showStatus(status(), message(err), "error");
     render();
   } finally {
     setSaving(false);
@@ -94,14 +110,14 @@ function setSaving(on) {
 
 /** Entwurf veröffentlichen: Stand wird live geschaltet (ersetzt den bisherigen
  *  Speichern-Knopf); der gespeicherte Entwurf ist damit abgelöst. */
-export async function publish(confirmDeletion = false) {
+export async function publish(options = {}) {
   const button = el("publish-btn");
   button.disabled = true;
   setSaving(true);
   try {
     normalizeForSave();
     const data = await api(`/api/admin/rooms/${state.roomId}/layout`, {
-      method: "PUT", body: layoutPayload(confirmDeletion),
+      method: "PUT", body: layoutPayload(options),
     });
     applyRoom(data);
     state.dirty = false;
@@ -114,11 +130,13 @@ export async function publish(confirmDeletion = false) {
       if (confirm(`${detail}\n\nWirklich löschen? Alle betroffenen Buchungen werden dabei entfernt.`)) {
         setSaving(false);
         button.disabled = false;
-        await publish(true);
+        await publish({ ...options, confirmDeletion: true });
         return;
       }
+    } else if (confirmOverwrite(err)) {
+      return await publish({ ...options, overwrite: true });
     } else {
-      showStatus(status(), err.message, "error");
+      showStatus(status(), message(err), "error");
     }
     render();
   } finally {

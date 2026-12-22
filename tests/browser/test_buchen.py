@@ -64,6 +64,7 @@ def test_buchen_und_stornieren(oeffne, neuer_benutzer, neuer_bereich, suffix):
     assert "09:00–11:00 Uhr" in zeile.inner_text()
     zeile.get_by_role("button").click()
     page.get_by_text("Die Buchung wurde storniert.").wait_for()
+    zeile.wait_for(state="detached")  # die Liste lädt erst nach der Meldung neu
     assert page.locator("#bookings-body tr").count() == 0
     pruefe_seite(page)
 

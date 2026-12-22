@@ -123,7 +123,7 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `INITIAL_ADMIN_PASSWORD`
 | `role_permissions` | `RolePermission` | Berechtigungs-Strings je Rolle |
 | `user_roles` | – | m:n Benutzer↔Rollen |
 | `ad_group_mappings` | `AdGroupMapping` | `group_dn` (DN oder CN) → `role_id` |
-| `rooms` | `Room` | `name`, `room_number` (unique), `description`, `layout` (JSONB, s. Abschnitt 7), `draft` (JSONB: unveröffentlichter Editor-Entwurf `{layout, desks, room_params}`), `is_active` |
+| `rooms` | `Room` | `name`, `room_number` (unique), `description`, `layout` (JSONB, s. Abschnitt 7), `draft` (JSONB: unveröffentlichter Editor-Entwurf `{layout, desks, room_params}`), `revision` (zählt Änderungen an Plan und Entwurf), `is_active` |
 | `desks` | `Desk` | `room_id`, `name` (unique je Raum), Geometrie `x,y,w,h,rotation`, `color`, `is_active` |
 | `parameter_definitions` | `ParameterDefinition` | Katalog: `name`, `applies_to` (`desk`/`room`/`both`), `value_type` (`int`/`bool`/`text`) |
 | `parameter_values` | `ParameterValue` | Wert je Definition und Desk **oder** Raum |
@@ -230,7 +230,7 @@ Erstbefüllung bei leerer Datenbank:
 
 ### 3.11 `scheduler.py`
 - `start()` / `shutdown()` – APScheduler (Europe/Berlin), Jobs im 60-s-Intervall bzw. per Cron.
-- `process_reminders()` – wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
+- `process_reminders()` – (endgültig abgelehnte Mails werden nicht wiederholt, bei gestörtem Mailserver 5 Minuten Pause) wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
   mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` – je Buchung
   sofort committet (max. 1 Mail je Buchung, auch wenn eine spätere Mail scheitert).
@@ -304,7 +304,8 @@ Erstbefüllung bei leerer Datenbank:
   `populate_existing`).
 - `assignments.py` – feste Arbeitsplätze für Editor und Import: `find_assignee()`,
   `assign_desk()`.
-- `layout.py` – `DeskPayload`/`LayoutPayload`, `save_layout()`, `save_draft()`,
+- `layout.py` – `DeskPayload`/`LayoutPayload` (`base_revision`: bearbeiteter Stand; weicht er ab → 409
+  `BEREICH_GEAENDERT`, `null` = überschreiben), `advance_revision()`, `save_layout()`, `save_draft()`,
   `apply_room_text_styles()`.
 - `parameters.py` – `params_for_desks(db, ids)` / `params_for_rooms(db, ids)`
   (EINE Abfrage statt N+1), `desk_params()`, `room_params()`,
@@ -410,7 +411,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 
 | Modul | Zweck / wichtigste Funktionen |
 |---|---|
-| `api.js` | `api(path, opts)` – fetch-Wrapper: JSON, automatischer `X-CSRF-Token`, `ApiError`; `fetchMe()`, `requireSession()` (Redirect zur Login-Seite mit `next`-Parameter, nur relative Ziele), `clearMe()` |
+| `api.js` | `api(path, opts)` – fetch-Wrapper: JSON, automatischer `X-CSRF-Token`, `ApiError`; gleiche, noch laufende Schreibzugriffe werden zusammengefasst (Doppelklick); `fetchMe()`, `requireSession()` (Redirect zur Login-Seite mit `next`-Parameter, nur relative Ziele), `clearMe()` |
 | `common.js` | `initShell(activeKey)` – Kopfzeile/Navigation/Logout aus `/api/me`; `escapeHtml()`, `showStatus()`/`clearStatus()` (aria-live), Datums-Helfer `fmtDate`, `fmtDateTime`, `todayIso`, `addDaysIso`; `readUploadFile()` liest Upload-Dateien vor dem Absenden ein und übersetzt Sandbox-Lesefehler (Snap/Flatpak-Browser) in eine verständliche Meldung (genutzt vom Mail-Zertifikat- und Keytab-Upload) |
 | `login.js` | Login-Formular, neutrale Fehleranzeige, SSO-Button falls Kerberos aktiv, Open-Redirect-Schutz |
 | `booking/` (Einstieg `main.js`; `state`, `plan`, `list`, `dialog`, `presence`) | Buchungsseite: Bereichs-Tabs, **Datumswahl** (nur Datum; Zeitraum erst im Dialog), **zoombarer** SVG-Raumplan (`renderPlan` auf Basis von `plan-render.js`: Zimmer, Flure, Monitore, ↕-Icon; anwählbare Tische fokussierbar mit aria-Label inkl. Ausstattung (feste Plätze und **deaktivierte** nie anwählbar – deaktivierte Tische werden grau mit Status „nicht buchbar" angezeigt –, ganztägig belegte nur bei eigener Buchung – `mine`-Flag), tagesbasierte Zustandsfarben grün/gelb/rot/lila via `deskState` **und** Textstatus; Hover-**Tooltip** mit Buchungen des Tages; **Objekt-Mouseover** mit Typnamen via `elementHoverEnabled`/`attachElementTooltip`, Standard aus `settings.object_hover`), dynamische **Symbol-Legende** (`updateSymbolLegend` – zeigt nur im Plan vorkommende Symbole), Plan-Name als `aria-label` statt SVG-`<title>` (kein nativer Tooltip, der eigene Tooltips überblendet), **Liste alle Schreibtische** (nach Raum gruppiert, aufsteigend nach Raumnummer, Gruppe ohne Zimmernummer zuletzt; Suche nur Schreibtisch/Raum plus Ausstattungsfilter „mind. zwei Bildschirme“/„Dockingstation“/„höhenverstellbar“/„Einzelbüro“/„Beamer im Raum“/„Webcam“, `applyDeskSearch`), Buchungsdialog (`openDialog`) mit **Zeitraum-Wahl** (Ganzer Tag/Zeitspanne, `dialogInterval`), Ausstattung, Tagesbuchungen, Storno, „Buchen für“ (selbst/AD-Suche/extern; Auto-Anwesenheit nur bei „Mich selbst“, Fehlermeldung erlischt nach Benutzerwahl) |
@@ -663,6 +664,8 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
   Löschblockade, Export/Import-Roundtrip (v2 inkl. Flur-`points`), **V1-Import-
   Kompatibilität**, Import-Validierung.
 - `test_regression_0161.py` – Korrekturen 0.16.1 und Zugriffsgrenzen einzelner Adminrechte.
+- `test_regression_0170.py` – Korrekturen 0.17.0 und Lücken aus einem Mutationstest.
+- `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
 - `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.
 - `upgrade.sh`/`upgrade_check.py` – Upgrade einer 0.15.2-Installation mit Daten.

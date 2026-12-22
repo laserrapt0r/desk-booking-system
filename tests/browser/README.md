@@ -29,6 +29,8 @@ läuft damit unverändert in GitHub Actions.
 | `test_seiten.py` | jede HTML-Seite lädt fehlerfrei; Bearbeiten-Formulare; Teil-Admins mit genau einem Recht (erlaubte Seiten heil, fremde gesperrt, Sicherheitsfelder schreibgeschützt) |
 | `test_editor.py` | **Rundlauf je Objekttyp** der Werkzeugleiste: jede Eigenschaft im Panel zweimal setzen, einmal als Entwurf und einmal veröffentlicht speichern, neu laden, gleiche Anzeige; Öffnen und Fokussieren ändert nichts; offene Eingaben, Löschen, Rückgängig, Wiederherstellen |
 | `test_buchen.py` | Buchen (Plan per Tastatur, Liste, Zeitspanne), Stornieren, `can_cancel`, Listengruppen, Strg + Mausrad, Feiertage, Import-Hinweise, Uhrzeit der Anwesenheit, Bereich deaktivieren |
+| `test_gleichzeitig.py` | Doppelklicks legen nichts doppelt an; zwei offene Editoren überschreiben sich nur nach Rückfrage |
+| `test_rechenregeln.py` | Geometrie im Browser wie im Server; Berliner Zeit in fremden Zeitzonen |
 | `test_texte.py` | HTML in Namen, Räumen, Buchungen, Meldungen … erscheint nur als Text; Fehlermeldung mit Screenshot |
 | `test_konto.py` | Anmeldung, Abmeldung, erzwungener Passwortwechsel |
 | `test_einrasten.py` | bindet `snap_tests.py` ein (magnetisches Einrasten, siehe unten) |

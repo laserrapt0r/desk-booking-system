@@ -51,6 +51,7 @@ def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
         # Unveröffentlichter Entwurf (nur für den Editor relevant)
         "draft": r.draft if include_desks else None,
         "has_draft": bool(r.draft),
+        "revision": r.revision,
         "params": room_params(db, r.id),
         "desk_count": len([d for d in r.desks if d.is_active]),
     }
@@ -193,15 +194,18 @@ def save_draft(room_id: int, payload: LayoutPayload, db: Session = Depends(get_d
                _: User = Depends(require_perms("admin.rooms"))):
     """Speichert den Editor-Stand als unveröffentlichten Entwurf. Die Buchungsseite
     zeigt weiterhin den zuletzt veröffentlichten Stand."""
-    layout_service.save_draft(_get_room(db, room_id), payload)
-    return {"ok": True}
+    room = _get_room(db, room_id)
+    layout_service.save_draft(db, room, payload)
+    return {"ok": True, "revision": room.revision}
 
 
 @router.delete("/rooms/{room_id}/draft")
 def discard_draft(room_id: int, db: Session = Depends(get_db),
                   _: User = Depends(require_perms("admin.rooms"))):
     """Verwirft den Entwurf; es gilt wieder der zuletzt veröffentlichte Stand."""
-    _get_room(db, room_id).draft = None
+    room = _get_room(db, room_id)
+    layout_service.advance_revision(db, room)
+    room.draft = None
     return {"ok": True}
 
 

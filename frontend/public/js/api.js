@@ -20,6 +20,9 @@ async function parseError(response) {
   if (response.status === 413) {
     message = "Die hochgeladenen Daten sind zu groß (höchstens 27 MB je Vorgang, 5 MB je Bild).";
   }
+  if ([502, 504].includes(response.status)) {
+    message = "Der Server ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen.";
+  }
   return new ApiError(response.status, message);
 }
 
@@ -40,7 +43,24 @@ function redirectToLogin() {
   location.href = `/login.html?next=${target}`;
 }
 
-export async function api(path, { method = "GET", body, formData, raw = false, signal } = {}) {
+// Laufende Schreibzugriffe: ein Doppelklick legt nichts doppelt an, sondern
+// erhält die Antwort der ersten, noch laufenden Anfrage
+const pendingWrites = new Map();
+
+export function api(path, options = {}) {
+  const { method = "GET", body, formData } = options;
+  if (method === "GET") return request(path, options);
+  const content = formData
+    ? [...formData].map(([k, v]) => [k, v instanceof File ? [v.name, v.size] : v])
+    : body;
+  const key = JSON.stringify([method, path, content]);
+  if (!pendingWrites.has(key)) {
+    pendingWrites.set(key, request(path, options).finally(() => pendingWrites.delete(key)));
+  }
+  return pendingWrites.get(key);
+}
+
+async function request(path, { method = "GET", body, formData, raw = false, signal } = {}) {
   const headers = {};
   if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
     // CSRF-Token ist an die Sitzung gebunden: nach clearMe() (Passwortwechsel,
