@@ -23,7 +23,6 @@ router = APIRouter()
 def _no_nul(value: str) -> str:
     if "\x00" in value:
         raise ValueError("Unzulässiges Zeichen")
-    value.encode()  # einzelne Surrogate (nur per \\u-Escape möglich): UnicodeEncodeError → 422
     return value
 
 

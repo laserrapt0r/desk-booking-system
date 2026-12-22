@@ -421,6 +421,8 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - **„Verbindung testen"** prüft die aktuellen (auch ungespeicherten) Eingaben sofort.
 - **AD nicht erreichbar:** Die Anmeldung meldet das ausdrücklich und zählt es nicht als
   Fehlversuch. **Lokale Konten** (z. B. `admin`) können sich weiterhin anmelden.
+- **LDAP abschalten** ist nur möglich, wenn es einen aktiven Volladministrator mit
+  **lokalem** Konto gibt; sonst käme niemand mehr in die Administration.
 - **Interne Zertifizierungsstelle:** siehe Betriebshandbuch, Abschnitt 3.4. Die
   Zertifikatsprüfung sollte dafür nicht abgeschaltet werden.
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung (muss existieren).

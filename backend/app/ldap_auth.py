@@ -151,7 +151,7 @@ def _service_account(cfg: dict) -> tuple[str | None, str | None]:
     return cfg["ldap.bind_dn"] or None, cfg["ldap.bind_password"] or None
 
 
-def _is_configured(cfg: dict) -> bool:
+def is_configured(cfg: dict) -> bool:
     return bool(cfg["ldap.enabled"] and cfg["ldap.host"])
 
 
@@ -407,7 +407,7 @@ def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:
     """Sucht aktive AD-Benutzer (für 'Buchung für andere'). Ist das Verzeichnis nicht
     verfügbar, bleibt die Liste leer – lokale Treffer sind trotzdem nutzbar."""
     cfg = settings_service.get_all(db)
-    if not _is_configured(cfg):
+    if not is_configured(cfg):
         return []
     safe = escape_filter_chars(query)
     upn, name, email = (cfg[f"ldap.attr_{key}"] for key in ("upn", "display_name", "email"))
@@ -434,7 +434,7 @@ def fetch_user(db: Session, username: str) -> dict | None:
     """Liest einen einzelnen AD-Benutzer. None: LDAP ist aus oder es gibt kein
     (eindeutiges, aktives) Konto; DirectoryUnavailable: keine Aussage möglich."""
     cfg = settings_service.get_all(db)
-    if not _is_configured(cfg):
+    if not is_configured(cfg):
         return None
     with _directory(cfg) as connect, connect(*_service_account(cfg)) as conn:
         entry = _find_user_entry(conn, cfg, username)

@@ -122,3 +122,20 @@ def ensure_full_admin_remains(db: Session, before: FullAdmins) -> None:
             detail="Es muss mindestens ein aktiver Volladministrator bestehen bleiben, dessen Rechte "
                    "nicht aus einer AD-Gruppe stammen (lokales Konto oder von Hand zugewiesene Rolle).",
         )
+
+
+def ensure_local_full_admin(db: Session) -> None:
+    """Beim Abschalten von LDAP: 409, wenn sich danach kein Volladministrator mehr
+    anmelden könnte (AD-Konten gehen ohne LDAP nicht, auch nicht mit manueller Rolle)."""
+    advisory_lock(db, ACCOUNTS)  # nicht gleichzeitig das letzte lokale Konto entfernen
+    local = db.scalars(
+        select(User).where(User.is_active.is_(True), User.auth_source == "local",
+                           User.password_hash.is_not(None))
+        .execution_options(populate_existing=True))
+    if not any(user.has_all_admin_perms() for user in local):
+        raise HTTPException(
+            status_code=409,
+            detail="LDAP kann nicht abgeschaltet werden: Es gibt keinen aktiven Volladministrator mit "
+                   "lokalem Konto, danach könnte sich niemand mehr zur Verwaltung anmelden. "
+                   "Bitte zuerst unter „Benutzer“ ein lokales Konto mit allen Administrationsrechten anlegen.",
+        )

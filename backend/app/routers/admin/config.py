@@ -16,8 +16,14 @@ from sqlalchemy.orm import Session
 from ... import config, kerberos_auth, ldap_auth, mailer, settings_service
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
+from ...fields import Name, parse_json_file
 from ...models import ParameterDefinition, Role, User
-from ...services.authz import ensure_can_change_settings, ensure_can_grant, role_perms
+from ...services.authz import (
+    ensure_can_change_settings,
+    ensure_can_grant,
+    ensure_local_full_admin,
+    role_perms,
+)
 from .common import MAX_IMPORT_SIZE
 
 log = logging.getLogger(__name__)
@@ -27,7 +33,7 @@ router = APIRouter()
 # --- Parameterkatalog ---------------------------------------------------------
 
 class ParameterPayload(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: Name
     applies_to: str = Field(default="desk", pattern="^(desk|room|both)$")
     value_type: str = Field(default="text", pattern="^(int|bool|text)$")
 
@@ -90,6 +96,20 @@ def _check_default_role(db: Session, actor: User, updates: dict[str, Any]) -> No
     ensure_can_grant(actor, role_perms(role))
 
 
+def _store_settings(db: Session, actor: User, updates: dict[str, Any]) -> None:
+    """Gemeinsamer Weg für Speichern und Import: Rechte, Standardrolle, Werte und
+    Anmeldbarkeit prüfen. Bei einem Fehler macht der Rollback alles rückgängig."""
+    ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
+    _check_default_role(db, actor, updates)
+    ldap_was_active = ldap_auth.is_configured(settings_service.get_all(db))
+    try:
+        settings_service.set_many(db, updates)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if ldap_was_active and not ldap_auth.is_configured(settings_service.get_all(db)):
+        ensure_local_full_admin(db)
+
+
 @router.put("/settings")
 def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
                     actor: User = Depends(require_perms("admin.settings"))):
@@ -101,12 +121,7 @@ def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
         if key in settings_service.SECRET_KEYS and value == "":
             continue
         updates[key] = value
-    ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
-    _check_default_role(db, actor, updates)
-    try:
-        settings_service.set_many(db, updates)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _store_settings(db, actor, updates)
     return {"ok": True}
 
 
@@ -263,10 +278,7 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
     raw = file.file.read(MAX_IMPORT_SIZE + 1)
     if len(raw) > MAX_IMPORT_SIZE:
         raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+    data = parse_json_file(raw)
     if not isinstance(data, dict) or data.get("format") != "shared-desk-buchung/settings":
         raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
     settings = data.get("settings") or {}
@@ -282,10 +294,5 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
             accepted[key] = settings_service.normalize(key, value)
         except (ValueError, TypeError):
             skipped.append(key)
-    ensure_can_change_settings(actor, settings_service.changed_keys(db, accepted))
-    _check_default_role(db, actor, accepted)
-    try:
-        settings_service.set_many(db, accepted)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _store_settings(db, actor, accepted)
     return {"ok": True, "imported": len(accepted), "skipped": skipped}

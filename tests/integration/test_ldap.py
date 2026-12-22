@@ -39,7 +39,7 @@ def test_verschluesselung(einstellen, admin, extra, mit_pruefung, ohne_pruefung,
 
 @pytest.mark.parametrize("name, passwort, status", [
     ("mmuster", PW, 200), ("MMuster@FIRMA.test", PW, 200),
-    ("mmuster", "falsch", 401), ("mmuster", "", 422), ("mmuster", " ", 401), ("mmuster", "\0", 401),
+    ("mmuster", "falsch", 401), ("mmuster", "", 422), ("mmuster", " ", 401), ("mmuster", "\0", 422), ("mmuster", "\a", 401),
     ("gibtsnicht", PW, 401), ("*", PW, 401), ("mm*", PW, 401), ("mmuster)(cn=*", PW, 401),
     ("\\2a", PW, 401), ("mmuster\0", PW, 422),
     ("jmüller", PW, 200), ("jörg.müller@firma.test", PW, 200), ("JMÜLLER", PW, 200),
@@ -131,6 +131,32 @@ def test_manuelle_rolle_bleibt(einstellen, admin, rolle, konto):
     admin.put(f"/api/admin/users/{u['id']}", json={"role_ids": [r1["id"]]})
     assert anmelden("gruppen").ok
     assert {r["name"] for r in konto("gruppen@firma.test")["roles"]} == {r1["name"]}
+
+
+def test_ldap_nicht_ohne_lokalen_admin_abschalten(einstellen, admin, konto):
+    """Hängen alle Volladministratoren am AD, sperrte das Abschalten jeden aus."""
+    assert anmelden("jmüller").ok
+    rollen = admin.get("/api/admin/roles").json()["roles"]
+    voll = next(r["id"] for r in rollen if r["name"] == "Administrator")
+    ad_id, lokal_id = konto("jörg.müller@firma.test")["id"], konto("admin")["id"]
+    assert admin.put(f"/api/admin/users/{ad_id}", json={"role_ids": [voll]}).ok
+    ad_admin = Client()
+    assert ad_admin.anmelden("jmüller", PW).ok
+    assert ad_admin.put(f"/api/admin/users/{lokal_id}", json={"is_active": False}).ok
+    try:
+        export = ad_admin.get("/api/admin/settings/export").json()
+        export["settings"]["ldap.enabled"] = False
+        for r in (ad_admin.put("/api/admin/settings", json={"ldap.enabled": False}),
+                  ad_admin.put("/api/admin/settings", json={"ldap.host": ""}),
+                  ad_admin.post("/api/admin/settings/import",
+                                files={"file": ("e.json", json.dumps(export).encode())})):
+            assert r.status_code == 409 and "lokalem Konto" in r.json()["detail"], r.text
+        assert ad_admin.get("/api/admin/settings").json()["ldap.enabled"] is True
+    finally:
+        assert ad_admin.put(f"/api/admin/users/{lokal_id}", json={"is_active": True}).ok
+        assert admin.anmelden(*ADMIN).ok
+    assert admin.put(f"/api/admin/users/{ad_id}", json={"role_ids": []}).ok
+    assert admin.put("/api/admin/settings", json={"ldap.enabled": False}).ok
 
 
 def test_umbenennung_behaelt_konto(einstellen, verzeichnis, konto, neuer_name):
