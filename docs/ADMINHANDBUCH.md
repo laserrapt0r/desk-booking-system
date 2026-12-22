@@ -352,7 +352,7 @@ der Datei deaktiviert, werden seine künftigen Buchungen storniert und in den Hi
 
 Unter dem Menüpunkt **Objekte** (vorher „Objekt-Maße") legen Sie je Objekttyp zwei
 Voreinstellungen fest: das **Standardverhalten des Mouseovers** im Buchungsplan
-(Checkbox „Mouseover im Buchungsplan"; standardmäßig aktiv für Feuerlöscher,
+(Checkbox „Mouseover im Buchungsplan"; standardmäßig aktiv für Aufzug, Feuerlöscher,
 Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server, Spind-Schrank, Wasserspender,
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen/Herren/barrierefrei,
 Dusche, Fluchtweg links/rechts, Viko-System, Tischkicker und Aktenvernichter – Schreibtische
@@ -418,7 +418,7 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 - Beim Anlegen/Bearbeiten lokaler Konten können Sie eine **E-Mail-Adresse** hinterlegen
   (für Erinnerungen und die Passwort-vergessen-Funktion).
 - Beim Setzen eines Passworts können Sie anhaken, dass es **beim nächsten Login geändert
-  werden muss** – der Benutzer wird dann bis zur Änderung auf die Profilseite geleitet.
+  werden muss** (beim Anlegen vorausgewählt) – der Benutzer wird dann bis zur Änderung auf die Profilseite geleitet.
 - **Passwort vergessen:** Der Reset-Link in der E-Mail wird aus der **Basis-URL** der
   Anwendung gebildet (Einstellung `app.base_url`, z. B. `https://buchung.firma.de`;
   ersatzweise vom technischen Betrieb als `PUBLIC_BASE_URL` hinterlegt). Ist keine

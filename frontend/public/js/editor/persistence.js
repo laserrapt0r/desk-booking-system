@@ -75,10 +75,12 @@ export function layoutPayload({ confirmDeletion = false, overwrite = false } = {
   };
 }
 
+const isOutdated = (err) => err.status === 409 && err.message.startsWith("BEREICH_GEAENDERT");
+
 /** Hat inzwischen jemand anderes den Bereich gespeichert: nachfragen, ob dessen
  *  Stand überschrieben werden soll. */
 function confirmOverwrite(err) {
-  return err.status === 409 && err.message.startsWith("BEREICH_GEAENDERT") && confirm(
+  return isOutdated(err) && confirm(
     "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).\n\n"
     + "OK: mit Ihrem Stand überschreiben – die anderen Änderungen gehen verloren, dort neu angelegte "
     + "Tische werden gelöscht.\nAbbrechen: nichts speichern. Laden Sie die Seite neu, um den anderen Stand zu sehen.");
@@ -163,16 +165,24 @@ export async function publish(options = {}) {
 }
 
 /** Letzten veröffentlichten Stand wiederherstellen: verwirft Entwurf und
- *  aktuelle Bearbeitung. */
-export async function restorePublished() {
-  if (!confirm("Aktuelle Bearbeitung verwerfen und den zuletzt veröffentlichten Stand wiederherstellen?")) return;
+ *  aktuelle Bearbeitung. `overwrite`: auch einen inzwischen neueren Entwurf. */
+export async function restorePublished(overwrite = false) {
+  if (!overwrite && !confirm("Aktuelle Bearbeitung verwerfen und den zuletzt veröffentlichten Stand wiederherstellen?")) return;
+  setSaving(true);
   try {
-    await api(`/api/admin/rooms/${state.roomId}/draft`, { method: "DELETE" });
+    const base = overwrite ? "" : `?base_revision=${state.room.revision}`;
+    await api(`/api/admin/rooms/${state.roomId}/draft${base}`, { method: "DELETE" });
     applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
     state.dirty = false;
     showStatus(status(), "Der zuletzt veröffentlichte Stand wurde wiederhergestellt.", "success");
   } catch (err) {
-    showStatus(status(), err.message, "error");
+    if (isOutdated(err) && confirm(
+      "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).\n\n"
+      + "OK: trotzdem den veröffentlichten Stand laden – ein dort gespeicherter Entwurf geht verloren.\n"
+      + "Abbrechen: nichts verwerfen.")) return await restorePublished(true);
+    showStatus(status(), message(err), "error");
+  } finally {
+    setSaving(false);
   }
 }
 

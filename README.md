@@ -17,6 +17,7 @@ konfigurierbar. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICH
 ## Schnellstart
 
 ```bash
+cp .env.example .env       # alle drei Passwörter/Schlüssel darin setzen!
 docker compose up -d --build
 ```
 
@@ -58,7 +59,7 @@ im grafischen Editor der Administration.
 - **Startseite**: heutige Reservierungen mit Freigabe; **Anwesenheitsliste** mit
   An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
   (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
-- **Kalender**: nächster Arbeitstag vorausgewählt; Feiertage (bundesweit + Bayern inkl.
+- **Kalender**: heute vorausgewählt (am Wochenende der Montag); Feiertage (bundesweit + Bayern inkl.
   Mariä Himmelfahrt, Augsburger Friedensfest) sichtbar; Horizont standardmäßig 4 Wochen
 - **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
   Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**

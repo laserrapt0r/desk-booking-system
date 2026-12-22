@@ -10,6 +10,8 @@ BOOKING_RETENTION_DAYS = 30
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+psycopg://deskbooking:deskbooking@localhost:5432/deskbooking"
 )
+# Getrennt von der URL: Sonderzeichen im Passwort (@ / % …) würden sie sonst zerlegen
+DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
 # Pflicht beim ersten Start (leere Datenbank) - ohne Wert verweigert seed() den Start
 INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
 # Fallback für die Einstellung app.base_url (Links in E-Mails, z. B. Passwort-Reset)

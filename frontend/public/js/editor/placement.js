@@ -57,6 +57,7 @@ export function overlapsOther(candidate, original = candidate) {
 
 export function placementValid(candidate, kind, original = candidate) {
   if (kind === "desk") {
+    if (candidate.is_active === false) return true;  // nicht buchbar: belegt keinen Platz (wie im Server)
     return centerInAnyRoom(candidate.x, candidate.y, candidate.w, candidate.h)
       && !overlapsOther(candidate, original);
   }

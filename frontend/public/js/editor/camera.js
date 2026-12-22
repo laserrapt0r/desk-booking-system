@@ -158,10 +158,15 @@ export function centerViewOn(item) {
   el("editor-svg").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+let panPointer = null;  // Zeiger, der die Ansicht gerade verschiebt
+
 /** Verschiebt die Ansicht (Pan). Bei `deselectOnClick` wird ein reiner Klick
  *  (ohne nennenswerte Bewegung) als Abwählen interpretiert. */
 export function startPan(event, { deselectOnClick = false } = {}) {
   event.preventDefault();
+  const { pointerId } = event;
+  if (panPointer !== null && panPointer !== pointerId) return;  // zweiter Finger: der erste führt
+  panPointer = pointerId;
   hideWallEditor();
   const svg = el("editor-svg");
   const startView = { ...state.view };
@@ -170,6 +175,7 @@ export function startPan(event, { deselectOnClick = false } = {}) {
   let moved = false;
   svg.classList.add("panning");
   const move = (evt) => {
+    if (evt.pointerId !== pointerId) return;
     const dx = evt.clientX - startClient.x;
     const dy = evt.clientY - startClient.y;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
@@ -180,6 +186,8 @@ export function startPan(event, { deselectOnClick = false } = {}) {
   // Loslassen ODER abgebrochener Zeiger (pointercancel) beenden das Verschieben;
   // nur ein echtes Loslassen ohne Bewegung gilt als Klick (Abwählen)
   const up = (evt) => {
+    if (evt.pointerId !== pointerId) return;
+    panPointer = null;
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", up);
@@ -260,6 +268,7 @@ export function setupNavigation() {
   // Vergrößerung auch bei gedrehter Ansicht am Cursor bleibt)
   wrap.addEventListener("wheel", (event) => {
     event.preventDefault();
+    if (!event.deltaY) return;  // waagerechtes Wischen auf dem Touchpad
     zoomAt(displayPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
 

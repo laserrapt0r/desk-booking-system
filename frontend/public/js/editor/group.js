@@ -222,6 +222,14 @@ export function pasteClipboard(at = null) {
 
 const normalized = (degrees) => ((degrees % 360) + 360) % 360;
 
+/** Schräg gedrehte Möbel behalten ihre Lage auf 0,1 mm: Auf ganze cm gerundet schöben
+ *  sich bündige Tische ineinander. Gerade gedrehte liegen auf dem 1-cm-Raster. */
+function placed(value, rotation) {
+  const whole = Math.round(value);
+  const fine = Math.round(value * 100) / 100;
+  return rotation % 90 === 0 || Math.abs(fine - whole) <= 0.05 ? whole : fine;
+}
+
 /** Objekt um einen gemeinsamen Mittelpunkt drehen. */
 function rotateItem(item, center, degrees) {
   const turn = (p) => rotatePointAround(p, center, degrees);
@@ -254,9 +262,9 @@ function rotateItem(item, center, degrees) {
     const rad = (degrees * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
-    item.x = Math.round(center.x + (c.x - center.x) * cos - (c.y - center.y) * sin - item.w / 2);
-    item.y = Math.round(center.y + (c.x - center.x) * sin + (c.y - center.y) * cos - item.h / 2);
     item.rotation = normalized((item.rotation || 0) + degrees);
+    item.x = placed(center.x + (c.x - center.x) * cos - (c.y - center.y) * sin - item.w / 2, item.rotation);
+    item.y = placed(center.y + (c.x - center.x) * sin + (c.y - center.y) * cos - item.h / 2, item.rotation);
   }
 }
 

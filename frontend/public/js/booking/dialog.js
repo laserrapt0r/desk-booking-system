@@ -1,6 +1,7 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
 import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus } from "../common.js";
+import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
 import { deskState, settings, state, status } from "./state.js";
 
@@ -43,7 +44,7 @@ function renderDialogBookings(desk) {
       try {
         await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
         await reloadBookings();
-        openDialog(desk);
+        if (isShown(desk)) openDialog(desk);
       } catch (err) {
         await showOutdated(desk, err);
       }
@@ -51,20 +52,35 @@ function renderDialogBookings(desk) {
   });
 }
 
-/** Meldung im Dialog; war der angezeigte Stand überholt (inzwischen gebucht oder
- *  storniert), Plan und Buchungsliste erneuern – die Eingaben bleiben stehen. */
+/** Zeigt der Dialog noch diesen Tisch? Während einer Anfrage kann er geschlossen
+ *  oder für einen anderen Tisch geöffnet worden sein. */
+const isShown = (desk) => el("desk-dialog").open && state.selectedDesk?.id === desk.id;
+
+/** Meldung im Dialog; war der angezeigte Stand überholt (inzwischen gebucht, storniert,
+ *  fest vergeben oder deaktiviert), alles erneuern – die Eingaben bleiben stehen. */
 async function showOutdated(desk, err) {
   if ([404, 409].includes(err.status)) {
+    await reloadRooms();
     await reloadBookings();
-    renderDialogBookings(desk);
+    if (isShown(desk)) {
+      const current = state.currentRoom.desks.find((d) => d.id === desk.id);
+      if (current) {
+        state.selectedDesk = current;
+        renderDialogBookings(current);
+      } else {
+        el("desk-dialog").close();  // Tisch gibt es nicht mehr
+      }
+    }
   }
-  showStatus(el("dialog-status"), err.message, "error");
+  if (isShown(desk)) showStatus(el("dialog-status"), err.message, "error");
+  else showStatus(status(), `Schreibtisch ${desk.name}: ${err.message}`, "error");
 }
 
 export function openDialog(desk) {
   state.selectedDesk = desk;
   state.selectedUser = null;
   const dialog = el("desk-dialog");
+  if (!dialog.open) state.dialogKey = document.activeElement?.dataset?.focusKey || null;
   el("dialog-title").textContent = `Schreibtisch ${desk.name} – ${state.currentRoom.name}`;
   const params = Object.entries(desk.params || {})
     .map(([k, v]) => `<li>${escapeHtml(k)}: ${v === "true" ? "ja" : v === "false" ? "nein" : escapeHtml(v)}</li>`)
@@ -207,8 +223,9 @@ export function setupDialog() {
   el("booking-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const interval = dialogInterval();
+    const desk = state.selectedDesk;
     const payload = {
-      desk_id: state.selectedDesk.id,
+      desk_id: desk.id,
       date: el("booking-date").value,
       full_day: interval.fullDay,
       auto_presence: el("auto-presence").checked,
@@ -236,13 +253,12 @@ export function setupDialog() {
     }
     try {
       await api("/api/bookings", { method: "POST", body: payload });
-      el("desk-dialog").close();
-      const deskName = state.selectedDesk.name;
+      if (isShown(desk)) el("desk-dialog").close();
       // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
       await reloadBookings();
-      showStatus(status(), `Buchung für Schreibtisch ${deskName} wurde angelegt.`, "success");
+      showStatus(status(), `Buchung für Schreibtisch ${desk.name} wurde angelegt.`, "success");
     } catch (err) {
-      await showOutdated(state.selectedDesk, err);
+      await showOutdated(desk, err);
     }
   });
 }

@@ -33,6 +33,8 @@ def test_nur_berechtigte_rollen(admin, normal_user, suffix, sichtbarkeit):
     rolle = admin.post("/api/admin/roles", json={
         "name": f"Empfang {suffix}", "permissions": ["presence.view"]}).json()
     try:
+        # Die neue Rolle war beim Eintragen nicht genannt: neue Entscheidung nötig
+        assert not liste(person)["me"]["present"] and eintragen(person) == 200
         ids = [r["id"] for r in admin.get("/api/admin/roles").json()["roles"] if r["name"] == "Benutzer"]
         admin.put(f"/api/admin/users/{normal_user['user']['id']}", json={"role_ids": [*ids, rolle["id"]]})
         sicht = liste(person)

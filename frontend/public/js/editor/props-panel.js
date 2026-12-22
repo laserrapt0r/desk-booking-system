@@ -256,8 +256,11 @@ export function renderProps(rebuild = true) {
     return;
   }
 
+  const PLACEMENT_KEYS = ["x", "y", "w", "h", "rotation", "is_active"];
   const applyChecked = (candidate, kind) => {
-    if (!placementValid(candidate, kind, item)) {
+    // Nur Änderungen an Lage und Größe prüfen: Name oder Farbe eines Tischs, der schon
+    // ungültig liegt, bleiben änderbar
+    if (PLACEMENT_KEYS.some((key) => candidate[key] !== item[key]) && !placementValid(candidate, kind, item)) {
       showStatus(status(), "Ungültige Position/Größe: Tische müssen in einem Zimmer liegen und dürfen andere Einrichtung nicht überlappen.", "error");
       renderProps();
       return false;
@@ -273,6 +276,14 @@ export function renderProps(rebuild = true) {
     if (!input) return;
     let sessionUndo = false;  // Live-Felder: ein Undo-Schritt je Bearbeitung
     const run = (event, once) => {
+      if (input.type === "number") {
+        if (input.value === "") {  // geleert oder keine Zahl: bisherigen Wert behalten
+          input.value = input.defaultValue;
+          renderProps(false);
+          return;
+        }
+        input.defaultValue = input.value;
+      }
       const candidate = { ...item };
       pendingCarry = null;
       apply(candidate, event.target);
@@ -322,7 +333,8 @@ export function renderProps(rebuild = true) {
     resizeKeepingAnchor(c, Math.max(GRID, toPx(Number(input.value))), c.h);
   });
   bind("prop-h", (c, input) => {
-    const newH = Math.max(GRID, toPx(Number(input.value)));
+    // Wände dürfen wie beim Ziehen dünner als das Raster sein
+    const newH = Math.max(c.type === "wall" ? 2 : GRID, toPx(Number(input.value)));
     if (c.type === "corridor") {
       // Gangbreite exakt setzen (Anker: Seite 0-1 bleibt stehen)
       if (corridorQuad(c)) setCorridorWidth(c, newH);
@@ -388,7 +400,10 @@ export function renderProps(rebuild = true) {
   if (isRoom) {
     roomCorners(item).forEach((_, i) => {
       // Gleiche Logik wie das Inline-Längenfeld
-      el(`prop-wall-${i}`)?.addEventListener("change", (event) => applyWallLength(item, i, Number(event.target.value)));
+      el(`prop-wall-${i}`)?.addEventListener("change", (event) => {
+        if (event.target.value === "") renderProps(false);
+        else applyWallLength(item, i, Number(event.target.value));
+      });
     });
   }
   el("prop-rectify")?.addEventListener("click", () => {

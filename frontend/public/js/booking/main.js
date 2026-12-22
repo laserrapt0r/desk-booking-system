@@ -71,8 +71,8 @@ function setPlanBusy(busy) {
 export async function loadAvailability() {
   if (!state.currentRoom) return;
   clearStatus(status());
-  const focusKey = document.activeElement?.dataset?.focusKey || state.focusKey;
-  state.focusKey = focusKey;  // überdauert mehrere kurz aufeinanderfolgende Ladevorgänge
+  // überdauert mehrere kurz aufeinanderfolgende Ladevorgänge
+  state.focusKey = document.activeElement?.dataset?.focusKey || state.focusKey;
   setPlanBusy(true);
   try {
     const date = el("booking-date").value;
@@ -89,11 +89,38 @@ export async function loadAvailability() {
   }
   setPlanBusy(false);
   renderAll();
+  restoreFocus(state.focusKey);
   state.focusKey = null;
-  // Das Neuzeichnen hat das fokussierte Element ersetzt (Tastaturbedienung)
-  if (focusKey && document.activeElement === document.body) {
-    document.querySelector(`[data-focus-key="${focusKey}"]`)?.focus({ preventScroll: true });
+}
+
+/** Das Neuzeichnen hat das fokussierte Element ersetzt (Tastaturbedienung). */
+function restoreFocus(key) {
+  // Der Knopf eines gerade geschlossenen Dialogs gilt bis zum nächsten Bild noch als fokussiert
+  const active = document.activeElement;
+  if (key && (active === document.body || active.closest("dialog:not([open])"))) {
+    document.querySelector(`[data-focus-key="${key}"]`)?.focus({ preventScroll: true });
   }
+}
+
+/** Nach dem Schließen des Dialogs zurück zu dem Tisch, über den er geöffnet wurde. */
+function setupDialogFocus() {
+  el("desk-dialog").addEventListener("close", () => {
+    if (document.querySelector(".plan-wrap").inert) state.focusKey = state.dialogKey;  // nach dem Laden
+    else restoreFocus(state.dialogKey);
+  });
+}
+
+/** Bereiche samt Tischen neu laden (Tisch inzwischen deaktiviert, fest vergeben oder
+ *  gelöscht); der angezeigte Bereich und Ausschnitt bleiben. */
+export async function reloadRooms() {
+  let rooms;
+  try { rooms = await api("/api/rooms"); } catch { return; }  // Meldung zeigt loadAvailability
+  if (!rooms.length) return;
+  const same = rooms.find((room) => room.id === state.currentRoom?.id);
+  if (!same) state.planView = null;
+  state.rooms = rooms;
+  state.currentRoom = same || rooms[0];
+  renderRoomTabs();
 }
 
 export function renderRoomTabs() {
@@ -153,6 +180,7 @@ export function setupControls() {
   el("plan-svg").addEventListener("wheel", (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
+    if (!event.deltaY) return;
     zoomPlanAt(planSvgPoint(event), event.deltaY < 0 ? 1 / 1.15 : 1.15);
   }, { passive: false });
   // Verschieben von überall in der Zeichnung aus – nicht nur von der freien Fläche.
@@ -173,6 +201,7 @@ export async function init() {
   fillLegendSigns();
   setupControls();
   setupDialog();
+  setupDialogFocus();
   setupPresence();
   setupRoomAutocomplete();
   state.rooms = await api("/api/rooms");

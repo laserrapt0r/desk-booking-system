@@ -1,0 +1,10 @@
+#!/bin/sh
+# Setzt das Passwort des Datenbankbenutzers auf POSTGRES_PASSWORD. Das offizielle Image wertet
+# die Variable nur beim Anlegen einer leeren Datenbank aus.
+set -eu
+psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres <<'SQL'
+\set benutzer `printenv POSTGRES_USER`
+\set passwort `printenv POSTGRES_PASSWORD`
+ALTER USER :"benutzer" PASSWORD :'passwort';
+SQL
+echo "Datenbankpasswort übernommen."

@@ -13,7 +13,7 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import config, mailer, main as app_main, migrations, scheduler, settings_service  # noqa: E402
+from app import config, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, rooms as rooms_router  # noqa: E402
@@ -182,6 +182,25 @@ def check_presence_only_for_self(db, desk, user) -> None:
     db.rollback()
 
 
+def check_emergency_access(db, user) -> None:
+    """Notzugang (python -m app.notzugang): Passwort setzen, Secure-Flag ausschalten."""
+    user.auth_source = "local"
+    user.is_active = False
+    notzugang.reset_password(db, user.username, "Notzugang-Pw-1")
+    assert user.is_active and user.must_change_password
+    assert security.verify_password(user.password_hash, "Notzugang-Pw-1")
+    for name, password in ((user.username, "kurz"), ("gibt-es-nicht", "Notzugang-Pw-1")):
+        try:
+            notzugang.reset_password(db, name, password)
+            raise AssertionError(name)
+        except SystemExit:
+            pass
+    settings_service.set_value(db, "security.cookie_secure", True)
+    notzugang.allow_http(db)
+    assert settings_service.get(db, "security.cookie_secure") is False
+    db.rollback()
+
+
 def check_round_0210(db, user) -> None:
     """Prüfrunde 0.21.0: SSO-Konto per UPN, AD-Adresse, Umlaut-Empfänger, Fremdschlüssel."""
     cfg = {**settings_service.get_all(db), "kerberos.realm": "FIRMA.DE", "ldap.enabled": False}
@@ -197,6 +216,14 @@ def check_round_0210(db, user) -> None:
     assert user_service.sso_user(db, "neu", cfg).username == "neu"
 
     admin = db.scalar(select(User).where(User.username == "admin"))
+    # LDAP nachträglich eingeschaltet: das per Kerberos angelegte Konto bleibt dasselbe
+    neu = db.scalar(select(User).where(User.username == "neu"))
+    info = {"username": "neu@firma.de", "groups": [], "details": {"ldap_uuid": "u-neu", "upn": "neu@firma.de"}}
+    user_service._adopt_kerberos_account(db, "neu", info)
+    assert user_service.login_directory_user(db, info).id == neu.id
+    user_service._adopt_kerberos_account(db, "neu", info)  # zweite Anmeldung: nichts zu tun
+    assert user_service.login_directory_user(db, info).id == neu.id
+
     users_router.update_user(upn.id, users_router.UserUpdate(email="m@firma.local", is_active=False), None, db, admin)
     assert not upn.is_active
     try:
@@ -345,6 +372,7 @@ def main() -> None:
         check_bugreport_folder(db, user)
         check_presence_only_for_self(db, desk, user)
         check_mail_subject(db)
+        check_emergency_access(db, user)
         check_round_0210(db, user)
         # Der echte Minutenjob soll nicht dazwischenfunken: Zieltag weit in der Zukunft
         day = TODAY + 10 * DAY

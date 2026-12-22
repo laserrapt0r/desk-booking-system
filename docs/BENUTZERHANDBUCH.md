@@ -109,7 +109,7 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 
 ## 2b. Kalender & Feiertage
 
-- Vorausgewählt ist der **nächste Arbeitstag (Mo–Fr)**.
+- Vorausgewählt ist **heute**, am Wochenende der folgende Montag.
 - **Feiertage** (bundesweit und Bayern, inkl. Mariä Himmelfahrt und Augsburger
   Friedensfest) werden unter dem Datumsfeld angezeigt – gebucht werden kann trotzdem
   an jedem Tag.
@@ -141,8 +141,9 @@ gelöscht** – weiter zurück reicht kein Verlauf.
 ## 4a. Passwort vergessen
 
 Auf der Anmeldeseite führt **„Passwort vergessen?"** zu einem Formular: Benutzername
-oder E-Mail eingeben – falls ein passendes lokales Konto existiert, erhalten Sie einen
-Link (2 Stunden gültig), über den Sie ein neues Passwort setzen. AD-Passwörter werden
+oder E-Mail eingeben – falls ein passendes lokales Konto mit hinterlegter E-Mail-Adresse
+existiert, erhalten Sie einen Link (2 Stunden gültig), über den Sie ein neues Passwort setzen.
+Kommt keine E-Mail an, hilft die Administration weiter. AD-Passwörter werden
 über Ihre Windows-Anmeldung verwaltet.
 
 ## 4b. Feedback: Wünsche & Fehlermeldungen

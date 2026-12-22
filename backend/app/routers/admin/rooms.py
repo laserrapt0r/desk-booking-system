@@ -200,11 +200,12 @@ def save_draft(room_id: int, payload: LayoutPayload, db: Session = Depends(get_d
 
 
 @router.delete("/rooms/{room_id}/draft")
-def discard_draft(room_id: int, db: Session = Depends(get_db),
+def discard_draft(room_id: int, base_revision: int | None = None, db: Session = Depends(get_db),
                   _: User = Depends(require_perms("admin.rooms"))):
-    """Verwirft den Entwurf; es gilt wieder der zuletzt veröffentlichte Stand."""
+    """Verwirft den Entwurf; es gilt wieder der zuletzt veröffentlichte Stand.
+    `base_revision` wie beim Speichern: 409, wenn der Entwurf inzwischen neuer ist."""
     room = _get_room(db, room_id)
-    layout_service.advance_revision(db, room)
+    layout_service.advance_revision(db, room, base_revision)
     room.draft = None
     return {"ok": True}
 

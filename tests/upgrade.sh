@@ -7,6 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 new=$PWD
 commit=${1:-7caa6a2}
+# Alte Versionen bauen das Datenbankpasswort unmaskiert in die Verbindungs-URL ein
+export POSTGRES_PASSWORD=test
 export TEST_PROJECT=${TEST_PROJECT:-rbupgrade} TEST_PORT=${TEST_PORT:-18082}
 export TEST_ADMIN_PASSWORD=${TEST_ADMIN_PASSWORD:-Test-Zugang!7q4}
 DOCKER=(docker)

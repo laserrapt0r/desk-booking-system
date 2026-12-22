@@ -99,6 +99,7 @@ async function init() {
           display_name: document.getElementById("new-display").value.trim(),
           email: document.getElementById("new-email").value.trim(),
           password: document.getElementById("new-password").value,
+          must_change_password: document.getElementById("new-must-change").checked,
           role_ids: selectedRoleIds(document.getElementById("new-roles")),
         },
       });

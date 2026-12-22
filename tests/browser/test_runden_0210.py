@@ -178,3 +178,184 @@ def test_griff_an_hochkanter_beschriftung(oeffne, admin, neuer_bereich):
     page.mouse.up()
     nach = page.evaluate(mitte)
     assert abs(nach[0] - vor[0]) < 4 and 6 < nach[1] - vor[1] < 18
+
+
+def test_anderes_konto_auch_beim_zweiten_versuch(oeffne, neuer_benutzer, neuer_bereich):
+    neuer_bereich()
+    page = oeffne(anmelden(*neuer_benutzer(rechte=["booking.create"])))
+    anderer, passwort = neuer_benutzer(rechte=["booking.create"])
+    assert page.request.post("/auth/login", data=json.dumps({"username": anderer["username"], "password": passwort}),
+                             headers={"Content-Type": "application/json"}).ok
+    page.erlaubt.add(403)
+    for _ in range(2):
+        with page.expect_response(lambda r: r.url.endswith("/api/me")):
+            page.click("#presence-in")
+        page.get_by_text("ein anderes Konto angemeldet").wait_for()
+    assert not anmelden(anderer, passwort).get("/api/presence").json()["me"]["present"]
+
+
+def test_tisch_inzwischen_fest_vergeben_oder_geloescht(oeffne, admin, neuer_benutzer, neuer_bereich, suffix):
+    a, b, c = f"A{suffix}", f"B{suffix}", f"C{suffix}"
+    bereich = neuer_bereich(None, [tisch(a, 100, 100), tisch(b, 400, 100), tisch(c, 100, 400)])
+    page = oeffne(anmelden(*neuer_benutzer(rechte=["booking.create"])))
+    page.erlaubt |= {404, 409}
+    zum_bereich(page, bereich, morgen())
+    tischform(page, a).focus()
+    page.keyboard.press("Enter")
+    tische = {d["name"]: d for d in bereich["desks"]}
+    r = admin.put(f"/api/admin/rooms/{bereich['id']}/layout", json={
+        "layout": bereich["layout"], "room_params": {},
+        "desks": [{**tische[a], "assigned_username": "admin"}, tische[c]]})
+    assert r.ok, r.text
+    page.click("#dialog-book")
+    page.locator("#dialog-status", has_text="fester Arbeitsplatz").wait_for()
+    assert page.locator("#dialog-book").is_disabled()
+    page.click("#dialog-close")
+    assert tischform(page, b).count() == 0  # der Plan zeigt den neuen Stand
+    # Tisch verschwindet, während der Dialog offen ist
+    tischform(page, c).click()
+    assert admin.put(f"/api/admin/rooms/{bereich['id']}/layout", json={
+        "layout": bereich["layout"], "room_params": {}, "desks": [r.json()["desks"][0]]}).ok
+    page.click("#dialog-book")
+    page.locator("#page-status", has_text=f"Schreibtisch {c}").wait_for()
+    assert not page.evaluate("document.getElementById('desk-dialog').open")
+
+
+def test_spaete_antwort_trifft_nicht_den_falschen_dialog(oeffne, neuer_benutzer, neuer_bereich, suffix):
+    a, b = f"A{suffix}", f"B{suffix}"
+    bereich = neuer_bereich(None, [tisch(a, 100, 100), tisch(b, 400, 100)])
+    page = oeffne(anmelden(*neuer_benutzer(rechte=["booking.create"])))
+    page.erlaubt.add(409)
+    zum_bereich(page, bereich, morgen())
+    offen = []
+    page.route("**/api/bookings", lambda r: offen.append(r))
+    tischform(page, a).click()
+    page.click("#dialog-book")
+    page.wait_for_timeout(100)
+    page.click("#dialog-close")
+    tischform(page, b).click()
+    offen.pop().fulfill(status=409, json={"detail": "Schon vergeben"})
+    page.locator("#page-status", has_text=f"Schreibtisch {a}: Schon vergeben").wait_for(state="attached")
+    assert b in page.locator("#dialog-title").inner_text()
+    assert page.locator("#dialog-status").inner_text() == ""
+    assert page.locator("#dialog-book").is_enabled()
+
+
+def test_fokus_nach_storno_im_dialog(oeffne, neuer_benutzer, neuer_bereich, suffix):
+    a = f"A{suffix}"
+    bereich = neuer_bereich(None, [tisch(a, 100, 100)])
+    person = anmelden(*neuer_benutzer(rechte=["booking.create"]))
+    assert person.post("/api/bookings", json={"desk_id": bereich["desks"][0]["id"], "date": morgen(),
+                                              "full_day": False, "start_hour": 9, "end_hour": 11}).status_code == 201
+    page = oeffne(person)
+    zum_bereich(page, bereich, morgen())
+    form = page.locator(f'#plan-svg [data-focus-key="plan-{bereich["desks"][0]["id"]}"]')
+    form.focus()
+    page.keyboard.press("Enter")
+    page.locator("[data-cancel]").press("Enter")
+    page.get_by_text("Keine Buchungen an diesem Tag.").wait_for()
+    page.click("#dialog-close")
+    page.wait_for_function("(k) => document.activeElement.dataset?.focusKey === k", arg=f"plan-{bereich['desks'][0]['id']}")
+
+
+def test_neues_konto_mit_wechselpflicht(oeffne, admin, suffix):
+    page = oeffne(admin, "/admin/benutzer.html")
+    name = f"neu-{suffix}".lower()
+    page.fill("#new-username", name)
+    page.fill("#new-display", "Neu Person")
+    page.fill("#new-password", "Start-Passwort-1")
+    assert page.locator("#new-must-change").is_checked()
+    page.locator("#create-form button[type=submit]").click()
+    page.get_by_text("Benutzer wurde angelegt.").wait_for()
+    konto = next(b for b in admin.get("/api/admin/users").json() if b["username"] == name)
+    admin.delete(f"/api/admin/users/{konto['id']}")
+    assert konto["must_change_password"]
+
+
+def test_buendige_tische_drehen(oeffne, admin, neuer_bereich):
+    """Bündige Tische bleiben bei jedem Winkel bündig, und zurück kommt die alte Lage heraus."""
+    page = editor_im_bild(oeffne, admin, neuer_bereich(
+        [zimmer("a", 40, 40, 1000, 800)],
+        [tisch(f"T{i}{j}", 200 + 140 * i, 200 + 80 * j) for i in range(3) for j in range(2)]))
+    waehle(page, "Zimmer Zimmer a")
+    vorher = stand(page)["d"]
+    page.fill("#turn-angle", "15")
+    for knopf in ["#turn-right"] * 5 + ["#turn-left"] * 5:
+        page.click(knopf)
+        assert "nicht möglich" not in page.locator("#page-status").inner_text()
+    nachher = stand(page)["d"]
+    assert all(abs(n["x"] - v["x"]) <= 1 and abs(n["y"] - v["y"]) <= 1 and n["rotation"] == v["rotation"]
+               for n, v in zip(nachher, vorher))
+    page.click("#turn-right")
+    page.click("#draft-btn")
+    page.get_by_text("Entwurf gespeichert").wait_for()
+
+
+def test_felder_leer_deaktivierter_tisch_und_wandtiefe(oeffne, admin, neuer_bereich):
+    page = editor_im_bild(oeffne, admin, neuer_bereich(
+        [zimmer("a", 40, 40, 400, 300), objekt("w", "wall", 600, 100, 200, 8)],
+        [tisch("A1", 100, 100), tisch("A2", 100, 100, is_active=False)]))
+    vorher = stand(page)
+    waehle(page, "Schreibtisch A1")
+    for kennung in ("prop-x", "prop-w", "prop-rotation"):
+        alt = page.locator(f"#{kennung}").input_value()
+        page.fill(f"#{kennung}", "")
+        page.locator(f"#{kennung}").press("Tab")
+        assert page.locator(f"#{kennung}").input_value() == alt
+    assert stand(page) == vorher
+    # Auf einem deaktivierten Tisch darf ein anderer stehen, und umgekehrt
+    waehle(page, "Schreibtisch A2")
+    page.fill("#prop-x", "1.1")
+    page.locator("#prop-x").press("Tab")
+    assert stand(page)["d"][1]["x"] == 110
+    waehle(page, "Wand")
+    page.fill("#prop-h", "0.05")
+    page.locator("#prop-h").press("Tab")
+    assert element(page, "w")["h"] == 5
+
+
+def test_klick_ohne_ziehen_ist_kein_undo_schritt(oeffne, admin, neuer_bereich):
+    page = editor_im_bild(oeffne, admin, neuer_bereich([zimmer("a", 40, 40, 400, 300)], [tisch("A1", 100, 100)]))
+    for _ in range(2):
+        waehle(page, "Schreibtisch A1")
+    assert page.locator("#undo-btn").is_disabled()
+
+
+def test_polygon_eckzug_mit_festem_winkel_zurueckgenommen(oeffne, admin, neuer_bereich):
+    ecken = [{"x": x, "y": y} for x, y in ((200, 300), (600, 300), (600, 600), (200, 600))]
+    page = editor_im_bild(oeffne, admin, neuer_bereich(
+        [zimmer("a", 200, 300, 400, 300, points=ecken, corner_angles={"0": 90})]))
+    waehle(page, "Zimmer Zimmer a")
+    ziehe(page, (600, 300), (300, 550))
+    page.get_by_text("fest vorgegebenen Winkeln").wait_for()
+    assert stand(page)["l"]["elements"][0]["points"] == ecken
+    assert page.locator("#undo-btn").is_disabled()
+
+
+def test_ankoppeln_ueber_eck_abgelehnt(oeffne, admin, neuer_bereich):
+    def gang(kennung, x, y, w, h):
+        return objekt(kennung, "corridor", x, y, w, h,
+                      corners=[{"x": a, "y": b} for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))])
+    page = editor_im_bild(oeffne, admin, neuer_bereich([gang("a", 100, 100, 200, 100), gang("b", 500, 400, 200, 100)]))
+    vorher = stand(page)
+    page.evaluate("""async () => { const { state } = await import("/js/editor/state.js");
+      const { select } = await import("/js/editor/selection.js"); select({ kind: "element", ref: state.layout.elements[0] }); }""")
+    page.click("#prop-couple")
+    page.get_by_text("nur über Eck").wait_for()
+    assert stand(page) == vorher
+
+
+def test_wiederherstellen_fragt_bei_fremdem_entwurf(oeffne, admin, neuer_bereich):
+    bereich = neuer_bereich(None, [tisch("A", 100, 100)])
+    page = oeffne(admin, f"/admin/editor.html?id={bereich['id']}", dialoge=False)
+    antworten, fragen = [True, False, True, True], []
+    page.on("dialog", lambda d: (fragen.append(d.message), d.accept() if antworten.pop(0) else d.dismiss()))
+    page.erlaubt.add(409)
+    pfad = f"/api/admin/rooms/{bereich['id']}"
+    assert admin.put(f"{pfad}/draft", json={"layout": bereich["layout"], "desks": [], "room_params": {}}).ok
+    page.click("#restore-btn")
+    page.locator("#page-status", has_text="zwischenzeitlich").wait_for()
+    assert "gespeicherter Entwurf geht verloren" in fragen[-1] and admin.get(pfad).json()["draft"]
+    page.click("#restore-btn")
+    page.get_by_text("Stand wurde wiederhergestellt").wait_for()
+    assert admin.get(pfad).json()["draft"] is None

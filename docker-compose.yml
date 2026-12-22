@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: deskbooking
       POSTGRES_USER: deskbooking
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?bitte in der Datei .env setzen (Vorlage .env.example)}
       TZ: Europe/Berlin
     volumes:
       # Persistenz: Datenbank liegt außerhalb des Containers unter ./data/db
@@ -26,7 +26,8 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://deskbooking:${POSTGRES_PASSWORD}@db:5432/deskbooking
+      DATABASE_URL: postgresql+psycopg://deskbooking@db:5432/deskbooking
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       SECRET_KEY: ${SECRET_KEY}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
       # Öffentliche Adresse für Links in E-Mails (Alternative: Einstellung app.base_url)
@@ -51,7 +52,8 @@ services:
       # Adresse eines vorgelagerten HTTPS-Proxys (IP/CIDR); leer = keiner
       TRUSTED_PROXY: ${TRUSTED_PROXY:-}
     ports:
-      - "8080:80"
+      # Hinter einem Proxy auf demselben Rechner: HTTP_BIND=127.0.0.1:8080
+      - "${HTTP_BIND:-8080}:80"
     logging: *logging
     depends_on:
       - backend

@@ -108,9 +108,10 @@ async function request(path, options = {}, retried = false) {
     // In einem anderen Tab neu angemeldet: Das hier gemerkte Token gehört zur alten Sitzung.
     // Mit dem neuen wiederholen – aber nie unbemerkt unter einem anderen Konto speichern
     if (error.status === 403 && error.message.startsWith("CSRF") && !retried && meCache) {
-      const userId = meCache.user.id;
+      const loaded = meCache;
       const fresh = await fetchMe(true);
-      if (fresh.user.id === userId) return request(path, options, true);
+      if (fresh.user.id === loaded.user.id) return request(path, options, true);
+      meCache = loaded;  // die Seite gehört weiter zum alten Konto, auch beim nächsten Versuch
       throw new ApiError(403, "In einem anderen Tab hat sich inzwischen ein anderes Konto angemeldet. "
         + "Bitte die Seite neu laden.");
     }
@@ -131,8 +132,9 @@ export async function fetchMe(force = false) {
     throw new ApiError(0, "Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen.");
   }
   if (!response.ok) throw await parseError(response);
-  meCache = await response.json();
-  return meCache;
+  const me = await response.json();
+  meCache = me;
+  return me;
 }
 
 /** Leitet zur Login-Seite um, wenn keine Sitzung besteht. */

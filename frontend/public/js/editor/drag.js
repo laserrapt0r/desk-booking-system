@@ -11,7 +11,7 @@ import { shiftRoomLabel } from "./rooms.js";
 import { flushPendingPropEdit, select, toggleMultiSelect } from "./selection.js";
 import { flushSnapDelta, flushSnapTargets, roomSnapDelta, snapOpeningToWall, wallSnapDelta } from "./snapping.js";
 import { markDirty, snap, state } from "./state.js";
-import { pushUndo } from "./undo.js";
+import { dropUnchangedUndo, pushUndo } from "./undo.js";
 
 /** Zieh-Vorgang: onMove(pos, evt) höchstens einmal je Bildschirmbild
  *  (requestAnimationFrame) – Zeiger-Ereignisse kommen oft schneller, als der
@@ -46,6 +46,7 @@ export function startDrag(event, onMove, onEnd) {
     if (frame) cancelAnimationFrame(frame);
     flush();
     if (onEnd) onEnd();
+    dropUnchangedUndo();  // bloßer Klick: kein wirkungsloser Schritt für "Rückgängig"
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);

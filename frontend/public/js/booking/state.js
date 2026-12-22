@@ -12,6 +12,7 @@ export const state = {
   currentRoom: null,    // angezeigter Bereich
   availability: {},     // Buchungen des gewählten Tags je Tisch (ohne "bookings": unbekannt)
   focusKey: null,       // Tisch, der nach dem Neuzeichnen wieder den Fokus erhält
+  dialogKey: null,      // Tisch oder Knopf, über den der Dialog geöffnet wurde
   selectedDesk: null,   // Tisch im Buchungsdialog
   selectedUser: null,   // Buchung für Dritte: gewählte Person
   planView: null,       // Kamera des Buchungsplans (viewBox {x,y,w,h})

@@ -21,11 +21,26 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 
 | Variable | Bedeutung |
 |----------|-----------|
-| `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) |
+| `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) – **Pflicht**. Die Datenbank übernimmt es nur beim allerersten Start; spätere Änderung siehe unten |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
 | `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
 | `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
+| `HTTP_BIND` | Optional: Port oder Adresse und Port auf dem Server, z. B. `127.0.0.1:8080`; leer = `8080` |
+
+Werte mit `$` oder `#` in einfache Anführungszeichen setzen (`'a$b#c'`), sonst verändert
+Docker Compose sie.
+
+**Datenbankpasswort später ändern:** neuen Wert in die `.env` eintragen, dann
+
+```bash
+docker compose up -d db
+docker compose exec db passwort-uebernehmen      # Wert aus der .env in die Datenbank
+docker compose up -d
+```
+
+Ohne den mittleren Schritt kennt die Datenbank weiter das alte Passwort; das Backend startet
+dann nicht („password authentication failed" im Log).
 
 ### 1.2 Erstanmeldung
 
@@ -94,6 +109,7 @@ docker compose stop backend
 docker compose exec -T db dropdb -U deskbooking --force deskbooking
 docker compose exec -T db createdb -U deskbooking deskbooking
 docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U deskbooking -d deskbooking < backup.sql
+docker compose exec -T db passwort-uebernehmen  # Datenbankpasswort aus der eingespielten .env
 docker compose up -d
 ```
 
@@ -129,8 +145,30 @@ Zähler; gefälschte `X-Forwarded-For`-/`X-Real-IP`-Header bleiben wirkungslos.
   jedes `/0` und weitere Netze lehnt der Frontend-Container beim Start mit einer
   Fehlermeldung ab (ebenso ungültige Werte) – er startet dann nicht.
 - **Port 8080 nur lokal binden**, wenn der Proxy auf demselben Rechner läuft
-  (`127.0.0.1:8080:80` statt `8080:80` in `docker-compose.yml`). Sonst können Clients
-  den Proxy umgehen und direkt mit dem Container sprechen.
+  (`HTTP_BIND=127.0.0.1:8080` in der `.env`). Sonst können Clients den Proxy umgehen und
+  direkt mit dem Container sprechen.
+- **Proxy direkt auf demselben Rechner (nicht im Container):** Der Frontend-Container sieht
+  ihn dann nicht unter `127.0.0.1`, sondern unter der Gateway-Adresse des Docker-Netzes.
+  Diese eintragen:
+
+  ```bash
+  docker inspect "$(docker compose ps -q frontend)" \
+    -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}'
+  ```
+
+  Nach `docker compose down` kann sich die Adresse ändern. Fest wird sie mit einer Datei
+  `docker-compose.override.yml` (freies Netz wählen):
+
+  ```yaml
+  networks:
+    default:
+      ipam:
+        config:
+          - subnet: 172.30.50.0/24
+            gateway: 172.30.50.1
+  ```
+- **Prüfen:** `docker compose logs frontend` muss die Adressen der Clients zeigen. Steht dort
+  überall dieselbe Adresse, wirkt der Eintrag nicht, und 30 Fehlversuche sperren alle aus.
 - Umsetzung: `frontend/docker-entrypoint.d/15-trusted-proxy.sh` schreibt beim Start
   `set_real_ip_from`/`real_ip_header X-Forwarded-For`/`real_ip_recursive on` nach
   `/etc/nginx/conf.d/00-trusted-proxy.conf`. Die Meldung dazu steht im Container-Log.
@@ -179,6 +217,28 @@ Anwendungsprozess; mehrere Worker würden sie mehrfach ausführen.
   **vorgelagerter HTTPS-Proxy** muss es ebenfalls, bei nginx mit
   `large_client_header_buffers 4 64k;` im `server`-Block. Sonst erhalten Personen in
   vielen Gruppen „400 Bad Request".
+
+### 3.3a Administration ausgesperrt
+
+Passwort eines lokalen Kontos neu setzen (fragt das neue Passwort ab, hebt Anmeldesperre und
+Deaktivierung auf, beendet alte Sitzungen):
+
+```bash
+docker compose exec -u appuser backend python -m app.notzugang passwort admin
+```
+
+Wurde das **Secure-Flag** aktiviert, obwohl die Anwendung nur über `http://` erreichbar ist,
+verwirft der Browser jede Anmeldung. Zurückstellen:
+
+```bash
+docker compose exec -u appuser backend python -m app.notzugang http
+```
+
+Damit auch „Passwort vergessen" funktioniert, sollte das Konto `admin` eine E-Mail-Adresse haben.
+
+**Vor dem Abschalten von LDAP** bei weiter aktivem Kerberos: AD-Konten bleiben nur zugeordnet,
+wenn die Domäne ihres Anmeldenamens (`name@firma.de`) dem Kerberos-Realm entspricht. Sonst wird
+die SSO-Anmeldung abgelehnt (403, Eintrag im Backend-Log).
 
 ### 3.4 Interne Zertifizierungsstelle für LDAPS/StartTLS
 
@@ -236,7 +296,7 @@ tests/stack.sh down     # Stack samt Testdatenbank entfernen
 **Achtung, löscht alle Daten:**
 
 ```bash
-docker compose down && rm -rf ./data && docker compose up -d --build
+docker compose down && sudo rm -rf ./data && docker compose up -d --build
 ```
 
 ## 5a. Dateirechte des Datenverzeichnisses
@@ -265,11 +325,15 @@ und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werde
 
 Beim Start prüft das Backend die in der Tabelle `schema_info` gespeicherte
 Schema-Version und führt alle neueren Migrationen aus `backend/app/migrations.py`
-aus – **automatisch von jeder älteren Version**. Für ein Update genügt daher:
+aus – **automatisch von jeder älteren Version**. Einen Rückweg auf eine ältere Version gibt es
+nur über eine Sicherung, deshalb vor jedem Update sichern (Abschnitt 3.1). Danach:
 
 ```bash
 git pull && docker compose build --pull && docker compose up -d
 ```
+
+Eigene Anpassungen gehören in die `.env` oder in `docker-compose.override.yml`, nicht in
+`docker-compose.yml` – sonst kann `git pull` abbrechen.
 
 Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
 anhängen (niemals bestehende ändern), Changelog pflegen und `tests/upgrade.sh` ausführen.

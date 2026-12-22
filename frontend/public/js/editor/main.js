@@ -118,7 +118,7 @@ export async function init() {
   }
   el("draft-btn").addEventListener("click", () => saveDraft());
   el("publish-btn").addEventListener("click", () => publish());
-  el("restore-btn").addEventListener("click", restorePublished);
+  el("restore-btn").addEventListener("click", () => restorePublished());
   el("undo-btn").addEventListener("click", undo);
   el("discard-btn").addEventListener("click", () => {
     if (state.dirty && !confirm("Alle nicht gespeicherten Änderungen verwerfen?")) return;

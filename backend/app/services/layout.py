@@ -124,7 +124,10 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     for dp in payload.desks:
         if dp.id:
             desk = db.get(Desk, dp.id)
-            if desk is None or desk.room_id != room.id:
+            if desk is None:
+                dp.id = None  # inzwischen anderswo gelöscht: mit diesem Stand neu anlegen
+                continue
+            if desk.room_id != room.id:
                 raise HTTPException(status_code=422, detail="Ungültige Schreibtisch-ID.")
             existing[dp.id] = desk
     # Umbenennungen über eindeutige Zwischennamen: Tauschen oder Weiterreichen von

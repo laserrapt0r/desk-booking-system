@@ -54,8 +54,9 @@ function watchRoomShape(item) {
       }
       const changed = item.points.some((p, i) => !same(p, start[i]));
       if (!changed) {
+        // Vieleck: `original` wurde beim Ziehen direkt verändert, `start` nicht
         if (original === undefined) delete item.points;
-        else item.points = original;
+        else item.points = wasRectangle ? original : start;
         dropUnchangedUndo();
       }
       return { reverted, changed };

@@ -1,14 +1,19 @@
 from fastapi import Request
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config
+
+_url = make_url(config.DATABASE_URL)
+if config.DATABASE_PASSWORD:
+    _url = _url.set(password=config.DATABASE_PASSWORD)
 
 # Poolgröße passend zum Threadpool (anyio: 40 Worker-Threads): Jeder Request
 # belegt höchstens EINE Verbindung, also reichen 40 – deutlich unter dem
 # PostgreSQL-Standard max_connections=100 (Rest für Scheduler/Wartung).
 engine = create_engine(
-    config.DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=30, pool_timeout=30,
+    _url, pool_pre_ping=True, pool_size=10, max_overflow=30, pool_timeout=30,
 )
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 

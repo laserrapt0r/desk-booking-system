@@ -226,7 +226,16 @@ def create_role(payload: RolePayload, db: Session = Depends(get_db),
     role.permissions = [RolePermission(permission=p) for p in perms]
     db.add(role)
     db.flush()
+    if "presence.view" in perms:
+        _clear_presence_for_wider_audience(db)
     return _role_dict(role)
+
+
+def _clear_presence_for_wider_audience(db: Session) -> None:
+    """Eine weitere Rolle darf die Anwesenheitsliste sehen, die beim Eintragen nicht
+    genannt war: bisherige Einträge entfernen, neue Entscheidung nötig."""
+    if settings_service.get(db, "presence.visibility") == "permission":
+        clear_all_presence(db)
 
 
 @router.put("/roles/{role_id}")
@@ -262,8 +271,8 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         role.permissions.remove(entry)
     for perm in sorted(perms - old_perms):
         role.permissions.append(RolePermission(permission=perm))
-    if "presence.view" in perms - old_perms and settings_service.get(db, "presence.visibility") == "permission":
-        clear_all_presence(db)  # mehr Personen sehen die Liste als beim Eintragen angegeben
+    if "presence.view" in perms - old_perms:
+        _clear_presence_for_wider_audience(db)
     ensure_full_admin_remains(db, before)
     return _role_dict(role)
 

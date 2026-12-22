@@ -60,6 +60,21 @@ def _assign_default_role(db: Session, user: User, cfg: dict) -> None:
         user.ad_role_names = json.dumps([role.name])
 
 
+def _adopt_kerberos_account(db: Session, short: str, info: dict) -> None:
+    """Vor dem Einschalten von LDAP per Kerberos angelegte Konten heißen nach dem
+    Kurznamen und haben weder UUID noch UPN. Dieselbe Person behält ihr Konto samt
+    Buchungen, statt ein zweites zu erhalten."""
+    name, uuid = info["username"].lower(), info["details"]["ldap_uuid"]
+    if name == short or db.scalar(select(User.id).where(
+            or_(User.username == name, User.ldap_uuid == uuid) if uuid else User.username == name)):
+        return
+    user = db.scalar(select(User).where(
+        User.username == short, User.auth_source == "ldap", User.ldap_uuid.is_(None), User.upn == ""))
+    if user is not None:
+        user.username = name
+        db.flush()
+
+
 def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
     """Ermittelt das Konto zu einem per Kerberos authentifizierten Kurznamen.
 
@@ -76,6 +91,7 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
         if info is None:
             log.warning("SSO für %r abgelehnt: kein nutzbares AD-Konto.", principal_name)
             raise HTTPException(status_code=403, detail="SSO-Anmeldung nicht möglich (kein aktives Konto im Verzeichnis gefunden).")
+        _adopt_kerberos_account(db, principal_name.lower(), info)
         try:
             return login_directory_user(db, info)
         except ldap_auth.AccountConflict as exc:
@@ -102,7 +118,9 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
     if known:
         # Andere Domäne oder mehrdeutig: weder ein fremdes Konto nehmen noch ein zweites anlegen
         log.error("SSO für %r abgelehnt: vorhandene AD-Konten passen nicht eindeutig zu %r.", principal_name, upn)
-        raise HTTPException(status_code=403, detail="SSO-Anmeldung für dieses Konto nicht möglich.")
+        raise HTTPException(status_code=403, detail=(
+            "SSO-Anmeldung nicht möglich: Das vorhandene AD-Konto lässt sich der Windows-Domäne "
+            "nicht eindeutig zuordnen. Bitte wenden Sie sich an die Administration."))
     user = ldap_auth.upsert_ldap_user(db, principal_name)
     _assign_default_role(db, user, cfg)
     return user

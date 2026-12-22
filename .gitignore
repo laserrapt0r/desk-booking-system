@@ -19,5 +19,10 @@ __pycache__/
 # Persistente Container-Daten (Datenbank, Uploads, Logs)
 data/
 
+# Sicherungen (enthalten Zugangsdaten) und örtliche Compose-Anpassungen
+backup*.sql
+backup*.tar.gz
+docker-compose.override.yml
+
 # VS-Code-Arbeitsbereich (lokale Editor-Einstellung)
 *.code-workspace

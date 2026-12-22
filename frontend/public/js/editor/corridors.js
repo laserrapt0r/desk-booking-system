@@ -187,13 +187,18 @@ export function coupleCorridor(item) {
       if (!best || dist < best.dist) best = { edge: e, other, dist };
     }
   }
-  pushUndo();
   const ia = best.edge;
   const ib = (best.edge + 1) % 4;
-  item.corners = quad.map((p, i) =>
-    i === ia ? closestPointOnQuadOutline(best.other, quad[ia])
-      : i === ib ? closestPointOnQuadOutline(best.other, quad[ib])
-      : p);
+  const a = closestPointOnQuadOutline(best.other, quad[ia]);
+  const b = closestPointOnQuadOutline(best.other, quad[ib]);
+  if (Math.hypot(a.x - b.x, a.y - b.y) < GRID) {
+    // Beide Ecken landeten auf derselben Stelle: aus dem Abschnitt würde ein Dreieck
+    showStatus(status(), "Ankoppeln hier nicht möglich: Der nächste Gangabschnitt liegt nur über Eck. "
+      + "Bitte den Abschnitt näher heranrücken oder passend drehen.", "error");
+    return;
+  }
+  pushUndo();
+  item.corners = quad.map((p, i) => (i === ia ? a : i === ib ? b : p));
   syncCorridorBBox(item);
   markDirty(); render(); renderProps(false);
   showStatus(status(), "Gangabschnitt angekoppelt.", "success");
