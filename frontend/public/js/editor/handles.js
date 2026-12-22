@@ -1,18 +1,18 @@
 /* Auswahl-Griffe (Rotation, Größe, Wände, Ecken, Gang-Kanten) und ihre
    Zieh-Logik. */
 import { showStatus } from "../common.js";
-import { closestPointOnSegment, midPt, movePt, polygonSelfIntersects, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
+import { midPt, movePt, pointInPolygon, polygonSelfIntersects, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
 import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
-import { SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight } from "../plan-render.js";
-import { handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
+import { ROOM_WALL_STROKE, SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight } from "../plan-render.js";
+import { currentViewAngle, handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
 import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
 import { resizeKeepingAnchor, startDrag } from "./drag.js";
-import { deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
+import { deskCrossesWall, deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
 import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
-import { drawSelOutline, handleCircle, render } from "./render.js";
+import { drawMarker, drawSelOutline, handleCircle, render } from "./render.js";
 import { applyFixedCornerAngles, dragRoomCorner, shiftCornerAngles } from "./rooms.js";
-import { flushSnapTargets } from "./snapping.js";
+import { edgeSnap, flushSnapTargets, roomEdgeTargets } from "./snapping.js";
 import { GRID, markDirty, snap, state, status } from "./state.js";
 import { dropUnchangedUndo, pushUndo } from "./undo.js";
 
@@ -55,13 +55,31 @@ function watchRoomShape(item) {
   };
 }
 
+/** Mauszeiger eines Größengriffs passend zur Richtung auf dem Bildschirm. */
+function resizeCursor(degrees) {
+  const onScreen = (((degrees + currentViewAngle()) % 180) + 180) % 180;
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][Math.round(onScreen / 45) % 4];
+}
+
 export function renderHandles(svg) {
   // Tische in ungültiger Lage markieren: mitgenommene (Überlappung) und alle,
   // die in keinem Zimmer mehr liegen – etwa nach dem Umformen eines Zimmers
   const deskInvalid = (desk) => desk._invalid || deskOutsideRooms(desk);
   const selectedRefs = new Set([state.selected?.ref, ...state.multiSelection.map((e) => e.ref)]);
   for (const desk of state.desks) {
-    if (deskInvalid(desk) && !selectedRefs.has(desk)) drawSelOutline(svg, desk, true);
+    if (deskInvalid(desk)) {
+      if (!selectedRefs.has(desk)) drawSelOutline(svg, desk, true);
+    } else if (deskCrossesWall(desk)) {
+      drawMarker(svg, rotatedCorners(desk), "overhang-marker");
+    }
+  }
+  for (const element of state.layout.elements) {
+    // Mitgenommene Einrichtung in ungültiger Lage; Zimmer mit überschnittenen Wänden
+    // (Winkeleingabe, Import) – beides lehnt der Server beim Speichern ab
+    const crossed = element.type === "room" && roomPolygon(element) && polygonSelfIntersects(element.points);
+    if ((element._invalid || crossed) && !(selectedRefs.has(element) && element._invalid)) {
+      drawMarker(svg, element.type === "room" ? roomCorners(element) : rotatedCorners(element), "invalid-marker");
+    }
   }
   // Mehrfachauswahl: nur die Umrisse aller gewählten Objekte, keine Griffe
   // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
@@ -186,46 +204,9 @@ export function renderHandles(svg) {
             markDirty(); render(); renderProps(false);
             return;
           }
-          // Bündig-Magnet: liegt eine Ecke von Zimmern, Wänden (Außenkante) oder
-          // anderen Gangabschnitten nahe der verschobenen Kante, wird die Kante
-          // exakt durch diese Ecke gelegt (Ganglänge schließt bündig ab)
-          const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
-          let best = null;
-          // Versatz entlang der Normalen, der den Zielpunkt auf die Kante legt;
-          // (startB-startA) steht senkrecht auf n, daher genügt startA als Basis
-          const consider = (score, target) => {
-            const t = (target.x - startA.x) * n.x + (target.y - startA.y) * n.y;
-            if (!best || score < best.score) best = { score, t };
-          };
-          for (const [ta, tb] of dragTargets) {
-            // 1. Ecken (bevorzugt): Kante exakt durch die Ziel-Ecke legen
-            for (const tp of [ta, tb]) {
-              for (const mp of movedCorners) {
-                const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
-                if (d <= dragTol) consider(d, tp);
-              }
-            }
-            // 2. Linien: Kante bündig an eine Ziel-Kante anlegen
-            //    (z. B. Gang-Oberkante an die Außenkante einer Wand).
-            //    Ziellinien (nahezu) parallel zur Bewegungsrichtung liefern
-            //    keine Ausrichtung (die Ecke gleitet nur an ihnen entlang)
-            //    und wuerden echte Ziele dauerhaft verdraengen
-            const segDir = unitVec(tb.x - ta.x, tb.y - ta.y);
-            if (Math.abs(segDir.x * n.x + segDir.y * n.y) < 0.5) {
-              for (const mp of movedCorners) {
-                const cp = closestPointOnSegment(ta, tb, mp);
-                const d = Math.hypot(cp.x - mp.x, cp.y - mp.y);
-                if (d <= dragTol) consider(d + 2, cp);
-              }
-              // Umkehr-Regel: Ziel-Ecke liegt mitten vor der bewegten Kante
-              // (z. B. kurze Wand mitten am Gangende)
-              for (const tp of [ta, tb]) {
-                const cp = closestPointOnSegment(movedCorners[0], movedCorners[1], tp);
-                const d = Math.hypot(cp.x - tp.x, cp.y - tp.y);
-                if (d <= dragTol) consider(d + 2, tp);
-              }
-            }
-          }
+          // Bündig-Magnet: Ecken und Kanten von Zimmern, Wänden (Außenkante)
+          // und anderen Gangabschnitten
+          const best = edgeSnap(startA, startB, n, dist, dragTargets, dragTol);
           if (best) dist = Math.round(best.t);
           item.corners[i] = movePt(startA, n, dist);
           item.corners[(i + 1) % 4] = movePt(startB, n, dist);
@@ -263,14 +244,25 @@ export function renderHandles(svg) {
         if (event.button !== 0) return;
         pushUndo();
         const shape = watchRoomShape(item);
+        const targets = roomEdgeTargets(item);
+        const tolerance = snapToleranceWorld(8);
         const startA = { ...item.points[i] };
         const startB = { ...item.points[(i + 1) % item.points.length] };
         const startMid = midPt(startA, startB);
+        // Gangkanten schließen am Außenrand des Wandstrichs an
+        const outward = pointInPolygon(startMid.x + n.x, startMid.y + n.y, item.points) ? -1 : 1;
+        const rim = (outward * ROOM_WALL_STROKE) / 2;
+        const shift = (p) => ({ x: p.x + n.x * rim, y: p.y + n.y * rim });
         let moved = false;
-        startDrag(event, (pos) => {
-          const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
+        startDrag(event, (pos, evt) => {
+          let dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
           if (dist !== 0) moved = true;
           if (!moved) return;
+          if (!evt?.shiftKey) {
+            const hits = [edgeSnap(startA, startB, n, dist, targets.center, tolerance),
+              edgeSnap(shift(startA), shift(startB), n, dist, targets.corridors, tolerance)].filter(Boolean);
+            if (hits.length) dist = Math.round(hits.reduce((a, b) => (b.score < a.score ? b : a)).t);
+          }
           item.points[i] = movePt(startA, n, dist);
           item.points[(i + 1) % item.points.length] = movePt(startB, n, dist);
           syncRoomBBox(item);
@@ -402,9 +394,10 @@ export function renderHandles(svg) {
       // Wände: getrennte Griffe für LÄNGE (am Wandende, zieht entlang der
       // Wand) und BREITE/Dicke (an der Langseite, zieht senkrecht dazu) –
       // der kombinierte Eck-Griff verstellte immer beides gleichzeitig
-      const wallSizeHandle = (localPoint, title, applySize) => {
+      const wallSizeHandle = (localPoint, direction, title, applySize) => {
         const pos = rotatePointAround(localPoint, { x: cx, y: cy }, item.rotation || 0);
         const handle = handleCircle(svg, pos.x, pos.y, title, "handle resize");
+        handle.style.cursor = resizeCursor(direction + (item.rotation || 0));
         handle.addEventListener("pointerdown", (event) => {
           if (event.button !== 0) return;
           pushUndo();
@@ -428,11 +421,11 @@ export function renderHandles(svg) {
           });
         });
       };
-      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, "Länge ändern",
+      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, 0, "Länge ändern",
         (candidate, startW, startH, localDx) => {
           resizeKeepingAnchor(candidate, Math.max(GRID, snap(startW + localDx)), startH);
         });
-      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, "Breite (Dicke) ändern",
+      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, 90, "Breite (Dicke) ändern",
         (candidate, startW, startH, localDx, localDy) => {
           // Wände dürfen dünner als das Tastatur-Raster sein (Standard 8 cm)
           resizeKeepingAnchor(candidate, startW, Math.max(2, snap(startH + localDy)));
@@ -445,6 +438,7 @@ export function renderHandles(svg) {
         { x: item.x + item.w, y: item.y + item.h },
         { x: cx, y: cy }, item.rotation || 0);
       const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern (mit Shift: Seitenverhältnis beibehalten)", "handle resize");
+      resize.style.cursor = resizeCursor(45 + (item.rotation || 0));
       resize.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();

@@ -65,7 +65,7 @@ class Point(BaseModel):
 
 ELEMENT_TYPES = (
     "room", "wall", "corridor", "door", "window", "label", "cabinet", "locker",
-    "stairs", "zone", "server", "copier", "supply_cabinet",
+    "stairs", "elevator", "zone", "server", "copier", "supply_cabinet",
     "fire_extinguisher", "defibrillator", "first_aid",
     # Küche & Versorgung (frei platzierbar, z. B. Kaffeemaschine auf der Küchenzeile)
     "water_dispenser", "kitchen", "coffee_machine", "fridge", "dishwasher",

@@ -85,6 +85,17 @@ export function addObject(type, at = null) {
     }
   }
 
+  if (!at && !isDeskType && !FURNITURE_TYPES.has(type)) {
+    // Ohne Platzierungsregel: nicht deckungsgleich auf ein zuvor eingefügtes
+    // Objekt gleicher Art und Größe legen (es wäre darunter nicht zu sehen)
+    const taken = () => state.layout.elements.some((e) => e.type === type
+      && e.w === defaults.w && e.h === defaults.h && Math.abs(e.x - x) < 20 && Math.abs(e.y - y) < 20);
+    while (taken()) {
+      x += 40;
+      y += 40;
+    }
+  }
+
   pushUndo();
   if (isDeskType) {
     const desk = {

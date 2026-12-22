@@ -3,13 +3,13 @@
    Fenster). Alle Aktionen arbeiten auf Kopien und werden nur übernommen, wenn
    die Platzierungsregeln eingehalten sind. */
 import { el, showStatus } from "../common.js";
-import { distanceToOutline, itemCenter, pointInRoom, polygonInnerPoint, polygonsOverlap, roomCorners, roomPolygon, rotatePointAround, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
+import { itemCenter, pointInRoom, polygonInnerPoint, polygonsOverlap, roomCorners, roomPolygon, rotatePointAround, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
 import { FURNITURE_TYPES } from "../object-types.js";
 import { centerViewOn, contentBBox, currentViewAngle } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
 import { applySnapshotDelta, positionSnapshot } from "./drag.js";
 import { newElementId, nextDeskName, nextRoomText } from "./objects.js";
-import { furnitureItems, ownedDesks, roomsOf, syncRoomBBox } from "./placement.js";
+import { furnitureItems, roomContents, roomsOf, syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { flushPendingPropEdit, selectMany } from "./selection.js";
@@ -24,25 +24,11 @@ export const hasClipboard = () => clipboard.length > 0;
 const selectedEntries = () => (state.multiSelection.length ? state.multiSelection
   : state.selected ? [state.selected] : []);
 
-/** Gehört ein Objekt zur Ausstattung des Zimmers? Türen und Fenster sitzen auf
- *  der Wand, alles andere mit dem Mittelpunkt im Zimmer. */
-function furnishes(roomEl, element) {
-  if (element.type === "room" || element.type === "corridor") return false;
-  const center = itemCenter(element);
-  if (element.type === "door" || element.type === "window") {
-    if (distanceToOutline(roomCorners(roomEl), center) <= 15) return true;
-  }
-  return pointInRoom(roomEl, center.x, center.y);
-}
-
 /** Auswahl samt Inhalt der gewählten Zimmer, jedes Objekt einmal. */
 function entriesWithContents() {
   const found = new Map(selectedEntries().map((e) => [e.ref, e.kind]));
   for (const ref of [...found.keys()].filter((r) => r.type === "room")) {
-    for (const desk of ownedDesks(ref)) found.set(desk, "desk");
-    for (const element of state.layout.elements) {
-      if (!found.has(element) && furnishes(ref, element)) found.set(element, "element");
-    }
+    for (const item of roomContents(ref)) found.set(item, item.type ? "element" : "desk");
   }
   return [...found].map(([ref, kind]) => ({ kind, ref }));
 }

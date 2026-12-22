@@ -60,10 +60,25 @@ export function render() {
   }
   for (const desk of state.desks) {
     const shape = deskVisual(desk, { fill: desk.is_active === false ? "#e5e7eb" : desk.color });
+    shape.appendChild(deskName(desk));
+    keepTextReadable(shape, viewAngle, true);
     makeInteractive(shape, desk, "desk");
     world.appendChild(shape);
   }
   renderHandles(world);
+}
+
+/** Tischname auf der Tischplatte, bei langen Namen entsprechend kleiner. */
+function deskName(desk) {
+  const text = document.createElementNS(SVG_NS, "text");
+  const size = Math.max(6, Math.min(14, (desk.w - 12) / (0.6 * Math.max(1, desk.name.length))));
+  text.setAttribute("x", desk.x + desk.w / 2);
+  text.setAttribute("y", desk.y + desk.h / 2 + size * 0.36);
+  text.setAttribute("text-anchor", "middle");
+  text.setAttribute("font-size", size);
+  text.setAttribute("class", "desk-name");
+  text.textContent = desk.name;
+  return text;
 }
 
 export function makeInteractive(shape, item, kind) {
@@ -123,12 +138,15 @@ export function drawSelOutline(svg, item, invalid = false) {
   outline.setAttribute("class", "sel-outline");
   svg.appendChild(outline);
   if (invalid) {
-    const warn = document.createElementNS(SVG_NS, "polygon");
-    warn.setAttribute("points",
-      (item.type === "room" ? roomCorners(item)
-        : item.corners?.length ? item.corners
-        : rotatedCorners(item)).map((p) => `${p.x},${p.y}`).join(" "));
-    warn.setAttribute("class", "invalid-marker");
-    svg.appendChild(warn);
+    drawMarker(svg, item.type === "room" ? roomCorners(item)
+      : item.corners?.length ? item.corners : rotatedCorners(item), "invalid-marker");
   }
+}
+
+/** Fläche hervorheben: ungültige Lage (rot) oder Hinweis (orange). */
+export function drawMarker(svg, corners, className) {
+  const marker = document.createElementNS(SVG_NS, "polygon");
+  marker.setAttribute("points", corners.map((p) => `${p.x},${p.y}`).join(" "));
+  marker.setAttribute("class", className);
+  svg.appendChild(marker);
 }

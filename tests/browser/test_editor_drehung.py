@@ -171,7 +171,7 @@ def _drehen(page):
 
 def _zimmerwand(page):
     klick(page, 300, 420)
-    ziehe_bild(page, griff(page, "edge", 600, 300), bild(page, 680, 300))
+    ziehe_bild(page, griff(page, "edge", 600, 300), bild(page, 680, 300), taste="Shift")
     return el(page, "z-a", "points")
 
 

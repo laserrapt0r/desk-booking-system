@@ -669,6 +669,7 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_regression_0161.py` – Korrekturen 0.16.1 und Zugriffsgrenzen einzelner Adminrechte.
 - `test_regression_0170.py` – Korrekturen 0.17.0 und Lücken aus einem Mutationstest.
 - `test_regression_0180.py` – Korrekturen 0.18.0 (Fehlermeldungen, Mail-Zertifikat).
+- `test_regression_0200.py` – Buchungsübersicht, Prüfung überschnittener Zimmerwände, Aufzug.
 - `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
 - `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.

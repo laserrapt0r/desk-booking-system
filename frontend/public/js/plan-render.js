@@ -3,7 +3,7 @@
    Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
 
 import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
-import { distanceToOutline, pointInPolygon, polygonInnerPoint, roomPolygon } from "./geometry.js";
+import { distanceToOutline, roomCorners, pointInPolygon, polygonInnerPoint, roomPolygon } from "./geometry.js";
 
 // Katalogwerte zentral in object-types.js; hier für bestehende Importe weitergereicht
 export { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS, roomPolygon };
@@ -367,6 +367,7 @@ export function elementShape(element) {
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
       labels.appendChild(areaText);
     }
+    fitRoomLabel(element, labels);
     const icons = element.viko || element.beamer
       ? roomIconOrigin(element, Number(Boolean(element.viko)) + Number(Boolean(element.beamer))) : null;
     if (element.viko) {
@@ -522,6 +523,34 @@ export function elementShape(element) {
       points: `${cx - head},${tipY + (down ? -head : head)} ${cx},${tipY} ${cx + head},${tipY + (down ? -head : head)}`,
       fill: "none", stroke: "#1e293b", "stroke-width": "3.5",
       "stroke-linejoin": "round", "stroke-linecap": "round", "pointer-events": "none",
+    }));
+    if (element.text) {
+      const text = svgEl("text", {
+        x: cx, y: element.y - 6, "text-anchor": "middle", "font-size": "13",
+        fill: "#334155", "pointer-events": "none",
+      });
+      text.textContent = element.text;
+      group.appendChild(text);
+    }
+    return group;
+  }
+
+  if (element.type === "elevator") {
+    // Aufzug: Schacht mit gekreuzten Diagonalen (Grundriss-Symbol) und Tür unten
+    group.appendChild(svgEl("rect", {
+      x: element.x, y: element.y, width: element.w, height: element.h,
+      fill: color, stroke: "#334155", "stroke-width": "4",
+    }));
+    const corners = [[element.x, element.y], [element.x + element.w, element.y + element.h],
+      [element.x + element.w, element.y], [element.x, element.y + element.h]];
+    for (const [[x1, y1], [x2, y2]] of [[corners[0], corners[1]], [corners[2], corners[3]]]) {
+      group.appendChild(svgEl("line", {
+        x1, y1, x2, y2, stroke: "#64748b", "stroke-width": "2", "pointer-events": "none",
+      }));
+    }
+    group.appendChild(svgEl("line", {
+      x1: cx - element.w * 0.3, y1: element.y + element.h, x2: cx + element.w * 0.3, y2: element.y + element.h,
+      stroke: "#f8fafc", "stroke-width": "3", "pointer-events": "none",
     }));
     if (element.text) {
       const text = svgEl("text", {
@@ -791,14 +820,64 @@ export function elementShape(element) {
   return group;
 }
 
+/** Höhenbereich der Zeilen eines Textblocks {top, bottom}. */
+function textExtent(texts) {
+  const num = (text, name) => Number(text.getAttribute(name));
+  return {
+    top: Math.min(...texts.map((t) => num(t, "y") - 0.72 * num(t, "font-size"))),
+    bottom: Math.max(...texts.map((t) => num(t, "y"))),
+  };
+}
+
+/** Platz für einen mittigen Text am Punkt c: doppelter Abstand zur näheren Wand
+ *  entlang der Achse ("x" oder "y"); null, wenn c nicht im Zimmer liegt. */
+function roomSpan(corners, c, axis) {
+  const cross = axis === "x" ? "y" : "x";
+  let before = Infinity;
+  let after = Infinity;
+  corners.forEach((a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    if ((a[cross] > c[cross]) === (b[cross] > c[cross])) return;
+    const hit = a[axis] + ((c[cross] - a[cross]) / (b[cross] - a[cross])) * (b[axis] - a[axis]);
+    if (hit < c[axis]) before = Math.min(before, c[axis] - hit);
+    else after = Math.min(after, hit - c[axis]);
+  });
+  return Number.isFinite(before) && Number.isFinite(after) ? 2 * Math.min(before, after) - 14 : null;
+}
+
+/** Beschriftungsblock in schmale Zimmer einpassen: hochkant stellen, wenn das
+ *  mehr Platz bietet, sonst verkleinern (höchstens auf 40 %). */
+function fitRoomLabel(element, block) {
+  const texts = [...block.children];
+  if (!texts.length || element.label_rotation) return;
+  const width = Math.max(...texts.map((t) =>
+    t.textContent.length * Number(t.getAttribute("font-size")) * (t.getAttribute("font-weight") ? 0.7 : 0.6)));
+  const { top, bottom } = textExtent(texts);
+  const corners = roomCorners(element);
+  const from = { x: Number(texts[0].getAttribute("x")), y: (top + bottom) / 2 };
+  const across = roomSpan(corners, from, "x");
+  if (across === null || across >= width) return;
+  const free = element.label_x == null && !roomPolygon(element);
+  const to = free ? { x: from.x, y: element.y + element.h / 2 } : from;
+  const flat = across / width;
+  const upright = Math.min(1, (roomSpan(corners, to, "y") ?? 0) / width, (roomSpan(corners, to, "x") ?? 0) / (bottom - top));
+  const turn = upright > flat * 1.3;
+  const target = turn ? to : from;
+  const scale = Math.max(0.4, turn ? upright : flat);
+  block.setAttribute("transform",
+    `translate(${target.x} ${target.y})${turn ? " rotate(-90)" : ""} scale(${scale}) translate(${-from.x} ${-from.y})`);
+}
+
 /** Dreht Beschriftungen, die durch die gedrehte Ansicht (viewAngle in Grad) auf
- *  dem Kopf stünden, an Ort und Stelle um 180° – mehrzeilige Blöcke als Ganzes. */
-export function keepTextReadable(shape, viewAngle) {
+ *  dem Kopf stünden, an Ort und Stelle um 180° – mehrzeilige Blöcke als Ganzes.
+ *  `always`: auch Texte, die durch die Drehung des Objekts selbst kopfstehen
+ *  (Tischnamen gegenüberstehender Tische). */
+export function keepTextReadable(shape, viewAngle, always = false) {
   const upsideDown = (degrees) => {
     const d = ((degrees % 360) + 360) % 360;
     return d > 91 && d < 269;
   };
-  if (Math.abs(viewAngle) < 1) return;
+  if (!always && Math.abs(viewAngle) < 1) return;
   for (const node of shape.querySelectorAll(".text-block, text")) {
     const texts = node.localName === "text" ? [node] : [...node.children];
     if (!texts.length || (node.localName === "text" && node.closest(".text-block"))) continue;
@@ -806,12 +885,10 @@ export function keepTextReadable(shape, viewAngle) {
     for (let n = node; n; n = n === shape ? null : n.parentNode) {
       for (const [, degrees] of (n.getAttribute("transform") || "").matchAll(/rotate\(([-\d.e]+)/g)) own += Number(degrees);
     }
-    if (!upsideDown(own + viewAngle) || upsideDown(own)) continue;
-    const num = (text, name) => Number(text.getAttribute(name));
-    const top = Math.min(...texts.map((t) => num(t, "y") - 0.72 * num(t, "font-size")));
-    const bottom = Math.max(...texts.map((t) => num(t, "y")));
+    if (!upsideDown(own + viewAngle) || (!always && upsideDown(own))) continue;
+    const { top, bottom } = textExtent(texts);
     node.setAttribute("transform",
-      `${node.getAttribute("transform") || ""} rotate(180 ${num(texts[0], "x")} ${(top + bottom) / 2})`.trim());
+      `${node.getAttribute("transform") || ""} rotate(180 ${texts[0].getAttribute("x")} ${(top + bottom) / 2})`.trim());
   }
 }
 

@@ -1,6 +1,7 @@
 /* Schwebende Bedienelemente: Kontextmenü, Wandlängen-Feld,
    Eckwinkel-Feld und Grad-Anzeige beim Drehen. */
-import { cornerInteriorAngle, midPt, roomCorners, roomPolygon } from "../geometry.js";
+import { showStatus } from "../common.js";
+import { cornerInteriorAngle, midPt, polygonSelfIntersects, roomCorners, roomPolygon } from "../geometry.js";
 import { hasClipboard, pasteClipboard } from "./group.js";
 import { svgPoint, worldToScreen } from "./camera.js";
 import { addObject } from "./objects.js";
@@ -10,7 +11,7 @@ import { render } from "./render.js";
 import { applyCornerAngle, applyWallLength, shiftCornerAngles } from "./rooms.js";
 import { select } from "./selection.js";
 import { nearestRoomEdge } from "./snapping.js";
-import { markDirty, snap, state, toM } from "./state.js";
+import { GRID, markDirty, snap, state, status, toM } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 let contextMenuEl = null;
@@ -44,7 +45,14 @@ export function setupContextMenu(svg) {
     const { room: roomEl, index, point } = edgeTarget;
     pushUndo();
     if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
-    roomEl.points.splice(index + 1, 0, { x: snap(point.x), y: snap(point.y) });
+    // Abstand zur vorigen Ecke auf 10 cm runden (sofern die Wand lang genug ist)
+    const a = roomEl.points[index];
+    const b = roomEl.points[(index + 1) % roomEl.points.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const exact = Math.hypot(point.x - a.x, point.y - a.y);
+    const rounded = Math.round(exact / GRID) * GRID;
+    const along = (rounded > 0 && rounded < length ? rounded : exact) / (length || 1);
+    roomEl.points.splice(index + 1, 0, { x: snap(a.x + (b.x - a.x) * along), y: snap(a.y + (b.y - a.y) * along) });
     shiftCornerAngles(roomEl, { inserted: index + 1 });
     syncRoomBBox(roomEl);
     markDirty();
@@ -224,6 +232,13 @@ export function showCornerEditor(item, index) {
   input.onchange = () => {
     const value = Number(input.value);
     if (!Number.isFinite(value) || value < 1 || value > 359) return;
+    const trial = structuredClone(item);
+    applyCornerAngle(trial, index, value);
+    if (roomPolygon(trial) && polygonSelfIntersects(trial.points)) {
+      showStatus(status(), "Mit diesem Winkel würden sich die Wände des Zimmers überschneiden.", "error");
+      showCornerEditor(item, index);  // bisherigen Wert wieder anzeigen
+      return;
+    }
     pushUndo();
     if (!item.corner_angles) item.corner_angles = {};
     item.corner_angles[index] = value;

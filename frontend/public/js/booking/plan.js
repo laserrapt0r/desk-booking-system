@@ -1,7 +1,7 @@
 /* Raumplan: Kamera (Pan + Zoom), Zeichnen, Tooltips und Symbol-Legende. */
 import { el, escapeHtml, fmtBookingTime } from "../common.js";
 import { TYPE_LABELS } from "../object-types.js";
-import { RESCUE_SIGNS, SVG_NS, deskFeatureText, deskVisual, elementShape } from "../plan-render.js";
+import { RESCUE_SIGNS, SVG_NS, deskFeatureText, keepTextReadable, deskVisual, elementShape } from "../plan-render.js";
 import { openDialog } from "./dialog.js";
 import { STATE_COLORS, STATE_LABELS, deskState, settings, state } from "./state.js";
 
@@ -189,16 +189,22 @@ export function renderPlan() {
     name.setAttribute("x", cx);
     name.setAttribute("y", cy + 2);
     name.setAttribute("text-anchor", "middle");
+    name.setAttribute("font-size", "15");
     name.textContent = desk.name;
     const stateText = document.createElementNS("http://www.w3.org/2000/svg", "text");
     stateText.classList.add("desk-state");
     stateText.setAttribute("x", cx);
     stateText.setAttribute("y", cy + 18);
     stateText.setAttribute("text-anchor", "middle");
+    stateText.setAttribute("font-size", "12");
     stateText.textContent = occupancy === "assigned" ? (desk.assigned_to || STATE_LABELS[occupancy]) : STATE_LABELS[occupancy];
-    // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen
-    shape.appendChild(name);
-    shape.appendChild(stateText);
+    // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen,
+    // bei gegenüberstehenden Tischen aber nicht kopfüber stehen
+    const texts = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    texts.classList.add("text-block");
+    texts.append(name, stateText);
+    shape.appendChild(texts);
+    keepTextReadable(shape, 0, true);
 
     if (selectable) {
       const open = () => { hideDeskTooltip(); openDialog(desk); };

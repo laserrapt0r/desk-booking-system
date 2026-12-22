@@ -33,7 +33,8 @@ def test_geometrie_wie_im_server(oeffne):
     ist = oeffne(pfad="/login.html").evaluate("""async ([paare, orte]) => {
       const g = await import("/js/geometry.js");
       return [paare.map(([a, b]) => g.rotatedRectsOverlap(g.rotatedCorners(a), g.rotatedCorners(b))),
-              orte.map(([r, x, y]) => g.pointInRoom(r, x, y))];
+              orte.map(([r, x, y]) => g.pointInRoom(r, x, y)),
+              orte.map(([r]) => g.polygonSelfIntersects(r.points))];
     }""", [paare, orte])
 
     def ecken(k):
@@ -42,6 +43,8 @@ def test_geometrie_wie_im_server(oeffne):
     assert 500 < sum(soll) < 3500
     assert [p for p, x, y in zip(paare, ist[0], soll) if x != y] == []
     assert [o for o, x in zip(orte, ist[1]) if x != geometry.point_in_zimmer(*o)] == []
+    kreuzt = [geometry.polygon_self_intersects(r["points"]) for r, _, _ in orte]
+    assert ist[2] == kreuzt and 300 < sum(kreuzt) < 3700
 
 
 @pytest.mark.parametrize("zone", ["Europe/Berlin", "America/Los_Angeles", "Pacific/Auckland"])

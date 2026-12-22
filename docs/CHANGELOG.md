@@ -4,6 +4,31 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.20.0 (22.12.2026)
+
+### Neu
+- **Raumeditor:** Tischnamen stehen auf den Tischen; neues Objekt **Aufzug**; gezogene
+  Zimmerwände rasten an Nachbarzimmern, Wänden und Gängen ein (Umschalt = Magnet aus).
+- **Hinweis bei Tischen in der Wand:** Ragt ein Tisch durch eine Wand, ist er orange
+  markiert. Speichern bleibt möglich, solange seine Mitte im Zimmer liegt.
+- **README** mit Lizenzangaben und Hinweis zur Entwicklung mit KI, dazu
+  [LIZENZEN.md](LIZENZEN.md) mit allen Fremdbestandteilen.
+
+### Geändert
+- **Zimmer verschieben** nimmt neben den Tischen auch Einrichtung, Türen und Fenster mit.
+- **Tischnamen im Buchungsplan** stehen bei gegenüberliegenden Tischen nicht mehr kopfüber.
+- **Schmale Zimmer:** Passt die Beschriftung nicht zwischen die Wände, steht sie hochkant
+  oder wird verkleinert.
+- **Buchungsübersicht** lädt bei sehr vielen Buchungen schneller (41.000 Buchungen: 1,2 statt
+  2,2 Sekunden Serverzeit) und zeigt sie in Abschnitten zu 500 Zeilen.
+
+### Behoben
+- **Überschneidende Zimmerwände:** Ein Eckwinkel, bei dem sich Wände kreuzen würden, wird
+  abgelehnt; auch der Server prüft das beim Speichern.
+- **Einfügen über die Werkzeugleiste** legt Objekte nicht mehr genau übereinander.
+- **Eckpunkte** entstehen im Abstand voller 10 cm zur vorigen Ecke; der Mauszeiger am
+  Größengriff passt zur Drehung.
+
 ## Version 0.19.0 (22.12.2026)
 
 ### Neu im Raumeditor

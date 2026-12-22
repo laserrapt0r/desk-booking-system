@@ -5,9 +5,9 @@ import { roomCorners, roomPolygon } from "../geometry.js";
 import { ELEMENT_COLORS, FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.js";
 import { roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
-import { applyCarry, carriedDesks, resizeKeepingAnchor } from "./drag.js";
+import { applyCarry, carriedContents, resizeKeepingAnchor } from "./drag.js";
 import { updateGroupActions } from "./group.js";
-import { placementValid } from "./placement.js";
+import { deskCrossesWall, placementValid } from "./placement.js";
 import { render } from "./render.js";
 import { applyWallLength, shiftRoomLabel } from "./rooms.js";
 import { deleteSelected, select } from "./selection.js";
@@ -70,6 +70,10 @@ export function renderProps(rebuild = true) {
   if (isDesk) {
     html += `<div class="field"><label for="prop-name">Name</label>
       <input type="text" id="prop-name" value="${escapeHtml(item.name)}" maxlength="255" required></div>`;
+    if (deskCrossesWall(item)) {
+      html += `<p class="hint" id="desk-wall-hint">⚠ Der Tisch ragt durch eine Wand (orange markiert).
+        Speichern ist möglich, solange seine Mitte im Zimmer liegt.</p>`;
+    }
   } else {
     if (isRoom) {
       // Wichtigstes Zimmer-Feld zuerst: die Raumnummer
@@ -260,9 +264,9 @@ export function renderProps(rebuild = true) {
     }
     return true;
   };
-  // Zimmer-Verschiebung über X/Y: enthaltene Tische wandern mit (ermittelt am
-  // Zimmer selbst – der Kandidat ist nur eine Kopie und "besitzt" keine Tische).
-  // Erst NACH dem Undo-Schnappschuss anwenden, sonst enthielte er schon verschobene Tische.
+  // Zimmer-Verschiebung über X/Y: der Inhalt wandert mit (ermittelt am
+  // Zimmer selbst – der Kandidat ist nur eine Kopie und "besitzt" keinen Inhalt).
+  // Erst NACH dem Undo-Schnappschuss anwenden, sonst enthielte er schon verschobene Objekte.
   let pendingCarry = null;
   const bind = (id, apply, live = false) => {
     const input = el(id);
@@ -297,7 +301,7 @@ export function renderProps(rebuild = true) {
   bind("prop-x", (c, input) => {
     const newX = toPx(Number(input.value));
     const dx = newX - c.x;
-    pendingCarry = { carry: carriedDesks([item]), dx, dy: 0 };
+    pendingCarry = { carry: carriedContents([item]), dx, dy: 0 };
     if (roomPolygon(c)) {
       c.points = c.points.map((p) => ({ x: p.x + dx, y: p.y }));
     }
@@ -307,7 +311,7 @@ export function renderProps(rebuild = true) {
   bind("prop-y", (c, input) => {
     const newY = toPx(Number(input.value));
     const dy = newY - c.y;
-    pendingCarry = { carry: carriedDesks([item]), dx: 0, dy };
+    pendingCarry = { carry: carriedContents([item]), dx: 0, dy };
     if (roomPolygon(c)) {
       c.points = c.points.map((p) => ({ x: p.x, y: p.y + dy }));
     }

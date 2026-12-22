@@ -151,9 +151,27 @@ def _shape(item: dict) -> tuple[tuple, list[tuple]]:
     return rotated_aabb(*box), rotated_corners(*box)
 
 
+def polygon_self_intersects(points: list[dict]) -> bool:
+    """Überschneiden sich zwei nicht benachbarte Wände? (wie polygonSelfIntersects im Editor)"""
+    def side(a: dict, b: dict, c: dict) -> int:
+        value = (b["x"] - a["x"]) * (c["y"] - a["y"]) - (b["y"] - a["y"]) * (c["x"] - a["x"])
+        return (value > 0) - (value < 0)
+
+    n = len(points)
+    for i in range(n):
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue  # schließende Wand grenzt an die erste
+            a, b, c, d = points[i], points[i + 1], points[j], points[(j + 1) % n]
+            if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+                return True
+    return False
+
+
 def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
     """Prüft Platzierungsregeln; liefert Liste verständlicher Fehlermeldungen.
 
+    - Die Wände eines Zimmers dürfen sich nicht überschneiden.
     - Aktive Schreibtische müssen in einem Zimmer liegen.
     - Einrichtungsobjekte (aktive Tische + Schränke) dürfen sich nicht überlappen.
     """
@@ -162,6 +180,11 @@ def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
         if any(d.get("is_active", True) for d in desks):
             errors.append("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
         return errors
+
+    for zimmer in room_rects(layout):
+        if polygon_self_intersects(zimmer.get("points") or []):
+            name = zimmer.get("room_number") or zimmer.get("text") or zimmer.get("id")
+            errors.append(f"Die Wände von Zimmer '{name}' überschneiden sich.")
 
     furniture: list[tuple[str, tuple, list[tuple]]] = []
     for desk in desks:

@@ -34,7 +34,8 @@ im grafischen Editor der Administration.
 - [Adminhandbuch](docs/ADMINHANDBUCH.md) – Administration in der Anwendung (im System nur für Admins)
 - [Betriebshandbuch](docs/BETRIEB.md) – technischer Betrieb (bewusst **nicht** in der Anwendung abrufbar)
 - [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
-- [Tests](tests/README.md) – 90+ End-to-End-Tests
+- [Changelog](docs/CHANGELOG.md) · [Lizenzen der Fremdbestandteile](docs/LIZENZEN.md)
+- [Tests](tests/README.md) – über 300 automatische Tests (API, Anmeldung per LDAP/Kerberos, Browser)
 
 ## Wichtige Merkmale
 
@@ -83,3 +84,24 @@ docker compose exec db psql -U deskbooking deskbooking
 ```
 
 Die `.env` enthält Datenbank-Passwort, Secret-Key und das initiale Admin-Passwort.
+
+## KI-Hinweis
+
+Diese Software wurde mit Unterstützung von **künstlicher Intelligenz** entwickelt: Große
+Teile von Quellcode, Tests und Dokumentation hat Claude (Anthropic) nach Vorgaben des
+Projektinhabers erstellt und geprüft; die Beteiligung ist in der Git-Historie vermerkt.
+Automatische Tests und Sicherheitsprüfungen laufen bei jeder Änderung. KI-erzeugter Code
+kann trotzdem Fehler enthalten – vor dem Einsatz mit echten Daten bitte selbst prüfen.
+
+Die **Anwendung selbst enthält keine KI-Funktionen** und sendet keine Daten an KI-Dienste.
+
+## Lizenz
+
+Für den eigenen Quellcode dieses Projekts ist **noch keine Lizenz festgelegt**. Damit gilt
+das Urheberrecht ohne weitere Freigabe: Nutzung, Weitergabe und Änderung durch Dritte
+brauchen die Zustimmung des Rechteinhabers.
+
+Die verwendeten Fremdbestandteile stehen unter eigenen, überwiegend freizügigen Lizenzen
+(MIT, BSD, Apache-2.0, ISC, PostgreSQL License); `ldap3` und `psycopg` unter der **LGPL-3.0**.
+Die vollständige Liste und was bei einer Weitergabe zu beachten ist:
+[docs/LIZENZEN.md](docs/LIZENZEN.md).

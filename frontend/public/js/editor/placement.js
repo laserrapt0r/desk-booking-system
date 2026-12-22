@@ -1,6 +1,6 @@
 /* Platzierungsregeln (Spiegel der Server-Validierung): Tische nur in
    Zimmern, Einrichtung ohne Überlappung; Zimmer-Inhalt. */
-import { pointInRoom, roomPolygon, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
+import { distanceToOutline, itemCenter, outlinesCross, pointInRoom, roomCorners, roomPolygon, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
 import { FURNITURE_TYPES } from "../object-types.js";
 import { worldViewCenter } from "./camera.js";
 import { GRID, snap, state } from "./state.js";
@@ -105,9 +105,37 @@ export function ownerRoom(desk) {
   return state.layout.elements.find((e) => e.type === "room" && pointInRoom(e, cx, cy)) || null;
 }
 
-/** Tische, die einem Zimmer gehören (für das Mitnehmen beim Verschieben). */
-export function ownedDesks(roomEl) {
-  return state.desks.filter((d) => ownerRoom(d) === roomEl);
+/** Gehört ein Objekt zur Ausstattung des Zimmers? Türen und Fenster sitzen auf
+ *  einer Zimmerwand, alles andere liegt mit dem Mittelpunkt im Zimmer (frei
+ *  gezeichnete Wände auf dem Umriss gehören zum Gebäude, nicht zum Zimmer). */
+function furnishes(roomEl, element) {
+  if (element.type === "room" || element.type === "corridor") return false;
+  const toWall = distanceToOutline(roomCorners(roomEl), itemCenter(element));
+  if (element.type === "door" || element.type === "window") {
+    if (toWall <= 15) return true;
+  }
+  if (element.type === "wall" && toWall <= 15) return false;
+  return ownerRoom(element) === roomEl;
+}
+
+/** Inhalt eines Zimmers: Tische, Einrichtung, Türen und Fenster. Er wird beim
+ *  Verschieben, Duplizieren und Drehen des Zimmers mitgenommen. */
+export function roomContents(roomEl) {
+  return [
+    ...state.desks.filter((d) => ownerRoom(d) === roomEl),
+    ...state.layout.elements.filter((e) => furnishes(roomEl, e)),
+  ];
+}
+
+/** Ragt ein aktiver Tisch durch eine Wand seines Zimmers? Erlaubt (maßgeblich
+ *  ist der Mittelpunkt), aber meist ein Versehen – der Editor weist darauf hin. */
+export function deskCrossesWall(desk) {
+  if (desk.is_active === false) return false;
+  const room = ownerRoom(desk);
+  if (!room) return false;
+  // Die halbe Wandstärke darf der Tisch berühren
+  const inner = rotatedCorners({ ...desk, x: desk.x + 5, y: desk.y + 5, w: Math.max(1, desk.w - 10), h: Math.max(1, desk.h - 10) });
+  return inner.some((p) => !pointInRoom(room, p.x, p.y)) || outlinesCross(inner, roomCorners(room));
 }
 
 export function desksInRoom(roomEl) {

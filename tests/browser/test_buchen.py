@@ -224,3 +224,18 @@ def test_bereich_deaktivieren(oeffne, admin, neuer_benutzer, neuer_bereich, suff
     zeile.get_by_text("inaktiv").wait_for()
     assert client.get("/api/bookings/mine").json()["bookings"] == []
     pruefe_seite(page)
+
+
+def test_buchungsuebersicht_in_abschnitten(oeffne, admin):
+    zeile = {"start": "2099-01-01T00:00:00", "end": "2099-01-02T00:00:00", "is_full_day": True, "status": "active",
+             "desk_name": "T", "area_name": "B", "area_number": "1", "zimmer": "", "booked_for": "P", "booked_by": "P"}
+    page = oeffne(admin, None)
+    page.route("**/api/admin/bookings?*", lambda route: route.fulfill(json={
+        "earliest": "2026-01-01", "retention_days": 30, "bookings": [{**zeile, "id": i} for i in range(1200)]}))
+    page.goto("/admin/buchungen.html")
+    zeilen, mehr = page.locator("#bookings-body tr"), page.locator("#bookings-more")
+    for anzahl in (500, 1000):
+        page.get_by_text(f"Weitere anzeigen ({anzahl} von 1200)").wait_for()
+        assert zeilen.count() == anzahl
+        mehr.click()
+    assert zeilen.count() == 1200 and mehr.is_hidden()

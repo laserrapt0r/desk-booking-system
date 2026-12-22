@@ -179,3 +179,10 @@ Buchungen erkennen Sie immer.
 **Ich habe zu oft ein falsches Passwort eingegeben.**
 Nach 10 Fehlversuchen wird die Anmeldung 15 Minuten gesperrt. Danach können Sie es erneut
 versuchen.
+
+## 7. Hinweis zu künstlicher Intelligenz
+
+Diese Software wurde mit Unterstützung von KI (Claude von Anthropic) entwickelt. Die Anwendung
+selbst enthält **keine KI-Funktionen**: Ihre Buchungen und persönlichen Daten werden nicht von
+einer KI ausgewertet und nicht an KI-Dienste gesendet. Fällt Ihnen ein Fehler auf, melden Sie
+ihn bitte unter *Feedback*.

@@ -4,7 +4,7 @@ import { roomCorners } from "../geometry.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
 import { snapToleranceWorld, svgPoint } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
-import { ownedDesks, placementValid, syncRoomBBox } from "./placement.js";
+import { roomContents, placementValid, syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { shiftRoomLabel } from "./rooms.js";
@@ -52,35 +52,33 @@ export function startDrag(event, onMove, onEnd) {
   window.addEventListener("pointercancel", finish);
 }
 
-/** Tische im Zimmer merken, damit sie beim Verschieben des Zimmers mitwandern. */
-export function carriedDesks(roomItems, exclude = new Set()) {
+/** Inhalt der Zimmer merken, damit er beim Verschieben mitwandert. */
+export function carriedContents(roomItems, exclude = new Set()) {
   const seen = new Set();
   const carry = [];
   for (const roomEl of roomItems) {
     if (roomEl.type !== "room") continue;
-    // Nur Tische, die DIESEM Zimmer gehören (erstes passendes Zimmer)
-    for (const desk of ownedDesks(roomEl)) {
-      if (exclude.has(desk) || seen.has(desk)) continue;
-      seen.add(desk);
-      carry.push({ ref: desk, x: desk.x, y: desk.y });
+    for (const ref of roomContents(roomEl)) {
+      if (exclude.has(ref) || seen.has(ref)) continue;
+      seen.add(ref);
+      carry.push({ ref, start: positionSnapshot(ref) });
     }
   }
   return carry;
 }
 
-/** Mitnahme-Liste aus Tisch-Referenzen mit ihrer aktuellen Lage. */
-export function carryFrom(desks) {
-  return desks.map((desk) => ({ ref: desk, x: desk.x, y: desk.y }));
+/** Mitnahme-Liste aus Objekten mit ihrer aktuellen Lage. */
+export function carryFrom(refs) {
+  return refs.map((ref) => ({ ref, start: positionSnapshot(ref) }));
 }
 
-/** Mitgenommene Tische verschieben und ihre Lage prüfen: ungültige (z. B. auf
+/** Mitgenommene Objekte verschieben und ihre Lage prüfen: ungültige (z. B. auf
  *  einem fremden Tisch oder außerhalb jedes Zimmers) werden markiert. */
 export function applyCarry(carry, dx, dy) {
-  for (const c of carry) {
-    c.ref.x = c.x + dx;
-    c.ref.y = c.y + dy;
-    if (placementValid(c.ref, "desk", c.ref)) delete c.ref._invalid;
-    else c.ref._invalid = true;
+  for (const c of carry) applySnapshotDelta(c.ref, c.start, dx, dy);
+  for (const { ref } of carry) {
+    if (placementValid(ref, ref.type ? "element" : "desk", ref)) delete ref._invalid;
+    else ref._invalid = true;
   }
 }
 
@@ -102,8 +100,8 @@ export function enableMoveDrag(shape, item, kind) {
       pushUndo();
       const origin = svgPoint(event);
       const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
-      // Tische in mitgezogenen Zimmern wandern mit (sofern nicht selbst gewählt)
-      const carry = carriedDesks(state.multiSelection.map((s) => s.ref),
+      // Der Inhalt mitgezogener Zimmer wandert mit (sofern nicht selbst gewählt)
+      const carry = carriedContents(state.multiSelection.map((s) => s.ref),
         new Set(state.multiSelection.map((s) => s.ref)));
       let lastValid = { dx: 0, dy: 0 };
       let dragMoved = false;
@@ -169,13 +167,13 @@ export function enableMoveDrag(shape, item, kind) {
       // Polylinien-Flure und Polygon-Zimmer: alle Punkte gemeinsam verschieben
       const startPoints = item.points.map((p) => ({ ...p }));
       const startLabel = { x: item.label_x, y: item.label_y };
-      const carry = carriedDesks([item]);
+      const carry = carriedContents([item]);
       startDrag(event, (pos, evt) => {
         let dx = snap(pos.x - origin.x);
         let dy = snap(pos.y - origin.y);
         if (item.type === "room" && !evt?.shiftKey) {
           const cand = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-          const flush = roomSnapDelta(item, cand);
+          const flush = roomSnapDelta(item, cand, carry.map((c) => c.ref));
           if (flush) {
             dx = Math.round(dx + flush.dx);
             dy = Math.round(dy + flush.dy);
@@ -202,7 +200,7 @@ export function enableMoveDrag(shape, item, kind) {
         item.label_y = startLabel.y + (item.y - start.y);
       }
     };
-    const carry = carriedDesks([item]);  // nur bei Zimmern nicht leer
+    const carry = carriedContents([item]);  // nur bei Zimmern nicht leer
     let lastValid = { x: item.x, y: item.y };
     let magnetOff = false;  // Shift beim letzten Move gedrückt (auch fürs Tür-Docking)
     startDrag(event, (pos, evt) => {
@@ -225,7 +223,7 @@ export function enableMoveDrag(shape, item, kind) {
           x: p.x + candidate.x - item.x,
           y: p.y + candidate.y - item.y,
         }));
-        const flush = roomSnapDelta(item, shifted);
+        const flush = roomSnapDelta(item, shifted, carry.map((c) => c.ref));
         if (flush) {
           candidate.x = Math.round(candidate.x + flush.dx);
           candidate.y = Math.round(candidate.y + flush.dy);
@@ -265,18 +263,18 @@ export function enableMoveDrag(shape, item, kind) {
   });
 }
 
-/** Objekt um (dx, dy) verschieben (Pfeiltasten). Zimmer nehmen ihre Tische
- *  mit – carryDesks: feste Liste je Pfeiltasten-Serie, damit ein Zimmer
- *  unterwegs keine fremden Tische „einsammelt“. Liefert false, wenn die
+/** Objekt um (dx, dy) verschieben (Pfeiltasten). Zimmer nehmen ihren Inhalt
+ *  mit – carryRefs: feste Liste je Pfeiltasten-Serie, damit ein Zimmer
+ *  unterwegs keine fremden Objekte „einsammelt“. Liefert false, wenn die
  *  Zielposition ungültig ist. */
-export function moveItem(item, kind, dx, dy, carryDesks = null) {
+export function moveItem(item, kind, dx, dy, carryRefs = null) {
   if (item.type === "corridor" && item.corners?.length) {
     item.corners = item.corners.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     syncCorridorBBox(item);
     markDirty(); render(); renderProps(false);
     return true;
   }
-  const carry = carryDesks ? carryFrom(carryDesks) : carriedDesks([item]);
+  const carry = carryRefs ? carryFrom(carryRefs) : carriedContents([item]);
   if ((item.type === "corridor" || item.type === "room") && item.points?.length) {
     item.points = item.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
     shiftRoomLabel(item, dx, dy);

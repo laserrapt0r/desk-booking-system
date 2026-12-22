@@ -1,6 +1,6 @@
 /** Nächstes Wandsegment (freistehende Wand oder Zimmerwand) zu einem Punkt.
  *  Liefert Mittellinien-Endpunkte, Dicke und den projizierten Punkt. */
-import { closestPointOnSegment, outerOutline, roomCorners, rotatePointAround } from "../geometry.js";
+import { closestPointOnSegment, movePt, outerOutline, roomCorners, rotatePointAround, unitVec } from "../geometry.js";
 import { ROOM_WALL_STROKE, corridorPoints } from "../plan-render.js";
 import { currentViewAngle, snapToleranceWorld } from "./camera.js";
 import { roomsOf } from "./placement.js";
@@ -186,12 +186,12 @@ export function wallSnapDelta(wall, candX, candY) {
  *  Zimmer stößt der UMRISS (die mittig gezeichneten Wandstriche überlagern
  *  sich zu einer gemeinsamen Wand) und an freistehende Wände deren
  *  Mittellinie; an Gangkanten dockt dagegen der sichtbare AUSSENRAND des
- *  eigenen Wandstrichs an. */
-export function roomSnapDelta(room, candCorners) {
+ *  eigenen Wandstrichs an. `carried`: mitgenommener Inhalt, kein Fangziel. */
+export function roomSnapDelta(room, candCorners, carried = []) {
   const centerSegs = [];
   const corridorSegs = [];
   for (const other of state.layout.elements) {
-    if (other === room) continue;
+    if (other === room || carried.includes(other)) continue;
     if (other.type === "room") {
       const corners = roomCorners(other);
       corners.forEach((a, i) => centerSegs.push([a, corners[(i + 1) % corners.length]]));
@@ -211,6 +211,64 @@ export function roomSnapDelta(room, candCorners) {
     snapToleranceWorld(14), snapToleranceWorld(9), myOuterSegs);
   if (byCenter && byOuter) return snapRank(byCenter) <= snapRank(byOuter) ? byCenter : byOuter;
   return byCenter || byOuter;
+}
+
+/** Bündig-Magnet für eine gezogene Kante (Gangseite, Zimmerwand), die sich von
+ *  startA–startB senkrecht um `dist` entlang n verschoben hat: liefert
+ *  {score, t} mit dem Versatz t, der sie exakt durch eine nahe Ziel-Ecke legt
+ *  oder an eine Ziel-Linie anlegt, sonst null. */
+export function edgeSnap(startA, startB, n, dist, targets, tolerance) {
+  const movedCorners = [movePt(startA, n, dist), movePt(startB, n, dist)];
+  let best = null;
+  // Versatz entlang der Normalen, der den Zielpunkt auf die Kante legt;
+  // (startB-startA) steht senkrecht auf n, daher genügt startA als Basis
+  const consider = (score, target) => {
+    const t = (target.x - startA.x) * n.x + (target.y - startA.y) * n.y;
+    if (!best || score < best.score) best = { score, t };
+  };
+  for (const [ta, tb] of targets) {
+    // 1. Ecken (bevorzugt): Kante exakt durch die Ziel-Ecke legen
+    for (const tp of [ta, tb]) {
+      for (const mp of movedCorners) {
+        const d = Math.hypot(tp.x - mp.x, tp.y - mp.y);
+        if (d <= tolerance) consider(d, tp);
+      }
+    }
+    // 2. Linien: Kante bündig an eine Ziel-Kante anlegen (z. B. Gang-Oberkante
+    //    an die Außenkante einer Wand). Ziellinien (nahezu) parallel zur
+    //    Bewegungsrichtung liefern keine Ausrichtung (die Ecke gleitet nur an
+    //    ihnen entlang) und würden echte Ziele dauerhaft verdrängen
+    const segDir = unitVec(tb.x - ta.x, tb.y - ta.y);
+    if (Math.abs(segDir.x * n.x + segDir.y * n.y) >= 0.5) continue;
+    for (const mp of movedCorners) {
+      const cp = closestPointOnSegment(ta, tb, mp);
+      const d = Math.hypot(cp.x - mp.x, cp.y - mp.y);
+      if (d <= tolerance) consider(d + 2, cp);
+    }
+    // Umkehr-Regel: Ziel-Ecke liegt mitten vor der bewegten Kante
+    // (z. B. kurze Wand mitten am Gangende)
+    for (const tp of [ta, tb]) {
+      const cp = closestPointOnSegment(movedCorners[0], movedCorners[1], tp);
+      const d = Math.hypot(cp.x - tp.x, cp.y - tp.y);
+      if (d <= tolerance) consider(d + 2, tp);
+    }
+  }
+  return best;
+}
+
+/** Fangziele für eine gezogene Zimmerwand: Zimmer und Wände mit der
+ *  Mittellinie, Gangkanten für den sichtbaren Außenrand des Wandstrichs. */
+export function roomEdgeTargets(room) {
+  const center = [];
+  const corridors = [];
+  const outline = (points) => points.map((a, i) => [a, points[(i + 1) % points.length]]);
+  for (const other of state.layout.elements) {
+    if (other === room) continue;
+    if (other.type === "room") center.push(...outline(roomCorners(other)));
+    else if (other.type === "wall") center.push(wallEndpoints(other));
+    else if (other.type === "corridor" && other.corners?.length) corridors.push(...outline(other.corners));
+  }
+  return { center, corridors };
 }
 
 /** Dockt eine Wandöffnung (Tür oder Fenster) an die nächstgelegene Wand an:

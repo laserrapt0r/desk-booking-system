@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from ... import config, geometry, security
 from ...db import get_db
@@ -54,31 +54,42 @@ def all_bookings(
         raise HTTPException(status_code=422, detail="Das Ende der Datumsspanne liegt zu weit in der Zukunft.")
     window_start = datetime.combine(start, time.min)
     window_end = datetime.combine(end, time.min) + timedelta(days=1)
-    bookings = db.scalars(
-        select(Booking)
+    # Nur die benötigten Spalten statt vollständiger Objekte laden und das Zimmer je
+    # Tisch einmal bestimmen: Der Zeitraum kann zehntausende Buchungen umfassen
+    booked_for, booked_by = aliased(User), aliased(User)
+    rows = db.execute(
+        select(Booking.id, Booking.start_at, Booking.end_at, Booking.is_full_day, Booking.status,
+               Booking.desk_id, Booking.external_name,
+               booked_for.display_name.label("user_name"), booked_by.display_name.label("booker_name"))
+        .outerjoin(booked_for, Booking.user_id == booked_for.id)
+        .outerjoin(booked_by, Booking.booked_by_id == booked_by.id)
         .where(Booking.start_at < window_end, Booking.end_at > window_start)
         .order_by(Booking.start_at, Booking.id)
     ).all()
+    desks = {}
+    for desk in db.scalars(select(Desk).options(joinedload(Desk.room))):
+        desks[desk.id] = {
+            "desk_name": desk.name,
+            "area_name": desk.room.name,
+            "area_number": desk.room.room_number,
+            "zimmer": geometry.zimmer_label_for_desk(desk),
+        }
 
-    def entry(b: Booking) -> dict:
-        desk = b.desk
-        room = desk.room if desk else None
+    def entry(b) -> dict:
         return {
             "id": b.id,
             "start": b.start_at.isoformat(),
             "end": b.end_at.isoformat(),
             "is_full_day": b.is_full_day,
             "status": b.status,
-            "desk_name": desk.name if desk else "–",
-            "area_name": room.name if room else "–",
-            "area_number": room.room_number if room else "",
-            "zimmer": geometry.zimmer_label_for_desk(desk) if desk else "",
-            "booked_for": b.booked_for_label(),
-            "booked_by": b.booked_by.display_name if b.booked_by else "–",
+            **desks[b.desk_id],
+            "booked_for": b.external_name or b.user_name or "Unbekannt",
+            "booked_by": b.booker_name or "–",
         }
 
     return {
         "earliest": earliest.isoformat(),
         "retention_days": config.BOOKING_RETENTION_DAYS,
-        "bookings": [entry(b) for b in bookings],
+        # Ein zwischen beiden Abfragen gelöschter Tisch hat auch seine Buchungen verloren
+        "bookings": [entry(b) for b in rows if b.desk_id in desks],
     }

@@ -21,7 +21,7 @@ import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
 import { el, showStatus } from "../common.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
-import { applyMultiDelta, carriedDesks, carryFrom, moveItem, positionSnapshot } from "./drag.js";
+import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
 import { addObject } from "./objects.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
@@ -41,7 +41,7 @@ export function isEditingText() {
 const NUDGE_UNDO_WINDOW_MS = 500;
 let lastNudgeAt = 0;
 let lastNudgeUndo = null;  // Undo-Eintrag der laufenden Pfeiltasten-Serie
-let nudgeSeries = null;    // { refs, desks }: mitgenommene Tische, einmal je Serie bestimmt
+let nudgeSeries = null;    // { refs, contents }: mitgenommener Zimmerinhalt, einmal je Serie bestimmt
 
 /** Auswahl per Tastatur verschieben (einzeln oder als Mehrfachauswahl). */
 function nudgeSelection(dx, dy) {
@@ -55,18 +55,18 @@ function nudgeSelection(dx, dy) {
     && nudgeSeries && nudgeSeries.refs.length === refs.length
     && nudgeSeries.refs.every((r, i) => r === refs[i]);
   if (!continuing) {
-    // Mitzunehmende Tische EINMAL zu Serienbeginn bestimmen – sonst sammelt ein
-    // Zimmer unterwegs fremde Tische ein, über die es geschoben wird
-    nudgeSeries = { refs, desks: carriedDesks(refs, new Set(refs)).map((c) => c.ref) };
+    // Mitzunehmenden Inhalt EINMAL zu Serienbeginn bestimmen – sonst sammelt ein
+    // Zimmer unterwegs fremde Objekte ein, über die es geschoben wird
+    nudgeSeries = { refs, contents: carriedContents(refs, new Set(refs)).map((c) => c.ref) };
   }
   if (multi) {
     // Mehrfachauswahl gemeinsam verschieben; ungültig => Schritt verwerfen
     const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
-    const carry = carryFrom(nudgeSeries.desks);
+    const carry = carryFrom(nudgeSeries.contents);
     if (!applyMultiDelta(starts, dx, dy, carry)) applyMultiDelta(starts, 0, 0, carry);
     for (const s of state.multiSelection) delete s.ref._invalid;
   } else {
-    moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.desks);
+    moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.contents);
   }
   if (snapshotState() === before) return;  // nichts bewegt: kein Undo-Eintrag
   if (!continuing) {

@@ -64,6 +64,8 @@ def speichere_entwurf(page):
 
 def ins_bild(page):
     page.evaluate("document.getElementById('editor-svg').scrollIntoView({ block: 'center' })")
+    # Das Scroll-Ereignis kommt erst mit dem nächsten Bild und schlösse ein schon offenes Kontextmenü
+    page.evaluate("() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))")
 
 
 def editor_im_bild(oeffne, admin, bereich):

@@ -112,7 +112,8 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 - **Schreibtische** dürfen nur **innerhalb von Zimmern** platziert werden; Tische,
   Schränke und Spinde dürfen sich **nicht überlappen** – ungültige Positionen werden rot
   markiert und beim Loslassen zurückgesetzt; auch beim Speichern wird dies geprüft.
-  Maßgeblich ist der **Mittelpunkt** des Tisches. Wird ein Zimmer umgeformt oder
+  Maßgeblich ist der **Mittelpunkt** des Tisches; ragt der Tisch durch eine Wand, ist er
+  **orange markiert** (nur ein Hinweis). Wird ein Zimmer umgeformt oder
   verkleinert, bleiben seine Tische stehen; liegt einer danach in keinem Zimmer mehr,
   ist er **rot markiert**, bis er verschoben oder das Zimmer angepasst ist.
 - **Größe:** Ein Plan darf einschließlich Rand höchstens **200 m × 200 m** groß sein;
@@ -122,7 +123,7 @@ Name, Kennung (Kürzel), Beschreibung, Standort/Stockwerk-Zuordnung, aktiv/inakt
 
 Über die Werkzeugleiste fügen Sie hinzu: **Zimmer, Schreibtisch, Besprechungstisch,
 Gangabschnitt, Wand, Tür, Fenster, Schrank, Spind-Schrank, Büromittelschrank, Kopierer,
-Server, Treppenhaus, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
+Server, Treppenhaus, Aufzug, Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Wasserspender,
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen, WC Herren,
 WC barrierefrei, Dusche, Fluchtweg links/rechts (grüne Rettungszeichen, Mouseover
 standardmäßig aktiv), Viko-System, Tischkicker, Aktenvernichter, Beschriftung**
@@ -172,7 +173,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Auswahl drehen:** Winkel in Grad eintragen und **↺/↻** daneben anklicken. Zimmer drehen
   sich mit ihrem Inhalt, eine Mehrfachauswahl als Ganzes um ihre Mitte. Würden Tische
   dabei außerhalb eines Zimmers liegen oder sich überlappen, wird das Drehen abgelehnt.
-- **Verschieben:** Objekt anklicken und ziehen (globales 1-cm-Raster – so passen auch
+- **Verschieben:** Objekt anklicken und ziehen; ein Zimmer nimmt Tische, Einrichtung, Türen
+  und Fenster mit (globales 1-cm-Raster – so passen auch
   gedrehte Elemente bündig zusammen). **Wände, Gangabschnitte und Zimmer** rasten beim
   Verschieben magnetisch bündig aneinander ein (Ecke-an-Ecke bevorzugt,
   T-Stöße möglich): Zimmer an Zimmer so, dass sich die **Wandstriche zu einer
@@ -220,7 +222,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   erhalten – die stärker gezogene Achse führt, die andere folgt.
 - **Zimmerwände:** Bei ausgewähltem Zimmer erscheinen **Kantengriffe an allen Wänden**
   (auch bei Polygon-Zimmern): Ziehen verschiebt die ganze Wand senkrecht (Größe an der
-  Kante ändern). Ein **Klick ohne Ziehen** wählt die Wand aus (Hervorhebung) und öffnet
+  Kante ändern) und rastet an Nachbarzimmern, Wänden und Gängen ein (Umschalt = Magnet aus). Ein **Klick ohne Ziehen** wählt die Wand aus (Hervorhebung) und öffnet
   ein **kleines Feld direkt an der Wand**, in das Sie die Länge in Metern eintragen –
   beim Abwählen verschwindet es. Alle Wandlängen stehen zusätzlich in den Eigenschaften.
   Beim Ändern einer Länge rückt nur die **Nachbarwand parallel**; alle Winkel bleiben
@@ -229,7 +231,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Zimmer-Beschriftung:** Name, Raumnummer und m²-Angabe rotieren mit dem Zimmer und
   lassen sich über den gelben Griff **frei verschieben**. Ohne eigene Lage steht der
   Block im Rechteck oben in der Mitte, sonst mittig **im** Zimmer – auch bei L-, U- und
-  T-Form. Die Symbole für Beamer und Viko-Anlage sitzen in der Zimmerecke oben rechts,
+  T-Form. In schmalen Zimmern steht der Block hochkant oder kleiner. Die Symbole für Beamer und Viko-Anlage sitzen in der Zimmerecke oben rechts,
   bei freien Formen in der nächstgelegenen Ecke, in die sie passen.
 - **Griffe:** In weit herausgezoomten Ansichten großer Pläne behalten die Griffe eine
   greifbare Mindestgröße; für feine Arbeiten an kleinen Objekten hineinzoomen.

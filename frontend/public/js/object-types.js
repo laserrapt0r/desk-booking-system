@@ -34,6 +34,7 @@ export const OBJECT_TYPES = {
   copier: T("Kopierer", "#6b7280", 100, 60, true, { rotatable: true, furniture: true }),
   server: T("Server", "#1e293b", 80, 120, true, { rotatable: true, furniture: true }),
   stairs: T("Treppenhaus", "#cbd5e1", 250, 300, false, { rotatable: true }),
+  elevator: T("Aufzug", "#cbd5e1", 160, 180, true, { rotatable: true }),
   label: T("Beschriftung", "#374151", 160, 30, false, { rotatable: true }),
   zone: T("Zone", "#f1f5f9", 100, 100, false, { rotatable: true, legacy: true }),
   fire_extinguisher: T("Feuerlöscher", "#dc2626", 26, 26, true, { rotatable: true, fixedColor: true }),

@@ -7,8 +7,14 @@ import { initAdmin } from "./admin-common.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
+const moreButton = document.getElementById("bookings-more");
 
-async function load() {
+// Zeilen je Abschnitt: zehntausende auf einmal ließen den Browser stocken
+const PAGE_SIZE = 500;
+let bookings = [];
+let shown = 0;
+
+async function load({ keepShown = false } = {}) {
   const start = document.getElementById("range-start").value;
   const end = document.getElementById("range-end").value;
   if (!start || !end) return;
@@ -23,9 +29,22 @@ async function load() {
     `Buchungen werden ${data.retention_days} Tage nach ihrem Ende automatisch endgültig gelöscht. `
     + `Frühester anzeigbarer Tag: ${fmtDate(data.earliest)}.`;
 
-  tbody.innerHTML = "";
   document.getElementById("empty-hint").hidden = data.bookings.length > 0;
-  for (const b of data.bookings) {
+  // Nach einem Storno gleich viele Zeilen zeigen wie zuvor
+  const visible = keepShown ? shown : 0;
+  bookings = data.bookings;
+  shown = 0;
+  tbody.innerHTML = "";
+  showMore(Math.max(PAGE_SIZE, visible));
+}
+
+/** Die nächsten Buchungen anhängen; der Knopf bleibt, solange weitere folgen. */
+function showMore(count = PAGE_SIZE) {
+  const next = bookings.slice(shown, shown + count);
+  shown += next.length;
+  moreButton.hidden = shown >= bookings.length;
+  moreButton.textContent = `Weitere anzeigen (${shown} von ${bookings.length})`;
+  for (const b of next) {
     const row = document.createElement("tr");
     const badge = b.status === "active" ? "green" : "gray";
     const statusLabel = b.status === "active" ? "aktiv" : "storniert";
@@ -50,7 +69,7 @@ async function load() {
         try {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
           showStatus(status, "Die Buchung wurde aufgehoben.", "success");
-          await load();
+          await load({ keepShown: true });
         } catch (err) {
           showStatus(status, err.message, "error");
         }
@@ -68,9 +87,10 @@ async function init() {
   startInput.value = addDaysIso(todayIso(), -30);
   endInput.value = addDaysIso(todayIso(), 30);
   startInput.min = addDaysIso(todayIso(), -30);
-  document.getElementById("range-apply").addEventListener("click", load);
-  startInput.addEventListener("change", load);
-  endInput.addEventListener("change", load);
+  document.getElementById("range-apply").addEventListener("click", () => load());
+  startInput.addEventListener("change", () => load());
+  endInput.addEventListener("change", () => load());
+  moreButton.addEventListener("click", () => showMore());
   await load();
 }
 
