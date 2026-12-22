@@ -111,6 +111,9 @@ Die **Anwendung selbst enthält keine KI-Funktionen** und sendet keine Daten an 
 Dieses Projekt steht unter der [MIT-Lizenz](LICENSE): Nutzung, Änderung und Weitergabe sind
 frei, auch kommerziell, solange der Lizenztext erhalten bleibt. Es gibt keine Gewährleistung.
 
+Rettungs- und Brandschutzzeichen nach ISO 7010: Wikimedia Commons, von MaxxL, AnonMoos,
+M!dgard und Clemenspool (gemeinfrei bzw. CC0), siehe [Piktogramme](docs/LIZENZEN.md#piktogramme).
+
 Die verwendeten Fremdbestandteile stehen unter eigenen, überwiegend freizügigen Lizenzen
 (MIT, BSD, Apache-2.0, ISC, PostgreSQL License); `ldap3` und `psycopg` unter der **LGPL-3.0**.
 Die vollständige Liste und was bei einer Weitergabe zu beachten ist:

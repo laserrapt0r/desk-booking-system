@@ -59,7 +59,22 @@ Ausgelesen aus den Paketangaben der in `backend/requirements.lock` festgelegten 
 Die Weboberfläche verwendet **keine fremden JavaScript- oder CSS-Bibliotheken** und keine
 eingebetteten Schriften.
 
-**Piktogramme:** Quellen und Lizenzen stehen in `frontend/public/js/plan-render.js`.
+### Piktogramme
+
+Die Rettungs- und Brandschutzzeichen in `frontend/public/js/plan-render.js` stammen von
+Wikimedia Commons (abgerufen am 22.12.2026). Sie wurden für die Einbettung vereinfacht, die
+Zeichen selbst sind unverändert.
+
+| Zeichen | Quelle | Urheber | Lizenz |
+|---|---|---|---|
+| Fluchtweg (E002) | [ISO 7010 E002.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_E002.svg) | MaxxL | gemeinfrei |
+| darin enthaltene Elemente | [ISO 7010 E062.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_E062.svg) | Clemenspool | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de) |
+| Erste Hilfe (E003) | [ISO 7010 E003 - First aid sign.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_E003_-_First_aid_sign.svg) | MaxxL, bearbeitet von AnonMoos | gemeinfrei |
+| Defibrillator (E010) | [ISO 7010 E010.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_E010.svg) | M!dgard | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de) |
+| Feuerlöscher (F001) | [ISO 7010 F001.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_F001.svg) | MaxxL | gemeinfrei |
+
+Das Pfeilfeld der Fluchtweg-Schilder, die WC-Schilder und alle übrigen Symbole wurden für
+dieses Projekt gezeichnet und stehen unter der MIT-Lizenz.
 
 ## Nur für Tests
 

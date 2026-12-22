@@ -14,7 +14,6 @@ export const SVG_NS = "http://www.w3.org/2000/svg";
  *  Andocken im Editor (sichtbarer Außenrand = Umriss + halbe Strichstärke). */
 export const ROOM_WALL_STROKE = 8;
 
-/* WC-Piktogramme (in Deutschland übliche Figuren: weiß auf blauem Quadrat) */
 /* Schilder als eingebettete Vektorgrafiken. Presentation-Attribute statt style, da die
    strikte CSP Inline-Styles verbietet. Vorlagen von Wikimedia Commons, vereinfacht:
      escape         ISO 7010 E002, MaxxL (gemeinfrei), mit Elementen aus E062, Clemenspool (CC0);
@@ -584,7 +583,7 @@ export function elementShape(element) {
 
   if (element.type === "wc_women" || element.type === "wc_men"
       || element.type === "wc_accessible") {
-    // Vektorisierte WC-Schilder (schwarz auf weißem Grund, abgerundeter Rahmen)
+    // WC-Schilder (schwarz auf weißem Grund, abgerundeter Rahmen)
     const icon = rescueSignIcon(element, element.type);
     if (element.rotation) {
       icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);

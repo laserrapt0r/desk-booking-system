@@ -425,7 +425,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2536 (M)** – Als *Administrator* möchte ich beim **Größenändern über den Eck-Ziehgriff** mit gedrückter **Umschalt-Taste das Seitenverhältnis beibehalten**, damit Symbole beim Vergrößern nicht verzerren.
 
-**US-2537 (M)** – Als *Administrator* möchte ich die WC-Objekte mit den **Piktogrammen** (schwarz auf weißem Grund, abgerundeter Rahmen) sehen – als **saubere Vektorgrafiken** –, sie sollen **WC Herren** und **WC Damen** heißen, und zusätzlich möchte ich ein Objekt **„WC barrierefrei"** (Rollstuhl-Piktogramm) platzieren können.
+**US-2537 (M)** – Als *Administrator* möchte ich die WC-Objekte mit **Piktogrammen** (schwarz auf weißem Grund, abgerundeter Rahmen) sehen – als **saubere Vektorgrafiken** –, sie sollen **WC Herren** und **WC Damen** heißen, und zusätzlich möchte ich ein Objekt **„WC barrierefrei"** (Rollstuhl-Piktogramm) platzieren können.
 
 **US-2538 (M)** – Als *Administrator* möchte ich unter **Buchung & System** **Tageslimits** festlegen: höchstens **1 eigene Buchung** pro Person und Tag (Standard) und höchstens **6 Buchungen für andere Personen** (intern und extern zusammen) pro buchender Person und Tag – damit Schreibtische fair verteilt bleiben und niemand den Plan „leerbucht". 0 bedeutet unbegrenzt.
 
