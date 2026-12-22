@@ -146,9 +146,9 @@ export function renderProps(rebuild = true) {
     html += `<div class="field">
       <label for="prop-hover">Mouseover im Buchungsplan</label>
       <select id="prop-hover">
-        <option value=""${!item.hover ? " state.selected" : ""}>Standard (laut „Objekte")</option>
-        <option value="on"${item.hover === "on" ? " state.selected" : ""}>Anzeigen</option>
-        <option value="off"${item.hover === "off" ? " state.selected" : ""}>Nicht anzeigen</option>
+        <option value=""${!item.hover ? " selected" : ""}>Standard (laut „Objekte")</option>
+        <option value="on"${item.hover === "on" ? " selected" : ""}>Anzeigen</option>
+        <option value="off"${item.hover === "off" ? " selected" : ""}>Nicht anzeigen</option>
       </select>
     </div>`;
   }
@@ -158,8 +158,8 @@ export function renderProps(rebuild = true) {
     html += `<div class="field">
       <label for="prop-direction">Treppenrichtung</label>
       <select id="prop-direction">
-        <option value=""${item.direction !== "down" ? " state.selected" : ""}>Hinauf ↑</option>
-        <option value="down"${item.direction === "down" ? " state.selected" : ""}>Hinab ↓</option>
+        <option value=""${item.direction !== "down" ? " selected" : ""}>Hinauf ↑</option>
+        <option value="down"${item.direction === "down" ? " selected" : ""}>Hinab ↓</option>
       </select>
     </div>`;
   }

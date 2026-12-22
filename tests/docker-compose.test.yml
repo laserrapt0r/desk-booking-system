@@ -1,0 +1,22 @@
+# Ergänzung zu docker-compose.yml für den Wegwerf-Teststack (siehe tests/stack.sh):
+# eigene Docker-Volumes statt ./data, Speichergrenzen, Port nur lokal.
+services:
+  db:
+    mem_limit: 512m
+    memswap_limit: 512m
+    volumes: !override
+      - testdb:/var/lib/postgresql/data
+  backend:
+    mem_limit: 768m
+    memswap_limit: 768m
+    volumes: !override
+      - testdata:/data
+      - ./docs:/docs:ro
+  frontend:
+    mem_limit: 256m
+    memswap_limit: 256m
+    ports: !override
+      - "127.0.0.1:${TEST_PORT:-18080}:80"
+volumes:
+  testdb:
+  testdata:
