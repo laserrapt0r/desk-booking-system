@@ -3,7 +3,7 @@
    Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
 
 import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
-import { roomPolygon } from "./geometry.js";
+import { distanceToOutline, pointInPolygon, polygonInnerPoint, roomPolygon } from "./geometry.js";
 
 // Katalogwerte zentral in object-types.js; hier für bestehende Importe weitergereicht
 export { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS, roomPolygon };
@@ -113,20 +113,89 @@ function svgEl(tag, attrs = {}) {
 }
 
 
+// Aus der Form abgeleitete Lagen (Beschriftung, Symbole) je Zimmerform merken:
+// der Plan wird beim Ziehen mit jedem Bild neu gezeichnet
+const shapeCache = new Map();
+function cachedForShape(polygon, tag, compute) {
+  const key = `${tag}|${polygon.map((p) => `${p.x},${p.y}`).join(";")}`;
+  if (!shapeCache.has(key)) {
+    if (shapeCache.size > 2000) shapeCache.clear();
+    shapeCache.set(key, compute());
+  }
+  return shapeCache.get(key);
+}
+
+// Wandabstand, ab dem das Eckenmittel als Platz für die Beschriftung taugt,
+// und Wandabstand, der dem Beschriftungsblock bequem reicht
+const LABEL_CLEARANCE = 30;
+const LABEL_ROOMY = 50;
+
+/** Mitte eines Polygon-Zimmers für die Beschriftung: das Mittel der Ecken,
+ *  solange es mit Abstand zu den Wänden im Zimmer liegt. Bei L-, U- oder
+ *  T-Form liegt es außerhalb oder auf einer Wand – dann der innere Punkt mit
+ *  dem größten Wandabstand. */
+function polygonLabelCenter(polygon) {
+  return cachedForShape(polygon, "label", () => {
+    const mean = {
+      x: polygon.reduce((s, p) => s + p.x, 0) / polygon.length,
+      y: polygon.reduce((s, p) => s + p.y, 0) / polygon.length,
+    };
+    const clearance = pointInPolygon(mean.x, mean.y, polygon) ? distanceToOutline(polygon, mean) : -1;
+    if (clearance >= LABEL_CLEARANCE) return mean;
+    const inner = polygonInnerPoint(polygon, mean, LABEL_ROOMY);
+    // Schmale Zimmer: mehr Abstand als in der Mitte gibt es nirgends
+    return !inner || clearance >= inner.dist * 0.9 ? mean : { x: inner.x, y: inner.y };
+  });
+}
+
 /** Anker des Zimmer-Beschriftungsblocks (Name/Raumnummer/m²):
- *  gespeicherte Position oder automatisch (Rechteck: oben Mitte, Polygon: Schwerpunkt). */
+ *  gespeicherte Position oder automatisch (Rechteck: oben Mitte, Polygon: Mitte im Zimmer). */
 export function roomLabelAnchor(element) {
   if (element.label_x != null && element.label_y != null) {
     return { x: element.label_x, y: element.label_y };
   }
   const polygon = roomPolygon(element);
   if (polygon) {
-    return {
-      x: polygon.reduce((s, p) => s + p.x, 0) / polygon.length,
-      y: polygon.reduce((s, p) => s + p.y, 0) / polygon.length - 10,
-    };
+    const center = polygonLabelCenter(polygon);
+    return { x: center.x, y: center.y - 10 };
   }
   return { x: element.x + element.w / 2, y: element.y + 24 };
+}
+
+/** Höhe des Beschriftungsblocks eines Zimmers (Summe der Zeilenabstände). */
+export function roomLabelHeight(element) {
+  let height = 0;
+  if (element.text) height += roomTextStyle(element, "name").font_size + 3;
+  if (element.room_number) height += roomTextStyle(element, "number").font_size + 3;
+  if (element.show_area !== false) height += roomTextStyle(element, "area").font_size + 3;
+  return height;
+}
+
+const ICON_STEP = 26;  // je Symbol 18 px breit + 8 px Abstand
+
+/** Bezugsecke der Zimmer-Symbole (Beamer, Viko): Sie stehen links unterhalb
+ *  davon. Rechteck: Ecke oben rechts. Polygon: die Ecke, die der oberen
+ *  rechten Ecke des Hüllrechtecks am nächsten liegt und an der die Symbole im
+ *  Zimmer Platz haben (bei L-Form oder schräger Wand läge die Ecke des
+ *  Hüllrechtecks außerhalb); passt keine, über der Zimmermitte. */
+function roomIconOrigin(element, count) {
+  const polygon = roomPolygon(element);
+  if (!polygon) return { x: element.x + element.w, y: element.y };
+  return cachedForShape(polygon, `icons${count}`, () => {
+    const topRight = {
+      x: Math.max(...polygon.map((p) => p.x)),
+      y: Math.min(...polygon.map((p) => p.y)),
+    };
+    const left = -ICON_STEP * count;
+    const fits = (c) => [[left, 12], [left / 2 - 4, 12], [-8, 12], [left, 22], [left / 2 - 4, 22], [-8, 22]]
+      .every(([dx, dy]) => pointInPolygon(c.x + dx, c.y + dy, polygon)
+        && distanceToOutline(polygon, { x: c.x + dx, y: c.y + dy }) >= ROOM_WALL_STROKE / 2);
+    const away = (c) => Math.hypot(c.x - topRight.x, c.y - topRight.y);
+    const corner = [...polygon].sort((a, b) => away(a) - away(b)).find(fits);
+    if (corner) return { x: corner.x, y: corner.y };
+    const center = polygonLabelCenter(polygon);
+    return { x: center.x - left / 2 + 4, y: center.y - 50 };
+  });
 }
 
 /** Fläche eines Zimmers in px² – Rechteck oder Polygon (Shoelace-Formel). */
@@ -298,11 +367,13 @@ export function elementShape(element) {
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
       labels.appendChild(areaText);
     }
+    const icons = element.viko || element.beamer
+      ? roomIconOrigin(element, Number(Boolean(element.viko)) + Number(Boolean(element.beamer))) : null;
     if (element.viko) {
       // Viko-Symbol (Kamera) oben rechts; rückt nach links, wenn auch ein
       // Beamer-Symbol angezeigt wird
-      const vx = element.x + element.w - 26 - (element.beamer ? 26 : 0);
-      const vy = element.y + 12;
+      const vx = icons.x - ICON_STEP * (element.beamer ? 2 : 1);
+      const vy = icons.y + 12;
       group.appendChild(svgEl("rect", {
         x: vx, y: vy, width: 18, height: 10, rx: "2",
         fill: "#0e7490", "pointer-events": "none",
@@ -323,8 +394,8 @@ export function elementShape(element) {
     }
     if (element.beamer) {
       // Beamer-Symbol oben rechts im Zimmer
-      const bx = element.x + element.w - 26;
-      const by = element.y + 12;
+      const bx = icons.x - ICON_STEP;
+      const by = icons.y + 12;
       group.appendChild(svgEl("rect", {
         x: bx, y: by, width: 18, height: 10, rx: "2",
         fill: "#334155", "pointer-events": "none",

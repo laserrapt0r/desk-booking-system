@@ -114,6 +114,70 @@ export function rotatedRectsOverlap(cornersA, cornersB) {
   return true;
 }
 
+/** Kürzester Abstand eines Punkts zum Rand (Umriss) eines Polygons. */
+export function distanceToOutline(points, p) {
+  let best = Infinity;
+  for (let i = 0; i < points.length; i += 1) {
+    const cp = closestPointOnSegment(points[i], points[(i + 1) % points.length], p);
+    best = Math.min(best, Math.hypot(cp.x - p.x, cp.y - p.y));
+  }
+  return best;
+}
+
+/** Innerer Punkt eines Polygons mit möglichst großem Wandabstand (Näherung über
+ *  ein schrittweise verfeinertes Raster): für Beschriftung und Symbole in L-,
+ *  U- und T-förmigen Zimmern, deren Eckenmittel außerhalb oder auf einer Wand
+ *  liegen kann. Mit `near` gewinnt unter den Stellen, die mindestens `enough`
+ *  Wandabstand haben (oder fast den größten), die nächstgelegene – so bleibt
+ *  die Beschriftung mittig, statt in eine geräumige Ecke zu wandern.
+ *  Liefert {x, y, dist} oder null (entartetes Polygon). */
+export function polygonInnerPoint(points, near = null, enough = Infinity) {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  let x0 = Math.min(...xs);
+  let y0 = Math.min(...ys);
+  let w = Math.max(...xs) - x0;
+  let h = Math.max(...ys) - y0;
+  const STEPS = 16;
+  let best = null;
+  for (let round = 0; round < 4; round += 1) {
+    const found = [];
+    for (let i = 0; i <= STEPS; i += 1) {
+      for (let j = 0; j <= STEPS; j += 1) {
+        const p = { x: x0 + (w * i) / STEPS, y: y0 + (h * j) / STEPS };
+        if (pointInPolygon(p.x, p.y, points)) found.push({ ...p, dist: distanceToOutline(points, p) });
+      }
+    }
+    if (!found.length) break;
+    const top = Math.max(...found.map((p) => p.dist));
+    // Erste Runde: unter den ausreichend guten Stellen die mittigste wählen
+    const pool = found.filter((p) => p.dist >= (round === 0 && near ? Math.min(top * 0.9, enough) : top));
+    const off = (p) => (near ? Math.hypot(p.x - near.x, p.y - near.y) : 0);
+    const pick = pool.reduce((a, b) => (off(b) < off(a) ? b : a));
+    if (!best || pick.dist > best.dist || round === 0) best = pick;
+    w /= 4;
+    h /= 4;
+    x0 = best.x - w / 2;
+    y0 = best.y - h / 2;
+  }
+  return best;
+}
+
+/** Überschneiden sich zwei Wände des Polygons (z. B. Ecke über die
+ *  gegenüberliegende Wand gezogen)? Benachbarte Wände zählen nicht. */
+export function polygonSelfIntersects(points) {
+  const n = points.length;
+  const side = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 2; j < n; j += 1) {
+      if (i === 0 && j === n - 1) continue;  // schließende Wand grenzt an die erste
+      const [a, b, c, d] = [points[i], points[i + 1], points[j], points[(j + 1) % n]];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}
+
 export const midPt = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 export const unitVec = (dx, dy) => {
