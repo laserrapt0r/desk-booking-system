@@ -57,8 +57,8 @@ async function init() {
     try {
       const formData = new FormData();
       await appendUpload(formData, "file", input.files[0], "Keytab");
-      await api("/api/admin/kerberos/keytab", { method: "POST", formData });
-      showStatus(status, "Keytab wurde hochgeladen.", "success");
+      const { warning } = await api("/api/admin/kerberos/keytab", { method: "POST", formData });
+      showStatus(status, `Keytab wurde hochgeladen.${warning ? ` Achtung: ${warning}` : ""}`, warning ? "info" : "success");
       updateKeytabState(await api("/api/admin/settings"));
     } catch (err) {
       showStatus(status, err.message, "error");

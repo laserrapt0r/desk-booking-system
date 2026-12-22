@@ -112,12 +112,18 @@ Zähler; gefälschte `X-Forwarded-For`-/`X-Real-IP`-Header bleiben wirkungslos.
 Kombination **Benutzername + Client-IP** (niemand kann so fremde Konten, z. B.
 `admin`, von seiner Adresse aus aussperren). Zusätzlich gelten je IP 30 und je
 Benutzername insgesamt 100 Fehlversuche – das begrenzt verteiltes Raten über viele
-Adressen. Fehlversuche beim eigenen Passwortwechsel werden je Konto gezählt
+Adressen. UPN und sAMAccountName desselben AD-Kontos teilen sich die Sperre je
+Client-IP. Ist das AD nicht erreichbar, zählt die Anmeldung nicht als Fehlversuch (außer
+bei einem falschen Passwort für ein lokales Konto). Fehlversuche beim eigenen Passwortwechsel werden je Konto gezählt
 (10 in 15 Minuten).
 
 **Kerberos-SSO:** Angenommen werden nur Kennungen aus dem erwarteten Realm
 (`kerberos.realm`, sonst der Realm des Service-Principals). Lässt sich kein Realm
 ermitteln, wird jede SSO-Anmeldung abgelehnt (403, Fehlereintrag im Backend-Log).
+
+**Zeitgrenzen AD:** Verbindungsaufbau und jede Antwort höchstens 5 Sekunden, ein Vorgang
+insgesamt 10. Höchstens 8 Vorgänge laufen gleichzeitig, weitere warten kurz und erhalten
+sonst „nicht erreichbar" (503) – ein hängendes AD blockiert die Anwendung so nicht.
 
 **Datenbankverbindungen:** Das Backend nutzt höchstens 40 Verbindungen (Pool 10 +
 30 Überlauf, passend zu den 40 Worker-Threads) – unter dem PostgreSQL-Standard
@@ -135,9 +141,30 @@ Anwendungsprozess; mehrere Worker würden sie mehrfach ausführen.
 
 - Im AD einen Service-Principal registrieren, z. B. `HTTP/buchung.firma.de`
   (`setspn`/`ktpass`), und die Keytab exportieren.
-- Keytab in der Administration (*LDAP & SSO*) hochladen; Service-Principal eintragen.
+- Service-Principal in der Administration (*LDAP & SSO*) eintragen, dann die Keytab
+  hochladen. Der Realm gehört in den Service-Principal
+  (`HTTP/buchung.firma.de@FIRMA.DE`) oder in das Feld für den zulässigen Realm.
 - Clients benötigen Integrated Windows Authentication für die Site
-  (Intranet-Zone bzw. Browser-Richtlinie).
+  (Intranet-Zone bzw. Browser-Richtlinie). Ohne Ticket zeigt der Browser eine
+  Hinweisseite mit Link zur Anmeldung per Passwort.
+- **Große Tickets:** Ein AD-Ticket enthält alle Gruppen der Person und kann bis 64 KB
+  groß werden. Der Frontend-Container nimmt das an (`large_client_header_buffers`); ein
+  **vorgelagerter HTTPS-Proxy** muss es ebenfalls, bei nginx mit
+  `large_client_header_buffers 4 64k;` im `server`-Block. Sonst erhalten Personen in
+  vielen Gruppen „400 Bad Request".
+
+### 3.4 Interne Zertifizierungsstelle für LDAPS/StartTLS
+
+Stammt das Zertifikat des Domänencontrollers von einer firmeneigenen CA, legen Sie deren
+Zertifikat (PEM, bei Bedarf mehrere hintereinander) auf dem Docker-Host ab:
+
+```bash
+cp firmen-ca.pem ./data/app/ldap-ca.pem
+```
+
+Ein Neustart ist nicht nötig. Liegt die Datei vor, vertraut die LDAP-Anbindung **nur**
+diesen Zertifikaten, sonst den öffentlichen CAs des Containers. Als Server den Hostnamen
+aus dem Zertifikat eintragen, nicht die IP-Adresse.
 
 ## 3a. Lieferketten-Sicherheit (Abhängigkeiten)
 

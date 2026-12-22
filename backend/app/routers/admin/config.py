@@ -3,6 +3,8 @@ LDAP-Test, Kerberos-Keytab und Mail (Client-Zertifikat, Testmail)."""
 import json
 import logging
 import os
+import tempfile
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -14,8 +16,14 @@ from sqlalchemy.orm import Session
 from ... import config, kerberos_auth, ldap_auth, mailer, settings_service
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
+from ...fields import Name, parse_json_file
 from ...models import ParameterDefinition, Role, User
-from ...services.authz import ensure_can_change_settings, ensure_can_grant, role_perms
+from ...services.authz import (
+    ensure_can_change_settings,
+    ensure_can_grant,
+    ensure_local_full_admin,
+    role_perms,
+)
 from .common import MAX_IMPORT_SIZE
 
 log = logging.getLogger(__name__)
@@ -25,7 +33,7 @@ router = APIRouter()
 # --- Parameterkatalog ---------------------------------------------------------
 
 class ParameterPayload(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: Name
     applies_to: str = Field(default="desk", pattern="^(desk|room|both)$")
     value_type: str = Field(default="text", pattern="^(int|bool|text)$")
 
@@ -83,8 +91,23 @@ def _check_default_role(db: Session, actor: User, updates: dict[str, Any]) -> No
     if new is None or new == settings_service.get(db, "ldap.default_role"):
         return
     role = db.scalar(select(Role).where(Role.name == str(new)))
-    if role is not None:
-        ensure_can_grant(actor, role_perms(role))
+    if role is None:
+        raise HTTPException(status_code=422, detail=f"Die Standardrolle '{new}' gibt es nicht.")
+    ensure_can_grant(actor, role_perms(role))
+
+
+def _store_settings(db: Session, actor: User, updates: dict[str, Any]) -> None:
+    """Gemeinsamer Weg für Speichern und Import: Rechte, Standardrolle, Werte und
+    Anmeldbarkeit prüfen. Bei einem Fehler macht der Rollback alles rückgängig."""
+    ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
+    _check_default_role(db, actor, updates)
+    ldap_was_active = ldap_auth.is_configured(settings_service.get_all(db))
+    try:
+        settings_service.set_many(db, updates)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if ldap_was_active and not ldap_auth.is_configured(settings_service.get_all(db)):
+        ensure_local_full_admin(db)
 
 
 @router.put("/settings")
@@ -98,49 +121,11 @@ def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
         if key in settings_service.SECRET_KEYS and value == "":
             continue
         updates[key] = value
-    ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
-    _check_default_role(db, actor, updates)
-    try:
-        settings_service.set_many(db, updates)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _store_settings(db, actor, updates)
     return {"ok": True}
 
 
 # --- LDAP-Test / Kerberos-Keytab ----------------------------------------------
-
-# Verbindungsziel/-sicherheit: Weicht eines davon von der gespeicherten
-# Konfiguration ab, darf das gespeicherte Bind-Passwort nicht mitgeschickt werden
-# (sonst ließe es sich an einen fremden Server oder unverschlüsselt ausleiten).
-_LDAP_TARGET_KEYS = ("ldap.host", "ldap.port", "ldap.use_ssl", "ldap.use_starttls", "ldap.verify_cert")
-
-
-def _norm_ldap(key: str, value):
-    if key == "ldap.host":
-        return str(value or "").strip().lower()
-    if key == "ldap.port":
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return value
-    return settings_service.parse_bool(value)
-
-
-def _require_password_for_new_target(db: Session, overrides: dict) -> None:
-    if overrides.get("ldap.bind_password"):
-        return  # neu eingegebenes Passwort: nichts Gespeichertes im Spiel
-    stored = settings_service.get_all(db)
-    if not stored["ldap.bind_password"]:
-        return
-    changed = [k for k in _LDAP_TARGET_KEYS
-               if k in overrides and _norm_ldap(k, overrides[k]) != _norm_ldap(k, stored[k])]
-    if changed:
-        raise HTTPException(
-            status_code=422,
-            detail="Server, Port oder Verschlüsselung weichen von der gespeicherten Konfiguration ab. "
-                   "Bitte das Bind-Passwort für den Test erneut eingeben.",
-        )
-
 
 # Eingabe des Verbindungstests: alle ldap.*-Einstellungen optional (Schlüssel
 # wie in der Einstellungs-API, z. B. "ldap.host"); Typen aus den Defaults
@@ -164,22 +149,40 @@ def ldap_test(payload: LdapTestPayload | None = None, db: Session = Depends(get_
                  if v is not None}
     if overrides.get("ldap.bind_password") == "":
         overrides.pop("ldap.bind_password")
-    _require_password_for_new_target(db, overrides)
+    # Das gespeicherte Bind-Passwort nie an ein abweichendes Ziel schicken (sonst
+    # ließe es sich an einen fremden Server oder unverschlüsselt ausleiten)
+    stored = settings_service.get_all(db)
+    try:
+        settings_service.check_secret_targets(stored, {**stored, **overrides}, overrides)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     ok, message = ldap_auth.test_connection(db, overrides)
     return {"ok": ok, "message": message}
 
 
-def _write_data_file(path: str, data: bytes, label: str) -> None:
+def _write_data_file(path: str, data: bytes, label: str,
+                     check: Callable[[str], str | None] | None = None) -> str | None:
     """Schreibt eine Upload-Datei nach /data (Host: ./data/app) und übersetzt
     Dateisystem-Fehler in eine verständliche Meldung: Ist das Verzeichnis für
     den Container-Benutzer (appuser, UID 1000) nicht schreibbar – z. B. weil
     Docker es beim ersten Start als root angelegt hat –, schlug der Upload
-    vorher mit einem nackten 500 fehl (PermissionError nur im Docker-Log)."""
+    vorher mit einem nackten 500 fehl (PermissionError nur im Docker-Log).
+
+    Die bisherige Datei wird erst ersetzt, wenn die neue vollständig geschrieben ist
+    und check(temporärer Pfad) sie nicht per ValueError ablehnt (422). Rückgabe:
+    Hinweistext von check."""
+    temp = None
     try:
         os.makedirs(config.DATA_DIR, exist_ok=True)
-        with open(path, "wb") as fh:
+        fd, temp = tempfile.mkstemp(dir=config.DATA_DIR, prefix=".upload-")  # Rechte 0600
+        with os.fdopen(fd, "wb") as fh:
             fh.write(data)
-        os.chmod(path, 0o600)
+        hint = check(temp) if check else None
+        os.replace(temp, path)
+        temp = None
+        return hint
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except OSError as exc:
         log.error("%s konnte nicht gespeichert werden (%s): %s", label, path, exc)
         raise HTTPException(
@@ -189,16 +192,21 @@ def _write_data_file(path: str, data: bytes, label: str) -> None:
                     "./data/app prüfen (muss für UID 1000 beschreibbar sein, "
                     "z. B. mit: sudo chown -R 1000 ./data/app)."),
         ) from exc
+    finally:
+        if temp:
+            os.unlink(temp)
 
 
 @router.post("/kerberos/keytab")
-def upload_keytab(file: UploadFile, _: User = Depends(require_full_admin)):
+def upload_keytab(file: UploadFile, db: Session = Depends(get_db), _: User = Depends(require_full_admin)):
     data = file.file.read(1_000_001)
     if not data or len(data) > 1_000_000:
         raise HTTPException(status_code=422, detail="Ungültige Keytab-Datei.")
-    _write_data_file(config.KEYTAB_PATH, data, "Keytab")
+    spn = kerberos_auth.service_principal(settings_service.get_all(db))
+    hint = _write_data_file(config.KEYTAB_PATH, data, "Keytab",
+                            check=lambda path: kerberos_auth.check_keytab(path, spn))
     kerberos_auth.apply_keytab_env()
-    return {"ok": True}
+    return {"ok": True, "warning": hint}
 
 
 @router.delete("/kerberos/keytab")
@@ -270,10 +278,7 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
     raw = file.file.read(MAX_IMPORT_SIZE + 1)
     if len(raw) > MAX_IMPORT_SIZE:
         raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+    data = parse_json_file(raw)
     if not isinstance(data, dict) or data.get("format") != "shared-desk-buchung/settings":
         raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
     settings = data.get("settings") or {}
@@ -289,10 +294,5 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
             accepted[key] = settings_service.normalize(key, value)
         except (ValueError, TypeError):
             skipped.append(key)
-    ensure_can_change_settings(actor, settings_service.changed_keys(db, accepted))
-    _check_default_role(db, actor, accepted)
-    try:
-        settings_service.set_many(db, accepted)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _store_settings(db, actor, accepted)
     return {"ok": True, "imported": len(accepted), "skipped": skipped}

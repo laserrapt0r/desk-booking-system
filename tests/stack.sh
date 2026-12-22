@@ -33,6 +33,7 @@ case $cmd in
             -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e TEST_BASE_URL="http://127.0.0.1:$TEST_PORT" \
             -e TEST_ADMIN_PASSWORD="$TEST_ADMIN_PASSWORD" -v "$PWD":/w:ro -w /w python:3.12-slim \
             sh -c 'pip install -q --user --disable-pip-version-check pytest requests && python -m pytest -p no:cacheprovider -q --ignore=tests/browser --ignore=tests/integration tests "$@"' sh "$@"
-        dc exec -T -u appuser backend python - < tests/jobs_check.py;;
+        dc exec -T -u appuser backend python - < tests/jobs_check.py
+        dc exec -T -u appuser backend python - < tests/auth_race_check.py;;
     *) echo "Unbekannt: $cmd" >&2; exit 2;;
 esac

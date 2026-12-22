@@ -78,7 +78,10 @@ Gruppenname/CN) ein und wählen Sie die Rolle. AD-Benutzer erhalten die **gemapp
 Rollen bei jeder Anmeldung automatisch anhand ihrer Gruppenmitgliedschaften –
 inklusive Entzug, wenn eine Gruppe wegfällt. **Manuell** (unter *Benutzer*)
 zugewiesene Rollen bleiben von dieser Synchronisation unberührt und überstehen
-Anmeldungen. Ohne passende Zuordnung und ohne manuelle Rollen greift die
+Anmeldungen – auch wenn dieselbe Rolle später zusätzlich aus einer Gruppe folgt.
+Berücksichtigt werden nur **direkte** Mitgliedschaften (`memberOf`), keine
+verschachtelten Gruppen und nicht die primäre Gruppe (meist „Domänen-Benutzer").
+Ohne passende Zuordnung und ohne manuelle Rollen greift die
 konfigurierte Standardrolle (siehe LDAP-Einstellungen).
 
 ## 3a. Standorte & Stockwerke
@@ -401,17 +404,31 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - Server, Port, LDAPS/StartTLS, Zertifikatsprüfung, Bind-DN und Bind-Passwort
   (Dienstkonto), Basis-DN und Benutzerfilter. Die **Voreinstellung des
   Benutzerfilters** akzeptiert **UPN oder sAMAccountName** als Anmeldenamen:
-  `(&(objectClass=user)(|(userPrincipalName={username})(sAMAccountName={username})))` –
+  `(&(objectClass=user)(!(objectClass=computer))(!(userAccountControl:1.2.840.113556.1.4.803:=2))(|(userPrincipalName={username})(sAMAccountName={username})))` –
   so funktioniert auch die Auflösung des Kerberos-Principals (Kurzname) nach dem SSO.
+  Trifft ein Name auf **mehrere** Konten zu, wird die Anmeldung abgelehnt.
+- **Deaktivierte Konten und Computerkonten** werden unabhängig vom Filter abgelehnt und
+  erscheinen nicht in der Personensuche. Eine **bereits offene Sitzung** läuft nach dem
+  Deaktivieren im AD jedoch bis zu **12 Stunden** weiter. Soll der Zugriff sofort enden,
+  deaktivieren Sie das Konto zusätzlich unter *Benutzer*.
 - **Attribut-Zuordnung**: Die Attributnamen für **UUID/GUID, UPN, Anzeigename,
   Vorname, Nachname und E-Mail-Adresse** sind frei konfigurierbar (Voreinstellung:
   objectGUID, userPrincipalName, displayName, givenName, sn, mail). Die **eindeutige
   Zuordnung** eines Nutzers erfolgt über die **UUID/GUID** – dadurch wird ein Konto auch
   nach einer Umbenennung korrekt wiedererkannt; der **UPN** dient als Anmeldename.
+  Name und E-Mail-Adresse werden bei jeder Anmeldung aus dem AD übernommen; eine dort
+  **gelöschte** Adresse wird auch hier entfernt (von Hand ergänzte ebenso).
 - **„Verbindung testen"** prüft die aktuellen (auch ungespeicherten) Eingaben sofort.
-- Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung.
+- **AD nicht erreichbar:** Die Anmeldung meldet das ausdrücklich und zählt es nicht als
+  Fehlversuch. **Lokale Konten** (z. B. `admin`) können sich weiterhin anmelden.
+- **LDAP abschalten** ist nur möglich, wenn es einen aktiven Volladministrator mit
+  **lokalem** Konto gibt; sonst käme niemand mehr in die Administration.
+- **Interne Zertifizierungsstelle:** siehe Betriebshandbuch, Abschnitt 3.4. Die
+  Zertifikatsprüfung sollte dafür nicht abgeschaltet werden.
+- Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung (muss existieren).
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**
-  hochladen. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".
+  hochladen. Eine unlesbare Datei wird abgelehnt (die bisherige bleibt aktiv); passt die
+  Keytab nicht zum eingestellten Service-Principal, erscheint ein Hinweis. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".
   Angenommen werden nur Kerberos-Kennungen aus dem **zulässigen Realm** (Einstellung
   `kerberos.realm`; leer = der Realm des Service-Principals, z. B. `FIRMA.DE` aus
   `HTTP/buchung.firma.de@FIRMA.DE`). Ist **kein** Realm ermittelbar, wird SSO

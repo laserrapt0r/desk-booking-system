@@ -10,14 +10,25 @@ Nur Docker ist nötig. Der Wegwerf-Stack nutzt eine eigene Datenbank und einen e
 `./data` bleibt unberührt.
 
 ```bash
-tests/stack.sh test                 # alles: API-Tests + Hintergrundjobs (jobs_check.py)
+tests/stack.sh test                 # alles: API-Tests, Hintergrundjobs (jobs_check.py), Wettläufe (auth_race_check.py)
 tests/stack.sh test -k import -x    # Argumente gehen an pytest
 tests/upgrade.sh                    # Upgrade von 0.15.2 mit Daten
 tests/stack.sh down                 # Stack samt Testdatenbank entfernen
 ```
 
+**LDAP/Kerberos gegen echte Server** ([`tests/integration/`](integration/)): OpenLDAP mit
+gültigem, selbstsigniertem und abgelaufenem Zertifikat, Samba als AD-Domänencontroller und
+ein MIT-KDC. Alles in Wegwerf-Containern ohne zusätzliche Rechte, Dauer rund 4 Minuten:
+
+```bash
+tests/integration/lauf.sh                       # aufbauen, testen, abräumen
+tests/integration/lauf.sh up                    # nur aufbauen, danach z. B.:
+tests/integration/lauf.sh test test_sso.py -x   # Argumente gehen an pytest
+tests/integration/lauf.sh down
+```
+
 Gegen ein anderes laufendes System (mit `pytest` und `requests`):
-`TEST_ADMIN_PASSWORD=… pytest tests/ --ignore=tests/browser`
+`TEST_ADMIN_PASSWORD=… pytest tests/ --ignore=tests/browser --ignore=tests/integration`
 
 Konfiguration über Umgebungsvariablen (optional):
 

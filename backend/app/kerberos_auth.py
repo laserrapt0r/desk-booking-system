@@ -46,7 +46,40 @@ def expected_realm(cfg: dict) -> str:
     return realm
 
 
-def accept_negotiate(authorization_header: str, service_principal: str) -> tuple[str | None, str | None]:
+def service_principal(cfg: dict) -> str:
+    """Konfigurierter Service-Principal mit Realm. Der Container hat keine krb5.conf
+    und damit keinen Standard-Realm: "HTTP/host" allein kann gssapi nicht auflösen."""
+    spn = (cfg.get("kerberos.service_principal") or "").strip()
+    if spn and "@" not in spn and expected_realm(cfg):
+        spn = f"{spn}@{expected_realm(cfg)}"
+    return spn
+
+
+def _accept_credentials(spn: str, store: dict | None = None):
+    name = gssapi.Name(spn, name_type=gssapi.NameType.krb5_nt_principal_name) if spn else None
+    return gssapi.Credentials(name=name, usage="accept", store=store)
+
+
+def check_keytab(path: str, spn: str) -> str | None:
+    """Prüft eine Keytab vor der Übernahme: ValueError, wenn sie unlesbar ist;
+    Hinweistext, wenn sie keinen Schlüssel für den Service-Principal enthält."""
+    if not GSSAPI_AVAILABLE:
+        return None
+    store = {"keytab": f"FILE:{path}"}
+    try:
+        _accept_credentials("", store)
+    except gssapi.exceptions.GSSError as exc:
+        log.warning("Keytab abgelehnt: %s", exc)
+        raise ValueError("Die Datei ist keine gültige Keytab oder enthält keine Schlüssel.") from exc
+    try:
+        if spn:
+            _accept_credentials(spn, store)
+    except gssapi.exceptions.GSSError:
+        return f"Die Keytab enthält keinen Schlüssel für den eingestellten Service-Principal '{spn}'."
+    return None
+
+
+def accept_negotiate(authorization_header: str, spn: str) -> tuple[str | None, str | None]:
     """Verarbeitet einen 'Authorization: Negotiate <token>'-Header.
 
     Rückgabe: (vollständiger Principal "name@REALM", Antwort-Token base64) oder
@@ -65,11 +98,7 @@ def accept_negotiate(authorization_header: str, service_principal: str) -> tuple
         return None, None
 
     try:
-        creds = None
-        if service_principal:
-            name = gssapi.Name(service_principal, name_type=gssapi.NameType.krb5_nt_principal_name)
-            creds = gssapi.Credentials(name=name, usage="accept")
-        ctx = gssapi.SecurityContext(creds=creds, usage="accept")
+        ctx = gssapi.SecurityContext(creds=_accept_credentials(spn), usage="accept")
         out_token = ctx.step(in_token)
         if not ctx.complete:
             return None, base64.b64encode(out_token).decode() if out_token else None

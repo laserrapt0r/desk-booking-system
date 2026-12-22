@@ -253,6 +253,8 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
         try:
             found[name] = find_assignee(db, name)
         except HTTPException as exc:
+            if exc.status_code == 503:
+                raise  # AD nicht erreichbar: nicht für jede Person erneut auf die Zeitgrenze warten
             problems.append(str(exc.detail))
     if problems:
         shown = " ".join(problems[:5]) + (f" (und {len(problems) - 5} weitere)" if len(problems) > 5 else "")

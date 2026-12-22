@@ -2,6 +2,7 @@
 import hashlib
 import secrets
 import threading
+import unicodedata
 from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
@@ -21,7 +22,7 @@ _hash_slots = threading.BoundedSemaphore(4)
 PERMISSIONS = {
     "booking.create": "Schreibtische buchen",
     "booking.others": "Für andere Personen buchen (AD-Nutzer und Externe)",
-    "admin.rooms": "Räume, Schreibtische und Raumeditor verwalten",
+    "admin.rooms": "Räume, Schreibtische und Raumeditor verwalten; alle Buchungen einsehen und stornieren",
     "admin.users": "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten",
     "admin.settings": "Systemeinstellungen (Buchung, LDAP, E-Mail, Parameter) verwalten",
 }
@@ -95,9 +96,20 @@ def token_hash(token: str) -> str:
     return _token_hash(token)
 
 
+def locked_user(db: Session, *conditions) -> User | None:
+    """Konto aktuell lesen und bis zum Commit sperren. Anmeldung, Passwortwechsel und
+    Rollenabgleich derselben Person laufen damit nacheinander. (key_share: Buchungen,
+    die nur auf das Konto verweisen, warten nicht.)"""
+    return db.scalar(select(User).where(*conditions)
+                     .with_for_update(key_share=True).execution_options(populate_existing=True))
+
+
 def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -> None:
     """Nach einer Passwortänderung: alle Sessions des Benutzers außer der aktuellen
-    (keep_token) beenden und offene Passwort-Reset-Links entwerten."""
+    (keep_token) beenden und offene Passwort-Reset-Links entwerten. Die Sperre lässt
+    eine gleichzeitige Anmeldung erst fertig werden (deren Sitzung wird dann mit
+    gelöscht) oder warten (sie sieht dann den neuen Stand)."""
+    locked_user(db, User.id == user.id)
     stmt = delete(SessionRecord).where(SessionRecord.user_id == user.id)
     if keep_token:
         stmt = stmt.where(SessionRecord.token_hash != _token_hash(keep_token))
@@ -126,16 +138,26 @@ LOGIN_MAX_FAILURES_PER_IP = config.LOGIN_MAX_FAILURES * 3
 
 
 def _name_key(username: str) -> str:
-    return username.strip().lower()
+    """Vereinheitlichte Schreibweise (NFKC, z. B. vollbreite Zeichen): Das AD
+    behandelt solche Varianten als denselben Namen. Überlange Namen als Hash."""
+    name = unicodedata.normalize("NFKC", username).strip().lower()
+    return name if len(name) <= 180 else _token_hash(name)
 
 
-def _failure_keys(username: str, ip: str) -> dict[str, int]:
+def _failure_keys(username: str, ip: str, account: str | None = None) -> dict[str, int]:
+    """account: Anmeldename des im Verzeichnis gefundenen Kontos. Damit teilen sich
+    UPN und sAMAccountName die Sperre – aber nur je Adresse (ui:). Der Zähler über
+    alle Adressen (u:) bleibt beim eingegebenen Namen, sonst ließe sich ein Konto
+    von außen unter ALLEN seinen Namen zugleich aussperren."""
     name = _name_key(username)
-    return {
+    keys = {
         f"ui:{name}|{ip}": config.LOGIN_MAX_FAILURES,
         f"u:{name}": LOGIN_MAX_FAILURES_PER_NAME,
         f"ip:{ip}": LOGIN_MAX_FAILURES_PER_IP,
     }
+    if account:
+        keys[f"ui:{_name_key(account)}|{ip}"] = config.LOGIN_MAX_FAILURES
+    return keys
 
 
 def _count(db: Session, key: str) -> int:
@@ -145,8 +167,9 @@ def _count(db: Session, key: str) -> int:
     ) or 0
 
 
-def is_login_blocked(db: Session, username: str, ip: str) -> bool:
-    return any(_count(db, key) >= limit for key, limit in _failure_keys(username, ip).items())
+def is_login_blocked(db: Session, username: str, ip: str, account: str | None = None) -> bool:
+    return any(_count(db, key) >= limit
+               for key, limit in _failure_keys(username, ip, account).items())
 
 
 def record_failure(db: Session, *keys: str) -> None:
@@ -169,8 +192,8 @@ def record_failure(db: Session, *keys: str) -> None:
     db.commit()
 
 
-def record_login_failure(db: Session, username: str, ip: str) -> None:
-    record_failure(db, *_failure_keys(username, ip))
+def record_login_failure(db: Session, username: str, ip: str, account: str | None = None) -> None:
+    record_failure(db, *_failure_keys(username, ip, account))
 
 
 # --- Drosselung Passwortwechsel (falsches aktuelles Passwort) -----------------
@@ -195,7 +218,7 @@ RESET_MAX_PER_IP = 20
 def reset_request_allowed(db: Session, account: str, ip: str) -> bool:
     """Zählt die Reset-Anfrage und prüft die Grenzen je Konto(-eingabe) und IP."""
     window_start = datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES)
-    keys = {f"reset-u:{account.lower()}": RESET_MAX_PER_ACCOUNT, f"reset-ip:{ip}": RESET_MAX_PER_IP}
+    keys = {f"reset-u:{_name_key(account)}": RESET_MAX_PER_ACCOUNT, f"reset-ip:{ip}": RESET_MAX_PER_IP}
     allowed = True
     for key, limit in keys.items():
         count = db.scalar(
@@ -218,7 +241,7 @@ def clear_login_failures(db: Session, username: str, ip: str | None = None) -> N
     name = _name_key(username)
     if ip is None:
         db.execute(delete(LoginFailure).where(
-            (LoginFailure.key == f"u:{name}") | LoginFailure.key.like(f"ui:{name}|%")
+            (LoginFailure.key == f"u:{name}") | LoginFailure.key.startswith(f"ui:{name}|", autoescape=True)
         ))
     else:
         db.execute(delete(LoginFailure).where(LoginFailure.key == f"ui:{name}|{ip}"))
