@@ -219,7 +219,7 @@ export function showCornerEditor(item, index) {
     if (!item.corner_angles) item.corner_angles = {};
     item.corner_angles[index] = value;
     applyCornerAngle(item, index, value);
-    markDirty(); render(); renderProps(false);
+    markDirty(); render(); renderProps();  // Rechteck wird zur freien Form
     showCornerEditor(item, index);  // Zustand und Position aktualisieren
   };
   input.onkeydown = (event) => {
