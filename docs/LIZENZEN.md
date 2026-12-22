@@ -1,6 +1,6 @@
 # Lizenzen der Fremdbestandteile
 
-Stand: Version 0.20.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
+Stand: Version 0.21.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
 Übersicht ist keine Rechtsberatung. Zur Lizenz des eigenen Quellcodes siehe
 [README](../README.md#lizenz).
 

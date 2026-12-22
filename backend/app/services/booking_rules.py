@@ -95,6 +95,19 @@ def purge_stale_presence(db: Session) -> None:
     db.execute(delete(Presence).where(Presence.since < datetime.combine(date.today(), time.min)))
 
 
+def clear_all_presence(db: Session) -> None:
+    """Leert die Anwesenheitsliste und nimmt die automatische Anzeige bei allen
+    Buchungen zurück: wenn die Liste ausgeschaltet oder für mehr Personen sichtbar
+    wird – die Zustimmung galt nur für den bisherigen Kreis."""
+    db.execute(delete(Presence))
+    db.execute(
+        update(Booking)
+        .where(or_(Booking.auto_presence.is_(True), Booking.auto_presence_done.is_(True)))
+        .values(auto_presence=False, auto_presence_done=False, auto_presence_hour=8)
+        .execution_options(synchronize_session=False)
+    )
+
+
 def reset_auto_presence(db: Session, until: datetime) -> None:
     """Setzt die Angaben zur automatischen Anwesenheit an allen bis `until`
     beendeten sowie an stornierten Buchungen zurück: Sonst bliebe bis zur Löschung der

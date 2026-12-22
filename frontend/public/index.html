@@ -20,12 +20,13 @@
         <div id="today-bookings"><p class="hint">Wird geladen…</p></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="presence-card" hidden>
         <h2 class="mt-0">Anwesenheit</h2>
         <p class="hint">Die freiwillige Möglichkeit, die Anwesenheit mitzuteilen, dient
           dazu, anderen anwesenden KollegInnen eine Übersicht zu geben, wer gerade
           anwesend ist (für Smalltalk oder gemeinsame Pausen). Die Anwesenheit wird
           nicht dauerhaft gespeichert und ist nicht auswertbar.</p>
+        <p id="presence-audience" class="hint"></p>
         <p id="presence-me" class="hint"></p>
         <p id="presence-status" class="alert" role="alert" aria-live="assertive"></p>
         <div class="presence-controls">
@@ -39,7 +40,7 @@
           <button type="button" id="presence-in" hidden>Als anwesend buchen</button>
           <button type="button" class="secondary" id="presence-out" hidden>Als abwesend buchen</button>
         </div>
-        <details>
+        <details id="presence-details">
           <summary>Anwesenheitsliste anzeigen (<span id="presence-count">0</span> anwesend)</summary>
           <div class="table-wrap">
             <table id="presence-table">

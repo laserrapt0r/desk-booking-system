@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from . import config, geometry, mailer, settings_service
 from .db import SessionLocal
 from .models import Booking, Presence
-from .services.booking_rules import STATUS_ACTIVE, purge_stale_presence, reset_auto_presence
+from .services.booking_rules import STATUS_ACTIVE, clear_all_presence, purge_stale_presence, reset_auto_presence
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +25,10 @@ def process_auto_presence() -> None:
         try:
             now = datetime.now()
             today_start = datetime.combine(date.today(), time.min)
+            if settings_service.get(db, "presence.visibility") == "off":
+                clear_all_presence(db)
+                db.commit()
+                return
             purge_stale_presence(db)
             reset_auto_presence(db, until=today_start)
             bookings = db.scalars(

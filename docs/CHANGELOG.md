@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.21.0 (22.12.2026)
+
+### Neu
+- **Anwesenheitsliste einstellbar** (Administration → Buchung & System): für alle Angemeldeten,
+  nur für Rollen mit dem neuen Recht „Anwesenheitsliste einsehen" oder ausgeschaltet. Die
+  Startseite zeigt, wer die eigene Angabe sieht.
+
+### Behoben
+- **Pfeiltasten bei gedrehter Ansicht** folgen auch nach vielen Schritten genau der Richtung:
+  Gerundet wird nur noch die Ziellage, nicht mehr jeder einzelne Schritt.
+
 ## Version 0.20.0 (22.12.2026)
 
 ### Neu

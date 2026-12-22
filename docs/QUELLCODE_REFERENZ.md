@@ -135,7 +135,7 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `INITIAL_ADMIN_PASSWORD`
 
 ### 3.4 `security.py`
 - `PERMISSIONS` – Berechtigungskatalog:
-  `booking.create`, `booking.others`, `admin.rooms`, `admin.users`, `admin.settings`.
+  `booking.create`, `booking.others`, `presence.view`, `admin.rooms`, `admin.users`, `admin.settings`.
 - `hash_password()` / `verify_password()` – Argon2id, höchstens 4 gleichzeitig
   (Semaphore gegen Speicherspitzen); `burn_verify()` prüft bei unbekannten bzw.
   nicht lokalen Konten gegen einen Wegwerf-Hash (gleiche Laufzeit).
@@ -495,6 +495,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | `booking.limit_self_per_day` | 1 | Tageslimit eigene Buchungen je Person (0 = unbegrenzt) |
 | `booking.limit_others_per_day` | 6 | Tageslimit Buchungen für andere (intern+extern) je buchender Person (0 = unbegrenzt) |
 | `booking.history_enabled` | false | Vergangenheitsansicht |
+| `presence.visibility` | "all" | Anwesenheitsliste: `all`, `permission` (Recht `presence.view`) oder `off`; Ausschalten und Erweitern leeren die Liste (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
 | `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |
 | `kerberos.enabled`, `kerberos.service_principal`, `kerberos.realm` | false, "", "" | SSO (Keytab als Datei-Upload); `realm` = zulässiger Realm (leer = Realm des Service-Principals) |
@@ -669,6 +670,7 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_regression_0161.py` – Korrekturen 0.16.1 und Zugriffsgrenzen einzelner Adminrechte.
 - `test_regression_0170.py` – Korrekturen 0.17.0 und Lücken aus einem Mutationstest.
 - `test_regression_0180.py` – Korrekturen 0.18.0 (Fehlermeldungen, Mail-Zertifikat).
+- `test_anwesenheit.py` – Sichtbarkeit der Anwesenheitsliste je Stufe.
 - `test_regression_0200.py` – Buchungsübersicht, Prüfung überschnittener Zimmerwände, Aufzug.
 - `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).

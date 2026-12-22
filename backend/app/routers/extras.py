@@ -11,11 +11,11 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from .. import config, geometry, holidays as holidays_mod
+from .. import config, geometry, holidays as holidays_mod, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..fields import Title
-from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
+from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Role, RolePermission, Room, User
 from ..services.booking_rules import purge_stale_presence
 
 log = logging.getLogger(__name__)
@@ -44,8 +44,23 @@ def holidays(
 # kein Verlauf. Einträge vergangener Tage werden gelöscht (zusätzlich zum
 # Hintergrundjob).
 
+# Wer sie sieht, legt die Einstellung presence.visibility fest: alle Angemeldeten,
+# nur Rollen mit dem Recht presence.view oder niemand (Funktion ausgeschaltet).
+
+def _presence_audience(db: Session) -> list[str]:
+    """Namen der Rollen, die die beschränkte Anwesenheitsliste sehen."""
+    return list(db.scalars(
+        select(Role.name).join(RolePermission, RolePermission.role_id == Role.id)
+        .where(RolePermission.permission == "presence.view").distinct().order_by(Role.name)))
+
+
 @router.get("/presence")
 def presence_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    visibility = settings_service.get(db, "presence.visibility")
+    if visibility == "off":
+        return {"visibility": "off", "can_view": False, "audience": [],
+                "me": {"present": False, "room_number": ""}, "present": []}
+    can_view = visibility == "all" or user.has_perm("presence.view")
     purge_stale_presence(db)
     # Nach Namen sortiert: die Reihenfolge des Eintreffens soll nicht erkennbar sein
     entries = sorted(
@@ -54,6 +69,10 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
     )
     me_entry = next((p for p in entries if p.user_id == user.id), None)
     return {
+        "visibility": visibility,
+        "can_view": can_view,
+        # Transparenz: Wer sich einträgt, erfährt, welche Rollen die Angabe sehen
+        "audience": _presence_audience(db) if visibility == "permission" else [],
         "me": {
             "present": me_entry is not None,
             "room_number": me_entry.room_number if me_entry else "",
@@ -64,7 +83,7 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
                 "room_number": p.room_number,
             }
             for p in entries
-            if p.user and p.user.is_active
+            if can_view and p.user and p.user.is_active
         ],
     }
 
@@ -99,6 +118,8 @@ def set_presence(
 ):
     purge_stale_presence(db)
     if payload.present:
+        if settings_service.get(db, "presence.visibility") == "off":
+            raise HTTPException(status_code=409, detail="Die Anwesenheitsliste ist ausgeschaltet.")
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
         if room_number and room_number not in _existing_room_numbers(db):

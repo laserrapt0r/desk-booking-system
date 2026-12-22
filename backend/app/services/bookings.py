@@ -183,7 +183,7 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
         end_at=end_at,
         is_full_day=payload.full_day,
         # Anwesenheit darf nur die betroffene Person selbst automatisch setzen
-        auto_presence=payload.auto_presence and for_self,
+        auto_presence=payload.auto_presence and for_self and cfg["presence.visibility"] != "off",
         auto_presence_hour=payload.auto_presence_hour,
     )
     db.add(booking)

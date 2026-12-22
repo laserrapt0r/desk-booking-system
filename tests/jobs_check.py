@@ -344,6 +344,18 @@ def main() -> None:
         db.expire_all()
         assert (old.auto_presence, old.auto_presence_hour, old.auto_presence_done) == (False, 8, False)
 
+        # Liste ausgeschaltet: niemand erscheint, vorgemerkte Anzeigen sind zurückgenommen
+        reset(db)
+        booking = book(db, desk, user, day, day + DAY, auto_presence=True, auto_presence_hour=0)
+        db.add(Presence(user_id=uid, room_number="", auto=False, since=day))
+        settings_service.set_value(db, "presence.visibility", "off")
+        db.commit()
+        scheduler.process_auto_presence()
+        db.expire_all()
+        assert shown(db) == {} and booking.auto_presence is False
+        settings_service.set_value(db, "presence.visibility", "all")
+        db.commit()
+
         # Erinnerungsmail: Zimmer und Bereich; nichts an deaktivierte Konten
         reset(db)
         set_clock(day - timedelta(hours=2))

@@ -239,3 +239,22 @@ def test_buchungsuebersicht_in_abschnitten(oeffne, admin):
         assert zeilen.count() == anzahl
         mehr.click()
     assert zeilen.count() == 1200 and mehr.is_hidden()
+
+
+def test_anwesenheit_je_sichtbarkeit(oeffne, admin, neuer_bereich):
+    bereich = neuer_bereich(None, [tisch("Anw", 100, 100)])
+    antwort = {"me": {"present": False, "room_number": ""}, "present": []}
+    for sicht, darf, rollen, text in (("all", True, [], "alle angemeldeten"), ("permission", False, ["Empfang"], "Empfang"),
+                                      ("off", False, [], "")):
+        page = oeffne(admin, None)
+        daten = {**antwort, "visibility": sicht, "can_view": darf, "audience": rollen}
+        page.route("**/api/presence", lambda r, _anfrage, daten=daten: r.fulfill(json=daten))
+        with page.expect_response("**/api/presence"):
+            page.goto("/", wait_until="networkidle")
+        assert page.locator("#presence-card").is_visible() == (sicht != "off")
+        assert page.locator("#presence-details").is_visible() == darf
+        assert text in page.locator("#presence-audience").inner_text() or sicht == "off"
+        zum_bereich(page, bereich)
+        page.get_by_role("button", name="Schreibtisch Anw").click()
+        page.locator("#desk-dialog").wait_for()
+        assert page.locator("#auto-presence-box").is_visible() == (sicht != "off")

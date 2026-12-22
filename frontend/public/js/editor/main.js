@@ -43,8 +43,14 @@ let lastNudgeAt = 0;
 let lastNudgeUndo = null;  // Undo-Eintrag der laufenden Pfeiltasten-Serie
 let nudgeSeries = null;    // { refs, contents }: mitgenommener Zimmerinhalt, einmal je Serie bestimmt
 
-/** Auswahl per Tastatur verschieben (einzeln oder als Mehrfachauswahl). */
-function nudgeSelection(dx, dy) {
+// Rest zwischen exakter und auf 1 cm gerundeter Lage: Bei schräger Ansicht addierten sich
+// sonst die Rundungen aller Schritte, und das Objekt liefe in eine falsche Richtung.
+// Gilt, solange Auswahl, Ansichtswinkel und Bearbeitungsstand unverändert sind.
+let nudgeRest = null;      // { refs, angle, after, x, y }
+
+/** Auswahl per Tastatur um den exakten Schritt (stepX, stepY) verschieben
+ *  (einzeln oder als Mehrfachauswahl); gerundet wird erst die Ziellage. */
+function nudgeSelection(stepX, stepY) {
   const before = snapshotState();
   const now = Date.now();
   const multi = state.multiSelection.length > 1;
@@ -54,6 +60,13 @@ function nudgeSelection(dx, dy) {
     && state.undoStack.at(-1) === lastNudgeUndo
     && nudgeSeries && nudgeSeries.refs.length === refs.length
     && nudgeSeries.refs.every((r, i) => r === refs[i]);
+  const angle = currentViewAngle();
+  const carryOver = nudgeRest && Math.abs(nudgeRest.angle - angle) < 1e-6 && nudgeRest.after === before
+    && nudgeRest.refs.length === refs.length && nudgeRest.refs.every((r, i) => r === refs[i]);
+  const exactX = stepX + (carryOver ? nudgeRest.x : 0);
+  const exactY = stepY + (carryOver ? nudgeRest.y : 0);
+  const dx = Math.round(exactX);
+  const dy = Math.round(exactY);
   if (!continuing) {
     // Mitzunehmenden Inhalt EINMAL zu Serienbeginn bestimmen – sonst sammelt ein
     // Zimmer unterwegs fremde Objekte ein, über die es geschoben wird
@@ -68,7 +81,10 @@ function nudgeSelection(dx, dy) {
   } else {
     moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.contents);
   }
-  if (snapshotState() === before) return;  // nichts bewegt: kein Undo-Eintrag
+  const after = snapshotState();
+  // Abgelehnter Schritt (ungültige Lage): bisherigen Rest behalten
+  if (after !== before || (!dx && !dy)) nudgeRest = { refs, angle, after, x: exactX - dx, y: exactY - dy };
+  if (after === before) return;  // nichts bewegt: kein Undo-Eintrag
   if (!continuing) {
     pushUndo(before);
     lastNudgeUndo = state.undoStack.at(-1);
@@ -124,9 +140,7 @@ export async function init() {
       const rad = (-currentViewAngle() * Math.PI) / 180;
       const cos = Math.cos(rad);
       const sin = Math.sin(rad);
-      const dx = Math.round((sx * cos - sy * sin) * step);
-      const dy = Math.round((sx * sin + sy * cos) * step);
-      nudgeSelection(dx, dy);
+      nudgeSelection((sx * cos - sy * sin) * step, (sx * sin + sy * cos) * step);
       return;
     }
     if (event.key === "Delete") {

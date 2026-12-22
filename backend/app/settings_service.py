@@ -32,6 +32,8 @@ DEFAULTS: dict[str, Any] = {
     "booking.limit_self_per_day": 1,     # Tageslimit eigene Buchungen (0 = unbegrenzt)
     "booking.limit_others_per_day": 6,   # Tageslimit Buchungen für andere, intern+extern (0 = unbegrenzt)
     "booking.history_enabled": False,    # Blick in die Vergangenheit
+    # Wer die Anwesenheitsliste sieht: all | permission (Recht presence.view) | off
+    "presence.visibility": "all",
     # Sicherheit
     "security.cookie_secure": False,     # bei HTTPS-Betrieb aktivieren
     # LDAP / Active Directory
@@ -294,6 +296,7 @@ _RANGES: dict[str, tuple[int, int]] = {
 }
 _CHOICES: dict[str, tuple[str, ...]] = {
     "mail.security": ("none", "starttls", "ssl"),
+    "presence.visibility": ("all", "permission", "off"),
 }
 _STR_CHECKS = {
     "app.base_url": _check_base_url,

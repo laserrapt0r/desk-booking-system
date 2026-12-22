@@ -227,6 +227,18 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1",
         ],
     ),
+    (
+        "0.21.0",
+        [
+            # Neues Recht für die Systemrolle mit allen Administrationsrechten
+            "INSERT INTO role_permissions (role_id, permission) "
+            "SELECT r.id, 'presence.view' FROM roles r WHERE r.is_system "
+            "AND (SELECT count(DISTINCT p.permission) FROM role_permissions p WHERE p.role_id = r.id "
+            "     AND p.permission IN ('admin.rooms', 'admin.users', 'admin.settings')) = 3 "
+            "AND NOT EXISTS (SELECT 1 FROM role_permissions p WHERE p.role_id = r.id "
+            "     AND p.permission = 'presence.view')",
+        ],
+    ),
 ]
 
 

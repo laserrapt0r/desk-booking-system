@@ -24,6 +24,7 @@ from ...services.authz import (
     ensure_local_full_admin,
     role_perms,
 )
+from ...services.booking_rules import clear_all_presence
 from .common import MAX_IMPORT_SIZE
 
 log = logging.getLogger(__name__)
@@ -102,10 +103,14 @@ def _store_settings(db: Session, actor: User, updates: dict[str, Any]) -> None:
     ensure_can_change_settings(actor, settings_service.changed_keys(db, updates))
     _check_default_role(db, actor, updates)
     ldap_was_active = ldap_auth.is_configured(settings_service.get_all(db))
+    visibility_before = settings_service.get(db, "presence.visibility")
     try:
         settings_service.set_many(db, updates)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    visibility = settings_service.get(db, "presence.visibility")
+    if visibility != visibility_before and visibility != "permission":
+        clear_all_presence(db)
     if ldap_was_active and not ldap_auth.is_configured(settings_service.get_all(db)):
         ensure_local_full_admin(db)
 

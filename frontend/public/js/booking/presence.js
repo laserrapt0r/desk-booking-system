@@ -52,6 +52,13 @@ export async function loadTodayBookings() {
 export async function loadPresence() {
   try {
     const data = await api("/api/presence");
+    // Zwischenzeitlich in der Administration umgestellt: Dialog zieht mit
+    state.me.settings.presence_visibility = data.visibility;
+    el("presence-card").hidden = data.visibility === "off";
+    el("presence-details").hidden = !data.can_view;
+    el("presence-audience").textContent = data.visibility === "permission"
+      ? `Ihre Angabe sehen nur Personen mit folgenden Rollen: ${data.audience.join(", ") || "derzeit keine"}.`
+      : "Ihre Angabe sehen alle angemeldeten Personen.";
     const present = data.me.present;
     el("presence-me").textContent = present
       ? `Sie sind als anwesend gebucht${data.me.room_number ? ` (Raum ${data.me.room_number})` : ""}.`

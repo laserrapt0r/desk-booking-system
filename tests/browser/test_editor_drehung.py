@@ -449,3 +449,28 @@ def test_speichern_behaelt_ansicht(oeffne, admin, neuer_bereich):
         gespeichert[grad] = (page.evaluate("() => JSON.stringify(T.state.layout)"),
                              page.evaluate("() => T.state.desks.map((d) => [d.name, d.x, d.y, d.rotation])"))
     assert gespeichert[30] == gespeichert[0]
+
+
+def test_pfeiltasten_ohne_aufsummierte_rundung(oeffne, admin, neuer_bereich):
+    """Bei jedem Winkel liegt das Objekt nach vielen Schritten auf der exakten Linie; auch mit
+    Pausen zwischen den Schritten. Ein Zimmer nimmt seinen Inhalt unverzerrt mit."""
+    page = editor(oeffne, admin, neuer_bereich(*szene()))
+    for grad in (20, 45, 137, 333):
+        winkel(page, grad)
+        druecke(page, "#zoom-reset")
+        page.mouse.click(*bild(page, 1360, 222))
+        for taste, schritte, laenge in (("Shift+ArrowRight", 40, 40), ("ArrowRight", 7, 70)):
+            a = el(page, "s1", "x", "y")
+            for n in range(schritte):
+                page.keyboard.press(taste)
+                if n == 3:
+                    page.wait_for_timeout(600)  # neuer Undo-Schritt, Rest bleibt
+            b = el(page, "s1", "x", "y")
+            rad = math.radians(-grad)
+            ist = (b["x"] - a["x"], b["y"] - a["y"])
+            assert all(isinstance(v, int) for v in ist)
+            assert math.dist(ist, (laenge * math.cos(rad), laenge * math.sin(rad))) < 1.5, (grad, taste, ist)
+            for _ in range(schritte):
+                page.keyboard.press(taste.replace("Right", "Left"))
+            zurueck = el(page, "s1", "x", "y")
+            assert abs(zurueck["x"] - a["x"]) <= 1 and abs(zurueck["y"] - a["y"]) <= 1

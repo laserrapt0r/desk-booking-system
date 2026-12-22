@@ -73,6 +73,18 @@
             <input type="checkbox" id="history-enabled" data-key="booking.history_enabled">
             <label for="history-enabled">Vergangenheitsansicht aktivieren (wer hatte wann gebucht)</label>
           </div>
+          <div class="field">
+            <label for="presence-visibility">Anwesenheitsliste</label>
+            <select id="presence-visibility" data-key="presence.visibility" aria-describedby="presence-visibility-hint">
+              <option value="all">Für alle Angemeldeten sichtbar</option>
+              <option value="permission">Nur für berechtigte Rollen sichtbar</option>
+              <option value="off">Ausgeschaltet</option>
+            </select>
+            <p class="hint" id="presence-visibility-hint">Berechtigt sind Rollen mit dem Recht „Anwesenheitsliste
+              einsehen“ (<a href="/admin/rollen.html">Rollen</a>); eintragen können sich weiterhin alle. Beim
+              Ausschalten und beim Erweitern auf alle werden vorhandene Einträge und die automatische
+              Anzeige bei Buchungen gelöscht.</p>
+          </div>
           <h2>Sicherheit</h2>
           <div class="checkbox-row">
             <input type="checkbox" id="cookie-secure" data-key="security.cookie_secure">

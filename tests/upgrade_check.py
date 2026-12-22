@@ -64,6 +64,7 @@ def pruefen() -> None:
     assert [len(r["desks"]) for r in rooms] == [42, 42], [len(r["desks"]) for r in rooms]
     settings = admin.call("GET", "/api/admin/settings")
     assert settings["app.name"] == "Altbestand" and settings["booking.horizon_days"] == 365
+    assert "presence.view" in admin.call("GET", "/api/me")["user"]["permissions"]  # 0.21.0
     form = {k: v for k, v in settings.items() if k.startswith(("app.", "booking."))}
     admin.call("PUT", "/api/admin/settings", form)
     # Seed-Plan der alten Version erfüllt die Regeln und lässt sich unverändert veröffentlichen

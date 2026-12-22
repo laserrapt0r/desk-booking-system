@@ -22,6 +22,7 @@ _hash_slots = threading.BoundedSemaphore(4)
 PERMISSIONS = {
     "booking.create": "Schreibtische buchen",
     "booking.others": "Für andere Personen buchen (AD-Nutzer und Externe)",
+    "presence.view": "Anwesenheitsliste einsehen (nur nötig, wenn sie auf berechtigte Rollen beschränkt ist)",
     "admin.rooms": "Räume, Schreibtische und Raumeditor verwalten; alle Buchungen einsehen und stornieren",
     "admin.users": "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten",
     "admin.settings": "Systemeinstellungen (Buchung, LDAP, E-Mail, Parameter) verwalten",

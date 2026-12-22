@@ -98,7 +98,9 @@ Oben auf der Buchungsseite finden Sie zwei Bereiche:
   einer Fehlermeldung abgelehnt, das Feld darf aber leer bleiben. Die Liste zeigt alle
   aktuell eingebuchten Personen. **Datenschutz:** Es wird nur der aktuelle Zustand
   gespeichert – kein Verlauf; die Liste leert sich am Tagesende automatisch. Auch Personen
-  mit festen Büros können sich ein- und ausbuchen.
+  mit festen Büros können sich ein- und ausbuchen. **Wer die Liste sieht,** legt die
+  Administration fest: alle Angemeldeten oder nur bestimmte Rollen – der Hinweis über dem
+  Eingabefeld nennt sie. Ist die Liste ausgeschaltet, fehlt der ganze Bereich.
 
 Im Buchungsdialog können Sie zusätzlich wählen, dass Sie am Buchungstag **automatisch
 als anwesend** angezeigt werden (ab einer wählbaren Uhrzeit vor dem Ende der Buchung,

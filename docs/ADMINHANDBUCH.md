@@ -42,6 +42,7 @@ Berechtigungen werden über **Rollen** vergeben:
 |--------------|-----------|
 | Schreibtische buchen | Buchungen für sich selbst anlegen |
 | Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen (nur zusammen mit „Schreibtische buchen" wirksam) |
+| Anwesenheitsliste einsehen | Nur von Bedeutung, wenn die Liste auf berechtigte Rollen beschränkt ist (Abschnitt 6) |
 | Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer gebucht hat" ausgeschaltet ist) **und stornieren** |
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
 | Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter; außerdem Fehlermeldungen und Featurewünsche |
@@ -401,6 +402,13 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   Limit lehnt das System die Buchung mit einer Meldung ab; stornierte
   Buchungen zählen nicht.
 - **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
+- **Anwesenheitsliste:** *Für alle Angemeldeten sichtbar* (Standard), *Nur für berechtigte
+  Rollen sichtbar* oder *Ausgeschaltet*. Bei der mittleren Stufe sehen nur Rollen mit dem Recht
+  „Anwesenheitsliste einsehen" die Liste; eintragen können sich alle, und die Startseite nennt
+  ihnen die berechtigten Rollen. Beim Ausschalten und beim Erweitern auf alle werden vorhandene
+  Einträge und die automatische Anzeige bei Buchungen gelöscht. Sehen nur Vorgesetzte die
+  Liste, wirkt sie leicht wie eine Kontrolle – im Zweifel vorher mit Datenschutz und
+  Personalvertretung abstimmen.
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
   und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).

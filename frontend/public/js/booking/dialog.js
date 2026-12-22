@@ -67,7 +67,7 @@ export function openDialog(desk) {
   el("user-search").value = "";
   el("extern-name").value = "";
   el("auto-presence").checked = false;  // Privacy by default
-  el("auto-presence-box").hidden = false;  // Standard: Buchung für mich selbst
+  el("auto-presence-box").hidden = settings().presence_visibility === "off";  // Standard: Buchung für mich selbst
   el("auto-presence-time-box").hidden = true;
   el("auto-presence-time").value = "8";
   // Zeitraum-Wahl zurücksetzen: Standard "Ganzer Tag" (falls erlaubt)
@@ -142,7 +142,7 @@ export function setupDialog() {
       el("extern-box").hidden = radio.value !== "extern" || !radio.checked;
       // Anwesenheitsanzeige gilt nur für die eigene Person
       const forSelf = document.querySelector('input[name="for-whom"]:checked')?.value === "self";
-      el("auto-presence-box").hidden = !forSelf;
+      el("auto-presence-box").hidden = !forSelf || settings().presence_visibility === "off";
       if (!forSelf) {
         el("auto-presence").checked = false;
         el("auto-presence-time-box").hidden = true;

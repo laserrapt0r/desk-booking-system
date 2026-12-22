@@ -87,6 +87,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
             "day_end": cfg["booking.day_end"],
             "show_booker": cfg["booking.show_booker"],
             "history_enabled": cfg["booking.history_enabled"],
+            "presence_visibility": cfg["presence.visibility"],
             # Mouseover-Defaults je Objekttyp für den Buchungsplan
             "object_hover": cfg["editor.object_hover"],
         },
