@@ -395,6 +395,9 @@ export function renderProps(rebuild = true) {
     // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln
     pushUndo();
     delete item.points;
+    // Mit dem Zimmer gedrehte Beschriftung (in gedrehter Ansicht eingefügt)
+    // steht im Rechteck wieder gerade
+    delete item.label_rotation;
     markDirty();
     select({ kind: "element", ref: item });
   });
