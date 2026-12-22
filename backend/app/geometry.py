@@ -2,8 +2,8 @@
 
 Zimmer sind Layout-Elemente vom Typ "room" (Rechteck oder Polygon über
 "points"); Schreibtische müssen mit ihrem Mittelpunkt in einem Zimmer liegen.
-Einrichtungsobjekte (Tische, Schränke) dürfen sich nicht überlappen (Prüfung
-über achsenparallele Hüllrechtecke der ggf. rotierten Objekte).
+Einrichtungsobjekte (Tische, Schränke) dürfen sich nicht überlappen – exakte
+Prüfung der gedrehten Rechtecke, identisch zum Editor (frontend/public/js/geometry.js).
 """
 import math
 
@@ -93,6 +93,13 @@ def zimmer_label_for_desk(desk) -> str:
     return (zimmer.get("room_number") or "").strip() or (zimmer.get("text") or "").strip()
 
 
+def zimmer_number_for_desk(desk) -> str:
+    """Nur die Raumnummer des Zimmers (leer, wenn das Zimmer keine hat)."""
+    layout = desk.room.layout if desk.room else None
+    zimmer = zimmer_at(layout, *center(desk.x, desk.y, desk.w, desk.h))
+    return (zimmer.get("room_number") or "").strip() if zimmer else ""
+
+
 def rotated_aabb(x: float, y: float, w: float, h: float, rotation: float) -> tuple[float, float, float, float]:
     """Achsenparalleles Hüllrechteck eines um den Mittelpunkt rotierten Rechtecks."""
     cx, cy = center(x, y, w, h)
@@ -102,11 +109,46 @@ def rotated_aabb(x: float, y: float, w: float, h: float, rotation: float) -> tup
     return cx - half_w, cy - half_h, cx + half_w, cy + half_h
 
 
-def overlaps(a: tuple, b: tuple, tolerance: float = 1.0) -> bool:
+def rotated_corners(x: float, y: float, w: float, h: float, rotation: float) -> list[tuple[int, int]]:
+    """Eckpunkte des gedrehten Rechtecks, wie im Editor auf ganze px gerundet
+    (floor(v + 0.5) entspricht Math.round in JavaScript)."""
+    cx, cy = center(x, y, w, h)
+    rad = math.radians(rotation or 0)
+    cos, sin = math.cos(rad), math.sin(rad)
+    corners = []
+    for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
+        dx, dy = px - cx, py - cy
+        corners.append((math.floor(cx + dx * cos - dy * sin + 0.5),
+                        math.floor(cy + dx * sin + dy * cos + 0.5)))
+    return corners
+
+
+def _aabb_overlap(a: tuple, b: tuple, tolerance: float = 1.0) -> bool:
     return (
         a[0] < b[2] - tolerance and a[2] > b[0] + tolerance
         and a[1] < b[3] - tolerance and a[3] > b[1] + tolerance
     )
+
+
+def rects_overlap(corners_a: list[tuple], corners_b: list[tuple], tolerance: float = 1.0) -> bool:
+    """Exakte Überlappung zweier gedrehter Rechtecke über die Trennachsen;
+    1 px Toleranz, damit bündig anliegende Kanten nicht als Überlappung zählen."""
+    for poly in (corners_a, corners_b):
+        for i, (x1, y1) in enumerate(poly):
+            x2, y2 = poly[(i + 1) % len(poly)]
+            length = math.hypot(x2 - x1, y2 - y1) or 1
+            ax, ay = (y2 - y1) / length, (x1 - x2) / length
+            a = [x * ax + y * ay for x, y in corners_a]
+            b = [x * ax + y * ay for x, y in corners_b]
+            if max(a) <= min(b) + tolerance or max(b) <= min(a) + tolerance:
+                return False
+    return True
+
+
+def _shape(item: dict) -> tuple[tuple, list[tuple]]:
+    """(Hüllrechteck für den Grobtest, Eckpunkte für die exakte Prüfung)"""
+    box = (item["x"], item["y"], item["w"], item["h"], item.get("rotation", 0))
+    return rotated_aabb(*box), rotated_corners(*box)
 
 
 def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
@@ -121,22 +163,20 @@ def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
             errors.append("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
         return errors
 
-    furniture: list[tuple[str, tuple]] = []
+    furniture: list[tuple[str, tuple, list[tuple]]] = []
     for desk in desks:
         if not desk.get("is_active", True):
             continue
         if not center_in_any_room(layout, desk["x"], desk["y"], desk["w"], desk["h"]):
             errors.append(f"Schreibtisch '{desk['name']}' liegt außerhalb eines Zimmers.")
-        furniture.append((f"Schreibtisch '{desk['name']}'",
-                          rotated_aabb(desk["x"], desk["y"], desk["w"], desk["h"], desk.get("rotation", 0))))
+        furniture.append((f"Schreibtisch '{desk['name']}'", *_shape(desk)))
     for element in (layout or {}).get("elements", []):
         if element.get("type") in FURNITURE_ELEMENT_TYPES:
             kind = FURNITURE_LABELS.get(element.get("type"), "Objekt")
             label = f"{kind} '{element.get('text') or element.get('id')}'"
-            furniture.append((label, rotated_aabb(element["x"], element["y"],
-                                                  element["w"], element["h"], element.get("rotation", 0))))
-    for i, (name_a, box_a) in enumerate(furniture):
-        for name_b, box_b in furniture[i + 1:]:
-            if overlaps(box_a, box_b):
+            furniture.append((label, *_shape(element)))
+    for i, (name_a, box_a, corners_a) in enumerate(furniture):
+        for name_b, box_b, corners_b in furniture[i + 1:]:
+            if _aabb_overlap(box_a, box_b) and rects_overlap(corners_a, corners_b):
                 errors.append(f"{name_a} überlappt mit {name_b}.")
     return errors

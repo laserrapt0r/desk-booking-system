@@ -9,14 +9,14 @@ import threading
 from contextlib import contextmanager
 
 from ldap3 import ALL_ATTRIBUTES, Connection, Server, Tls
-from ldap3.core.exceptions import LDAPInvalidDnError
+from ldap3.core.exceptions import LDAPInvalidDnError, LDAPPasswordIsMandatoryError, LDAPSASLPrepError
 from ldap3.utils.conv import escape_filter_chars
 from ldap3.utils.dn import parse_dn
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import config, settings_service
+from . import config, security, settings_service
 from .models import AdGroupMapping, Role, User
 
 log = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ TOTAL_TIMEOUT = 10
 # Höchstens so viele Vorgänge gleichzeitig (und ebenso viele kurz wartend): Ein
 # hängendes AD darf nicht alle 40 Worker-Threads der Anwendung belegen.
 MAX_PARALLEL = 8
-SLOT_TIMEOUT = 2
+SLOT_TIMEOUT = 1
 _places = threading.BoundedSemaphore(MAX_PARALLEL * 2)
 _slots = threading.BoundedSemaphore(MAX_PARALLEL)
 
@@ -335,13 +335,6 @@ def upsert_ldap_user(db: Session, username: str, **details) -> User:
     raise AccountConflict(f"Das Konto '{username}' ließ sich nicht eindeutig zuordnen.")
 
 
-def _locked_user(db: Session, *conditions) -> User | None:
-    """Konto aktuell lesen und bis zum Commit sperren: Parallele Anmeldungen
-    derselben Person gleichen ihre Rollen sonst gleichzeitig ab."""
-    return db.scalar(select(User).where(*conditions)
-                     .with_for_update(key_share=True).execution_options(populate_existing=True))
-
-
 def _upsert(
     db: Session, username: str, *, display_name: str = "", email: str = "",
     first_name: str = "", last_name: str = "", ldap_uuid: str = "", upn: str = "",
@@ -357,9 +350,9 @@ def _upsert(
     if max(len(username), len(ldap_uuid), len(upn)) > MAX_TEXT:
         # Kennungen nie kürzen: Zwei Konten könnten sonst zusammenfallen
         raise AccountConflict(f"Anmeldename oder UUID ist länger als {MAX_TEXT} Zeichen: {username[:60]}…")
-    user = _locked_user(db, User.ldap_uuid == ldap_uuid) if ldap_uuid else None
+    user = security.locked_user(db, User.ldap_uuid == ldap_uuid) if ldap_uuid else None
     if user is None:
-        user = _locked_user(db, User.username == username)
+        user = security.locked_user(db, User.username == username)
         if user is not None and user.ldap_uuid and user.ldap_uuid != ldap_uuid:
             # Gleicher Name, aber anderes (oder kein) AD-Objekt – z. B. neu
             # angelegte Kennung mit dem Namen einer gelöschten oder ein falsch
@@ -406,6 +399,8 @@ def verify_password(db: Session, dn: str, password: str) -> bool:
             if exc.code in _BIND_NOT_CHECKED:
                 raise
             return False
+        except (LDAPSASLPrepError, LDAPPasswordIsMandatoryError):
+            return False  # im Passwort unzulässige Zeichen (z. B. NUL): kann nicht stimmen
 
 
 def search_users(db: Session, query: str, limit: int = 10) -> list[dict]:

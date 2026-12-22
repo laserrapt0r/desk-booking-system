@@ -15,20 +15,18 @@ DIRECTORY_DOWN = ("Das Benutzerverzeichnis (Active Directory) ist derzeit nicht 
                   "Bitte versuchen Sie es in einigen Minuten erneut.")
 
 
-def get_or_fetch_user(db: Session, username: str, *, purpose: str = "",
-                      keep_id: int | None = None) -> User:
+def get_or_fetch_user(db: Session, username: str, *, purpose: str = "") -> User:
     """Liefert einen Benutzer anhand des Anmeldenamens. Unbekannte Namen werden
     im AD nachgeschlagen und als AD-Konto angelegt (z. B. Buchung für eine
     Person, die sich noch nie angemeldet hat). 404, wenn es niemanden gibt;
-    409, wenn das Konto deaktiviert ist oder mit einem lokalen Konto kollidiert;
-    503, wenn das AD nicht verfügbar ist. keep_id: bereits eingetragene Person, die
-    auch deaktiviert stehen bleiben darf (sonst wäre das Objekt nicht mehr speicherbar)."""
+    409, wenn das AD-Konto mit einem lokalen Konto kollidiert; 503, wenn das AD nicht
+    verfügbar ist. Im AD deaktivierte Personen gelten als unbekannt; in der Anwendung
+    deaktivierte Konten werden zurückgegeben – ob das zulässig ist, prüft der Aufrufer
+    (eine bestehende feste Zuweisung darf z. B. stehen bleiben)."""
     uname = username.strip().lower()
     user = db.scalar(select(User).where(User.username == uname))
     if user is None:
         user = _import_from_directory(db, uname, f" {purpose}" if purpose else "")
-    if not user.is_active and user.id != keep_id:
-        raise HTTPException(status_code=409, detail=f"Das Konto '{user.username}' ist deaktiviert.")
     return user
 
 

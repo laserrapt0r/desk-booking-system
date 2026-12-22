@@ -24,7 +24,8 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
-| `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen). Muss dafür in `docker-compose.yml` beim Dienst `backend` unter `environment` durchgereicht werden |
+| `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
+| `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
 
 ### 1.2 Erstanmeldung
 
@@ -35,7 +36,7 @@ Bei der Erstinbetriebnahme wird das Konto **`admin`** mit dem Passwort aus
 > Passwortwechsel (alle anderen Funktionen bleiben bis dahin gesperrt).
 > Passwörter werden ausschließlich als Argon2-Hash gespeichert.
 
-Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 28 Schreibtischen
+Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 42 Schreibtischen
 angelegt.
 
 ## 2. Architektur / Container
@@ -50,6 +51,11 @@ Nur der Frontend-Port (8080) ist nach außen exponiert. Die **Datenbank ist pers
 Alle Daten liegen außerhalb der Container im Projektverzeichnis `./data/` und überleben
 `docker compose down` sowie Image-Updates. Container-Logs (stdout) sind zusätzlich über
 `docker compose logs` abrufbar und per json-file-Treiber rotiert (10 MB × 5).
+
+**Zugriffslogs:** Nur nginx protokolliert Zugriffe. Das Backend läuft mit
+`--no-access-log`, damit sich nicht ablesen lässt, wann von welcher Adresse eine
+Anwesenheit gebucht wurde (Anforderung V3-01). Ein vorgelagerter Proxy sollte
+`/api/presence` ebenfalls nicht protokollieren.
 
 ## 3. Betrieb
 
@@ -106,12 +112,18 @@ Zähler; gefälschte `X-Forwarded-For`-/`X-Real-IP`-Header bleiben wirkungslos.
 Kombination **Benutzername + Client-IP** (niemand kann so fremde Konten, z. B.
 `admin`, von seiner Adresse aus aussperren). Zusätzlich gelten je IP 30 und je
 Benutzername insgesamt 100 Fehlversuche – das begrenzt verteiltes Raten über viele
-Adressen. Fehlversuche beim eigenen Passwortwechsel werden je Konto gezählt
+Adressen. UPN und sAMAccountName desselben AD-Kontos teilen sich die Sperre je
+Client-IP. Ist das AD nicht erreichbar, zählt die Anmeldung nicht als Fehlversuch (außer
+bei einem falschen Passwort für ein lokales Konto). Fehlversuche beim eigenen Passwortwechsel werden je Konto gezählt
 (10 in 15 Minuten).
 
 **Kerberos-SSO:** Angenommen werden nur Kennungen aus dem erwarteten Realm
 (`kerberos.realm`, sonst der Realm des Service-Principals). Lässt sich kein Realm
 ermitteln, wird jede SSO-Anmeldung abgelehnt (403, Fehlereintrag im Backend-Log).
+
+**Zeitgrenzen AD:** Verbindungsaufbau und jede Antwort höchstens 5 Sekunden, ein Vorgang
+insgesamt 10. Höchstens 8 Vorgänge laufen gleichzeitig, weitere warten kurz und erhalten
+sonst „nicht erreichbar" (503) – ein hängendes AD blockiert die Anwendung so nicht.
 
 **Datenbankverbindungen:** Das Backend nutzt höchstens 40 Verbindungen (Pool 10 +
 30 Überlauf, passend zu den 40 Worker-Threads) – unter dem PostgreSQL-Standard
@@ -129,9 +141,30 @@ Anwendungsprozess; mehrere Worker würden sie mehrfach ausführen.
 
 - Im AD einen Service-Principal registrieren, z. B. `HTTP/buchung.firma.de`
   (`setspn`/`ktpass`), und die Keytab exportieren.
-- Keytab in der Administration (*LDAP & SSO*) hochladen; Service-Principal eintragen.
+- Service-Principal in der Administration (*LDAP & SSO*) eintragen, dann die Keytab
+  hochladen. Der Realm gehört in den Service-Principal
+  (`HTTP/buchung.firma.de@FIRMA.DE`) oder in das Feld für den zulässigen Realm.
 - Clients benötigen Integrated Windows Authentication für die Site
-  (Intranet-Zone bzw. Browser-Richtlinie).
+  (Intranet-Zone bzw. Browser-Richtlinie). Ohne Ticket zeigt der Browser eine
+  Hinweisseite mit Link zur Anmeldung per Passwort.
+- **Große Tickets:** Ein AD-Ticket enthält alle Gruppen der Person und kann bis 64 KB
+  groß werden. Der Frontend-Container nimmt das an (`large_client_header_buffers`); ein
+  **vorgelagerter HTTPS-Proxy** muss es ebenfalls, bei nginx mit
+  `large_client_header_buffers 4 64k;` im `server`-Block. Sonst erhalten Personen in
+  vielen Gruppen „400 Bad Request".
+
+### 3.4 Interne Zertifizierungsstelle für LDAPS/StartTLS
+
+Stammt das Zertifikat des Domänencontrollers von einer firmeneigenen CA, legen Sie deren
+Zertifikat (PEM, bei Bedarf mehrere hintereinander) auf dem Docker-Host ab:
+
+```bash
+cp firmen-ca.pem ./data/app/ldap-ca.pem
+```
+
+Ein Neustart ist nicht nötig. Liegt die Datei vor, vertraut die LDAP-Anbindung **nur**
+diesen Zertifikaten, sonst den öffentlichen CAs des Containers. Als Server den Hostnamen
+aus dem Zertifikat eintragen, nicht die IP-Adresse.
 
 ## 3a. Lieferketten-Sicherheit (Abhängigkeiten)
 
@@ -162,11 +195,13 @@ docker compose build backend
 
 ## 4. Automatische Tests
 
-End-to-End-Testsuite gegen das laufende System (Details: `tests/README.md`):
+Die Tests laufen in einem eigenen Wegwerf-Stack (eigene Datenbank, eigener Port; `./data`
+bleibt unberührt). Details: `tests/README.md`.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest requests
-.venv/bin/pytest tests/ -v
+tests/stack.sh test     # API-Tests und Hintergrundjobs
+tests/upgrade.sh        # Upgrade von 0.15.2 mit Daten
+tests/stack.sh down     # Stack samt Testdatenbank entfernen
 ```
 
 ## 5. Zurücksetzen auf Auslieferungszustand
@@ -197,7 +232,7 @@ sudo chown -R 1000 ./data/app
 
 ## 5b. Versionierung & Datenbank-Upgrades
 
-Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.15.2**)
+Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`)
 und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
 `docs/CHANGELOG.md` dokumentiert.
 
@@ -210,22 +245,20 @@ git pull && docker compose build --pull && docker compose up -d
 ```
 
 Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
-anhängen (niemals bestehende ändern), Changelog pflegen und den **Asset-Cache-Buster**
-in den HTML-Dateien aktualisieren, damit Browser die neuen JS/CSS-Dateien laden:
-
-```bash
-# ?v=<alt> durch die neue Version ersetzen (statische Referenzen auf /js und /css)
-grep -rl '?v=' frontend/public --include="*.html" \
-  | xargs sed -i -E 's#(/(js/[a-z0-9-]+\.js|css/app\.css))\?v=[0-9.]+#\1?v=NEUE_VERSION#g'
-```
+anhängen (niemals bestehende ändern), Changelog pflegen und `tests/upgrade.sh` ausführen.
+Ein Cache-Busting der JS/CSS-Dateien ist nicht nötig: nginx lässt Browser sie bei jedem
+Aufruf auf Änderungen prüfen.
 
 ## 6. Abhängigkeiten aktuell halten
 
-Bei jedem `docker compose build` werden automatisch aktualisiert: Basis-Images
-(`python:3.12-slim`, `nginx:alpine`), Systempakete (`apt-get upgrade` / `apk upgrade`)
-und Python-Pakete (kompatible `~=`-Versionsbereiche, `pip install --upgrade`).
-Das Frontend verwendet bewusst keine externen JavaScript-Bibliotheken (kein npm) –
-regelmäßige Rebuilds genügen:
+Ein Rebuild mit `--pull` aktualisiert Basis-Images (`python:3.12-slim`, `nginx:alpine`,
+`postgres:16-alpine`) und Systempakete (`apt-get upgrade` / `apk upgrade`), sofern Docker die
+Schicht nicht aus dem Cache nimmt (sicher mit `--no-cache`).
+
+**Python-Pakete aktualisiert ein Rebuild NICHT:** Sie sind im gehashten Lockfile
+`backend/requirements.lock` festgeschrieben. Sicherheitsupdates erfordern ein neues Lockfile
+(Abschnitt 3a) – Hinweise darauf geben die CI-Scans und Dependabot. Das Frontend verwendet
+bewusst keine externen JavaScript-Bibliotheken (kein npm).
 
 ```bash
 docker compose build --pull && docker compose up -d

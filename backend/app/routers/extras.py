@@ -2,7 +2,7 @@
 import logging
 import os
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -14,6 +14,7 @@ from .. import config, geometry, holidays as holidays_mod
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
+from ..services.booking_rules import purge_stale_presence
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -39,16 +40,11 @@ def holidays(
 # --- Anwesenheitsliste ---------------------------------------------------------
 # Privacy by default: Es wird ausschließlich der AKTUELLE Zustand gespeichert –
 # kein Verlauf. Einträge vergangener Tage werden gelöscht (zusätzlich zum
-# nächtlichen Aufräumjob).
-
-def _purge_stale_presence(db: Session) -> None:
-    midnight = datetime.combine(date.today(), time.min)
-    db.execute(delete(Presence).where(Presence.since < midnight))
-
+# Hintergrundjob).
 
 @router.get("/presence")
 def presence_list(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _purge_stale_presence(db)
+    purge_stale_presence(db)
     # Nach Namen sortiert: die Reihenfolge des Eintreffens soll nicht erkennbar sein
     entries = sorted(
         db.scalars(select(Presence)),
@@ -99,7 +95,7 @@ def set_presence(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    _purge_stale_presence(db)
+    purge_stale_presence(db)
     existing = db.get(Presence, user.id)
     if payload.present:
         room_number = payload.room_number.strip()

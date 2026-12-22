@@ -1,12 +1,13 @@
-"""Buchungsregeln: Statuswerte, Datumsfenster, Stornierung betroffener Buchungen."""
-from datetime import date, datetime, timedelta
+"""Buchungsregeln: Statuswerte, Datumsfenster, Stornierung betroffener Buchungen
+und die daran hängende automatische Anwesenheit."""
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import settings_service
-from ..models import Booking, Desk
+from ..models import Booking, Desk, Presence
 
 STATUS_ACTIVE = "active"
 STATUS_CANCELLED = "cancelled"
@@ -38,17 +39,63 @@ def cancel_future_bookings(
     an einem Tisch (desk_id; optional außer denen von except_user_id).
     Rückgabe: Anzahl stornierter Buchungen."""
     now = datetime.now()
-    stmt = update(Booking).where(Booking.status == STATUS_ACTIVE, Booking.end_at > now)
+    conditions = [Booking.status == STATUS_ACTIVE, Booking.end_at > now]
     if user_id is not None:
-        stmt = stmt.where(Booking.user_id == user_id)
+        conditions.append(Booking.user_id == user_id)
     if desk_id is not None:
-        stmt = stmt.where(Booking.desk_id == desk_id)
+        conditions.append(Booking.desk_id == desk_id)
     if except_user_id is not None:
-        stmt = stmt.where(or_(Booking.user_id.is_(None), Booking.user_id != except_user_id))
+        conditions.append(or_(Booking.user_id.is_(None), Booking.user_id != except_user_id))
+    shown = set(db.scalars(select(Booking.user_id).where(
+        *conditions, Booking.auto_presence_done.is_(True), Booking.user_id.is_not(None))))
     result = db.execute(
-        stmt.values(status=STATUS_CANCELLED, cancelled_at=now).execution_options(synchronize_session="fetch")
+        update(Booking).where(*conditions).values(status=STATUS_CANCELLED, cancelled_at=now).execution_options(synchronize_session="fetch")
     )
+    clear_auto_presence(db, shown)
     return result.rowcount or 0
+
+
+def cancel_booking(db: Session, booking: Booking) -> None:
+    """Storniert eine Buchung (Freigabe). Eine daraus automatisch gesetzte
+    Anwesenheit endet mit ihr; selbst eingetragene Anwesenheit bleibt."""
+    booking.status = STATUS_CANCELLED
+    booking.cancelled_at = datetime.now()
+    db.flush()
+    if booking.auto_presence_done and booking.user_id is not None:
+        clear_auto_presence(db, {booking.user_id})
+
+
+def clear_auto_presence(db: Session, user_ids: set[int]) -> None:
+    """Entfernt automatisch gesetzte Anwesenheiten, sofern keine andere laufende
+    Buchung der Person sie ebenfalls ausgelöst hat."""
+    if not user_ids:
+        return
+    still_shown = select(Booking.user_id).where(
+        Booking.status == STATUS_ACTIVE, Booking.auto_presence_done.is_(True),
+        Booking.end_at > datetime.now(), Booking.user_id.is_not(None))
+    db.execute(delete(Presence).where(
+        Presence.user_id.in_(user_ids), Presence.auto.is_(True), Presence.user_id.not_in(still_shown)))
+
+
+def purge_stale_presence(db: Session) -> None:
+    """Löscht Anwesenheits-Einträge vergangener Tage."""
+    db.execute(delete(Presence).where(Presence.since < datetime.combine(date.today(), time.min)))
+
+
+def reset_auto_presence(db: Session, until: datetime) -> None:
+    """Setzt die Angaben zur automatischen Anwesenheit an allen bis `until`
+    beendeten sowie an stornierten Buchungen zurück: Sonst bliebe bis zur Löschung der
+    Buchung nachlesbar, wer ab wann als anwesend angezeigt wurde (AW-03)."""
+    db.execute(
+        update(Booking)
+        .where(
+            or_(Booking.auto_presence.is_(True), Booking.auto_presence_done.is_(True),
+                Booking.auto_presence_hour != 8),
+            or_(Booking.end_at <= until, Booking.status == STATUS_CANCELLED),
+        )
+        .values(auto_presence=False, auto_presence_done=False, auto_presence_hour=8)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def lock_desks_of_rooms(db: Session, room_ids: list[int]) -> None:

@@ -43,4 +43,6 @@ ENTRYPOINT ["/entrypoint.sh"]
 # Bewusst EIN Worker-Prozess (kein --workers): Die Hintergrundjobs (Erinnerungen,
 # Auto-Anwesenheit, Aufräumen) laufen per APScheduler im Anwendungsprozess und
 # würden bei mehreren Workern mehrfach ausgeführt (doppelte Erinnerungsmails).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Kein Zugriffslog: Es hielte fest, wann von welcher Adresse die Anwesenheit
+# gebucht wurde (Anforderung V3-01); nginx protokolliert die übrigen Zugriffe.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

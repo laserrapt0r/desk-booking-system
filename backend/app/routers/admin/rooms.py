@@ -115,7 +115,7 @@ def admin_get_room(room_id: int, db: Session = Depends(get_db),
 def create_room(payload: RoomPayload, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
     if db.scalar(select(Room).where(Room.room_number == payload.room_number)):
-        raise HTTPException(status_code=409, detail="Die Raumnummer ist bereits vergeben.")
+        raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
     _check_floor(db, payload.floor_id)
     room = Room(
         name=payload.name,
@@ -137,7 +137,7 @@ def update_room(room_id: int, payload: RoomPayload, db: Session = Depends(get_db
     room = _get_room(db, room_id)
     other = db.scalar(select(Room).where(Room.room_number == payload.room_number, Room.id != room_id))
     if other:
-        raise HTTPException(status_code=409, detail="Die Raumnummer ist bereits vergeben.")
+        raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
     _check_floor(db, payload.floor_id)
     room.name = payload.name
     room.room_number = payload.room_number
@@ -160,7 +160,8 @@ def delete_room(room_id: int, db: Session = Depends(get_db),
     if future:
         raise HTTPException(
             status_code=409,
-            detail=f"Der Raum hat noch {future} zukünftige Buchung(en). Bitte zuerst stornieren oder Raum deaktivieren.",
+            detail=f"Der Bereich hat noch {future} zukünftige Buchung(en). "
+                   "Bitte zuerst stornieren oder den Bereich deaktivieren.",
         )
     db.delete(room)
     return {"ok": True}
@@ -226,7 +227,7 @@ def import_config(file: UploadFile, db: Session = Depends(get_db),
     except (ValueError, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
     try:
-        stats = roomio.import_rooms(db, data)
+        result = roomio.import_rooms(db, data)
     except roomio.ImportError_ as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return JSONResponse({"ok": True, "stats": stats})
+    return JSONResponse({"ok": True, **result})

@@ -5,12 +5,14 @@ das Austauschformat samt Export/Import.
 """
 from typing import Annotated, Literal
 
+from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import geometry
 from .models import Desk, Floor, Location, ParameterDefinition, Room, User
+from .services.assignments import assign_desk, find_assignee
 from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
 from .services.parameters import (
     apply_param_values,
@@ -221,6 +223,43 @@ class ImportError_(Exception):
     pass
 
 
+# Höchstzahl einzeln aufgeführter Platzierungs-Hinweise je Import
+MAX_WARNINGS = 50
+
+
+def _placement_warnings(rooms: list[ExportRoom]) -> list[str]:
+    """Verstöße gegen die Platzierungsregeln. Der Import lehnt sie nicht ab (ältere
+    Exporte bleiben nutzbar), nennt sie aber: Der Editor speichert den Bereich erst
+    wieder, wenn sie behoben sind."""
+    warnings = [
+        f"Bereich '{r.room_number}': {message}"
+        for r in rooms
+        for message in geometry.validate_furniture(r.layout.model_dump(), [d.model_dump() for d in r.desks])
+    ]
+    if len(warnings) > MAX_WARNINGS:
+        more = len(warnings) - MAX_WARNINGS
+        warnings = [*warnings[:MAX_WARNINGS], f"… und {more} weitere Hinweise."]
+    return warnings
+
+
+def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
+    """Personen aller festen Zuweisungen. Unbekannte oder deaktivierte brechen den
+    Import ab – sonst würden ihre Plätze unbemerkt frei buchbar."""
+    found: dict[str, User] = {}
+    problems: list[str] = []
+    for name in sorted({d.assigned_username.strip() for r in rooms for d in r.desks} - {""}):
+        try:
+            found[name] = find_assignee(db, name)
+        except HTTPException as exc:
+            if exc.status_code == 503:
+                raise  # AD nicht erreichbar: nicht für jede Person erneut auf die Zeitgrenze warten
+            problems.append(str(exc.detail))
+    if problems:
+        shown = " ".join(problems[:5]) + (f" (und {len(problems) - 5} weitere)" if len(problems) > 5 else "")
+        raise ImportError_(f"Feste Arbeitsplätze können nicht zugewiesen werden: {shown}")
+    return found
+
+
 def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Floor:
     location = db.scalar(select(Location).where(Location.name == location_name))
     if location is None:
@@ -238,8 +277,9 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Fl
 
 
 def import_rooms(db: Session, data: dict) -> dict:
-    """Importiert eine Raumkonfiguration. Räume werden anhand der Raumnummer aktualisiert
-    oder neu angelegt; Schreibtische anhand ihres Namens im Raum."""
+    """Importiert eine Raumkonfiguration. Bereiche werden anhand der Kennung aktualisiert
+    oder neu angelegt; Schreibtische anhand ihres Namens im Raum.
+    Rückgabe: {"stats": Zähler, "warnings": Hinweise zur Platzierung}."""
     try:
         parsed = ExportFile.model_validate(data)
     except ValidationError as exc:
@@ -270,6 +310,10 @@ def import_rooms(db: Session, data: dict) -> dict:
                 id="auto-zimmer", type="room", x=x0, y=y0, w=x1 - x0, h=y1 - y0,
                 text="Zimmer", color="#f8fafc",
             ))
+
+    warnings = _placement_warnings(parsed.rooms)
+    # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
+    assignees = _find_assignees(db, parsed.rooms)
 
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}
@@ -324,17 +368,7 @@ def import_rooms(db: Session, data: dict) -> dict:
             if desk.id and desk.is_active and not dd.is_active:
                 cancel_future_bookings(db, desk_id=desk.id)
             desk.is_active = dd.is_active
-            if dd.assigned_username:
-                assigned = db.scalar(
-                    select(User).where(User.username == dd.assigned_username.lower())
-                )
-                new_assignee = assigned.id if assigned else None
-                if desk.id and new_assignee is not None and desk.assigned_user_id != new_assignee:
-                    # wie im Editor: Buchungen anderer Personen am fest vergebenen Tisch stornieren
-                    cancel_future_bookings(db, desk_id=desk.id, except_user_id=new_assignee)
-                desk.assigned_user_id = new_assignee
-            else:
-                desk.assigned_user_id = None
+            assign_desk(db, desk, assignees.get(dd.assigned_username.strip()))
             db.flush()
             apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs)
         # Nicht mehr enthaltene Tische deaktivieren (Buchungshistorie bleibt erhalten)
@@ -347,4 +381,4 @@ def import_rooms(db: Session, data: dict) -> dict:
         apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
 
     db.flush()
-    return stats
+    return {"stats": stats, "warnings": warnings}

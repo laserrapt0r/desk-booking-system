@@ -1,14 +1,16 @@
 """Administration: Benutzer, Rollen & Berechtigungen, AD-Gruppen-Zuordnungen."""
+import json
+
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ... import config, security, settings_service
 from ...db import get_db
 from ...deps import require_perms
-from ...models import AdGroupMapping, Role, RolePermission, User
+from ...models import AdGroupMapping, Presence, Role, RolePermission, User
 from ...services.authz import ensure_can_grant, ensure_can_manage, role_perms
 from ...services.booking_rules import cancel_future_bookings
 
@@ -140,6 +142,11 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
         if user.id == actor.id and not payload.is_active:
             raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht deaktiviert werden.")
         user.is_active = payload.is_active
+        if not payload.is_active:
+            # Sonst lebten alte Sitzungen und Reset-Links beim Reaktivieren wieder auf
+            security.revoke_credentials(db, user)
+            cancel_future_bookings(db, user_id=user.id)
+            db.execute(delete(Presence).where(Presence.user_id == user.id))
     db.flush()
     return _user_dict(user)
 
@@ -229,6 +236,7 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         # Umbenennen ändert, welche Rolle über ihren Namen (z. B. Standardrolle,
         # Absprachen) gemeint ist: nur mit allen Admin-Rechten der Rolle
         ensure_can_grant(actor, old_perms)
+        _rename_ad_role(db, role.name, payload.name)
     ensure_can_grant(actor, perms ^ old_perms)
     role.name = payload.name
     role.description = payload.description
@@ -240,6 +248,18 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         role.permissions.append(RolePermission(permission=perm))
     db.flush()
     return _role_dict(role)
+
+
+def _rename_ad_role(db: Session, old: str, new: str) -> None:
+    """Zieht den Namen in users.ad_role_names mit: Der Merker führt AD-Rollen per
+    Name; sonst gälte die Rolle als manuell vergeben und bliebe trotz Gruppenentzug."""
+    for user in db.scalars(select(User).where(User.ad_role_names != "[]")):
+        try:
+            names = json.loads(user.ad_role_names)
+        except ValueError:
+            continue
+        if old in names:
+            user.ad_role_names = json.dumps(sorted({new if n == old else n for n in names}))
 
 
 def _ensure_not_default_role(db: Session, role: Role, action: str) -> None:

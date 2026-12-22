@@ -92,10 +92,11 @@ def availability(
     if room_id is not None:
         q = q.where(Desk.room_id == room_id)
 
+    now = datetime.now()
     result: dict[int, list[dict]] = {}
     for b in db.scalars(q):
         mine = user.id in (b.user_id, b.booked_by_id)
-        can_cancel = mine or is_admin
+        can_cancel = (mine or is_admin) and b.end_at > now  # Beendetes bleibt, wie es war
         label = None
         if show_booker or mine or is_admin:
             label = b.booked_for_label()

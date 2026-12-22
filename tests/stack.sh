@@ -1,7 +1,7 @@
 #!/bin/bash
 # Wegwerf-Teststack: eigene Datenbank, eigener Port, berührt ./data nie.
 #   tests/stack.sh up               bauen, starten, warten bis bereit
-#   tests/stack.sh test [Argumente] frischer Stack + API-Tests (pytest im Container)
+#   tests/stack.sh test [Argumente] frischer Stack + API-Tests (pytest im Container) + Jobprüfungen
 #   tests/stack.sh logs | psql ... | down   (down löscht auch die Testdatenbank)
 # Mehrere Stacks parallel: TEST_PROJECT und TEST_PORT setzen.
 set -euo pipefail
@@ -32,6 +32,8 @@ case $cmd in
         "${DOCKER[@]}" run --rm --network host --memory 1g --memory-swap 1g --user "$(id -u):$(id -g)" \
             -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e TEST_BASE_URL="http://127.0.0.1:$TEST_PORT" \
             -e TEST_ADMIN_PASSWORD="$TEST_ADMIN_PASSWORD" -v "$PWD":/w:ro -w /w python:3.12-slim \
-            sh -c 'pip install -q --user --disable-pip-version-check pytest requests && python -m pytest -p no:cacheprovider -q --ignore=tests/browser --ignore=tests/integration tests "$@"' sh "$@";;
+            sh -c 'pip install -q --user --disable-pip-version-check pytest requests && python -m pytest -p no:cacheprovider -q --ignore=tests/browser --ignore=tests/integration tests "$@"' sh "$@"
+        dc exec -T -u appuser backend python - < tests/jobs_check.py
+        dc exec -T -u appuser backend python - < tests/auth_race_check.py;;
     *) echo "Unbekannt: $cmd" >&2; exit 2;;
 esac

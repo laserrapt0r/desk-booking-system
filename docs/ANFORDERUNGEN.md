@@ -81,7 +81,7 @@ Anforderungen.
 |-----|-------------|
 | S-01 | Schutz gegen **SQL-Injection** (durchgängig parametrisierte Queries/ORM) |
 | S-02 | Schutz gegen **XSS** (kontextsensitives Escaping, Content-Security-Policy) |
-| S-03 | Schutz gegen **CSRF** (Token-Verfahren für alle zustandsändernden Requests) |
+| S-03 | Schutz gegen **CSRF** (Token-Verfahren für alle zustandsändernden Requests angemeldeter Benutzer; An-/Abmeldung und Passwort-Reset ohne Token, geschützt durch `SameSite=Lax`) |
 | S-04 | **Cookie-Sicherheit**: `HttpOnly`, `Secure` (konfigurierbar für HTTPS-Betrieb), `SameSite=Lax/Strict`, Session-Rotation nach Login |
 | S-05 | Sichere Passwort-Speicherung (Argon2/bcrypt), Schutz gegen Brute-Force (Rate-Limiting/Sperr-Logik) |
 | S-06 | Sicherheits-Header (CSP, X-Content-Type-Options, Referrer-Policy, X-Frame-Options) |
@@ -167,12 +167,12 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | FB-01 | **Fehlermeldungen** durch Nutzer: Textfelder für Beschreibung und Schritte zum Nachvollziehen; **Bilddateien (Screenshots)** anhängbar; für Admins einsehbar mit änderbarem **Status (neu, in Bearbeitung, behoben)** |
 | FB-02 | **Featurewünsche** mit **Voting**: eine Stimme je Nutzer und Wunsch (👍 an-/abwählbar, zurücknehmbar); Sortierung nach Stimmen; Admins markieren Wünsche als **umgesetzt** (grün, ganz unten) und können Wünsche **löschen** |
 | BE-01 | **Einstellungen** der Administration als **JSON exportier- und importierbar** (ohne Passwörter) |
-| BE-02 | Beim **Image-Build werden Abhängigkeiten aktuell gehalten** (Systempakete, Python-Pakete mit kompatiblen Versionsbereichen; Frontend bewusst ohne externe JS-Bibliotheken/NPM) |
+| BE-02 | Beim **Image-Build werden Abhängigkeiten aktuell gehalten** (Systempakete; Python-Pakete seit 0.15 über das gehashte Lockfile, siehe V15-01; Frontend bewusst ohne externe JS-Bibliotheken/NPM) |
 | BE-03 | **Anwendungsname** ist konfigurierbar (Standard: „Shared-Desk-Buchung") |
 | BE-04 | **Featureübersicht** als Markdown-Dokument, geeignet für das Management |
 | BE-05 | **Persistenz**: Datenbank, Uploads und Anwendungs-Logs liegen außerhalb der Container (Bind-Mounts unter `./data/`) und überleben Container-Neustarts und Image-Updates |
 | BE-06 | **Versionierung**: Startversion **0.1**; je Version wird ein **Changelog** geführt; ein **automatischer Upgradepfad** passt die Datenbank beim Start von **jeder älteren Version** an, sodass keine Funktionen kaputt gehen |
-| BE-07 | **Doku-Sichtbarkeit** im md-Viewer dreistufig: Benutzerhandbuch für alle; Adminhandbuch, Featureübersicht und Changelog **nur für Admins** (inkl. Fachadmins); Anforderungen, User Stories und Quellcode-Referenz **nur für Volladministratoren** – nicht für normale Benutzer und Fachadmins |
+| BE-07 | **Doku-Sichtbarkeit** im md-Viewer dreistufig: Benutzerhandbuch für alle; Adminhandbuch und Featureübersicht **nur für Admins** (inkl. Fachadmins); Changelog (seit 0.16.1), Anforderungen, User Stories und Quellcode-Referenz **nur für Volladministratoren** – nicht für normale Benutzer und Fachadmins |
 
 ## 12. Erweiterungen Version 0.2
 

@@ -111,11 +111,11 @@ def test_sso(ad_sso):
 
 
 def test_sso_ohne_upn(ad_sso, konto):
-    aendern("Otto OhneUpn", userPrincipalName=["ohneupn@ad.test"])  # auch bei Wiederholung löschbar
-    aendern("Otto OhneUpn", userPrincipalName=[])
-    assert anmelden("ohneupn").ok
-    assert sso(ticket("ohneupn@AD.TEST"), host="buchung.ad.test")[0] == 303
-    assert konto("ohneupn")["auth_source"] == "ldap"  # ohne UPN gilt der Eingabename
+    aendern("Otto Upnlos", userPrincipalName=["upnlos@ad.test"])  # auch bei Wiederholung löschbar
+    aendern("Otto Upnlos", userPrincipalName=[])
+    assert anmelden("upnlos").ok
+    assert sso(ticket("upnlos@AD.TEST"), host="buchung.ad.test")[0] == 303
+    assert konto("upnlos")["auth_source"] == "ldap"  # ohne UPN gilt der Eingabename
 
 
 def test_sso_computerkonto(ad_sso, konto):

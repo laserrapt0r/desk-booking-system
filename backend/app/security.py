@@ -96,9 +96,20 @@ def token_hash(token: str) -> str:
     return _token_hash(token)
 
 
+def locked_user(db: Session, *conditions) -> User | None:
+    """Konto aktuell lesen und bis zum Commit sperren. Anmeldung, Passwortwechsel und
+    Rollenabgleich derselben Person laufen damit nacheinander. (key_share: Buchungen,
+    die nur auf das Konto verweisen, warten nicht.)"""
+    return db.scalar(select(User).where(*conditions)
+                     .with_for_update(key_share=True).execution_options(populate_existing=True))
+
+
 def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -> None:
     """Nach einer Passwortänderung: alle Sessions des Benutzers außer der aktuellen
-    (keep_token) beenden und offene Passwort-Reset-Links entwerten."""
+    (keep_token) beenden und offene Passwort-Reset-Links entwerten. Die Sperre lässt
+    eine gleichzeitige Anmeldung erst fertig werden (deren Sitzung wird dann mit
+    gelöscht) oder warten (sie sieht dann den neuen Stand)."""
+    locked_user(db, User.id == user.id)
     stmt = delete(SessionRecord).where(SessionRecord.user_id == user.id)
     if keep_token:
         stmt = stmt.where(SessionRecord.token_hash != _token_hash(keep_token))
@@ -207,7 +218,7 @@ RESET_MAX_PER_IP = 20
 def reset_request_allowed(db: Session, account: str, ip: str) -> bool:
     """Zählt die Reset-Anfrage und prüft die Grenzen je Konto(-eingabe) und IP."""
     window_start = datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES)
-    keys = {f"reset-u:{account.lower()}": RESET_MAX_PER_ACCOUNT, f"reset-ip:{ip}": RESET_MAX_PER_IP}
+    keys = {f"reset-u:{_name_key(account)}": RESET_MAX_PER_ACCOUNT, f"reset-ip:{ip}": RESET_MAX_PER_IP}
     allowed = True
     for key, limit in keys.items():
         count = db.scalar(

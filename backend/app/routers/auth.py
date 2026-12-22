@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .. import config, kerberos_auth, ldap_auth, mailer, security, settings_service
@@ -120,6 +120,7 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
     account: str | None = None  # Anmeldename des im Verzeichnis gefundenen Kontos
     local = db.scalar(select(User).where(User.username == username.lower()))
     is_local = local is not None and local.auth_source == "local"
+    checked_hash = local.password_hash if is_local else None
     if is_local and local.is_active and local.password_hash:
         if security.verify_password(local.password_hash, payload.password):
             user = local
@@ -144,6 +145,12 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
         except ldap_auth.AccountConflict as exc:
             log.error("LDAP-Anmeldung von %r abgelehnt: %s", username, exc)
 
+    if user is not None:
+        # Während der Prüfung kann das Passwort geändert oder das Konto deaktiviert
+        # worden sein: Zeile sperren und den aktuellen Stand vergleichen
+        user = security.locked_user(db, User.id == user.id)
+        if user is not None and user.password_hash != checked_hash and not account:
+            user = None
     if user is None or not user.is_active:
         security.record_login_failure(db, username, ip, account)
         raise HTTPException(status_code=401, detail="Anmeldung fehlgeschlagen. Bitte prüfen Sie Benutzername und Passwort.")
@@ -229,7 +236,8 @@ def _sso_login(request: Request, db: Session) -> Response:
 
     # Konto ermitteln (AD-Abgleich, keine Übernahme lokaler Konten)
     user = user_service.sso_user(db, username, cfg)
-    if not user.is_active:
+    user = security.locked_user(db, User.id == user.id)
+    if user is None or not user.is_active:
         raise HTTPException(status_code=403, detail="Das Konto ist deaktiviert.")
 
     token, _ = security.create_session(db, user)
@@ -272,6 +280,8 @@ def change_own_password(
     user = rec.user
     if user.auth_source != "local" or not user.password_hash:
         raise HTTPException(status_code=400, detail="Das Passwort von AD-Konten wird im Active Directory verwaltet.")
+    # Gleichzeitige Wechsel nacheinander: Der zweite prüft gegen das neue Passwort
+    security.locked_user(db, User.id == user.id)
     if security.password_change_blocked(db, user.id):
         raise HTTPException(status_code=429, detail="Zu viele Fehlversuche. Bitte warten Sie 15 Minuten und versuchen Sie es erneut.")
     if not security.verify_password(user.password_hash, payload.current_password):
@@ -362,13 +372,19 @@ class ResetConfirmPayload(BaseModel):
 
 @router.post("/auth/password-reset/confirm")
 def password_reset_confirm(payload: ResetConfirmPayload, db: Session = Depends(get_db)):
-    reset = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == security.token_hash(payload.token)))
-    if reset is None or reset.used or reset.expires_at < datetime.now():
+    # Atomar einlösen: Von gleichzeitigen Anfragen mit demselben Link gewinnt genau eine.
+    # Scheitert sie danach (4xx), macht der Rollback das Einlösen rückgängig.
+    user_id = db.scalar(
+        update(PasswordReset)
+        .where(PasswordReset.token_hash == security.token_hash(payload.token),
+               PasswordReset.used.is_(False), PasswordReset.expires_at >= datetime.now())
+        .values(used=True).returning(PasswordReset.user_id)
+    )
+    if user_id is None:
         raise HTTPException(status_code=400, detail="Der Link ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.")
-    user = reset.user
+    user = security.locked_user(db, User.id == user_id)
     if user is None or user.auth_source != "local" or not user.is_active:
         raise HTTPException(status_code=400, detail="Der Link ist ungültig.")
     _set_new_password(db, user, payload.new_password)
-    reset.used = True
     security.clear_login_failures(db, user.username)
     return {"ok": True}

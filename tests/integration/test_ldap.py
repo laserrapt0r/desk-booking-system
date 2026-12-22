@@ -1,4 +1,5 @@
 """LDAP gegen echtes OpenLDAP: Verschlüsselung, Eingaben, Konten, Rollen."""
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -103,7 +104,6 @@ def test_manuelle_und_gruppenrolle(einstellen, admin, verzeichnis, rolle, zuordn
             assert {r["name"] for r in konto(f"{neuer_name}@firma.test")["roles"]} == {r1["name"]}
 
 
-@pytest.mark.xfail(reason="braucht das Mitziehen der Namen in update_role (Zweig des Backends)")
 def test_entzug_nach_umbenannter_rolle(einstellen, admin, verzeichnis, rolle, zuordnen, konto, neuer_name):
     """Wird eine aus dem AD vergebene Rolle umbenannt, muss der Entzug weiter greifen."""
     r1 = rolle()
@@ -213,6 +213,31 @@ def test_buchen_fuer_nie_angemeldete(einstellen, admin, konto, tisch):
     assert [b["id"] for b in meine] == [r.json()["id"]]
     eigene = c.post("/api/bookings", json={"desk_id": tisch[1], "date": in_tagen(4)})
     assert eigene.status_code == 201, eigene.text
+
+
+def _import_mit(admin, tisch, name):
+    """Export des Testbereichs mit fester Zuweisung an name wieder importieren."""
+    daten = admin.get("/api/admin/export").json()
+    bereich = next(r for r in daten["rooms"] if r["room_number"].startswith("I-"))
+    bereich["desks"][0]["assigned_username"] = name
+    daten["rooms"] = [bereich]
+    return admin.post("/api/admin/import", files={"file": ("r.json", json.dumps(daten).encode())})
+
+
+def test_import_feste_arbeitsplaetze(einstellen, admin, verzeichnis, konto, tisch, neuer_name):
+    """Der Raum-Import schlägt Personen im Verzeichnis nach."""
+    person(verzeichnis, neuer_name)
+    r = _import_mit(admin, tisch, neuer_name)
+    assert r.ok, r.text
+    assert konto(f"{neuer_name}@firma.test")["auth_source"] == "ldap"
+    for name in ("gibtsnicht", "deaktiviert", "doppelt"):
+        r = _import_mit(admin, tisch, name)
+        assert r.status_code == 422 and name in r.text, r.text
+    einstellen(OPENLDAP, {"ldap.port": 9})
+    r = _import_mit(admin, tisch, "nochunbekannt")
+    assert r.status_code == 503 and "nicht erreichbar" in r.json()["detail"], r.text
+    # Bereits bekannte Personen brauchen das Verzeichnis nicht
+    assert _import_mit(admin, tisch, f"{neuer_name}@firma.test").ok
 
 
 def test_buchen_ueberlanger_name(einstellen, admin, tisch):
@@ -328,14 +353,21 @@ def test_ausfall_beim_buchen(einstellen, admin, tisch):
 
 
 def test_app_bleibt_bedienbar(einstellen, admin, stummer_server):
-    """60 Anmeldungen ohne gültiges Konto gegen ein hängendes AD: andere arbeiten weiter."""
+    """60 Anmeldungen ohne gültiges Konto gegen ein hängendes AD: andere arbeiten weiter.
+    Verglichen wird mit derselben Welle ohne LDAP, denn schon das Passwort-Hashing
+    lastet einen beschäftigten Rechner aus."""
+    def welle(status):
+        with ThreadPoolExecutor(60) as pool:
+            laufend = [pool.submit(anmelden, f"n{i}", "x", timeout=58) for i in range(60)]
+            time.sleep(1)
+            t = time.time()
+            assert admin.get("/api/me", timeout=58).ok
+            dauer = time.time() - t
+            assert {f.result().status_code for f in laufend} == {status}
+        return dauer
+    einstellen(OPENLDAP, {"ldap.enabled": False})
+    ohne = welle(401)
     einstellen(OPENLDAP, stummer_server)
-    with ThreadPoolExecutor(60) as pool:
-        laufend = [pool.submit(anmelden, f"n{i}", "x", timeout=58) for i in range(60)]
-        time.sleep(2)
-        t = time.time()
-        assert admin.get("/api/me", timeout=58).ok
-        dauer = time.time() - t
-        codes = [f.result().status_code for f in laufend]
-    print(f"/api/me nach {dauer:.1f} s")
-    assert set(codes) == {503} and dauer < 2
+    mit = welle(503)
+    print(f"/api/me: {ohne:.1f} s ohne LDAP, {mit:.1f} s mit hängendem AD")
+    assert mit < ohne + 4

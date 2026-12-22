@@ -278,11 +278,11 @@ def _check_base_url(value: str) -> None:
 
 # Wertebereiche einzelner Einstellungen (ValueError → 422)
 _RANGES: dict[str, tuple[int, int]] = {
-    "booking.horizon_days": (1, 3650),
+    "booking.horizon_days": (1, 365),
     "booking.day_start": (0, 23),
     "booking.day_end": (1, 24),
-    "booking.limit_self_per_day": (0, 1000),
-    "booking.limit_others_per_day": (0, 1000),
+    "booking.limit_self_per_day": (0, 100),
+    "booking.limit_others_per_day": (0, 100),
     "ldap.port": (1, 65535),
     "mail.port": (1, 65535),
     "reminder.lead_hours": (1, 24 * 30),
@@ -297,7 +297,9 @@ _STR_CHECKS = {
 
 def _decode(key: str, raw: str) -> Any:
     """Gespeicherten JSON-Wert lesen; Dict-Einstellungen mit dem Default mergen.
-    Unlesbare Werte fallen auf den Default zurück."""
+    Unlesbare Werte fallen auf den Default zurück; Zahlen außerhalb des (evtl. später
+    verengten) Wertebereichs gelten als nächstliegender erlaubter Wert – sonst ließe sich
+    das Einstellungsformular mit einem Altwert nicht mehr speichern."""
     try:
         value = json.loads(raw)
     except (ValueError, TypeError):
@@ -305,6 +307,9 @@ def _decode(key: str, raw: str) -> Any:
     sanitizer = _DICT_SANITIZERS.get(key)
     if sanitizer and isinstance(value, dict):
         return sanitizer(value)
+    if key in _RANGES and isinstance(value, int):
+        low, high = _RANGES[key]
+        return max(low, min(high, value))
     return value
 
 
@@ -372,6 +377,10 @@ def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -
     if (changed is None or changed & keys) and values["booking.day_start"] >= values["booking.day_end"]:
         raise ValueError("Der Buchungsbeginn (booking.day_start) muss vor dem Ende "
                          "(booking.day_end) liegen")
+    keys = {"booking.allow_daily", "booking.allow_hourly"}
+    if (changed is None or changed & keys) and not any(values[k] for k in keys):
+        raise ValueError("Tages- und Stundenbuchung können nicht beide abgeschaltet sein – "
+                         "sonst ist keine Buchung mehr möglich")
 
 
 # Gespeicherte Passwörter und das Verbindungsziel, an das sie gesendet werden.
@@ -433,7 +442,7 @@ def set_many(db: Session, updates: dict[str, Any]) -> None:
     current = get_all(db)
     merged = dict(current)
     merged.update(normalized)
-    check_consistency(merged, set(normalized))
+    check_consistency(merged, {k for k, v in normalized.items() if v != current.get(k)})
     check_secret_targets(current, merged, normalized)
     for key, value in normalized.items():
         _store(db, key, value)

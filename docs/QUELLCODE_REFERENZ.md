@@ -226,7 +226,9 @@ Erstbefüllung bei leerer Datenbank:
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` – je Buchung
   sofort committet (max. 1 Mail je Buchung, auch wenn eine spätere Mail scheitert).
 - `process_auto_presence()` / `cleanup_presence()` – automatische Anwesenheit bzw.
-  tägliche Leerung der Anwesenheitsliste (23:59, kein Verlauf).
+  tägliche Leerung der Anwesenheitsliste (23:59, kein Verlauf) samt Zurücksetzen der
+  `auto_presence*`-Felder; Reste früherer Tage räumt jeder Lauf auf (auch beim Start).
+- `reminder_text(booking, app_name)` – Betreff und Text der Erinnerungsmail.
 - `cleanup_old_bookings()` – löscht Buchungen endgültig, deren Ende länger als
   `config.BOOKING_RETENTION_DAYS` (30 Tage) zurückliegt; läuft nachts (02:30) und
   einmal beim Start.
@@ -248,7 +250,9 @@ Erstbefüllung bei leerer Datenbank:
 - `import_rooms(db, data)` – validiert, **upsertet** Bereiche per Raumnummer und Tische
   per Name; nicht mehr enthaltene Tische werden deaktiviert; unbekannte Parameter werden
   angelegt. **V1-Kompatibilität:** Layouts ohne Zimmer-Elemente erhalten automatisch ein
-  Zimmer um alle Schreibtische. Liefert Statistik-Dict.
+  Zimmer um alle Schreibtische. Liefert `{"stats": …, "warnings": […]}`; `warnings` nennt
+  Verstöße gegen die Platzierungsregeln (höchstens `MAX_WARNINGS`). Unbekannte oder
+  deaktivierte Personen in `assigned_username` → 422.
 - Geometrie: Typen `Coord` (±50 000), `Size`/`PositiveSize` (bis 50 000), `Angle`
   (±36 000), `FontSize` (0–1000), jeweils ohne NaN/Unendlich; Höchstzahlen
   `MAX_ELEMENTS` 5000, `MAX_POINTS` 1000, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
@@ -263,16 +267,19 @@ Erstbefüllung bei leerer Datenbank:
 ### 3.12a `geometry.py` (Layout-Geometrie)
 - `room_rects(layout)`, `point_in_polygon()`, `point_in_zimmer(zimmer, x, y)`,
   `zimmer_at(layout, x, y)`, `center_in_any_room(layout, x, y, w, h)`,
-  `zimmer_label_for_desk(desk)`.
+  `zimmer_label_for_desk(desk)`, `zimmer_number_for_desk(desk)` (nur Raumnummer).
 - `validate_furniture(layout, desks)` – prüft „aktive Tische nur in Zimmern" und
-  „keine Überlappung von Einrichtung" (achsenparallele Hüllrechtecke rotierter
-  Objekte, `rotated_aabb`/`overlaps`).
+  „keine Überlappung von Einrichtung" (Grobtest über Hüllrechtecke, dann exakt über
+  Trennachsen: `rotated_corners`/`rects_overlap`, 1 px Toleranz – gleiche Rechnung wie
+  `frontend/public/js/geometry.js`; Änderungen immer an beiden Stellen).
 
 ### 3.12b `services/` (Geschäftslogik)
 - `booking_rules.py` – `STATUS_ACTIVE`/`STATUS_CANCELLED`,
   `validate_date_in_range(db, day, for_booking=, cfg=None)` (bereits geladene
   Einstellungen werden wiederverwendet), `cancel_future_bookings()` (bei
-  Benutzerlöschung, Tisch-Deaktivierung und fester Zuweisung),
+  Benutzerlöschung/-deaktivierung, Tisch-Deaktivierung und fester Zuweisung),
+  `cancel_booking()`, `clear_auto_presence()`, `purge_stale_presence()`,
+  `reset_auto_presence()`,
   `lock_desks_of_rooms()` (Tische nach ID sortiert per `FOR NO KEY UPDATE` sperren –
   Editor und Import, damit Stornierung und gleichzeitige Buchung sich nicht überholen).
 - `authz.py` – `ensure_can_grant()`, `ensure_can_manage()`, `role_perms()`:
@@ -282,6 +289,8 @@ Erstbefüllung bei leerer Datenbank:
   sich mit Fremdschlüssel-Sperren, kein Deadlock bei Kreuzbuchungen) und
   Doppelbuchungsschutz (Tisch per `FOR NO KEY UPDATE`, aktueller Stand per
   `populate_existing`).
+- `assignments.py` – feste Arbeitsplätze für Editor und Import: `find_assignee()`,
+  `assign_desk()`.
 - `layout.py` – `DeskPayload`/`LayoutPayload`, `save_layout()`, `save_draft()`,
   `apply_room_text_styles()`.
 - `parameters.py` – `params_for_desks(db, ids)` / `params_for_rooms(db, ids)`
@@ -631,11 +640,15 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
   Name+IP, Rollen umbenennen/Standardrolle, NaN/Unendlich/Grenzen in Editor und
   Import, Namenslänge/NUL, Buchungsrechte nur mit `admin.rooms`, Fehlermeldungen je Tag.
 - `test_rooms.py` – Bereichs-CRUD, vorkonfigurierte Gänge (14 Zimmer, Flur-Polylinie,
-  Türen, 28 Tische, gegenüberliegende Platzierung), Editor-Speichern (Farben, Drehung,
+  Türen, 42 Tische, gegenüberliegende Platzierung), Editor-Speichern (Farben, Drehung,
   neue Tische, Parameterwerte, doppelte Namen), **Platzierungsregeln** (Tisch außerhalb
   eines Zimmers und Überlappungen → 422), Deaktivieren statt Löschen bei Buchungen,
   Löschblockade, Export/Import-Roundtrip (v2 inkl. Flur-`points`), **V1-Import-
   Kompatibilität**, Import-Validierung.
+- `test_regression_0161.py` – Korrekturen 0.16.1 und Zugriffsgrenzen einzelner Adminrechte.
+- `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
+- `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.
+- `upgrade.sh`/`upgrade_check.py` – Upgrade einer 0.15.2-Installation mit Daten.
 - `test_free_rooms.py` – Liste freier Zimmer: Grundfunktion, Stundenfenster,
   Bool-/Zahlen-Filter, unbekannter Filter → 422.
 - `test_misc.py` – Markdown-Viewer (**rollenbasiert**: Benutzerhandbuch für alle,

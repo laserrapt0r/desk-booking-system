@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import geometry, roomio, settings_service
 from ..models import Booking, Desk, Room
+from .assignments import assign_desk
 from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
 from .parameters import apply_param_values, definitions_by_name
 from .users import get_or_fetch_user
@@ -68,7 +69,7 @@ def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) 
                 select(func.count(Booking.id)).where(
                     Booking.desk_id == desk.id,
                     Booking.status == STATUS_ACTIVE,
-                    Booking.end_at >= today_start,
+                    Booking.end_at > today_start,  # Ganztags gestern endet heute 0:00
                 )
             )
             if upcoming:
@@ -146,19 +147,13 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
 
 
 def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, notices: list[str]) -> None:
-    """Fester Arbeitsplatz: dauerhafte Zuweisung an lokalen oder AD-Benutzer.
-    Buchungen anderer Personen an diesem Tisch werden dabei storniert."""
-    if not dp.assigned_username.strip():
-        desk.assigned_user_id = None
-        return
-    assigned = get_or_fetch_user(db, dp.assigned_username, purpose="für feste Zuweisung",
-                                 keep_id=desk.assigned_user_id)
-    if desk.id and desk.assigned_user_id != assigned.id:
-        cancelled = cancel_future_bookings(db, desk_id=desk.id, except_user_id=assigned.id)
-        if cancelled:
-            notices.append(f"Schreibtisch '{dp.name}' ist jetzt fest vergeben; "
-                           f"{cancelled} Buchung(en) anderer Personen wurden storniert.")
-    desk.assigned_user_id = assigned.id
+    """Fester Arbeitsplatz laut Editor (leer = keiner)."""
+    username = dp.assigned_username.strip()
+    user = get_or_fetch_user(db, username, purpose="für feste Zuweisung") if username else None
+    cancelled = assign_desk(db, desk, user)
+    if cancelled:
+        notices.append(f"Schreibtisch '{dp.name}' ist jetzt fest vergeben; "
+                       f"{cancelled} Buchung(en) anderer Personen wurden storniert.")
 
 
 def apply_room_text_styles(db: Session, room: Room) -> int:
