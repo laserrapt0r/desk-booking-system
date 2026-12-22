@@ -1,24 +1,23 @@
 # Automatische Tests
 
-End-to-End-Tests der API gegen das laufende Docker-System.
+End-to-End-Tests der API gegen ein laufendes System.
 Zusätzlich gibt es **Browser-Tests** für Editor-Interaktionen (magnetisches
 Snapping per Maus-Drag) unter [`tests/browser/`](browser/README.md).
 
-## Voraussetzungen
-
-- Das System läuft: `docker compose up -d --build`
-- Python mit `pytest` und `requests`:
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install pytest requests
-```
-
 ## Ausführen
 
+Nur Docker ist nötig. Der Wegwerf-Stack nutzt eine eigene Datenbank und einen eigenen Port;
+`./data` bleibt unberührt.
+
 ```bash
-.venv/bin/pytest tests/ -v
+tests/stack.sh test                 # alles: API-Tests + Hintergrundjobs (jobs_check.py)
+tests/stack.sh test -k import -x    # Argumente gehen an pytest
+tests/upgrade.sh                    # Upgrade von 0.15.2 mit Daten
+tests/stack.sh down                 # Stack samt Testdatenbank entfernen
 ```
+
+Gegen ein anderes laufendes System (mit `pytest` und `requests`):
+`TEST_ADMIN_PASSWORD=… pytest tests/ --ignore=tests/browser`
 
 Konfiguration über Umgebungsvariablen (optional):
 
@@ -33,6 +32,7 @@ Hinweise:
 - Der Brute-Force-Test sperrt absichtlich Anmeldeversuche; die Testsuite räumt die
   Sperrtabelle vor und nach dem Lauf über `docker compose exec db psql …` auf
   (best effort – funktioniert auch mit `sudo`).
+- `test_zz_client_ip.py` läuft zuletzt: Danach ist die Adresse der Suite 15 Minuten gesperrt.
 - Die Tests legen eigene Räume/Benutzer mit Zufallssuffix an und räumen sie wieder ab.
 - Auf einer frischen Installation verlangt das Konto `admin` einen Passwortwechsel;
   die Fixture `admin` erledigt das (Wechsel auf ein Zwischenpasswort und zurück auf

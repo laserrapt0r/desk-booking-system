@@ -25,8 +25,10 @@ und verlinkt in alle Verwaltungsbereiche.
   Stammdaten verwaltet das Active Directory; Rollen erhalten sie über das
   AD-Gruppen-Mapping (siehe unten).
 - Das eigene Konto kann nicht gelöscht oder deaktiviert werden.
-- **Löschen** eines Benutzers storniert dessen künftige Buchungen (die Tische werden
-  wieder frei).
+- **Löschen** oder **Deaktivieren** eines Benutzers storniert dessen laufende und
+  künftige Buchungen (die Tische werden wieder frei). Deaktivieren beendet außerdem sofort
+  alle Sitzungen und entwertet offene Links zum Zurücksetzen des Passworts; beim
+  Reaktivieren ist eine neue Anmeldung nötig. Feste Arbeitsplätze bleiben zugewiesen.
 
 ## 3. Rollen, Rechte & AD-Gruppen
 
@@ -35,10 +37,10 @@ Berechtigungen werden über **Rollen** vergeben:
 | Berechtigung | Bedeutung |
 |--------------|-----------|
 | Schreibtische buchen | Buchungen für sich selbst anlegen |
-| Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen |
-| Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen |
+| Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen (nur zusammen mit „Schreibtische buchen" wirksam) |
+| Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer gebucht hat" ausgeschaltet ist) **und stornieren** |
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
-| Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter |
+| Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter; außerdem Fehlermeldungen und Featurewünsche |
 
 Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Systemrollen:
 nicht löschbar, nicht umbenennbar, Berechtigungen lassen sich nur ergänzen, nicht
@@ -296,12 +298,20 @@ Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exp
 ungültige Farbangaben werden mit einer Fehlermeldung abgelehnt; Tische, die durch den
 Import deaktiviert werden, verlieren ihre künftigen Buchungen.
 
+- **Feste Arbeitsplätze:** Kennt das System eine zugewiesene Person nicht (auch nicht im
+  AD) oder ist ihr Konto deaktiviert, wird der gesamte Import mit Nennung des Namens
+  abgelehnt. Legen Sie das Konto an oder entfernen Sie `assigned_username` in der Datei.
+- **Platzierung:** Tische außerhalb eines Zimmers und Überlappungen werden importiert, aber
+  als Hinweise gemeldet. Der Editor speichert den Bereich erst wieder, wenn sie behoben sind.
+
 ## 4a. Objekte (Maße & Mouseover)
 
 Unter dem Menüpunkt **Objekte** (vorher „Objekt-Maße") legen Sie je Objekttyp zwei
 Voreinstellungen fest: das **Standardverhalten des Mouseovers** im Buchungsplan
 (Checkbox „Mouseover im Buchungsplan"; standardmäßig aktiv für Feuerlöscher,
-Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server und Spind-Schrank – Schreibtische
+Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server, Spind-Schrank, Wasserspender,
+Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen/Herren/barrierefrei,
+Dusche, Fluchtweg links/rechts, Viko-System, Tischkicker und Aktenvernichter – Schreibtische
 zeigen stattdessen immer ihre Buchungen) sowie die voreingestellten Maße
 (Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte fest –
 vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim Einfügen
@@ -313,8 +323,8 @@ Auslieferungswerte wiederherstellen (anschließend speichern).
 
 Unter **Buchungen** sehen Sie **alle Buchungen aller Personen** in einer einstellbaren
 **Datumsspanne** – mit Schreibtisch, Raum (Zimmer), Bereich, „Gebucht für/von" und Status.
-Aktive Buchungen können Sie dort **aufheben** (Rückfrage, danach als „storniert"
-gekennzeichnet).
+Laufende und künftige Buchungen können Sie dort **aufheben** (Rückfrage, danach als
+„storniert" gekennzeichnet); beendete lassen sich nicht mehr ändern.
 
 **Aufbewahrung:** Buchungen werden **30 Tage nach ihrem Ende automatisch endgültig
 gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Die Übersicht
@@ -340,9 +350,9 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 ## 6. Buchungs- & Systemeinstellungen
 
 - **Name der Anwendung** (Standard: „Shared-Desk-Buchung").
-- **Buchungshorizont** (Tage im Voraus; Standard 28 Tage = 4 Wochen),
-  **tage-/stundenweise Buchung** und das Buchungszeitfenster (von/bis Stunde).
-- **Tageslimits** (jeweils **0 = unbegrenzt**): **eigene Buchungen** pro Person
+- **Buchungshorizont** (Tage im Voraus; Standard 28 Tage = 4 Wochen, höchstens 365),
+  **tage-/stundenweise Buchung** (mindestens eine muss aktiv sein) und das Buchungszeitfenster (von/bis Stunde).
+- **Tageslimits** (jeweils **0 = unbegrenzt**, höchstens 100): **eigene Buchungen** pro Person
   und Tag (Standard **1**) sowie **Buchungen für andere Personen** – intern und
   extern zusammen – pro buchender Person und Tag (Standard **6**). Über dem
   Limit lehnt das System die Buchung mit einer Meldung ab; stornierte
@@ -361,8 +371,9 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 - **Passwort vergessen:** Der Reset-Link in der E-Mail wird aus der **Basis-URL** der
   Anwendung gebildet (Einstellung `app.base_url`, z. B. `https://buchung.firma.de`;
   ersatzweise vom technischen Betrieb als `PUBLIC_BASE_URL` hinterlegt). Ist keine
-  Basis-URL konfiguriert, wird **keine** Reset-Mail verschickt. Je Konto werden
-  höchstens 5 Anfragen in 15 Minuten bearbeitet (je IP-Adresse 20); der Login des
+  Basis-URL konfiguriert, wird **keine** Reset-Mail verschickt. Je Eingabe
+  (Benutzername oder E-Mail-Adresse) werden höchstens 5 Anfragen in 15 Minuten bearbeitet
+  (je IP-Adresse 20); der Login des
   Kontos bleibt davon unberührt. Nach einem Reset bzw.
   einer Passwortänderung werden alle anderen Sitzungen des Kontos beendet und noch
   offene Reset-Links ungültig.
@@ -413,11 +424,11 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 ## 7a. Version, Changelog & Hilfe-Sichtbarkeit
 
 - Die installierte **Version** sehen Sie in der Fußzeile jeder Seite; das **Changelog**
-  ist für Admins unter *Hilfe* abrufbar. Datenbank-Upgrades laufen beim Start
+  ist für Volladministratoren unter *Hilfe* abrufbar. Datenbank-Upgrades laufen beim Start
   automatisch – von jeder älteren Version.
 - Sichtbarkeit der Hilfe-Dokumente: **Benutzerhandbuch** für alle;
-  **Adminhandbuch, Featureübersicht, Changelog** für alle Admins (auch Fachadmins);
-  **Anforderungen, User Stories, Quellcode-Referenz** nur für **Volladministratoren**
+  **Adminhandbuch, Featureübersicht** für alle Admins (auch Fachadmins);
+  **Changelog, Anforderungen, User Stories, Quellcode-Referenz** nur für **Volladministratoren**
   (alle drei Admin-Berechtigungen).
 
 ## 8. Mailserver & Erinnerungen

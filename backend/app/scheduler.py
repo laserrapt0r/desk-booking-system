@@ -6,10 +6,10 @@ from datetime import date, datetime, time, timedelta
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import delete, select
 
-from . import config, mailer, settings_service
+from . import config, geometry, mailer, settings_service
 from .db import SessionLocal
 from .models import Booking, Presence
-from .services.booking_rules import STATUS_ACTIVE
+from .services.booking_rules import STATUS_ACTIVE, purge_stale_presence, reset_auto_presence
 
 log = logging.getLogger(__name__)
 
@@ -18,11 +18,14 @@ _scheduler: BackgroundScheduler | None = None
 
 def process_auto_presence() -> None:
     """Setzt Nutzer mit aktivierter Auto-Anwesenheit ab der gewählten Uhrzeit
-    des Buchungstags auf 'anwesend' (höchstens einmal je Buchung)."""
+    des Buchungstags auf 'anwesend' (höchstens einmal je Buchung). Reste früherer
+    Tage (Server lief am Tagesende nicht) werden vorher entfernt."""
     with SessionLocal() as db:
         try:
             now = datetime.now()
             today_start = datetime.combine(date.today(), time.min)
+            purge_stale_presence(db)
+            reset_auto_presence(db, until=today_start)
             bookings = db.scalars(
                 select(Booking).where(
                     Booking.status == STATUS_ACTIVE,
@@ -33,8 +36,7 @@ def process_auto_presence() -> None:
                 )
             ).all()
             for booking in bookings:
-                if booking.user_id is None:
-                    booking.auto_presence_done = True
+                if booking.user is None or not booking.user.is_active:
                     continue
                 trigger = max(
                     datetime.combine(date.today(), time(hour=int(booking.auto_presence_hour))),
@@ -42,10 +44,10 @@ def process_auto_presence() -> None:
                 )
                 if now < trigger:
                     continue
-                room_number = booking.desk.room.room_number if booking.desk and booking.desk.room else ""
-                existing = db.get(Presence, booking.user_id)
-                if existing is None:
-                    db.add(Presence(user_id=booking.user_id, room_number=room_number, auto=True))
+                if db.get(Presence, booking.user_id) is None:
+                    db.add(Presence(user_id=booking.user_id, auto=True,
+                                    room_number=geometry.zimmer_number_for_desk(booking.desk)))
+                    db.flush()
                 booking.auto_presence_done = True
             db.commit()
         except Exception:  # noqa: BLE001
@@ -70,15 +72,38 @@ def cleanup_old_bookings() -> None:
 
 
 def cleanup_presence() -> None:
-    """Löscht am Tagesende sämtliche Anwesenheits-Einträge (kein Verlauf)."""
+    """Löscht am Tagesende sämtliche Anwesenheits-Einträge und die Angaben zur
+    automatischen Anwesenheit an den Buchungen des Tages (kein Verlauf)."""
     with SessionLocal() as db:
         try:
             db.execute(delete(Presence))
+            reset_auto_presence(db, until=datetime.combine(date.today(), time.min) + timedelta(days=1))
             db.commit()
             log.info("Anwesenheitsliste zum Tagesende geleert.")
         except Exception:  # noqa: BLE001
             log.exception("Fehler beim Leeren der Anwesenheitsliste")
             db.rollback()
+
+
+def reminder_text(booking: Booking, app_name: str) -> tuple[str, str]:
+    """(Betreff, Text) der Erinnerungsmail."""
+    desk = booking.desk
+    room = desk.room
+    zimmer = geometry.zimmer_label_for_desk(desk)
+    when = (
+        booking.start_at.strftime("%d.%m.%Y (ganztägig)")
+        if booking.is_full_day
+        else f"{booking.start_at.strftime('%d.%m.%Y %H:%M')}–{booking.end_at.strftime('%H:%M')} Uhr"
+    )
+    return f"Erinnerung: Buchung {desk.name}", (
+        f"Guten Tag {booking.user.display_name},\n\n"
+        f"dies ist eine Erinnerung an Ihre Schreibtischbuchung:\n\n"
+        f"  Schreibtisch: {desk.name}\n"
+        + (f"  Raum: {zimmer}\n" if zimmer else "")
+        + f"  Bereich: {room.name} ({room.room_number})\n"
+        f"  Zeitraum: {when}\n\n"
+        f"Viele Grüße\n{app_name}"
+    )
 
 
 def process_reminders() -> None:
@@ -102,23 +127,11 @@ def process_reminders() -> None:
                 if user is None or not user.email:
                     booking.reminder_sent = True  # keine Zustellmöglichkeit
                     continue
-                desk = booking.desk
-                room = desk.room if desk else None
-                when = (
-                    booking.start_at.strftime("%d.%m.%Y (ganztägig)")
-                    if booking.is_full_day
-                    else f"{booking.start_at.strftime('%d.%m.%Y %H:%M')}–{booking.end_at.strftime('%H:%M')} Uhr"
-                )
-                body = (
-                    f"Guten Tag {user.display_name},\n\n"
-                    f"dies ist eine Erinnerung an Ihre Schreibtischbuchung:\n\n"
-                    f"  Schreibtisch: {desk.name if desk else '–'}\n"
-                    f"  Raum: {room.name} ({room.room_number})\n"
-                    f"  Zeitraum: {when}\n\n"
-                    f"Viele Grüße\n{cfg['app.name']}"
-                )
+                if not user.is_active:
+                    continue
+                subject, body = reminder_text(booking, cfg["app.name"])
                 try:
-                    mailer.send_mail(db, user.email, f"Erinnerung: Buchung {desk.name if desk else ''}", body)
+                    mailer.send_mail(db, user.email, subject, body)
                     booking.reminder_sent = True
                     # Sofort festschreiben: Scheitert eine spätere Mail bzw. der
                     # Job, würde diese Erinnerung sonst erneut verschickt
@@ -140,9 +153,10 @@ def start() -> BackgroundScheduler:
     _scheduler.add_job(cleanup_presence, "cron", hour=23, minute=59, id="presence_cleanup")
     _scheduler.add_job(cleanup_old_bookings, "cron", hour=2, minute=30, id="booking_cleanup")
     _scheduler.start()
-    # Einmal sofort aufräumen, damit die Frist auch greift, wenn der Server
+    # Einmal sofort aufräumen, damit die Fristen auch greifen, wenn der Server
     # zur nächtlichen Job-Zeit nicht läuft.
     cleanup_old_bookings()
+    process_auto_presence()
     return _scheduler
 
 

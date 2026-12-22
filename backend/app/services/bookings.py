@@ -54,7 +54,10 @@ def resolve_target(db: Session, payload: BookingPayload, actor: User) -> tuple[U
     if payload.for_username and payload.for_username.strip().lower() != actor.username:
         _require_others_perm(actor)
         # Unbekannte AD-Benutzer (noch nie angemeldet) werden aus dem AD übernommen
-        return get_or_fetch_user(db, payload.for_username, purpose="wurde"), None
+        user = get_or_fetch_user(db, payload.for_username, purpose="wurde")
+        if not user.is_active:
+            raise HTTPException(status_code=422, detail=f"Das Konto '{user.username}' ist deaktiviert.")
+        return user, None
     return actor, None
 
 
@@ -136,6 +139,12 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
 
     target_user, external_name = resolve_target(db, payload, actor)
     for_self = external_name is None and target_user is not None and target_user.id == actor.id
+    if payload.auto_presence and for_self and not payload.full_day \
+            and payload.auto_presence_hour >= payload.end_hour:
+        raise HTTPException(
+            status_code=422,
+            detail="Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen.",
+        )
     _check_daily_limit(db, cfg, actor, payload.date, for_self)
 
     conflict = db.scalar(

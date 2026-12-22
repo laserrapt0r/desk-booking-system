@@ -24,7 +24,8 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
-| `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen). Muss dafür in `docker-compose.yml` beim Dienst `backend` unter `environment` durchgereicht werden |
+| `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
+| `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
 
 ### 1.2 Erstanmeldung
 
@@ -35,7 +36,7 @@ Bei der Erstinbetriebnahme wird das Konto **`admin`** mit dem Passwort aus
 > Passwortwechsel (alle anderen Funktionen bleiben bis dahin gesperrt).
 > Passwörter werden ausschließlich als Argon2-Hash gespeichert.
 
-Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 28 Schreibtischen
+Außerdem werden zwei Beispiel-Gänge (G1, G2) mit je 14 Zimmern und 42 Schreibtischen
 angelegt.
 
 ## 2. Architektur / Container
@@ -50,6 +51,11 @@ Nur der Frontend-Port (8080) ist nach außen exponiert. Die **Datenbank ist pers
 Alle Daten liegen außerhalb der Container im Projektverzeichnis `./data/` und überleben
 `docker compose down` sowie Image-Updates. Container-Logs (stdout) sind zusätzlich über
 `docker compose logs` abrufbar und per json-file-Treiber rotiert (10 MB × 5).
+
+**Zugriffslogs:** Nur nginx protokolliert Zugriffe. Das Backend läuft mit
+`--no-access-log`, damit sich nicht ablesen lässt, wann von welcher Adresse eine
+Anwesenheit gebucht wurde (Anforderung V3-01). Ein vorgelagerter Proxy sollte
+`/api/presence` ebenfalls nicht protokollieren.
 
 ## 3. Betrieb
 
@@ -162,11 +168,13 @@ docker compose build backend
 
 ## 4. Automatische Tests
 
-End-to-End-Testsuite gegen das laufende System (Details: `tests/README.md`):
+Die Tests laufen in einem eigenen Wegwerf-Stack (eigene Datenbank, eigener Port; `./data`
+bleibt unberührt). Details: `tests/README.md`.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest requests
-.venv/bin/pytest tests/ -v
+tests/stack.sh test     # API-Tests und Hintergrundjobs
+tests/upgrade.sh        # Upgrade von 0.15.2 mit Daten
+tests/stack.sh down     # Stack samt Testdatenbank entfernen
 ```
 
 ## 5. Zurücksetzen auf Auslieferungszustand
@@ -197,7 +205,7 @@ sudo chown -R 1000 ./data/app
 
 ## 5b. Versionierung & Datenbank-Upgrades
 
-Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`, aktuell **0.15.2**)
+Die Anwendungsversion steht in `backend/app/config.py` (`APP_VERSION`)
 und wird in der Fußzeile sowie unter `/api/health` angezeigt. Änderungen werden in
 `docs/CHANGELOG.md` dokumentiert.
 
@@ -210,22 +218,20 @@ git pull && docker compose build --pull && docker compose up -d
 ```
 
 Neue Versionen: `APP_VERSION` erhöhen, Migrationseintrag in `migrations.py`
-anhängen (niemals bestehende ändern), Changelog pflegen und den **Asset-Cache-Buster**
-in den HTML-Dateien aktualisieren, damit Browser die neuen JS/CSS-Dateien laden:
-
-```bash
-# ?v=<alt> durch die neue Version ersetzen (statische Referenzen auf /js und /css)
-grep -rl '?v=' frontend/public --include="*.html" \
-  | xargs sed -i -E 's#(/(js/[a-z0-9-]+\.js|css/app\.css))\?v=[0-9.]+#\1?v=NEUE_VERSION#g'
-```
+anhängen (niemals bestehende ändern), Changelog pflegen und `tests/upgrade.sh` ausführen.
+Ein Cache-Busting der JS/CSS-Dateien ist nicht nötig: nginx lässt Browser sie bei jedem
+Aufruf auf Änderungen prüfen.
 
 ## 6. Abhängigkeiten aktuell halten
 
-Bei jedem `docker compose build` werden automatisch aktualisiert: Basis-Images
-(`python:3.12-slim`, `nginx:alpine`), Systempakete (`apt-get upgrade` / `apk upgrade`)
-und Python-Pakete (kompatible `~=`-Versionsbereiche, `pip install --upgrade`).
-Das Frontend verwendet bewusst keine externen JavaScript-Bibliotheken (kein npm) –
-regelmäßige Rebuilds genügen:
+Ein Rebuild mit `--pull` aktualisiert Basis-Images (`python:3.12-slim`, `nginx:alpine`,
+`postgres:16-alpine`) und Systempakete (`apt-get upgrade` / `apk upgrade`), sofern Docker die
+Schicht nicht aus dem Cache nimmt (sicher mit `--no-cache`).
+
+**Python-Pakete aktualisiert ein Rebuild NICHT:** Sie sind im gehashten Lockfile
+`backend/requirements.lock` festgeschrieben. Sicherheitsupdates erfordern ein neues Lockfile
+(Abschnitt 3a) – Hinweise darauf geben die CI-Scans und Dependabot. Das Frontend verwendet
+bewusst keine externen JavaScript-Bibliotheken (kein npm).
 
 ```bash
 docker compose build --pull && docker compose up -d

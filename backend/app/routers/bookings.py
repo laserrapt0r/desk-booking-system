@@ -10,7 +10,8 @@ from ..db import get_db
 from ..deps import get_current_user, require_perms
 from ..models import Booking, User
 from ..services import bookings as booking_service
-from ..services.booking_rules import STATUS_ACTIVE, STATUS_CANCELLED
+from ..services.booking_rules import STATUS_ACTIVE
+from ..services.booking_rules import cancel_booking as cancel
 from ..services.bookings import BookingPayload
 
 router = APIRouter(prefix="/api")
@@ -81,8 +82,9 @@ def cancel_booking(
     allowed = user.id in (booking.user_id, booking.booked_by_id) or user.has_perm("admin.rooms")
     if not allowed:
         raise HTTPException(status_code=403, detail="Keine Berechtigung, diese Buchung zu stornieren.")
-    booking.status = STATUS_CANCELLED
-    booking.cancelled_at = datetime.now()
+    if booking.end_at <= datetime.now():
+        raise HTTPException(status_code=409, detail="Beendete Buchungen können nicht mehr storniert werden.")
+    cancel(db, booking)
     return {"ok": True}
 
 

@@ -3,10 +3,10 @@
 Rollenbasierte Sichtbarkeit in drei Stufen:
 - "user":      alle angemeldeten Benutzer (Benutzerhandbuch)
 - "admin":     Benutzer mit mindestens einer admin.*-Berechtigung, also auch
-               Fachadmins (Adminhandbuch, Featureübersicht, Changelog)
+               Fachadmins (Adminhandbuch, Featureübersicht)
 - "fulladmin": nur Volladministratoren mit allen admin.*-Berechtigungen
-               (Entwicklungsdokumente: Anforderungen, User Stories,
-               Quellcode-Referenz – nicht für normale Benutzer und Fachadmins)
+               (Changelog – nennt auch Betriebsdetails – und die
+               Entwicklungsdokumente: Anforderungen, User Stories, Quellcode-Referenz – nicht für normale Benutzer und Fachadmins)
 
 Technische Betriebsdokumentation (Docker, Startpasswörter) ist bewusst NICHT über
 die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md).
@@ -28,7 +28,7 @@ DOCUMENTS = {
     "benutzerhandbuch": ("BENUTZERHANDBUCH.md", "Benutzerhandbuch", "user"),
     "adminhandbuch": ("ADMINHANDBUCH.md", "Adminhandbuch", "admin"),
     "features": ("FEATUREUEBERSICHT.md", "Featureübersicht", "admin"),
-    "changelog": ("CHANGELOG.md", "Changelog", "admin"),
+    "changelog": ("CHANGELOG.md", "Changelog", "fulladmin"),
     "anforderungen": ("ANFORDERUNGEN.md", "Anforderungen", "fulladmin"),
     "userstories": ("USER_STORIES.md", "User Stories", "fulladmin"),
     "quellcode": ("QUELLCODE_REFERENZ.md", "Quellcode-Referenz", "fulladmin"),

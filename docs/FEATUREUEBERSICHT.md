@@ -58,7 +58,8 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
   Dependabot-Updates mit Karenzzeit.
 - Betrieb vollständig **on-premises** in Docker-Containern (PostgreSQL als Datenbank;
   Dateirechte des Datenverzeichnisses repariert der Backend-Container beim Start selbst) –
-  keine Cloud-Abhängigkeit; Abhängigkeiten werden bei jedem Image-Build aktualisiert.
+  keine Cloud-Abhängigkeit; Systempakete werden beim Image-Build aktualisiert, Python-Pakete
+  gezielt über das Lockfile.
 
 ## Barrierefreiheit
 

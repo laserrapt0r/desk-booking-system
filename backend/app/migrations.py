@@ -14,8 +14,6 @@ Regeln für neue Versionen:
 2. Hier einen Eintrag (version, [statements]) ANHÄNGEN – niemals bestehende
    Einträge ändern.
 3. docs/CHANGELOG.md ergänzen.
-4. Den Asset-Cache-Buster in den HTML-Dateien aktualisieren, damit Browser die
-   neuen JS/CSS-Dateien laden (Skript siehe docs/BETRIEB.md, Abschnitt 5a).
 """
 import json
 import logging
@@ -210,6 +208,16 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             # Keine Schema-Änderung: Sicherheitskorrekturen (neue Einstellungen
             # app.base_url und kerberos.realm sind Key-Value mit Defaults) und
             # Umbau der Backend-Struktur
+        ],
+    ),
+    (
+        "0.16.1",
+        [
+            # Sitzungen und offene Reset-Links bereits deaktivierter Konten beenden
+            # (geschieht ab jetzt beim Deaktivieren)
+            "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE NOT is_active)",
+            "UPDATE password_resets SET used = TRUE WHERE NOT used "
+            "AND user_id IN (SELECT id FROM users WHERE NOT is_active)",
         ],
     ),
 ]

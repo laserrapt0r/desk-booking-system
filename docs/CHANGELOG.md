@@ -4,6 +4,45 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.16.1 (22.12.2026)
+
+### Behoben (Sicherheit und Datenschutz)
+- **Deaktivierte Konten:** Deaktivieren beendet alle Sitzungen, entwertet offene
+  Reset-Links und storniert die künftigen Buchungen (wie beim Löschen). Bisher lebten
+  alte Sitzungen beim Reaktivieren wieder auf und die Plätze blieben belegt. Für
+  deaktivierte Konten kann nicht mehr gebucht werden, Erinnerungsmails entfallen.
+- **Beendete Buchungen sind unveränderlich:** Stornieren war nur in der Oberfläche auf
+  laufende und künftige Buchungen beschränkt; jetzt prüft es auch der Server.
+- **Kein Anwesenheitsverlauf:** Die Angaben zur automatischen Anwesenheit an der Buchung
+  werden am Tagesende zurückgesetzt (auch im Altbestand). Das Backend schreibt kein
+  Zugriffslog mehr, aus dem sich der Zeitpunkt der Anwesenheitsbuchung ablesen ließe.
+- **AD-Rollen nach Umbenennung:** Wird eine Rolle umbenannt, erkennt die Anmeldung sie
+  weiterhin als AD-verwaltet; bisher blieb sie trotz Entzug der AD-Gruppe erhalten.
+- **Import und feste Arbeitsplätze:** Unbekannte oder deaktivierte Personen brechen den
+  Import mit Namensnennung ab; bisher wurden ihre Plätze unbemerkt frei buchbar.
+  AD-Konten, die sich noch nie angemeldet haben, werden im AD nachgeschlagen.
+- **Changelog in der Hilfe** nur noch für Volladministratoren (nennt Betriebsdetails).
+
+### Behoben
+- **Gedrehte Tische:** Der Server prüft Überlappungen wie der Editor an der tatsächlich
+  gedrehten Form; bisher ließen sich gültige Pläne teils nicht speichern.
+- **Automatische Anwesenheit** trägt die Raumnummer des Zimmers ein statt der Kennung des
+  Bereichs, endet beim Freigeben der Buchung und bleibt nach einem Serverausfall am
+  Tagesende nicht mehr aus. Eine Uhrzeit nach dem Buchungsende wird abgelehnt.
+- **Erinnerungsmail** nennt Zimmer und Bereich.
+- **Schreibtisch löschen:** Eine gestrige Ganztagsbuchung löst keine Rückfrage zu
+  „heutigen/zukünftigen" Buchungen mehr aus.
+- **Einstellungen:** Der Server erzwingt dieselben Grenzen wie die Oberfläche
+  (Buchungshorizont 365 Tage, Tageslimits 100); höhere Altwerte gelten als Höchstwert.
+  Tages- und Stundenbuchung lassen sich nicht mehr gleichzeitig abschalten.
+
+### Geändert
+- **Import** meldet Verstöße gegen die Platzierungsregeln als Hinweise.
+
+### Technisch
+- `tests/upgrade.sh` prüft das Upgrade von 0.15.2, `tests/jobs_check.py` die
+  Hintergrundjobs.
+
 ## Version 0.16.0 (22.12.2026)
 
 ### Behoben (Sicherheit)

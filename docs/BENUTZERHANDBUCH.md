@@ -27,7 +27,7 @@ die Sitzung.
      Grün = frei, gelb = im Tagesverlauf teilweise belegt, rot = ganztägig belegt,
      lila = fester Arbeitsplatz, grau = nicht buchbar (der Status steht zusätzlich
      als Text am Tisch). Mit den
-     **Zoom**-Schaltflächen (oder Strg + Mausrad) vergrößern Sie den Plan. Wenn Sie mit
+     **Zoom**-Schaltflächen (oder dem Mausrad über dem Plan) vergrößern Sie den Plan. Wenn Sie mit
      der Maus **über einen Schreibtisch fahren**, zeigt ein Tooltip, wer ihn am gewählten
      Tag in welchem Zeitraum gebucht hat. Die **Legende** unter dem Plan erklärt die
      Farben und Symbole.
@@ -84,7 +84,8 @@ Buchungen zählen nicht mit.
 Oben auf der Buchungsseite finden Sie zwei Bereiche:
 
 - **Meine Reservierungen heute**: Ihre heutigen Buchungen (Raumnummer, Uhrzeit).
-  Über **Freigeben** können Sie eine Reservierung sofort für andere freigeben.
+  Über **Freigeben** können Sie eine Reservierung sofort für andere freigeben; eine durch
+  diese Buchung automatisch gesetzte Anwesenheit endet damit ebenfalls.
 - **Anwesenheit**: Die freiwillige Möglichkeit, die Anwesenheit mitzuteilen, dient dazu,
   anderen anwesenden KollegInnen eine Übersicht zu geben, wer gerade anwesend ist (für
   Smalltalk oder gemeinsame Pausen). Die Anwesenheit wird nicht dauerhaft gespeichert
@@ -100,7 +101,8 @@ Oben auf der Buchungsseite finden Sie zwei Bereiche:
   mit festen Büros können sich ein- und ausbuchen.
 
 Im Buchungsdialog können Sie zusätzlich wählen, dass Sie am Buchungstag **automatisch
-als anwesend** angezeigt werden (ab einer wählbaren Uhrzeit, Standard 8:00). Diese
+als anwesend** angezeigt werden (ab einer wählbaren Uhrzeit vor dem Ende der Buchung,
+Standard 8:00). Diese
 Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 
 ## 2b. Kalender & Feiertage
@@ -121,7 +123,7 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 
 Unter **Meine Buchungen** sehen Sie alle Buchungen, die für Sie oder von Ihnen angelegt
 wurden – mit Datum, Uhrzeit, Schreibtisch, Raum (dem Zimmer, in dem der Schreibtisch
-steht) und Bereich. Zukünftige Buchungen können Sie
+steht) und Bereich. Laufende und zukünftige Buchungen können Sie
 dort **stornieren**. Falls freigeschaltet, blenden Sie mit „Vergangene Buchungen anzeigen"
 auch frühere Buchungen ein. Buchungen werden **30 Tage nach ihrem Ende automatisch
 gelöscht** – weiter zurück reicht kein Verlauf.
