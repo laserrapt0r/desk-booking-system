@@ -213,7 +213,8 @@ def check_round_0210(db, user) -> None:
         def has_extn(self, _name): return False
         def send_message(self, msg): self.sent.append(msg["To"])
         def quit(self): pass
-    settings_service.set_many(db, {"mail.enabled": True, "mail.host": "x", "mail.security": "none", "mail.username": ""})
+    settings_service.set_many(db, {"mail.enabled": True, "mail.host": "x", "mail.security": "none", "mail.username": "",
+                                   "mail.password": "x"})
     real, smtplib.SMTP = smtplib.SMTP, Server
     try:
         mailer.send_mail(db, "a@b.de", "s", "t")
