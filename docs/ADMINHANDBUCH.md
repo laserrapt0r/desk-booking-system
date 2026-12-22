@@ -162,6 +162,16 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Die Auswahl wird gemeinsam verschoben (Maus-Drag auf ein Objekt der Auswahl oder
   Pfeiltasten) und mit **Entf** gemeinsam gelöscht (Rückfrage); die Eigenschaften
   sind dabei ausgegraut.
+- **Duplizieren und Kopieren:** **„Duplizieren"** (Strg+D) legt eine Kopie der Auswahl auf den
+  nächsten freien Platz, möglichst rechts daneben; **„Kopieren"** (Strg+C) und
+  **„Einfügen"** (Strg+V) tun dasselbe in zwei Schritten. Per **Rechtsklick → „Kopie hier
+  einfügen"** bestimmen Sie die Stelle selbst. Ein **Zimmer** wird samt Tischen,
+  Einrichtung, Türen und Fenstern kopiert und teilt sich die Wand mit dem Original. Die
+  Kopie ist danach als Ganzes ausgewählt und lässt sich gemeinsam verschieben. Tische
+  erhalten neue Namen; **Raumnummern und feste Zuweisungen** vergeben Sie bitte neu.
+- **Auswahl drehen:** Winkel in Grad eintragen und **↺/↻** daneben anklicken. Zimmer drehen
+  sich mit ihrem Inhalt, eine Mehrfachauswahl als Ganzes um ihre Mitte. Würden Tische
+  dabei außerhalb eines Zimmers liegen oder sich überlappen, wird das Drehen abgelehnt.
 - **Verschieben:** Objekt anklicken und ziehen (globales 1-cm-Raster – so passen auch
   gedrehte Elemente bündig zusammen). **Wände, Gangabschnitte und Zimmer** rasten beim
   Verschieben magnetisch bündig aneinander ein (Ecke-an-Ecke bevorzugt,
@@ -213,6 +223,9 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Kante ändern). Ein **Klick ohne Ziehen** wählt die Wand aus (Hervorhebung) und öffnet
   ein **kleines Feld direkt an der Wand**, in das Sie die Länge in Metern eintragen –
   beim Abwählen verschwindet es. Alle Wandlängen stehen zusätzlich in den Eigenschaften.
+  Beim Ändern einer Länge rückt nur die **Nachbarwand parallel**; alle Winkel bleiben
+  erhalten (ein Rechteck bleibt ein Rechteck, ein L-Zimmer rechtwinklig). Geht die Form
+  mit der Länge nicht auf, meldet es der Editor und ändert nichts.
 - **Zimmer-Beschriftung:** Name, Raumnummer und m²-Angabe rotieren mit dem Zimmer und
   lassen sich über den gelben Griff **frei verschieben**. Ohne eigene Lage steht der
   Block im Rechteck oben in der Mitte, sonst mittig **im** Zimmer – auch bei L-, U- und
@@ -271,7 +284,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten um **0,1 m**
   verschieben, mit **Shift um 0,01 m** (Feinjustage); alle Werte sind auch als
   Zahlen editierbar.
-- **Ansicht drehen:** Über die Schaltflächen **↺/↻** dreht sich die Ansicht in
+- **Ansicht drehen** (nur die Darstellung; Beschriftungen bleiben lesbar): Über die Schaltflächen **↺/↻** dreht sich die Ansicht in
   15°-Schritten; der Winkel ist auch **als Zahl frei eingebbar** („Zurücksetzen"
   stellt 0° her). Bei gedrehter Ansicht werden **neue Objekte passend zum Drehwinkel
   eingefügt**, es wird **am Mauszeiger korrekt gezoomt**, und das **Verschieben mit

@@ -566,6 +566,9 @@ button.vote-active { background: var(--primary-light); border-color: var(--prima
 .editor-svg, .editor-svg .pan-surface { cursor: grab; }
 .editor-svg.panning, .editor-svg.panning .pan-surface { cursor: grabbing; }
 .editor-props .field { margin-bottom: 0.55rem; }
+.turn-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.turn-group label { margin: 0; white-space: nowrap; }
+.turn-group input { width: 5rem; }
 .editor-toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
 /* Auswahl-Hervorhebung wird als SVG (.sel-outline) in der Weltgruppe gezeichnet,
    damit sie bei gedrehter Ansicht korrekt mitrotiert. */

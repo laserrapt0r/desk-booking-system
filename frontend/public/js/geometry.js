@@ -178,6 +178,34 @@ export function polygonSelfIntersects(points) {
   return false;
 }
 
+/** Überlagern sich zwei Polygone (beliebige Form)? Berührung an Kanten oder
+ *  Ecken zählt nicht; exakt gleiche Polygone vorher leicht verkleinern. */
+export function polygonsOverlap(a, b) {
+  const range = (points, key) => [Math.min(...points.map((p) => p[key])), Math.max(...points.map((p) => p[key]))];
+  for (const key of ["x", "y"]) {
+    const [minA, maxA] = range(a, key);
+    const [minB, maxB] = range(b, key);
+    if (maxA <= minB || maxB <= minA) return false;
+  }
+  if (a.some((p) => pointInPolygon(p.x, p.y, b)) || b.some((p) => pointInPolygon(p.x, p.y, a))) return true;
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return a.some((p, i) => {
+    const q = a[(i + 1) % a.length];
+    return b.some((r, j) => {
+      const s = b[(j + 1) % b.length];
+      return side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0;
+    });
+  });
+}
+
+/** Schnittpunkt zweier Geraden (je Punkt + Richtung); null bei (fast) parallelen. */
+export function lineIntersection(p, u, q, v) {
+  const det = u.x * v.y - u.y * v.x;
+  if (Math.abs(det) < 1e-3 * Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)) return null;
+  const t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / det;
+  return { x: p.x + u.x * t, y: p.y + u.y * t };
+}
+
 export const midPt = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 export const unitVec = (dx, dy) => {

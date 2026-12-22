@@ -343,8 +343,8 @@ export function elementShape(element) {
     // (label_rotation), damit er auch bei gedrehten/L-förmigen Zimmern im
     // Zimmer liegt und mitrotiert
     const anchor = roomLabelAnchor(element);
-    const labels = svgEl("g", element.label_rotation
-      ? { transform: `rotate(${element.label_rotation} ${anchor.x} ${anchor.y})` } : {});
+    const labels = svgEl("g", { class: "text-block", ...(element.label_rotation
+      ? { transform: `rotate(${element.label_rotation} ${anchor.x} ${anchor.y})` } : {}) });
     group.appendChild(labels);
     let textY = anchor.y;
     if (element.text) {
@@ -789,6 +789,30 @@ export function elementShape(element) {
     group.appendChild(text);
   }
   return group;
+}
+
+/** Dreht Beschriftungen, die durch die gedrehte Ansicht (viewAngle in Grad) auf
+ *  dem Kopf stünden, an Ort und Stelle um 180° – mehrzeilige Blöcke als Ganzes. */
+export function keepTextReadable(shape, viewAngle) {
+  const upsideDown = (degrees) => {
+    const d = ((degrees % 360) + 360) % 360;
+    return d > 91 && d < 269;
+  };
+  if (Math.abs(viewAngle) < 1) return;
+  for (const node of shape.querySelectorAll(".text-block, text")) {
+    const texts = node.localName === "text" ? [node] : [...node.children];
+    if (!texts.length || (node.localName === "text" && node.closest(".text-block"))) continue;
+    let own = 0;
+    for (let n = node; n; n = n === shape ? null : n.parentNode) {
+      for (const [, degrees] of (n.getAttribute("transform") || "").matchAll(/rotate\(([-\d.e]+)/g)) own += Number(degrees);
+    }
+    if (!upsideDown(own + viewAngle) || upsideDown(own)) continue;
+    const num = (text, name) => Number(text.getAttribute(name));
+    const top = Math.min(...texts.map((t) => num(t, "y") - 0.72 * num(t, "font-size")));
+    const bottom = Math.max(...texts.map((t) => num(t, "y")));
+    node.setAttribute("transform",
+      `${node.getAttribute("transform") || ""} rotate(180 ${num(texts[0], "x")} ${(top + bottom) / 2})`.trim());
+  }
 }
 
 /** Beschreibung der Ausstattung eines Schreibtischs (für aria-Labels). */

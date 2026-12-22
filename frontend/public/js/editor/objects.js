@@ -17,6 +17,17 @@ export function typeDefaults(type) {
   return { w: dims.w || 100, h: dims.h || 100, color: ELEMENT_COLORS[type] || "#e5e7eb" };
 }
 
+/** Eindeutige Kennung für ein neues Element. */
+export const newElementId = () => `el-${state.keyCounter++}-${state.desks.length}-${state.layout.elements.length}`;
+
+/** Fortlaufende Beschriftung für ein neues Zimmer ("Zimmer 4"). */
+export function nextRoomText() {
+  const texts = new Set(roomsOf().map((r) => r.text));
+  let n = roomsOf().length + 1;
+  while (texts.has(`Zimmer ${n}`)) n += 1;
+  return `Zimmer ${n}`;
+}
+
 export function nextDeskName() {
   const base = state.room.room_number || "T";
   let n = state.desks.length + 1;
@@ -91,7 +102,7 @@ export function addObject(type, at = null) {
     const length = 300;
     const center = { x: x + length / 2, y: y + width / 2 };
     const element = {
-      id: `el-${state.keyCounter++}-${state.desks.length}-${state.layout.elements.length}`, type,
+      id: newElementId(), type,
       x: 0, y: 0, w: 0, h: 0, rotation: 0, text: "", color: defaults.color,
       corners: [
         { x, y }, { x: x + length, y },
@@ -104,11 +115,11 @@ export function addObject(type, at = null) {
     if (!at) centerViewOn(element);
   } else {
     const element = {
-      id: `el-${state.keyCounter++}-${state.desks.length}-${state.layout.elements.length}`, type, x, y,
+      id: newElementId(), type, x, y,
       w: defaults.w, h: defaults.h,
       rotation: type === "room" ? 0 : insertRotation,
       text: type === "label" ? "Beschriftung"
-        : type === "room" ? `Zimmer ${roomsOf().length + 1}`
+        : type === "room" ? nextRoomText()
         : type === "locker" ? "Spinde" : "",
       color: defaults.color,
     };

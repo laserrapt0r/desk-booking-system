@@ -6,6 +6,7 @@ import { ELEMENT_COLORS, FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.
 import { roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
 import { applyCarry, carriedDesks, resizeKeepingAnchor } from "./drag.js";
+import { updateGroupActions } from "./group.js";
 import { placementValid } from "./placement.js";
 import { render } from "./render.js";
 import { applyWallLength, shiftRoomLabel } from "./rooms.js";
@@ -33,6 +34,7 @@ function colorInputValue(color, fallback = "#e5e7eb") {
 }
 
 export function renderProps(rebuild = true) {
+  if (rebuild) updateGroupActions();
   const form = el("props-form");
   el("props-empty").hidden = Boolean(state.selected);
   if (!state.selected) { form.innerHTML = ""; return; }
@@ -101,24 +103,18 @@ export function renderProps(rebuild = true) {
   } else if (isRoom) {
     html += numField("prop-x", "X-Position (m)", toM(item.x));
     html += numField("prop-y", "Y-Position (m)", toM(item.y));
-    // Wandabschnitte einzeln konfigurieren (statt Länge/Breite); die letzte Wand
-    // schließt das Zimmer und ergibt sich aus den übrigen (immer geschlossen)
+    // Wandabschnitte einzeln konfigurieren (statt Länge/Breite)
     const wallCorners = roomCorners(item);
     html += `<p class="hint"><strong>Wandabschnitte:</strong> Länge je Wand in Metern.
-        Eine Änderung verschiebt die folgenden Ecken mit; die letzte Wand schließt das
-        Zimmer. Neue Ecke: <strong>Rechtsklick auf eine Wand</strong>; Ecke entfernen:
+        Eine Änderung verschiebt nur die Nachbarwand parallel; alle Winkel bleiben
+        erhalten. Neue Ecke: <strong>Rechtsklick auf eine Wand</strong>; Ecke entfernen:
         <strong>Rechtsklick auf den Eckgriff</strong>. Eckgriffe rasten auf 90° sowie an
         Wänden und Gängen ein.</p>`;
     for (let i = 0; i < wallCorners.length; i += 1) {
       const a = wallCorners[i];
       const b = wallCorners[(i + 1) % wallCorners.length];
       const len = toM(Math.hypot(b.x - a.x, b.y - a.y));
-      if (i === wallCorners.length - 1) {
-        html += `<div class="field"><label for="prop-wall-${i}">Wand ${i + 1} (m, schließend)</label>
-          <input type="number" id="prop-wall-${i}" value="${len}" disabled></div>`;
-      } else {
-        html += numField(`prop-wall-${i}`, `Wand ${i + 1} (m)`, len);
-      }
+      html += numField(`prop-wall-${i}`, `Wand ${i + 1} (m)`, len);
     }
     if (isPolygonRoom) {
       html += `<button type="button" class="secondary small" id="prop-rectify">In Rechteckform umwandeln</button>`;
@@ -244,7 +240,8 @@ export function renderProps(rebuild = true) {
     // mehrdeutig; Verschieben geht per Maus und Pfeiltasten
     html = `<p class="hint" id="multi-hint"><strong>${state.multiSelection.length} Objekte ausgewählt</strong>
       (Strg/Umschalt+Klick wählt an und ab). Gemeinsames Verschieben mit Maus
-      oder Pfeiltasten; Entf löscht alle. Eigenschaften sind bei
+      oder Pfeiltasten; <strong>Duplizieren</strong> und <strong>Drehen</strong> über die
+      Schaltflächen über dem Plan; Entf löscht alle. Eigenschaften sind bei
       Mehrfachauswahl nicht bearbeitbar.</p>` + html;
   }
   form.innerHTML = html;
@@ -386,10 +383,8 @@ export function renderProps(rebuild = true) {
   }
   if (isRoom) {
     roomCorners(item).forEach((_, i) => {
-      const input = el(`prop-wall-${i}`);
-      if (!input || input.disabled) return;
-      // Gleiche Logik wie das Inline-Längenfeld (inkl. fester Eckwinkel)
-      input.addEventListener("change", () => applyWallLength(item, i, Number(input.value)));
+      // Gleiche Logik wie das Inline-Längenfeld
+      el(`prop-wall-${i}`)?.addEventListener("change", (event) => applyWallLength(item, i, Number(event.target.value)));
     });
   }
   el("prop-rectify")?.addEventListener("click", () => {

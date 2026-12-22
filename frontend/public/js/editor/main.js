@@ -15,13 +15,14 @@
 
    Module: state (Zustand), undo, placement (Platzierungsregeln), camera,
    snapping (Magnet), corridors, rooms, popups, render, handles, drag,
-   selection, props-panel, objects (Hinzufügen), persistence (Laden/Speichern).
+   selection, group (Duplizieren, Kopieren, Drehen), props-panel, objects (Hinzufügen), persistence (Laden/Speichern).
    Maßstab: 1 m = 100 px. Eigenschaften-Panel arbeitet in Metern. */
 import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
 import { el, showStatus } from "../common.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedDesks, carryFrom, moveItem, positionSnapshot } from "./drag.js";
+import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
 import { addObject } from "./objects.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
@@ -92,6 +93,7 @@ export async function init() {
   state.adminSettings = config.settings;
 
   setupNavigation();
+  setupGroupActions();
   trackPropEdits(el("props-panel"));
   applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
 
@@ -133,6 +135,13 @@ export async function init() {
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       undo();
+    } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+      // Markierten Text der Seite weiterhin normal kopieren lassen
+      const action = { d: duplicateSelection, v: pasteClipboard,
+        c: String(window.getSelection()) ? null : copySelection }[event.key.toLowerCase()];
+      if (!action || (event.key.toLowerCase() !== "v" && !state.selected)) return;
+      event.preventDefault();
+      if (!event.repeat) action();
     }
   });
 

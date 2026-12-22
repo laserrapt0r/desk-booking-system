@@ -2,8 +2,8 @@
 import { el } from "../common.js";
 import { roomCorners, rotatedCorners } from "../geometry.js";
 import { TYPE_LABELS } from "../object-types.js";
-import { SVG_NS, deskVisual, elementShape } from "../plan-render.js";
-import { baseSurface, handleRadius, startPan, updateView } from "./camera.js";
+import { SVG_NS, deskVisual, elementShape, keepTextReadable } from "../plan-render.js";
+import { baseSurface, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
 import { enableMoveDrag } from "./drag.js";
 import { renderHandles } from "./handles.js";
 import { select } from "./selection.js";
@@ -48,11 +48,13 @@ export function render() {
   world.appendChild(grid);
 
   // Reihenfolge: Gangabschnitte immer zuunterst → Zimmer → sonstige → Tische
+  const viewAngle = currentViewAngle();
   const order = { corridor: 0, room: 1 };
   const sortedElements = [...state.layout.elements]
     .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sortedElements) {
     const shape = elementShape(element);
+    keepTextReadable(shape, viewAngle);
     makeInteractive(shape, element, "element");
     world.appendChild(shape);
   }

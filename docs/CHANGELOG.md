@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.19.0 (22.12.2026)
+
+### Neu im Raumeditor
+- **Duplizieren und Kopieren** (Schaltflächen, Strg+D, Strg+C/Strg+V, Rechtsklick „Kopie hier
+  einfügen"): Zimmer werden samt Tischen, Einrichtung, Türen und Fenstern kopiert und
+  schließen bündig an das Original an. Tische erhalten neue Namen; Raumnummern und feste
+  Zuweisungen werden nicht übernommen.
+- **Auswahl drehen:** Zimmer mit Inhalt, Gruppen und einzelne Objekte lassen sich um einen
+  frei wählbaren Winkel drehen.
+
+### Geändert
+- **Wandlänge eingeben** macht Zimmer nicht mehr schief: Es rückt nur die Nachbarwand, alle
+  Winkel bleiben erhalten. Auch die letzte Wand ist einstellbar. Eine Länge, mit der die
+  Zimmerform nicht aufgeht, wird abgelehnt.
+- **Beschriftungen** stehen bei gedrehter Editor-Ansicht nicht mehr auf dem Kopf.
+
 ## Version 0.18.0 (22.12.2026)
 
 ### Behoben: Raumeditor mit komplexen Räumen

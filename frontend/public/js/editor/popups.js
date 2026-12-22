@@ -1,6 +1,7 @@
 /* Schwebende Bedienelemente: Kontextmenü, Wandlängen-Feld,
    Eckwinkel-Feld und Grad-Anzeige beim Drehen. */
 import { cornerInteriorAngle, midPt, roomCorners, roomPolygon } from "../geometry.js";
+import { hasClipboard, pasteClipboard } from "./group.js";
 import { svgPoint, worldToScreen } from "./camera.js";
 import { addObject } from "./objects.js";
 import { syncRoomBBox } from "./placement.js";
@@ -51,6 +52,16 @@ export function setupContextMenu(svg) {
   });
   menu.appendChild(vertexItem);
 
+  const pasteItem = document.createElement("button");
+  pasteItem.type = "button";
+  pasteItem.setAttribute("role", "menuitem");
+  pasteItem.textContent = "Kopie hier einfügen";
+  pasteItem.addEventListener("click", () => {
+    menu.hidden = true;
+    if (target) pasteClipboard(target);
+  });
+  menu.appendChild(pasteItem);
+
   const title = document.createElement("div");
   title.className = "context-title";
   title.textContent = "Hier hinzufügen:";
@@ -85,6 +96,7 @@ export function setupContextMenu(svg) {
     } else {
       vertexItem.hidden = true;
     }
+    pasteItem.hidden = !hasClipboard();
     menu.hidden = false;
     // Am Bildschirmrand nicht überstehen
     const rect = menu.getBoundingClientRect();
@@ -122,12 +134,9 @@ export function showWallEditor(item, index) {
   const corners = roomCorners(item);
   const a = corners[index];
   const b = corners[(index + 1) % corners.length];
-  const isClosing = index === corners.length - 1;
   const input = wallEditorEl.querySelector("#wall-editor-input");
-  wallEditorEl.querySelector("#wall-editor-nr").textContent = String(index + 1)
-    + (isClosing ? " – schließend, ergibt sich" : "");
+  wallEditorEl.querySelector("#wall-editor-nr").textContent = String(index + 1);
   input.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
-  input.disabled = isClosing;
   input.onchange = () => {
     applyWallLength(item, index, Number(input.value));
     if (!wallEditorEl.hidden) showWallEditor(item, index);  // neu positionieren

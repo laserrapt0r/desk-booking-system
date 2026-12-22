@@ -72,7 +72,7 @@
         <p class="hint self-center">Maßstab: 1&nbsp;m = 100&nbsp;px. Die Grundfläche wächst und schrumpft
           automatisch mit dem Inhalt – Objekte lassen sich in alle Richtungen platzieren.
           <strong>Mausrad</strong> = Zoom, <strong>mittlere Maustaste</strong> = Ansicht verschieben,
-          <strong>Entf</strong> = ausgewähltes Objekt löschen, <strong>Strg+Z</strong> = Rückgängig,
+          <strong>Entf</strong> = ausgewähltes Objekt löschen, <strong>Strg+Z</strong> = Rückgängig, <strong>Strg+D</strong> = Duplizieren (Zimmer samt Inhalt),
           <strong>Pfeiltasten</strong> = 0,1&nbsp;m verschieben (mit <strong>Shift</strong> 0,01&nbsp;m).
           Bei gedrehter Ansicht werden neue Objekte passend zum Drehwinkel eingefügt.
           Ausgewählte Objekte haben Griffe zum <strong>Drehen</strong> (Kreis oberhalb) und für die
@@ -82,6 +82,15 @@
 
       <div class="editor-toolbar" role="toolbar" aria-label="Editor-Aktionen">
         <button type="button" class="secondary" id="undo-btn" disabled>↶ Rückgängig (Strg+Z)</button>
+        <button type="button" class="secondary" id="duplicate-btn" disabled title="Strg+D">Duplizieren</button>
+        <button type="button" class="secondary" id="copy-btn" disabled title="Strg+C">Kopieren</button>
+        <button type="button" class="secondary" id="paste-btn" disabled title="Strg+V">Einfügen</button>
+        <span role="group" aria-label="Auswahl drehen" class="turn-group">
+          <label for="turn-angle">Auswahl drehen um</label>
+          <input type="number" id="turn-angle" class="w-6" value="90" step="1">°
+          <button type="button" class="secondary" id="turn-left" disabled aria-label="Auswahl nach links drehen">↺</button>
+          <button type="button" class="secondary" id="turn-right" disabled aria-label="Auswahl nach rechts drehen">↻</button>
+        </span>
         <button type="button" class="secondary" id="draft-btn">Entwurf speichern</button>
         <button type="button" id="publish-btn">Entwurf veröffentlichen</button>
         <button type="button" class="secondary" id="restore-btn">Letzten Entwurf wiederherstellen</button>

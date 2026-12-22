@@ -1,13 +1,14 @@
 /** Verschiebt den gespeicherten Beschriftungs-Anker eines Zimmers oder
  *  Objekts (Büromittelschrank, Spind) mit, wenn das Element selbst
  *  verschoben wird. */
-import { polygonWinding, roomCorners, roomPolygon, signedCornerAngle } from "../geometry.js";
+import { showStatus } from "../common.js";
+import { lineIntersection, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
 import { syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { snapPointToAxes } from "./snapping.js";
-import { SCALE, markDirty, snap } from "./state.js";
+import { SCALE, markDirty, snap, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 export function shiftRoomLabel(item, dx, dy) {
@@ -18,28 +19,47 @@ export function shiftRoomLabel(item, dx, dy) {
   }
 }
 
-/** Wandlänge anwenden: verschiebt die Folge-Ecken; die schließende Wand gleicht aus. */
+/** Wandlänge anwenden: Die nächste Wand rückt parallel, bis die Länge passt;
+ *  die übernächste wird entsprechend länger oder kürzer. Alle Winkel und alle
+ *  übrigen Wände bleiben – ein Rechteck bleibt ein Rechteck, ein L ein L. */
 export function applyWallLength(item, index, meters) {
   const corners = roomCorners(item);
-  const a = corners[index];
-  const b = corners[(index + 1) % corners.length];
-  const current = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const n = corners.length;
+  const at = (k) => corners[(index + k) % n];
+  const [a, b, c, d] = [at(0), at(1), at(2), at(3)];
+  const direction = unitVec(b.x - a.x, b.y - a.y);
   const target = Math.max(0.2, meters) * SCALE;
-  pushUndo();
-  if (!roomPolygon(item)) item.points = roomCorners(item);
-  if (index === item.points.length - 1) return;  // schließende Wand ergibt sich
-  const factor = target / current;
-  const moved = {
-    x: Math.round(a.x + (b.x - a.x) * factor),
-    y: Math.round(a.y + (b.y - a.y) * factor),
-  };
-  const dx = moved.x - item.points[index + 1].x;
-  const dy = moved.y - item.points[index + 1].y;
-  for (let k = index + 1; k < item.points.length; k += 1) {
-    item.points[k] = { x: item.points[k].x + dx, y: item.points[k].y + dy };
+  const points = corners.map((p) => ({ ...p }));
+  if (meters > 0) {
+    const moved = { x: a.x + direction.x * target, y: a.y + direction.y * target };
+    // Ecke c gleitet auf ihrer eigenen Wand; ist diese parallel zur Nachbarwand, rückt sie mit
+    const slid = lineIntersection(moved, { x: c.x - b.x, y: c.y - b.y }, c, { x: d.x - c.x, y: d.y - c.y })
+      || { x: c.x + moved.x - b.x, y: c.y + moved.y - b.y };
+    points[(index + 1) % n] = { x: Math.round(moved.x), y: Math.round(moved.y) };
+    points[(index + 2) % n] = { x: Math.round(slid.x), y: Math.round(slid.y) };
   }
-  applyFixedCornerAngles(item);
-  syncRoomBBox(item);
+  // Jede Wand muss ihre Richtung behalten – sonst ist eine verschwunden oder umgeklappt
+  const keepsShape = points.every((p, k) => {
+    const [q, p0, q0] = [points[(k + 1) % n], corners[k], corners[(k + 1) % n]];
+    return (q.x - p.x) * (q0.x - p0.x) + (q.y - p.y) * (q0.y - p0.y) > 0;
+  }) && !polygonSelfIntersects(points);
+  if (!(meters > 0) || !keepsShape) {
+    showStatus(status(), meters > 0
+      ? "Mit dieser Länge ginge die Zimmerform nicht auf: Eine andere Wand würde verschwinden oder sich überschneiden."
+      : "Bitte eine Wandlänge größer als 0 eingeben.", "error");
+    renderProps(false);
+    return;
+  }
+  pushUndo();
+  if (roomPolygon(item)) {
+    item.points = points;
+    syncRoomBBox(item);
+  } else {
+    item.x = points[0].x;
+    item.y = points[0].y;
+    item.w = points[2].x - points[0].x;
+    item.h = points[2].y - points[0].y;
+  }
   markDirty(); render(); renderProps();
 }
 

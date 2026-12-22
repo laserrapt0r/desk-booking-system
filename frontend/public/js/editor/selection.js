@@ -69,6 +69,15 @@ export function select(sel) {
   renderProps();
 }
 
+/** Mehrere Objekte gemeinsam auswählen (z. B. eine eingefügte Kopie). */
+export function selectMany(entries) {
+  select(entries[0]);
+  if (entries.length < 2) return;
+  state.multiSelection = [...entries];
+  render();
+  renderProps();
+}
+
 /** Flüchtige Bedienelemente und Auswahl zurücksetzen. Nötig, sobald die
  *  Objekte ausgetauscht werden (Undo, Laden, Löschen): Auswahl, Wandlängen-
  *  und Eckwinkel-Feld sowie Kontextmenü verwiesen sonst auf alte Objekte. */
