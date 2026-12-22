@@ -48,6 +48,8 @@ class Client:
     def __init__(self, base=BACKEND, ip=None):
         self.base, self.http = base, requests.Session()
         self.http.headers["X-Real-IP"] = ip or neue_ip()
+        # Keine Wiederverwendung: Der Server trennt Leerlauf nach 5 s, genau dann käme ein Reset
+        self.http.headers["Connection"] = "close"
 
     def anmelden(self, name, passwort, timeout=60):
         r = self.http.post(f"{self.base}/auth/login", timeout=timeout,
