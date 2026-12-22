@@ -75,6 +75,21 @@ export function updateView() {
   el("zoom-level").textContent = `${percent} %`;
 }
 
+/** Radius der Griffe in Welt-px: 9 cm, in weit herausgezoomten Ansichten
+ *  (große Pläne) aber mindestens 7 Bildschirm-px – sonst wären die Griffe dort
+ *  nur noch Punkte und nicht zu greifen. */
+export function handleRadius() {
+  const svg = el("editor-svg");
+  const zoom = Math.min((svg?.clientWidth || 1000) / state.view.w, (svg?.clientHeight || 600) / state.view.h);
+  return Math.max(9, 7 / zoom);
+}
+
+/** Nach einer Zoom-Änderung: Griffe der Auswahl in passender Größe neu zeichnen. */
+function refreshView() {
+  if (state.selected) render();
+  else updateView();
+}
+
 export function zoomAt(point, factor) {
   hideWallEditor();
   // point ist im ANZEIGE-Raum (viewBox). factor < 1 = hineinzoomen.
@@ -85,7 +100,7 @@ export function zoomAt(point, factor) {
   state.view.y = point.y - (point.y - state.view.y) * scale;
   state.view.w *= scale;
   state.view.h *= scale;
-  updateView();
+  refreshView();
 }
 
 export function viewCenter() {
@@ -257,5 +272,5 @@ export function setupNavigation() {
     const target = Number(el("rotate-level").value) || 0;
     rotateView(target - currentViewAngle());
   });
-  el("zoom-reset").addEventListener("click", fitView);
+  el("zoom-reset").addEventListener("click", () => { fitView(); refreshView(); });
 }

@@ -1,13 +1,13 @@
 /* Auswahl-Griffe (Rotation, Größe, Wände, Ecken, Gang-Kanten) und ihre
    Zieh-Logik. */
 import { showStatus } from "../common.js";
-import { closestPointOnSegment, midPt, movePt, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
+import { closestPointOnSegment, midPt, movePt, polygonSelfIntersects, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
 import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
-import { SVG_NS, elementLabelAnchor, roomLabelAnchor } from "../plan-render.js";
-import { snapToleranceWorld, svgPoint } from "./camera.js";
+import { SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight } from "../plan-render.js";
+import { handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
 import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
 import { resizeKeepingAnchor, startDrag } from "./drag.js";
-import { placementValid, syncRoomBBox } from "./placement.js";
+import { deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
 import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { drawSelOutline, handleCircle, render } from "./render.js";
@@ -16,22 +16,50 @@ import { flushSnapTargets } from "./snapping.js";
 import { GRID, markDirty, snap, state, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
+/** Zimmerform während eines Ecken- oder Wandzugs überwachen: Überschneiden
+ *  sich Wände (Ecke über die gegenüberliegende Wand gezogen), ist die Form
+ *  ungültig – rot markiert und beim Loslassen auf die letzte gültige zurück. */
+function watchRoomShape(item) {
+  const copy = () => item.points.map((p) => ({ ...p }));
+  let lastValid = copy();
+  return {
+    check() {
+      item._invalid = polygonSelfIntersects(item.points);
+      if (!item._invalid) lastValid = copy();
+    },
+    /** Liefert true, wenn zurückgesetzt wurde. */
+    finish() {
+      const reverted = Boolean(item._invalid);
+      if (reverted) {
+        item.points = lastValid;
+        syncRoomBBox(item);
+      }
+      delete item._invalid;
+      return reverted;
+    },
+  };
+}
+
 export function renderHandles(svg) {
-  // Mitgenommene Tische in ungültiger Lage (Überlappung, außerhalb) markieren
+  // Tische in ungültiger Lage markieren: mitgenommene (Überlappung) und alle,
+  // die in keinem Zimmer mehr liegen – etwa nach dem Umformen eines Zimmers
+  const deskInvalid = (desk) => desk._invalid || deskOutsideRooms(desk);
   const selectedRefs = new Set([state.selected?.ref, ...state.multiSelection.map((e) => e.ref)]);
   for (const desk of state.desks) {
-    if (desk._invalid && !selectedRefs.has(desk)) drawSelOutline(svg, desk, true);
+    if (deskInvalid(desk) && !selectedRefs.has(desk)) drawSelOutline(svg, desk, true);
   }
   // Mehrfachauswahl: nur die Umrisse aller gewählten Objekte, keine Griffe
   // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
   if (state.multiSelection.length > 1) {
-    for (const entry of state.multiSelection) drawSelOutline(svg, entry.ref, entry.ref._invalid);
+    for (const entry of state.multiSelection) {
+      drawSelOutline(svg, entry.ref, entry.kind === "desk" ? deskInvalid(entry.ref) : entry.ref._invalid);
+    }
     return;
   }
   if (!state.selected) return;
   const item = state.selected.ref;
   const kind = state.selected.kind;
-  const invalid = item._invalid;
+  const invalid = kind === "desk" ? deskInvalid(item) : item._invalid;
 
   // Auswahl-Rahmen als SVG in der Weltgruppe (dreht mit der Ansicht mit –
   // eine CSS-outline wäre bildschirm-achsenparallel und bei Drehung falsch)
@@ -66,12 +94,19 @@ export function renderHandles(svg) {
     // langen Abschnitten nicht weit wegwandert.
     {
       const centroid = quadCentroid(quad);
-      // Abstand so begrenzen, dass der Griff bei schmalen Abschnitten nicht
-      // auf dem Kantengriff der Oberkante liegt (und ihn verdeckt)
-      const spanToTop = Math.hypot(
-        midPt(quad[1], quad[2]).x - midPt(quad[3], quad[0]).x,
-        midPt(quad[1], quad[2]).y - midPt(quad[3], quad[0]).y) / 2;
-      const radius = Math.max(16, Math.min(45, spanToTop - 14));
+      // Abstand so wählen, dass der Griff nicht auf dem Kanten- oder Eckgriff
+      // liegt, der senkrecht über dem Mittelpunkt sitzt (und von ihm verdeckt
+      // wird): mit Abstand unter dem Rand, bei schmalen Abschnitten darüber
+      let toRim = Infinity;
+      quad.forEach((a, k) => {
+        const b = quad[(k + 1) % 4];
+        if (a.x === b.x || (a.x - centroid.x) * (b.x - centroid.x) > 0) return;
+        const y = a.y + ((centroid.x - a.x) / (b.x - a.x)) * (b.y - a.y);
+        if (y < centroid.y) toRim = Math.min(toRim, centroid.y - y);
+      });
+      const gap = 2 * handleRadius() + 2;
+      const radius = !Number.isFinite(toRim) ? 45
+        : toRim - gap >= 16 ? Math.min(45, toRim - gap) : toRim + gap;
       const hx = centroid.x;
       const hy = centroid.y - radius;
       const line = document.createElementNS(SVG_NS, "line");
@@ -216,6 +251,7 @@ export function renderHandles(svg) {
         const startA = { ...item.points[i] };
         const startB = { ...item.points[(i + 1) % item.points.length] };
         const startMid = midPt(startA, startB);
+        const shape = watchRoomShape(item);
         let moved = false;
         startDrag(event, (pos) => {
           const dist = snap((pos.x - startMid.x) * n.x + (pos.y - startMid.y) * n.y);
@@ -223,31 +259,42 @@ export function renderHandles(svg) {
           item.points[i] = movePt(startA, n, dist);
           item.points[(i + 1) % item.points.length] = movePt(startB, n, dist);
           syncRoomBBox(item);
+          shape.check();
           markDirty(); render(); renderProps(false);
         }, () => {
+          const reverted = shape.finish();
           if (!moved) {
             // Klick: Wand auswählen und Längenfeld anzeigen
             state.selectedWallIndex = i;
             render();
             showWallEditor(item, i);
           } else {
-            if (applyFixedCornerAngles(item)) { markDirty(); render(); }
+            if (applyFixedCornerAngles(item) || reverted) { markDirty(); render(); }
             renderProps();
           }
         });
       });
     });
 
-    // Beschriftungsblock (Name/Raumnummer/m²): frei verschiebbar
+    // Beschriftungsblock (Name/Raumnummer/m²): frei verschiebbar. Der Griff
+    // sitzt über dem Block; läge er dort auf einem Wand- oder Eckgriff und
+    // verdeckte ihn (Rechteck-Zimmer: Beschriftung direkt unter der oberen
+    // Wand), sitzt er unter dem Block
     const labelAnchor = roomLabelAnchor(item);
-    const labelHandle = handleCircle(svg, labelAnchor.x, labelAnchor.y - 18,
+    const grip = handleRadius();
+    const wallGrips = [...wallCorners, ...wallCorners.map((a, i) => midPt(a, wallCorners[(i + 1) % wallCorners.length]))];
+    const clear = (y) => wallGrips.every((g) => Math.hypot(g.x - labelAnchor.x, g.y - y) > 2 * grip + 2);
+    const above = labelAnchor.y - 2 * grip;
+    const below = labelAnchor.y + Math.max(0, roomLabelHeight(item) - 14) + grip + 4;
+    const labelHandleY = clear(above) || !clear(below) ? above : below;
+    const labelHandle = handleCircle(svg, labelAnchor.x, labelHandleY,
       "Beschriftung verschieben", "handle label-handle");
     labelHandle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
       startDrag(event, (pos) => {
         item.label_x = snap(pos.x);
-        item.label_y = snap(pos.y) + 18;
+        item.label_y = snap(pos.y + labelAnchor.y - labelHandleY);
         markDirty(); render();
       }, () => renderProps(false));
     });
@@ -273,23 +320,28 @@ export function renderHandles(svg) {
         pushUndo();
         // Rechteck beim ersten Eckzug in ein Polygon umwandeln
         if (!roomPolygon(item)) item.points = roomCorners(item);
+        const shape = watchRoomShape(item);
         startDrag(event, (pos, evt) => {
           dragRoomCorner(item, index, pos, Boolean(evt?.shiftKey));
+          shape.check();
           markDirty(); render(); renderProps(false);
         }, () => {
+          const reverted = shape.finish();
           // Fest vorgegebene Eckwinkel bleiben auch nach dem Ziehen erhalten
-          if (applyFixedCornerAngles(item)) { markDirty(); render(); renderProps(false); }
+          if (applyFixedCornerAngles(item) || reverted) { markDirty(); render(); }
+          renderProps();  // aus dem Rechteck wurde eine freie Form ("In Rechteckform umwandeln")
         });
       });
       // Rechtsklick auf den Eckgriff: Ecke entfernen (Zimmer bleibt geschlossen)
       handle.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (!roomPolygon(item) || item.points.length <= 3) {
+        if (corners.length <= 3) {
           showStatus(status(), "Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen.", "error");
           return;
         }
         pushUndo();
+        if (!roomPolygon(item)) item.points = roomCorners(item);  // Rechteck: vier Ecken
         item.points.splice(index, 1);
         shiftCornerAngles(item, { removed: index });
         syncRoomBBox(item);
@@ -454,7 +506,7 @@ export function renderHandles(svg) {
     // achsenparallelen Hüllrechteck
     const warn = document.createElementNS(SVG_NS, "polygon");
     warn.setAttribute("points",
-      rotatedCorners(item).map((p) => `${p.x},${p.y}`).join(" "));
+      (item.type === "room" ? roomCorners(item) : rotatedCorners(item)).map((p) => `${p.x},${p.y}`).join(" "));
     warn.setAttribute("class", "invalid-marker");
     svg.appendChild(warn);
   }

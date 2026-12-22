@@ -13,6 +13,12 @@ export function centerInAnyRoom(x, y, w, h) {
   return roomsOf().some((r) => pointInRoom(r, cx, cy));
 }
 
+/** Aktiver Tisch, der in keinem Zimmer liegt – so lehnt ihn der Server beim
+ *  Speichern ab (etwa nachdem das Zimmer umgeformt oder verkleinert wurde). */
+export function deskOutsideRooms(desk) {
+  return desk.is_active !== false && !centerInAnyRoom(desk.x, desk.y, desk.w, desk.h);
+}
+
 /** Hüllrechteck (x/y/w/h) eines Polygon-Zimmers nachführen –
  *  wird für Beschriftung, Eigenschaften und Inhalts-Bounding-Box genutzt. */
 export function syncRoomBBox(item) {
