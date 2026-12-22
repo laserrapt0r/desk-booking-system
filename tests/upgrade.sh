@@ -1,12 +1,12 @@
 #!/bin/bash
 # Upgrade-Test: startet eine alte Version mit Daten, aktualisiert auf den aktuellen
 # Stand (gleiche Datenbank) und prüft Daten, Anmeldung und Migration.
-#   tests/upgrade.sh [Commit]     Standard: 7caa6a2 (Version 0.15.2)
+#   tests/upgrade.sh [Commit]     Standard: 3d03921 (Version 0.15.2)
 # Eigener Wegwerf-Stack; TEST_PROJECT/TEST_PORT wie bei tests/stack.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 new=$PWD
-commit=${1:-7caa6a2}
+commit=${1:-3d03921}
 # Alte Versionen bauen das Datenbankpasswort unmaskiert in die Verbindungs-URL ein
 export POSTGRES_PASSWORD=test
 export TEST_PROJECT=${TEST_PROJECT:-rbupgrade} TEST_PORT=${TEST_PORT:-18082}
