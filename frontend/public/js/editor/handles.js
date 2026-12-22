@@ -22,6 +22,7 @@ import { dropUnchangedUndo, pushUndo } from "./undo.js";
  *  und beim Loslassen auf die letzte gültige zurück. Ein Rechteck wird für den
  *  Zug zum Polygon; ändert sich nichts (bloßer Klick), bleibt es ein Rechteck. */
 function watchRoomShape(item) {
+  const original = item.points;
   const wasRectangle = !roomPolygon(item);
   if (wasRectangle) item.points = roomCorners(item);
   const copy = () => item.points.map((p) => ({ ...p }));
@@ -45,7 +46,8 @@ function watchRoomShape(item) {
       delete item._invalid;
       const changed = item.points.some((p, i) => !same(p, start[i]));
       if (!changed) {
-        if (wasRectangle) delete item.points;
+        if (original === undefined) delete item.points;
+        else item.points = original;
         dropUnchangedUndo();
       }
       return { reverted, changed };

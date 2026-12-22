@@ -189,7 +189,9 @@ def _zimmerecke_rastet(page):
 
 def _beschriftung(page):
     klick(page, 300, 420)
-    ziehe_bild(page, griff(page, "label-handle", 350, 106), bild(page, 300, 250))
+    # um eine feste Strecke ziehen: der Abstand des Griffs zum Text hängt vom Zoom ab
+    von, a, b = griff(page, "label-handle", 350, 106), bild(page, 350, 106), bild(page, 300, 250)
+    ziehe_bild(page, von, (von[0] + b[0] - a[0], von[1] + b[1] - a[1]))
     return el(page, "z-a", "label_x", "label_y")
 
 

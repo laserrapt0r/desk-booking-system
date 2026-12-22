@@ -2,7 +2,7 @@
 import re
 
 import pytest
-from hilfen import FRONTEND, tisch, zimmer
+from hilfen import FRONTEND, anmelden, tisch, zimmer
 
 SEITEN = ["/" + str(p.relative_to(FRONTEND)) for p in sorted(FRONTEND.rglob("*.html"))]
 
@@ -14,15 +14,30 @@ def weltpunkt(page, x, y):
     }""", [x, y])
 
 
-def test_nichts_ragt_hinaus(oeffne, admin, neuer_bereich):
-    bereich = neuer_bereich()
+def test_nichts_ragt_hinaus(oeffne, admin, neuer_benutzer, neuer_bereich, suffix):
+    """Auch mit langen Texten ohne Leerzeichen (eingefügte Links, Kennungen)."""
+    lang = f"https://intranet.example.org/{suffix}/" + "sehrlangerpfad" * 5
+    ort = admin.post("/api/admin/locations", json={"name": lang, "address": lang}).json()
+    stock = admin.post("/api/admin/floors", json={"location_id": ort["id"], "name": lang}).json()
+    bereich = neuer_bereich(None, [tisch(lang, 300, 300)], name=lang, description=lang, floor_id=stock["id"])
+    client = anmelden(*neuer_benutzer(rechte=["booking.create"], display_name=lang))
+    for person in (admin, client):
+        assert person.post("/api/features", json={"title": lang, "description": lang}).status_code == 201
+        meldung = person.post("/api/bugreports", data={"title": lang, "description": lang, "steps": lang})
+        assert meldung.status_code == 201
     page = oeffne(admin, None)
     page.set_viewport_size({"width": 390, "height": 844})
+    zu_breit = {}
     for seite in SEITEN:
         if seite == "/login.html":
             continue
         page.goto(seite + (f"?id={bereich['id']}" if "editor" in seite else ""), wait_until="networkidle")
-        assert page.evaluate("document.documentElement.scrollWidth") <= 390, seite
+        breite = page.evaluate("document.documentElement.scrollWidth")
+        if breite > 390:
+            zu_breit[seite] = breite, page.evaluate("""() => [...document.querySelectorAll("main *")]
+              .filter((n) => n.getBoundingClientRect().right > 391 && !n.closest(".table-wrap, svg"))
+              .slice(0, 5).map((n) => `${n.localName}#${n.id}.${n.className}`)""")
+    assert not zu_breit
 
 
 def test_zwei_finger_und_antippen(oeffne, admin, neuer_bereich, suffix):

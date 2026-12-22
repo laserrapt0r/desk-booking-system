@@ -35,6 +35,7 @@ body {
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
+  overflow-wrap: break-word; /* lange Wörter und Links umbrechen statt die Seite zu verbreitern */
 }
 
 /* Barrierefreiheit: sichtbarer Fokus überall */
@@ -537,7 +538,9 @@ dialog h2 { margin-top: 0; }
 .flex-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .floor-row { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 .flex-start-row { display: flex; gap: 0.8rem; align-items: flex-start; }
-.flex-spacer { flex: 1; }
+.flex-spacer { flex: 1; min-width: 0; }
+/* Freie Texte in Flex-Zeilen und Bereichs-Reitern dürfen auch innerhalb langer Wörter umbrechen */
+.flex-row > strong, .flex-row > span, .room-tabs button { overflow-wrap: anywhere; }
 .plain-list { list-style: none; padding: 0; }
 .self-center { align-self: center; }
 .stat-value { font-size: 2rem; font-weight: 700; }

@@ -47,6 +47,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   abgelehnt und das bisherige bleibt in Betrieb.
 - **Fehlermeldungen** zu Eingaben erscheinen durchgehend auf Deutsch.
 - **Seite „Standorte"** war am Handy breiter als das Display.
+- **Lange Texte ohne Leerzeichen** (z. B. eingefügte Links) machten Buchungsseite, Feedback,
+  Fehlermeldungen und Standorte breiter als das Display; sie werden jetzt umgebrochen.
 
 ### Dokumentation
 - **Datensicherung:** Die Betriebsanleitung empfahl, die Dateien der laufenden Datenbank zu
