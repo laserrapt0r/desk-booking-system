@@ -15,7 +15,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   laufende und künftige Buchungen beschränkt; jetzt prüft es auch der Server.
 - **Kein Anwesenheitsverlauf:** Die Angaben zur automatischen Anwesenheit an der Buchung
   werden am Tagesende zurückgesetzt (auch im Altbestand). Das Backend schreibt kein
-  Zugriffslog mehr, aus dem sich der Zeitpunkt der Anwesenheitsbuchung ablesen ließe.
+  Zugriffslog mehr, aus dem sich der Zeitpunkt der Anwesenheitsbuchung ablesen ließe;
+  auch der Webserver protokolliert diese Aufrufe nicht mehr.
 - **AD-Rollen nach Umbenennung:** Wird eine Rolle umbenannt, erkennt die Anmeldung sie
   weiterhin als AD-verwaltet; bisher blieb sie trotz Entzug der AD-Gruppe erhalten.
 - **Import und feste Arbeitsplätze:** Unbekannte oder deaktivierte Personen brechen den
@@ -44,7 +45,6 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Einstellungen:** Der Server erzwingt dieselben Grenzen wie die Oberfläche
   (Buchungshorizont 365 Tage, Tageslimits 100); höhere Altwerte gelten als Höchstwert.
   Tages- und Stundenbuchung lassen sich nicht mehr gleichzeitig abschalten.
-
 - **Gleichzeitige Änderungen:** Löschen eines Bereichs oder Benutzers verliert keine gerade
   entstehende Buchung mehr und hinterlässt keine ohne Person. Parallel geänderte
   Buchungszeiten können sich nicht mehr widersprechen, parallele Importe legen Standorte
@@ -55,16 +55,27 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   zu tief verschachtelte Import-Dateien.
 - **Erinnerungsmail** entfällt, wenn die Buchung während des Versands storniert wird.
 - Beim Löschen einer Fehlermeldung wird auch ihr Bilderordner entfernt.
+- **Seite nach Backend-Neustart nicht erreichbar:** Bekam das Backend eine neue interne
+  Adresse, lieferte die Seite dauerhaft „502". Die Adresse wird jetzt laufend aufgelöst.
+- **Raumeditor:** „Mouseover im Buchungsplan" und „Treppenrichtung" zeigen wieder den
+  gespeicherten Wert (Fehler aus 0.16.0). Bloßes Anklicken eines Felds verändert nichts
+  mehr, Positionen stimmen auch nach „Entwurf speichern", Farben in Kurz- oder
+  Alpha-Schreibweise und Standardfarben werden richtig angezeigt.
+- **Buchen:** Feiertage erscheinen auch in der Vergangenheitsansicht, gleich benannte
+  Zimmer bleiben in der Liste getrennt, Stornieren wird nur angeboten, wenn es geht.
+- **Barrierefreiheit:** Die Schreibtische im Raumplan sind für Screenreader erreichbar.
 
 ### Geändert
 - **Bereich deaktivieren** mit künftigen Buchungen verlangt eine Bestätigung und storniert
   sie dann; bisher blieben sie unsichtbar bestehen. Der Import storniert sie und nennt die
   Anzahl in den Hinweisen.
 - **Import** meldet Verstöße gegen die Platzierungsregeln als Hinweise.
+- **Raumplan (Buchen):** Zoom mit Strg + Mausrad; ohne Strg scrollt die Seite.
 
 ### Technisch
 - `tests/upgrade.sh` prüft das Upgrade von 0.15.2, `tests/jobs_check.py` die
-  Hintergrundjobs.
+  Hintergrundjobs, `tests/browser/lauf.sh` alle Seiten und Objekttypen im Browser.
+- Alle Tests laufen bei jedem Push in GitHub Actions (`.github/workflows/tests.yml`).
 
 ## Version 0.16.0 (22.12.2026)
 

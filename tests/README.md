@@ -1,8 +1,8 @@
 # Automatische Tests
 
 End-to-End-Tests der API gegen ein laufendes System.
-Zusätzlich gibt es **Browser-Tests** für Editor-Interaktionen (magnetisches
-Snapping per Maus-Drag) unter [`tests/browser/`](browser/README.md).
+Zusätzlich gibt es **Browser-Tests** (alle Seiten, Editor-Rundlauf je Objekttyp, Buchen,
+Rechte, Einrasten per Maus; Start mit `tests/browser/lauf.sh`) unter [`tests/browser/`](browser/README.md).
 
 ## Ausführen
 
