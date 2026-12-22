@@ -1,10 +1,20 @@
-# Shared-Desk-Buchung
+# Shared-Desk-Buchung – Arbeitsplatzbuchung für Desk Sharing, selbst gehostet
 
-Webbasiertes Buchungssystem für Shared-Desk-Büros mit grafischem Raumeditor
-(Standorte → Stockwerke → Gänge mit Zimmern), lokaler und Active-Directory-
-Authentifizierung (LDAP + Kerberos-SSO), Rollen-/Rechtekonzept, Anwesenheitsliste
-(Privacy by default) und konfigurierbaren Erinnerungsmails. Der Anwendungsname ist
-konfigurierbar. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+**Open-Source-Buchungssystem für Schreibtische in Büros mit geteilten Arbeitsplätzen**
+(Desk Sharing, Hot Desking): Beschäftigte buchen ihren Platz im interaktiven Raumplan, die
+Verwaltung zeichnet Grundrisse im grafischen Editor. Läuft per Docker Compose auf dem
+eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder lokale Konten,
+Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche ist
+deutsch. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+
+> **English:** Self-hosted, open-source desk booking system for shared offices (hot desking,
+> desk sharing) with interactive floor plans, a graphical floor plan editor, Active Directory
+> login (LDAP and Kerberos SSO), roles and permissions. Built with FastAPI, PostgreSQL and
+> Docker Compose. The user interface and documentation are in German. MIT licensed.
+
+![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
+
+![Grafischer Raumeditor mit ausgewähltem Zimmer und Eigenschaften](docs/bilder/raumeditor.png)
 
 ## Architektur
 
@@ -98,9 +108,8 @@ Die **Anwendung selbst enthält keine KI-Funktionen** und sendet keine Daten an 
 
 ## Lizenz
 
-Für den eigenen Quellcode dieses Projekts ist **noch keine Lizenz festgelegt**. Damit gilt
-das Urheberrecht ohne weitere Freigabe: Nutzung, Weitergabe und Änderung durch Dritte
-brauchen die Zustimmung des Rechteinhabers.
+Dieses Projekt steht unter der [MIT-Lizenz](LICENSE): Nutzung, Änderung und Weitergabe sind
+frei, auch kommerziell, solange der Lizenztext erhalten bleibt. Es gibt keine Gewährleistung.
 
 Die verwendeten Fremdbestandteile stehen unter eigenen, überwiegend freizügigen Lizenzen
 (MIT, BSD, Apache-2.0, ISC, PostgreSQL License); `ldap3` und `psycopg` unter der **LGPL-3.0**.

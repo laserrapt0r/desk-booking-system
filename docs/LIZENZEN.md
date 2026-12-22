@@ -1,8 +1,8 @@
 # Lizenzen der Fremdbestandteile
 
 Stand: Version 0.21.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
-Übersicht ist keine Rechtsberatung. Zur Lizenz des eigenen Quellcodes siehe
-[README](../README.md#lizenz).
+Übersicht ist keine Rechtsberatung. Der eigene Quellcode steht unter der
+[MIT-Lizenz](../LICENSE).
 
 ## Python-Pakete im Backend
 

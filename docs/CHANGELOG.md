@@ -18,6 +18,7 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Override-Datei nutzt, liest vor dem Update den Hinweis in [BETRIEB.md](BETRIEB.md).
 
 ### Geändert
+- **Lizenz:** Das Projekt steht unter der [MIT-Lizenz](../LICENSE).
 - `POSTGRES_PASSWORD` muss in der `.env` gesetzt sein, sonst startet die Anwendung nicht.
 - **Einstellungs-Import mit anderem LDAP- oder Mailserver** gelingt jetzt. Das gespeicherte
   Passwort wird dabei gelöscht und muss neu eingegeben werden.
