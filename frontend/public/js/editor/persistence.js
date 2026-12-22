@@ -33,6 +33,11 @@ export function normalizeForSave() {
       desk.x += dx;
       desk.y += dy;
     }
+    // Ausschnitt mitnehmen, damit das Bild beim Speichern stehen bleibt (er lebt
+    // im Anzeige-Raum: die Verschiebung durch die Ansicht-Drehung abbilden)
+    const m = state.worldTransform;
+    state.view.x += m.a * dx + m.c * dy;
+    state.view.y += m.b * dx + m.d * dy;
   }
   state.layout.width = Math.max(200, Math.round(box.w + 2 * M));
   state.layout.height = Math.max(200, Math.round(box.h + 2 * M));
@@ -119,7 +124,7 @@ export async function publish(options = {}) {
     const data = await api(`/api/admin/rooms/${state.roomId}/layout`, {
       method: "PUT", body: layoutPayload(options),
     });
-    applyRoom(data);
+    applyRoom(data, { keepCamera: true });
     state.dirty = false;
     const notices = data.notices?.length ? " " + data.notices.join(" ") : "";
     showStatus(status(), "Entwurf veröffentlicht – die Änderungen sind jetzt unter „Buchen“ sichtbar." + notices, "success");
@@ -159,7 +164,9 @@ export async function restorePublished() {
   }
 }
 
-export function applyRoom(data) {
+/** Serverstand übernehmen. keepCamera: Drehung, Zoom und Ausschnitt der Ansicht
+ *  behalten (Veröffentlichen zeigt denselben Plan – das Bild soll nicht springen). */
+export function applyRoom(data, { keepCamera = false } = {}) {
   state.room = data;
   // Liegt ein gespeicherter Entwurf vor, wird dieser bearbeitet; "Buchen" zeigt
   // weiterhin den zuletzt veröffentlichten Stand (data.layout/desks)
@@ -180,9 +187,11 @@ export function applyRoom(data) {
   state.undoStack = [];
   updateUndoButton();
   resetTransientUi();  // Auswahl & Popups verweisen sonst auf die alten Objekte
-  state.worldTransform = new DOMMatrix();
-  updateRotationLabel();
-  fitView();
+  if (!keepCamera) {
+    state.worldTransform = new DOMMatrix();
+    updateRotationLabel();
+    fitView();
+  }
   render();
   renderProps();
   renderRoomParams();
