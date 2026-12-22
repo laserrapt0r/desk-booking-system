@@ -64,7 +64,8 @@ class FullAdmins(NamedTuple):
     """Anzahl aktiver Volladministratoren. safe: deren Rechte nicht am AD hängen –
     lokale Konten sowie AD-Konten mit von Hand vergebenen Rollen. Aus AD-Gruppen
     übernommene Rollen kann eine Änderung im AD (oder an den Zuordnungen) jederzeit
-    entziehen, ohne dass die Anwendung es verhindern könnte."""
+    entziehen, ohne dass die Anwendung es verhindern könnte. AD-Konten zählen gar
+    nicht, solange weder LDAP noch SSO eingeschaltet ist: Sie können sich nicht anmelden."""
     safe: int
     total: int
 
@@ -72,6 +73,8 @@ class FullAdmins(NamedTuple):
 def count_full_admins(db: Session) -> FullAdmins:
     # Bewusst per Abfrage statt über geladene Objekte: nach flush() der wahre Stand
     db.flush()
+    cfg = settings_service.get_all(db)
+    directory_login = bool((cfg["ldap.enabled"] and cfg["ldap.host"]) or cfg["kerberos.enabled"])
     rows = db.execute(
         select(User.id, User.auth_source, User.ad_role_names, Role.name, RolePermission.permission)
         .join(user_roles, user_roles.c.user_id == User.id)
@@ -82,6 +85,8 @@ def count_full_admins(db: Session) -> FullAdmins:
     everything: dict[int, set[str]] = {}
     safe: dict[int, set[str]] = {}
     for user_id, source, ad_role_names, role_name, permission in rows:
+        if source != "local" and not directory_login:
+            continue
         everything.setdefault(user_id, set()).add(permission)
         if source == "local" or role_name not in _ad_roles(ad_role_names):
             safe.setdefault(user_id, set()).add(permission)

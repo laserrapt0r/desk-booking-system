@@ -343,6 +343,15 @@ def main() -> None:
         assert json.loads(user.ad_role_names) == ["Benutzer", "Neu"]
         db.rollback()
 
+        # AD-Volladmin mit manueller Rolle zählt nur, solange AD-Anmeldung möglich ist
+        base = authz.count_full_admins(db)
+        db.add(User(username="ad-admin", display_name="AD", auth_source="ldap", ad_role_names="[]",
+                    roles=[db.scalar(select(Role).where(Role.name == "Administrator"))]))
+        assert authz.count_full_admins(db) == base
+        settings_service.set_value(db, "kerberos.enabled", True)
+        assert authz.count_full_admins(db).safe == base.safe + 1
+        db.rollback()
+
         reset(db)
         for key in ("reminder.enabled", "mail.enabled", "booking.history_enabled"):
             settings_service.set_value(db, key, False)

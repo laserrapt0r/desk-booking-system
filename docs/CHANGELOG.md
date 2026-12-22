@@ -31,9 +31,25 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   entfernen – auch nicht durch Entzug der eigenen Rolle oder wenn zwei Administratoren
   sich gleichzeitig die Rechte nehmen. Rechte allein aus AD-Gruppen zählen nicht als
   Absicherung. Entzogene Rechte gelten auch für bereits wartende Anfragen.
+  AD-Konten zählen nur, solange LDAP oder SSO eingeschaltet ist; LDAP lässt sich nur
+  abschalten, wenn es einen lokalen Volladministrator gibt.
+- **AD-Anmeldung und SSO:** Mehrdeutige Namen, im AD deaktivierte Konten und Computerkonten
+  werden abgelehnt. UPN, sAMAccountName und Unicode-Schreibweisen teilen sich die
+  Anmeldesperre je Adresse.
+- **Passwort-Reset:** Ein Link lässt sich auch bei gleichzeitigen Anfragen nur einmal
+  einlösen und akzeptiert das bisherige Passwort nicht. Eine Anmeldung während eines
+  Passwortwechsels hinterlässt keine Sitzung.
 - **Changelog in der Hilfe** nur noch für Volladministratoren (nennt Betriebsdetails).
 
 ### Behoben
+- **AD-Ausfall:** klare Meldung statt „falsches Passwort"; niemand wird mehr gesperrt, lokale
+  Konten und die Anwendung bleiben nutzbar.
+- **Kerberos-SSO:** große Tickets (viele Gruppen), Service-Principal ohne Realm und
+  gleichzeitige Erstanmeldungen funktionieren; bei Fehlern erscheint eine Seite mit Link
+  zur Anmeldung. Unlesbare Keytabs werden abgelehnt, die bisherige bleibt aktiv.
+- **AD-Daten:** Gruppennamen mit Komma, überlange Angaben und im AD gelöschte
+  E-Mail-Adressen werden richtig übernommen. Von Hand zugewiesene Rollen bleiben
+  erhalten, auch wenn sie zusätzlich aus einer AD-Gruppe kamen.
 - **Gedrehte Tische:** Der Server prüft Überlappungen wie der Editor an der tatsächlich
   gedrehten Form; bisher ließen sich gültige Pläne teils nicht speichern.
 - **Automatische Anwesenheit** trägt die Raumnummer des Zimmers ein statt der Kennung des
@@ -72,7 +88,11 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Import** meldet Verstöße gegen die Platzierungsregeln als Hinweise.
 - **Raumplan (Buchen):** Zoom mit Strg + Mausrad; ohne Strg scrollt die Seite.
 
+### Neu
+- **Eigene Zertifizierungsstelle** für LDAPS/StartTLS: `./data/app/ldap-ca.pem` ablegen.
+
 ### Technisch
+- `tests/integration/lauf.sh` prüft LDAP und SSO gegen OpenLDAP, Samba-AD und MIT-Kerberos.
 - `tests/upgrade.sh` prüft das Upgrade von 0.15.2, `tests/jobs_check.py` die
   Hintergrundjobs, `tests/browser/lauf.sh` alle Seiten und Objekttypen im Browser.
 - Alle Tests laufen bei jedem Push in GitHub Actions (`.github/workflows/tests.yml`).

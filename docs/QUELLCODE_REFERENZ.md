@@ -188,13 +188,17 @@ Erstbefüllung bei leerer Datenbank:
   je Gang). Konstanten: `ZIMMER_W/H`, `GANG_BREITE`, `ZIMMER_JE_REIHE`.
 
 ### 3.8 `ldap_auth.py`
-- `_server()` / `_bound()` / `_service_connection()` – ldap3-Verbindung
-  (LDAPS/StartTLS, Zertifikatsprüfung) als Kontextmanager; `unbind` erfolgt immer
-  (`finally`), abgelehnter Bind → `BindRejected`.
+- `_directory(cfg)` / `_server()` / `_bound()` – ldap3-Verbindung (LDAPS/StartTLS,
+  Zertifikatsprüfung, eigene CA aus `/data/ldap-ca.pem`) als Kontextmanager mit
+  Gesamtfrist (`_Deadline`) und höchstens 8 gleichzeitigen Vorgängen; `unbind` erfolgt
+  immer. Verzeichnis nicht erreichbar → `DirectoryUnavailable` (503, zählt nicht als
+  Fehlversuch), abgelehnter Bind → `BindRejected`.
 - `test_connection(db, overrides)` – „Verbindung testen" der Admin-UI.
-- `authenticate(db, username, password)` – Service-Bind → Benutzersuche
-  (Filter mit `{username}`, Injection-sicher via `escape_filter_chars`) → Bind mit
-  Nutzer-DN → `upsert_ldap_user()` → `sync_ad_roles()`.
+- `fetch_user(db, username)` – Service-Bind → Benutzersuche (Filter mit `{username}`,
+  Injection-sicher via `escape_filter_chars`); mehrdeutige Treffer, im AD deaktivierte
+  und Computerkonten werden abgelehnt. Auch für Kerberos-SSO und Fremdbuchung.
+- `verify_password(db, dn, password)` – Bind mit Nutzer-DN. Die Anmeldung übernimmt das
+  Konto danach über `services/users.login_directory_user()`.
 - `_map_roles(db, groups)` – vergleicht Gruppen-DNs **und** CNs (case-insensitiv)
   mit `AdGroupMapping` (ohne Standardrollen-Fallback).
 - `sync_ad_roles(db, user, groups, cfg)` – synchronisiert bei der Anmeldung NUR die
@@ -205,12 +209,13 @@ Erstbefüllung bei leerer Datenbank:
   UUID, sonst Anmeldename). Übernimmt **nur** Konten mit `auth_source = "ldap"`;
   Kollision mit einem lokalen Konto → `AccountConflict` (Anmeldung abgelehnt).
 - `search_users(db, query)` – AD-Suche für „Buchung für andere".
-- `fetch_user(db, username)` – Einzelabruf (nach Kerberos-SSO, Fremdbuchung).
 
 ### 3.9 `kerberos_auth.py`
 - `GSSAPI_AVAILABLE` – Feature-Flag (python-gssapi optional importiert).
 - `keytab_present()` / `apply_keytab_env()` – setzt `KRB5_KTNAME` auf die hochgeladene Keytab.
 - `reset_keytab_env()` – entfernt `KRB5_KTNAME` nach dem Löschen der Keytab.
+- `check_keytab(path, spn)` – prüft eine hochgeladene Keytab, bevor sie die bisherige ersetzt.
+- `service_principal(cfg)` – Service-Principal, bei fehlendem Realm um diesen ergänzt.
 - `accept_negotiate(header, spn)` – SPNEGO-Handshake, liefert `(principal, antwort_token)`
   mit vollständigem Principal `name@REALM`.
 - `split_principal()` / `expected_realm(cfg)` – Kurzname und Realm; zulässiger Realm
