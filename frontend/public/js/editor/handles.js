@@ -5,6 +5,7 @@ import { midPt, movePt, pointInPolygon, polygonSelfIntersects, quadCentroid, roo
 import { t } from "../i18n.js";
 import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
 import { ROOM_WALL_STROKE, SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight, roomLabelShift } from "../plan-render.js";
+import { alignReference } from "./align.js";
 import { currentViewAngle, handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
 import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
 import { resizeKeepingAnchor, startDrag } from "./drag.js";
@@ -12,7 +13,7 @@ import { clearSolvedPlacement, deskCrossesWall, deskOutsideRooms, placementValid
 import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { drawMarker, drawSelOutline, handleCircle, render } from "./render.js";
-import { applyFixedCornerAngles, dragRoomCorner, shiftCornerAngles } from "./rooms.js";
+import { applyFixedCornerAngles, dragRoomCorner, fixedCornerAngle, shiftCornerAngles } from "./rooms.js";
 import { edgeSnap, flushSnapTargets, roomEdgeTargets } from "./snapping.js";
 import { GRID, markDirty, snap, state, status } from "./state.js";
 import { dropUnchangedUndo, pushUndo } from "./undo.js";
@@ -28,6 +29,9 @@ function watchRoomShape(item) {
   if (wasRectangle) item.points = roomCorners(item);
   const copy = () => item.points.map((p) => ({ ...p }));
   const start = copy();
+  // Vorgaben, die schon vor dem Zug nicht stimmten (ältere Pläne), entfallen mit der Änderung
+  const angles = item.corner_angles;
+  const held = angles && Object.fromEntries(Object.entries(angles).filter(([k]) => fixedCornerAngle(item, Number(k)) !== undefined));
   let lastValid = copy();
   const same = (a, b) => a.x === b.x && a.y === b.y;
   const invalid = (points) => polygonSelfIntersects(points)
@@ -47,10 +51,14 @@ function watchRoomShape(item) {
         syncRoomBBox(item);
       }
       delete item._invalid;
-      if (item.points.some((p, i) => !same(p, start[i])) && applyFixedCornerAngles(item) && invalid(item.points)) {
-        item.points = start;
-        syncRoomBBox(item);
-        showStatus(status(), t("Mit den fest vorgegebenen Winkeln würden sich die Wände überschneiden – die Änderung wurde zurückgenommen."), "error");
+      if (angles && item.points.some((p, i) => !same(p, start[i]))) {
+        item.corner_angles = held;
+        if (!applyFixedCornerAngles(item) || invalid(item.points)) {
+          item.points = start;
+          item.corner_angles = angles;
+          syncRoomBBox(item);
+          showStatus(status(), t("Mit den fest vorgegebenen Winkeln geht diese Zimmerform nicht auf – die Änderung wurde zurückgenommen."), "error");
+        }
       }
       const changed = item.points.some((p, i) => !same(p, start[i]));
       if (!changed) {
@@ -94,9 +102,10 @@ export function renderHandles(svg) {
   // Mehrfachauswahl: nur die Umrisse aller gewählten Objekte, keine Griffe
   // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
   if (state.multiSelection.length > 1) {
+    const reference = alignReference();
     for (const entry of state.multiSelection) {
       drawSelOutline(svg, entry.ref, entry.kind === "desk" ? deskInvalid(entry.ref) : entry.ref._invalid,
-        entry.ref === state.selected?.ref);
+        entry.ref === reference);
     }
     return;
   }
@@ -323,7 +332,7 @@ export function renderHandles(svg) {
     // Snap: 90°-Winkel zu den Nachbarecken sowie Wände anderer Zimmer und Gänge.
     const corners = roomCorners(item);
     corners.forEach((corner, index) => {
-      const fixedAngle = item.corner_angles ? item.corner_angles[index] : undefined;
+      const fixedAngle = fixedCornerAngle(item, index);
       const handle = handleCircle(
         svg, corner.x, corner.y,
         fixedAngle != null

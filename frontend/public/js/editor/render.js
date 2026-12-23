@@ -59,6 +59,7 @@ export function render() {
     .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sortedElements) {
     const shape = elementShape(element, state.desks);
+    if (element.type === "label" && !element.text?.trim()) shape.appendChild(emptyLabel(element));
     keepTextReadable(shape, viewAngle);
     makeInteractive(shape, element, "element");
     world.appendChild(shape);
@@ -72,6 +73,16 @@ export function render() {
   }
   renderHandles(world);
   renderGuides(world);
+}
+
+/** Platzhalter für eine Beschriftung ohne Text: sie wäre sonst unsichtbar und nicht anklickbar. */
+function emptyLabel(element) {
+  const rect = document.createElementNS(SVG_NS, "rect");
+  for (const [name, value] of [["x", element.x], ["y", element.y], ["width", element.w], ["height", element.h]]) {
+    rect.setAttribute(name, value);
+  }
+  rect.setAttribute("class", "empty-label");
+  return rect;
 }
 
 /** Tischname auf der Tischplatte, bei langen Namen entsprechend kleiner. */

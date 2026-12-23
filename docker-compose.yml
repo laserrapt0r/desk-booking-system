@@ -32,7 +32,7 @@ services:
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
       # Öffentliche Adresse für Links in E-Mails (Alternative: Einstellung app.base_url)
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-      # Sprache der Beispieldaten und Voreinstellung beim ersten Start (de | en | fr | es); leer = Beispieldaten
+      # Sprache der Beispieldaten und Voreinstellung beim ersten Start (de | en | fr | es | it); leer = Beispieldaten
       # deutsch, Oberfläche nach dem Browser
       APP_LANGUAGE: ${APP_LANGUAGE:-}
       DATA_DIR: /data

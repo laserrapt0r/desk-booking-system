@@ -28,6 +28,7 @@ import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
 import { addObject } from "./objects.js";
 import { markPlacement } from "./placement.js";
+import { hideWallEditor } from "./popups.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
@@ -80,7 +81,8 @@ function nudgeSelection(stepX, stepY) {
     // Mehrfachauswahl gemeinsam verschieben; ungültig => Schritt verwerfen
     const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
     const carry = carryFrom(nudgeSeries.contents);
-    if (!applyMultiDelta(starts, dx, dy, carry)) applyMultiDelta(starts, 0, 0, carry);
+    const entries = state.multiSelection;
+    if (!applyMultiDelta(entries, starts, dx, dy, carry)) applyMultiDelta(entries, starts, 0, 0, carry);
     for (const s of state.multiSelection) markPlacement(s.ref);
   } else {
     moveItem(state.selected.ref, state.selected.kind, dx, dy, nudgeSeries.contents);
@@ -131,7 +133,28 @@ export async function init() {
     location.href = "/admin/raeume.html";
   });
 
+  // Ein Klick in den Plan beendet die Eingabe in einem Feld (und übernimmt sie) – sonst
+  // gingen Entf und Pfeiltasten weiter an das Feld statt an das gewählte Objekt
+  const svg = el("editor-svg");
+  svg.addEventListener("pointerdown", (event) => {
+    const before = state.changeSeq;
+    const handle = [...svg.querySelectorAll(".handle")].indexOf(event.target);
+    if (isEditingText()) document.activeElement.blur();
+    state.selectedWallIndex = null;
+    hideWallEditor();  // ein Klick auf eine Wand öffnet das Längenfeld neu
+    if (handle < 0 || state.changeSeq === before) return;
+    // Die Eingabe hat das Objekt geändert und neu gezeichnet: Der angefasste Griff kennt noch
+    // die alte Form – der gleiche Griff der neuen übernimmt
+    event.stopPropagation();
+    event.preventDefault();
+    svg.querySelectorAll(".handle")[handle]?.dispatchEvent(new PointerEvent("pointerdown", event));
+  }, true);
+
   window.addEventListener("keydown", (event) => {
+    if (state.drags) {  // mitten im Zug würde ein Befehl die Auswahl unter dem Zeiger austauschen
+      event.preventDefault();
+      return;
+    }
     if (state.saving || isEditingText()) return;
     // Pfeiltasten verschieben das ausgewählte Objekt (0,1 m; Shift: 0,01 m) –
     // unabhängig vom Fokus, damit die Seite nicht scrollt

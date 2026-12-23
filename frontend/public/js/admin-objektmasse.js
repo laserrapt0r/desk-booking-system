@@ -3,7 +3,7 @@
    Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard, compareNames } from "./common.js";
+import { showStatus, escapeHtml, guard, compareNames, refocus } from "./common.js";
 import { t, tName } from "./i18n.js";
 import {
   CONFIGURABLE_TYPES, TYPE_LABELS, NO_HOVER_TYPES, FACTORY_SIZES, HOVER_DEFAULTS,
@@ -98,6 +98,7 @@ function setupParams() {
     await api(`/api/admin/parameters/${button.dataset.paramDelete}`, { method: "DELETE" });
     showStatus(status, t("Parameter gelöscht."), "success");
     await loadParams();
+    refocus("#param-name");
   }, status));
   document.getElementById("param-form").addEventListener("submit", guard(async (event) => {
     event.preventDefault();

@@ -64,8 +64,8 @@ export function seriesListHtml(days) {
   }).join("")}</ul>`;
 }
 
-/** Vorschau erneuern; `payload()` liefert die Buchungsanfrage oder null, solange etwas fehlt. */
-function updatePreview(payload) {
+/** Vorschau erneuern; `targetProblem()` nennt, was zur Person noch fehlt, `payload()` liefert die Anfrage. */
+function updatePreview(targetProblem, payload) {
   clearTimeout(timer);
   fetchPreview.invalidate();
   const box = el("series-preview");
@@ -73,12 +73,12 @@ function updatePreview(payload) {
     box.innerHTML = "";
     return;
   }
-  const problem = seriesProblem();
-  const body = problem ? null : payload();
-  if (!body) {
+  const problem = seriesProblem() || targetProblem();
+  if (problem) {
     box.innerHTML = `<p class="hint">${escapeHtml(problem)}</p>`;
     return;
   }
+  const body = payload();
   timer = setTimeout(async () => {
     try {
       const response = await fetchPreview({ ...body, preview: true });
@@ -91,13 +91,13 @@ function updatePreview(payload) {
   }, 250);
 }
 
-export function setupSeries(payload) {
+export function setupSeries(targetProblem, payload) {
   el("series-days").innerHTML = [0, 1, 2, 3, 4, 5, 6].map((day) => `
     <label class="inline-check"><input type="checkbox" value="${day}"> ${weekdayName(day)}</label>`).join("");
   // Jede Eingabe im Formular kann die möglichen Termine ändern (Zeit, Person, Serie)
   el("booking-form").addEventListener("change", () => {
     syncSeries();
-    updatePreview(payload);
+    updatePreview(targetProblem, payload);
   });
   el("desk-dialog").addEventListener("close", () => {
     clearTimeout(timer);

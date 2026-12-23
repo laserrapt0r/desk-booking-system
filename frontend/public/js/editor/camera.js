@@ -79,6 +79,15 @@ export function fitView() {
   updateView();
 }
 
+/** Der Ursprung des Plans ist um (dx, dy) gewandert: Ausschnitt mitnehmen, damit das
+ *  Bild stehen bleibt (er lebt im Anzeige-Raum – die Ansicht-Drehung abbilden). */
+export function moveOrigin(dx, dy) {
+  state.origin = { x: state.origin.x + dx, y: state.origin.y + dy };
+  const m = state.worldTransform;
+  state.view.x += m.a * dx + m.c * dy;
+  state.view.y += m.b * dx + m.d * dy;
+}
+
 let gripRadius = 9;
 
 export function updateView() {

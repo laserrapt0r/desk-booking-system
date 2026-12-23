@@ -137,6 +137,14 @@ def cleanup_expired_sessions(db: Session) -> None:
     db.execute(delete(SessionRecord).where(SessionRecord.expires_at < datetime.now()))
 
 
+def cleanup_expired(db: Session) -> None:
+    """Abgelaufene Sitzungen, Reset-Links und Fehlversuche (Namen, Adressen) nicht aufbewahren."""
+    cleanup_expired_sessions(db)
+    db.execute(delete(PasswordReset).where(PasswordReset.expires_at < datetime.now()))
+    db.execute(delete(LoginFailure).where(
+        LoginFailure.at < datetime.now() - timedelta(minutes=config.LOGIN_WINDOW_MINUTES * 4)))
+
+
 # --- Brute-Force-Schutz -----------------------------------------------------
 
 # Zählschlüssel:

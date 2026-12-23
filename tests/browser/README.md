@@ -38,6 +38,9 @@ läuft damit unverändert in GitHub Actions.
 | `test_standorte.py` | Standorte mit Land, Region und Zeitzone, Buchen in Ortszeit, Land der Installation |
 | `test_serien.py` | Serie buchen und stornieren, Kalenderdatei, Kalender-Abo, Auslastung |
 | `test_ausrichten.py` | Hilfslinien, Ausrichten, Verteilen, Drehung angleichen, Auswahlrahmen – auch in schrägen Zimmern und gedrehter Ansicht |
+| `test_englisch.py` | übersetzte Oberfläche (en, fr, es, it): kein Text ohne Übersetzung, kein deutscher Rest; Sprachwahl und Vorgabe durch die Rolle |
+| `test_editor_zufall.py` | zufällige, wiederholbare Bedienfolgen im Editor (`ZUFALL=von-bis`): Client und Server urteilen gleich, „Rückgängig“ führt exakt zurück |
+| `test_runden_0210.py` | verspätete Antworten, veraltete Formulare, Kontowechsel, Fokus, Sonderfälle im Editor |
 | `test_mobil.py` | Handy: keine Seite breiter als das Display, Plan mit einem Finger verschieben und mit zweien zoomen, Uhrzeitfelder im buchbaren Fenster |
 | `test_texte.py` | HTML in Namen, Räumen, Buchungen, Meldungen … erscheint nur als Text; Fehlermeldung mit Screenshot |
 | `test_konto.py` | Anmeldung, Abmeldung, erzwungener Passwortwechsel |

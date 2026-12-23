@@ -7,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from . import clock, config, geometry, mailer, settings_service
+from . import clock, config, geometry, mailer, security, settings_service
 from .db import SessionLocal
 from .i18n import fmt_date, fmt_datetime, mail_language, tr, use_language
 from .models import Booking, Presence
@@ -66,11 +66,12 @@ def process_auto_presence() -> None:
 
 def cleanup_old_bookings() -> None:
     """Löscht Buchungen endgültig, deren Ende länger als
-    BOOKING_RETENTION_DAYS (30 Tage) zurückliegt (Datensparsamkeit)."""
+    BOOKING_RETENTION_DAYS (30 Tage) zurückliegt, und abgelaufene Anmeldedaten (Datensparsamkeit)."""
     with SessionLocal() as db:
         try:
             cutoff = clock.booking_now(db, lambda now: now - timedelta(days=config.BOOKING_RETENTION_DAYS))
             result = db.execute(delete(Booking).where(Booking.end_at < cutoff))
+            security.cleanup_expired(db)
             db.commit()
             if result.rowcount:
                 log.info("%s Buchungen älter als %s Tage endgültig gelöscht.",

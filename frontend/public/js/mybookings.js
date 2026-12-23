@@ -25,10 +25,17 @@ function seriesButton(b, bookings) {
       await load();
       refocus();
     } catch (err) {
-      showStatus(status, err.message, "error");
+      await cancelFailed(err);
     }
   });
   return [button];
+}
+
+/** Storno gescheitert; bei 404 wurde anderswo schon storniert: Liste erneuern. */
+async function cancelFailed(err) {
+  if (err.status === 404) await load().catch(() => {});
+  showStatus(status, err.message, "error");
+  refocus();
 }
 
 async function load() {
@@ -64,7 +71,7 @@ async function load() {
           await load();
           refocus();
         } catch (err) {
-          showStatus(status, err.message, "error");
+          await cancelFailed(err);
         }
       });
       const calendar = document.createElement("a");

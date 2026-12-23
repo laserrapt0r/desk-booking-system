@@ -9,7 +9,7 @@ import { addObject } from "./objects.js";
 import { syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
-import { applyCornerAngle, applyWallLength, shiftCornerAngles } from "./rooms.js";
+import { applyCornerAngle, applyWallLength, fixedCornerAngle, shiftCornerAngles } from "./rooms.js";
 import { select } from "./selection.js";
 import { nearestRoomEdge } from "./snapping.js";
 import { GRID, markDirty, snap, state, status, toM } from "./state.js";
@@ -34,6 +34,19 @@ export function setupContextMenu(svg) {
   document.body.appendChild(menu);
 
   let target = null;  // Plan-Koordinate des Rechtsklicks
+  /** Neue Ecke auf der Wand, null direkt an einer vorhandenen (es entstünde eine Wand mit 0 m). */
+  const newVertex = ({ room, index, point }) => {
+    const corners = roomCorners(room);
+    const a = corners[index];
+    const b = corners[(index + 1) % corners.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const exact = Math.hypot(point.x - a.x, point.y - a.y);
+    // Abstand zur vorigen Ecke auf 10 cm runden (sofern die Wand lang genug ist)
+    const rounded = Math.round(exact / GRID) * GRID;
+    const along = (rounded > 0 && rounded < length ? rounded : exact) / (length || 1);
+    const vertex = { x: snap(a.x + (b.x - a.x) * along), y: snap(a.y + (b.y - a.y) * along) };
+    return [a, b].some((p) => Math.hypot(p.x - vertex.x, p.y - vertex.y) < GRID / 2) ? null : vertex;
+  };
   let edgeTarget = null;  // nächstgelegene Zimmerwand (für neuen Eckpunkt)
   // Spezial-Eintrag: neuen Eckpunkt in eine Zimmerwand einfügen
   const vertexItem = document.createElement("button");
@@ -43,17 +56,12 @@ export function setupContextMenu(svg) {
   vertexItem.addEventListener("click", () => {
     menu.hidden = true;
     if (!edgeTarget) return;
-    const { room: roomEl, index, point } = edgeTarget;
+    const { room: roomEl, index } = edgeTarget;
+    const vertex = newVertex(edgeTarget);
+    if (!vertex) return;
     pushUndo();
     if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
-    // Abstand zur vorigen Ecke auf 10 cm runden (sofern die Wand lang genug ist)
-    const a = roomEl.points[index];
-    const b = roomEl.points[(index + 1) % roomEl.points.length];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const exact = Math.hypot(point.x - a.x, point.y - a.y);
-    const rounded = Math.round(exact / GRID) * GRID;
-    const along = (rounded > 0 && rounded < length ? rounded : exact) / (length || 1);
-    roomEl.points.splice(index + 1, 0, { x: snap(a.x + (b.x - a.x) * along), y: snap(a.y + (b.y - a.y) * along) });
+    roomEl.points.splice(index + 1, 0, vertex);
     shiftCornerAngles(roomEl, { inserted: index + 1 });
     syncRoomBBox(roomEl);
     markDirty();
@@ -97,7 +105,7 @@ export function setupContextMenu(svg) {
     target = svgPoint(event);
     // Nahe einer Zimmerwand? Dann "Eckpunkt hinzufügen" anbieten
     edgeTarget = nearestRoomEdge(target, Math.max(12, state.view.w / 60));
-    if (edgeTarget) {
+    if (edgeTarget && newVertex(edgeTarget)) {
       const label = edgeTarget.room.room_number || edgeTarget.room.text || t("Zimmer");
       vertexItem.textContent = t("Eckpunkt hinzufügen ({label})", { label });
       vertexItem.hidden = false;
@@ -114,6 +122,8 @@ export function setupContextMenu(svg) {
     menu.style.top = `${Math.max(4, y)}px`;
   });
   document.addEventListener("click", hide);
+  // Klicks in den Plan zeichnen ihn neu – dann kommt oben kein „click“ an
+  document.addEventListener("pointerdown", (event) => { if (!menu.contains(event.target)) hide(); }, true);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hide();
   });
@@ -129,7 +139,7 @@ export function hideWallEditor() {
 
 /** Kleines schwebendes Feld an der angeklickten Wand: Länge in Metern eingeben.
  *  Verschwindet, sobald die Wand abgewählt wird. */
-export function showWallEditor(item, index) {
+export function showWallEditor(item, index, { focus = true } = {}) {
   if (!wallEditorEl) {
     wallEditorEl = document.createElement("div");
     wallEditorEl.id = "wall-editor";
@@ -147,7 +157,7 @@ export function showWallEditor(item, index) {
   input.value = toM(Math.hypot(b.x - a.x, b.y - a.y));
   input.onchange = () => {
     applyWallLength(item, index, Number(input.value));
-    if (!wallEditorEl.hidden) showWallEditor(item, index);  // neu positionieren
+    if (!wallEditorEl.hidden) showWallEditor(item, index, { focus: false });  // neu positionieren
   };
   input.onkeydown = (event) => {
     if (event.key === "Escape") { state.selectedWallIndex = null; hideWallEditor(); render(); }
@@ -156,6 +166,7 @@ export function showWallEditor(item, index) {
   wallEditorEl.style.left = `${Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
   wallEditorEl.style.top = `${Math.max(4, mid.y + 12)}px`;
   wallEditorEl.hidden = false;
+  if (!focus) return;
   input.focus();
   input.select();
 }
@@ -223,20 +234,24 @@ export function showCornerEditor(item, index) {
   if (index >= points.length) return;
   const input = cornerEditorEl.querySelector("#corner-editor-input");
   const stateLabel = cornerEditorEl.querySelector("#corner-editor-state");
-  const fixedValue = item.corner_angles ? item.corner_angles[index] : undefined;
+  const fixedValue = fixedCornerAngle(item, index);
   cornerEditorEl.querySelector("#corner-editor-nr").textContent = String(index + 1);
   input.value = fixedValue != null
-    ? Number(fixedValue)
+    ? fixedValue
     : Math.round(cornerInteriorAngle(points, index) * 10) / 10;
   stateLabel.textContent = fixedValue != null ? t("fest") : t("automatisch");
+  // Zustand und Position auffrischen; ein inzwischen geschlossenes Fenster bleibt zu
+  const refresh = () => { if (!cornerEditorEl.hidden) showCornerEditor(item, index); };
   input.onchange = () => {
     const value = Number(input.value);
     if (!Number.isFinite(value) || value < 1 || value > 359) return;
+    if (index >= roomCorners(item).length || fixedCornerAngle(item, index) === value) return;
     const trial = structuredClone(item);
-    applyCornerAngle(trial, index, value);
-    if (roomPolygon(trial) && polygonSelfIntersects(trial.points)) {
-      showStatus(status(), t("Mit diesem Winkel würden sich die Wände des Zimmers überschneiden."), "error");
-      showCornerEditor(item, index);  // bisherigen Wert wieder anzeigen
+    const possible = applyCornerAngle(trial, index, value);
+    if (!possible || (roomPolygon(trial) && polygonSelfIntersects(trial.points))) {
+      showStatus(status(), possible ? t("Mit diesem Winkel würden sich die Wände des Zimmers überschneiden.")
+        : t("Dieser Winkel ist nicht möglich, solange die Winkel anderer Ecken fest vorgegeben sind. Bitte erst eine davon auf „Automatisch“ stellen."), "error");
+      refresh();  // bisherigen Wert wieder anzeigen
       return;
     }
     pushUndo();
@@ -244,16 +259,22 @@ export function showCornerEditor(item, index) {
     item.corner_angles[index] = value;
     applyCornerAngle(item, index, value);
     markDirty(); render(); renderProps();  // Rechteck wird zur freien Form
-    showCornerEditor(item, index);  // Zustand und Position aktualisieren
+    refresh();
   };
   input.onkeydown = (event) => {
     if (event.key === "Escape") hideCornerEditor();
+    // Auch den angezeigten Wert unverändert festlegen (dafür gibt es kein „change“)
+    if (event.key === "Enter") {
+      event.preventDefault();
+      input.onchange();
+    }
   };
   cornerEditorEl.querySelector("#corner-editor-auto").onclick = () => {
+    if (item.corner_angles?.[index] == null) return;
     pushUndo();
-    if (item.corner_angles) delete item.corner_angles[index];
+    delete item.corner_angles[index];
     markDirty(); render(); renderProps(false);
-    showCornerEditor(item, index);
+    refresh();
   };
   const screen = worldToScreen(points[index]);
   cornerEditorEl.style.left = `${Math.max(4, Math.min(screen.x + 14, window.innerWidth - 300))}px`;

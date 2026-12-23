@@ -1,6 +1,6 @@
 # Featureübersicht – Shared-Desk-Buchung
 
-*Management-Überblick über den Funktionsumfang. Stand: Juli 2026.*
+*Management-Überblick über den Funktionsumfang. Stand: Version 0.25.0 (Dezember 2026).*
 
 ## Was ist die Anwendung?
 

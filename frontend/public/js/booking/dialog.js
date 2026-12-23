@@ -33,20 +33,35 @@ export function bookingListHtml(deskId) {
   return `<ul>${items}</ul>`;
 }
 
-/** Buchungen des Tischs samt Storno-Knöpfen; "Buchen" nur, wenn noch etwas frei ist. */
+/** Vorschau der Serie und Knopf "Buchen" an die Eingaben anpassen. */
+const formChanged = () => el("booking-form").dispatchEvent(new Event("change"));
+
+/** "Buchen" nur, wenn noch etwas frei ist – bei einer Serie können andere Tage frei sein. */
+function syncBookButton() {
+  const occupancy = deskState(state.selectedDesk);
+  el("dialog-book").disabled = ["assigned", "inactive", "unknown"].includes(occupancy)
+    || (occupancy === "booked" && !seriesActive())
+    || !state.me.user.permissions.includes("booking.create");
+}
+
+/** Buchungen des Tischs samt Storno-Knöpfen. */
 function renderDialogBookings(desk) {
   const occupancy = deskState(desk);
   el("dialog-bookings").innerHTML = occupancy === "unknown"
     ? `<p>${t("Die Belegung konnte nicht geladen werden.")}</p>` : bookingListHtml(desk.id);
-  el("dialog-book").disabled = ["booked", "assigned", "inactive", "unknown"].includes(occupancy)
-    || !state.me.user.permissions.includes("booking.create");
+  syncBookButton();
   el("dialog-bookings").querySelectorAll("[data-cancel]").forEach((button) => {
     button.addEventListener("click", async () => {
       if (!confirm(t("Diese Buchung wirklich stornieren?"))) return;
       try {
         await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
         await reloadBookings();
-        if (isShown(desk)) openDialog(desk);
+        if (isShown(desk)) {  // Eingaben bleiben stehen
+          clearStatus(el("dialog-status"));
+          renderDialogBookings(desk);
+          formChanged();
+          el("dialog-close").focus();
+        }
       } catch (err) {
         await showOutdated(desk, err);
       }
@@ -68,7 +83,10 @@ async function showOutdated(desk, err) {
       const current = state.currentRoom.desks.find((d) => d.id === desk.id);
       if (current) {
         state.selectedDesk = current;
+        const focused = el("dialog-bookings").contains(document.activeElement);
         renderDialogBookings(current);
+        formChanged();
+        if (focused) el("dialog-close").focus();
       } else {
         el("desk-dialog").close();  // Tisch gibt es nicht mehr
       }
@@ -81,6 +99,8 @@ async function showOutdated(desk, err) {
 export function openDialog(desk) {
   state.selectedDesk = desk;
   state.selectedUser = null;
+  clearTimeout(searchTimer);
+  searchUsers.invalidate();
   const dialog = el("desk-dialog");
   if (!dialog.open) state.dialogKey = document.activeElement?.dataset?.focusKey || null;
   el("dialog-title").textContent = t("Schreibtisch {desk} – {area}", { desk: desk.name, area: state.currentRoom.name });
@@ -112,6 +132,7 @@ export function openDialog(desk) {
   modeSelect.value = settings().allow_daily ? "day" : "hours";
   syncDialogHourFields();
   resetSeries();
+  syncBookButton();
   clearStatus(el("dialog-status"));
 
   const occupancy = deskState(desk);
@@ -148,6 +169,7 @@ function syncPresenceHours() {
   select.value = String(hour);
 }
 
+let searchTimer = null;
 const searchUsers = latestOnly((query) => api(`/api/users/search?q=${encodeURIComponent(query)}`));
 
 export function setupDialog() {
@@ -188,7 +210,6 @@ export function setupDialog() {
     });
   });
 
-  let searchTimer = null;
   el("user-search").addEventListener("input", () => {
     clearTimeout(searchTimer);
     const query = el("user-search").value.trim();
@@ -216,7 +237,7 @@ export function setupDialog() {
             state.selectedUser = entry;
             el("user-selected").textContent = t("Ausgewählt: {name} ({username})", { name: entry.display_name, username: entry.username });
             clearStatus(el("dialog-status"));  // z. B. "Bitte zuerst einen Benutzer auswählen."
-            el("booking-form").dispatchEvent(new Event("change"));  // Vorschau der Serie
+            formChanged();
           });
           box.appendChild(option);
         });
@@ -251,7 +272,9 @@ export function setupDialog() {
       await showOutdated(desk, err);
     }
   });
-  setupSeries(() => (targetProblem() ? null : { ...bookingPayload(), ...seriesFields() }));
+  setupSeries(targetProblem, () => ({ ...bookingPayload(), ...seriesFields() }));
+  el("booking-form").addEventListener("change", syncBookButton);
+  el("extern-name").addEventListener("input", formChanged);
 }
 
 const targetMode = () => document.querySelector('input[name="for-whom"]:checked')?.value || "self";

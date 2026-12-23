@@ -30,6 +30,9 @@ export const state = {
   worldTransform: new DOMMatrix(),       // Drehung der Ansicht (Welt→Anzeige)
   view: { x: 0, y: 0, w: 1000, h: 600 }, // Kamera (viewBox)
   undoStack: [],
+  origin: { x: 0, y: 0 },  // so weit hat das Speichern den Plan seit dem Laden verschoben
+  publishedOrigin: null,   // Ursprung des veröffentlichten Stands, null = unbekannt (Entwurf geladen)
+  drags: 0,         // laufende Züge mit Maus oder Finger; Tastenbefehle ruhen so lange
   guides: [],       // Hilfslinien des laufenden Zugs: [[a, b], …] (align.js)
 };
 

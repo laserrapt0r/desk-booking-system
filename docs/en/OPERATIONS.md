@@ -29,7 +29,7 @@ The application is then available at **http://localhost:8080**.
 | `POSTGRES_PASSWORD` | PostgreSQL database password (e.g. `openssl rand -hex 24`) – **required**. The database only picks it up on its very first start; to change it later, see below |
 | `SECRET_KEY` | Secret application key (e.g. `openssl rand -hex 32`); expected by `docker-compose.yml`, but not currently used by the backend (reserved) |
 | `INITIAL_ADMIN_PASSWORD` | Initial password of the `admin` account – **required on first start** (empty database); without it, the backend does not start. Has no effect afterwards |
-| `APP_LANGUAGE` | Optional: `de`, `en`, `fr` or `es` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
+| `APP_LANGUAGE` | Optional: `de`, `en`, `fr`, `es` or `it` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
 | `TIMEZONE` | Optional: time zone of the installation, e.g. `Europe/Paris`; empty = `Europe/Berlin` |
 | `PUBLIC_BASE_URL` | Optional: public address of the application, e.g. `https://booking.example.com` – fallback if no **Base URL** (`app.base_url`) is set under *Administration*. Needed for links in emails (forgotten password) |
 | `TRUSTED_PROXY` | Optional: address of an upstream HTTPS proxy (see [3.2](#32-https--production)); empty = none |
@@ -81,7 +81,8 @@ outside the containers in the project directory under `./data/` and survives
 
 **Access logs:** only nginx logs requests. The backend runs with `--no-access-log`, so that
 nobody can tell when and from which address someone marked themselves as present (requirement
-V3-01). An upstream proxy should not log `/api/presence` either.
+V3-01). An upstream proxy should not log `/api/presence` or `/api/calendar/`
+either: the address of a calendar subscription contains the person's secret link.
 
 ## 3. Operation
 
@@ -303,7 +304,7 @@ docker compose build backend
 
 - **Automatic scans:** on every push/PR and once a week, the GitHub Actions workflow
   `.github/workflows/supply-chain.yml` runs checks with **pip-audit** (OSV database:
-  vulnerabilities and known malicious packages) and **Trivy** (own images + postgres base image
+  vulnerabilities and known malicious packages) and **Trivy** (own images for backend, frontend and database
   including OS layers; CRITICAL/HIGH with a fix ⇒ the run fails).
 - **Dependabot** (`.github/dependabot.yml`) proposes weekly updates for Python packages, Docker
   base images and GitHub Actions – with a **7-day cooldown** to guard against freshly compromised

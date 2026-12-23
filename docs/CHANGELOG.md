@@ -23,6 +23,35 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   und in der Drehung angleichen. Alles rechnet in der Drehung des Bezugsobjekts, also auch in schrägen Zimmern.
 - **Raumeditor, Auswahlrahmen:** Umschalt + Ziehen auf freier Fläche wählt mehrere Objekte aus.
 
+### Geändert
+- **Raumeditor:** Eine Mausbewegung unter drei Bildpunkten gilt als Klick; Zittern verschiebt nichts mehr.
+  Strg+Klick auf das einzige gewählte Objekt wählt es ab.
+- **Feste Eckwinkel:** Lassen sich mehrere Vorgaben nicht zugleich einhalten, lehnt der Editor die Änderung ab.
+  Beim Entfernen einer Ecke entfallen die Vorgaben der Nachbarecken.
+- **Raumimport:** Standorte ohne Bereiche werden mit angelegt.
+- **Datensparsamkeit:** Der nächtliche Lauf löscht auch abgelaufene Sitzungen, Reset-Links und Fehlversuche.
+
+### Behoben
+- **Raumeditor, Tastatur:** Nach einer Zahleneingabe wirkten Entf, Pfeiltasten und Strg+Z erst wieder, wenn das Feld
+  verlassen war. Ein Klick in den Plan genügt jetzt. Tastenbefehle während des Ziehens bringen nichts mehr durcheinander.
+- **Raumeditor, Speichern:** Rückgängig und Einfügen nach dem Speichern verschieben das Bild und die Kopie nicht mehr.
+  Nach einem abgelehnten Speichern zeigen die Eigenschaften die richtige Lage.
+- **Raumeditor, Zimmer:** Benachbarte feste Winkel verstellten sich gegenseitig, ein neuer Eckpunkt konnte auf einer
+  vorhandenen Ecke landen, und das Längenfeld änderte nach dem Einfügen einer Ecke eine andere Wand.
+- **Raumeditor, Sonstiges:** Beschriftungen ohne Text bleiben sichtbar, neue Gangabschnitte nutzen die eingestellte
+  Standardlänge, das Kontextmenü schließt beim Klick in den Plan, und die Eigenschaften zeigen übernommene Werte.
+- **Verwaltung:** Rollen- und Standortformular überschrieben Änderungen, die andere inzwischen gespeichert hatten,
+  und konnten so ein entzogenes Recht zurückgeben. Gesendet wird jetzt nur, was geändert wurde.
+- **AD-Rollen:** Eine gelöschte Rolle, die später unter gleichem Namen neu entsteht, geht bei der Anmeldung nicht mehr
+  verloren. Umbenennen während einer Anmeldung lässt keine Rolle zurück.
+- **Kerberos ohne AD-Abfrage:** Computer- und Dienstkonten erhalten kein Benutzerkonto mehr.
+- **Anwesenheit:** Wird ein Tisch im Editor gelöscht, endet auch die automatisch eingetragene Anwesenheit.
+- **Raumimport:** Bei zwei gleichnamigen Standorten wechselten Bereiche den Standort.
+- **Passwort zurücksetzen:** Der Link aus der E-Mail wirkt auch, wenn die Seite im selben Tab schon offen ist.
+- **Buchungen:** Anderswo stornierte Buchungen verschwinden beim Klick aus der Liste. Lange Fehlermeldungen sind im
+  Feedback vollständig zu lesen.
+- **Tastaturbedienung:** Der Fokus bleibt nach Stornieren, Anwesenheit eintragen und Löschen an sinnvoller Stelle.
+
 ## Version 0.24.0 (23.12.2026)
 
 ### Neu

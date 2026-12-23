@@ -24,6 +24,35 @@ startup from any older version.
   works in slanted rooms.
 - **Room editor, selection frame:** Shift + drag on empty space selects several objects.
 
+### Changed
+- **Room editor:** a mouse movement of less than three pixels counts as a click, so a shaky hand no longer moves
+  anything. Ctrl+click on the only selected object deselects it.
+- **Fixed corner angles:** if several fixed angles cannot be kept at the same time, the editor rejects the change.
+  Removing a corner also removes the fixed angles of its neighbours.
+- **Room import:** sites without areas are created as well.
+- **Data minimisation:** the nightly job also deletes expired sessions, password reset links and failed logins.
+
+### Fixed
+- **Room editor, keyboard:** after you entered a number, Del, the arrow keys and Ctrl+Z only worked again once you had
+  left the field. A click in the plan is now enough. Shortcuts pressed while dragging no longer cause confusion.
+- **Room editor, saving:** undoing and pasting after saving no longer shift the view or the copy. After a rejected
+  save, the properties show the correct position.
+- **Room editor, rooms:** neighbouring fixed angles changed each other, a new corner could end up on top of an
+  existing one, and after a corner was inserted the length field changed a different wall.
+- **Room editor, other:** labels without text remain visible, new corridor sections use the default length from the
+  settings, the context menu closes when you click in the plan, and the properties show the values actually applied.
+- **Administration:** the role and site forms overwrote changes saved by others in the meantime and could therefore
+  restore a permission that had been removed. Only what you changed is now sent.
+- **AD roles:** a role that is deleted and later created again with the same name is no longer lost at login.
+  Renaming a role during a login no longer leaves a role behind.
+- **Kerberos without AD lookup:** computer and service accounts no longer get a user account.
+- **Presence:** if a desk is deleted in the editor, the automatically entered presence ends as well.
+- **Room import:** with two sites of the same name, areas moved to the other site.
+- **Password reset:** the link from the email also works if the page is already open in the same tab.
+- **Bookings:** bookings cancelled elsewhere disappear from the list when you click them. Long error reports can be
+  read in full on the feedback page.
+- **Keyboard use:** the focus stays in a sensible place after cancelling, entering your presence and deleting.
+
 ## Version 0.24.0 (23 December 2026)
 
 ### New

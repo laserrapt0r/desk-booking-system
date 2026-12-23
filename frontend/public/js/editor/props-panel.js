@@ -287,6 +287,10 @@ export function renderProps(rebuild = true) {
         pendingCarry = null;
       }
       markDirty(); render();
+      if (event.type === "change") {  // begrenzte, abgelehnte und mitgeänderte Werte zeigen
+        if (id === "prop-name") input.value = item.name;
+        renderProps(false);
+      }
     };
     input.addEventListener("change", (event) => run(event, live));
     if (live) {

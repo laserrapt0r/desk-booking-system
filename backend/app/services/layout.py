@@ -97,6 +97,7 @@ def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) 
             )
     notices = []
     for desk in removed:
+        cancel_future_bookings(db, desk_id=desk.id)  # beendet auch die automatische Anwesenheit
         db.delete(desk)
         notices.append(tr("Schreibtisch '{desk}' wurde inklusive aller Buchungen gelöscht.", desk=desk.name))
     db.flush()

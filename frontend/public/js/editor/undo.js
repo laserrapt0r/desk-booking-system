@@ -1,13 +1,14 @@
 /* Undo: Momentaufnahmen des Bearbeitungsstands (Layout, Tische, Bereichs-
    Parameter) als JSON; höchstens UNDO_LIMIT Schritte. */
 import { el } from "../common.js";
+import { moveOrigin } from "./camera.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
 import { render } from "./render.js";
 import { resetTransientUi } from "./selection.js";
 import { UNDO_LIMIT, markDirty, state } from "./state.js";
 
 export function snapshotState() {
-  return JSON.stringify({ layout: state.layout, desks: state.desks, roomParams: state.roomParams });
+  return JSON.stringify({ layout: state.layout, desks: state.desks, roomParams: state.roomParams, origin: state.origin });
 }
 
 /** Aktuellen Stand (oder eine vorab erstellte Momentaufnahme) ablegen;
@@ -33,6 +34,8 @@ export function undo() {
   state.layout = restored.layout;
   state.desks = restored.desks;
   state.roomParams = restored.roomParams;
+  // Seitdem beim Speichern verschoben: Bild trotzdem stehen lassen
+  moveOrigin(restored.origin.x - state.origin.x, restored.origin.y - state.origin.y);
   // Auswahl, Wand-/Eckfelder und Kontextmenü verweisen auf die alten Objekte
   resetTransientUi();
   markDirty();

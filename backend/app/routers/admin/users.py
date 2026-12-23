@@ -191,6 +191,17 @@ class RolePayload(BaseModel):
     language: LanguageChoice | None = None  # vorgegebene Sprache, leer = keine; None = unverändert
 
 
+class RoleUpdate(BaseModel):
+    """Alle Angaben freiwillig: Weggelassenes bleibt, wie es ist. `grant`/`revoke` ändern einzelne Rechte,
+    ohne die übrigen zu berühren – zwei gleichzeitig geöffnete Formulare überschreiben sich so nicht."""
+    name: Name | None = None
+    description: str | None = Field(default=None, max_length=512)
+    permissions: list[str] | None = None
+    grant: list[str] = []
+    revoke: list[str] = []
+    language: LanguageChoice | None = None
+
+
 def _role_dict(r: Role) -> dict:
     return {
         "id": r.id,
@@ -242,33 +253,36 @@ def _clear_presence_for_wider_audience(db: Session) -> None:
 
 
 @router.put("/roles/{role_id}")
-def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db),
+def update_role(role_id: int, payload: RoleUpdate, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
     before = lock_accounts(db, actor)
     role = db.get(Role, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail=tr("Rolle nicht gefunden."))
-    perms = set(_validate_perms(payload.permissions))
     old_perms = role_perms(role)
+    perms = old_perms if payload.permissions is None else set(_validate_perms(payload.permissions))
+    perms = (perms | set(_validate_perms(payload.grant))) - set(_validate_perms(payload.revoke))
+    name = role.name if payload.name is None else payload.name
     if role.is_system:
         # Systemrollen werden per Name referenziert (z. B. ldap.default_role)
-        if payload.name != role.name:
+        if name != role.name:
             raise HTTPException(status_code=400, detail=tr("Systemrollen können nicht umbenannt werden."))
         if old_perms - perms - security.REVOCABLE_PERMS:
             raise HTTPException(status_code=400,
                                 detail=tr("Systemrollen können keine Berechtigungen entzogen werden."))
-    if payload.name != role.name:
-        if db.scalar(select(Role).where(Role.name == payload.name)):
+    if name != role.name:
+        if db.scalar(select(Role).where(Role.name == name)):
             raise HTTPException(status_code=409, detail=tr("Eine Rolle mit diesem Namen existiert bereits."))
         _ensure_not_default_role(
             db, role, tr("Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht umbenannt werden."))
         # Umbenennen ändert, welche Rolle über ihren Namen (z. B. Standardrolle,
         # Absprachen) gemeint ist: nur mit allen Admin-Rechten der Rolle
         ensure_can_grant(actor, old_perms)
-        _rename_ad_role(db, role.name, payload.name)
+        _rename_ad_role(db, role.name, name)
     ensure_can_grant(actor, perms ^ old_perms)
-    role.name = payload.name
-    role.description = payload.description
+    role.name = name
+    if payload.description is not None:
+        role.description = payload.description
     if payload.language is not None:
         role.language = payload.language
     # Nur die Differenz anwenden: Ein komplettes Neusetzen der Liste fügt die
@@ -283,16 +297,19 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
     return _role_dict(role)
 
 
-def _rename_ad_role(db: Session, old: str, new: str) -> None:
-    """Zieht den Namen in users.ad_role_names mit: Der Merker führt AD-Rollen per
-    Name; sonst gälte die Rolle als manuell vergeben und bliebe trotz Gruppenentzug."""
+def _rename_ad_role(db: Session, old: str, new: str | None) -> None:
+    """Zieht den Namen in users.ad_role_names mit (None: Rolle gelöscht): Der Merker führt
+    AD-Rollen per Name; sonst gälte die Rolle als manuell vergeben und bliebe trotz
+    Gruppenentzug, oder eine spätere gleichen Namens ginge bei der Anmeldung verloren."""
     for user in db.scalars(select(User).where(User.ad_role_names != "[]")):
         try:
             names = json.loads(user.ad_role_names)
         except ValueError:
             continue
         if old in names:
-            user.ad_role_names = json.dumps(sorted({new if n == old else n for n in names}))
+            # Nie leer: ein leerer Merker hieße „rein von Hand gepflegt“, und die Person
+            # bekäme bei der nächsten Anmeldung keine Standardrolle mehr
+            user.ad_role_names = json.dumps(sorted(({*names} - {old}) | ({new} if new else set())) or [""])
 
 
 def _ensure_not_default_role(db: Session, role: Role, message: str) -> None:
@@ -313,6 +330,7 @@ def delete_role(role_id: int, db: Session = Depends(get_db),
     _ensure_not_default_role(
         db, role, tr("Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht gelöscht werden."))
     ensure_can_grant(actor, role_perms(role))
+    _rename_ad_role(db, role.name, None)
     db.delete(role)
     ensure_full_admin_remains(db, before)
     return {"ok": True}

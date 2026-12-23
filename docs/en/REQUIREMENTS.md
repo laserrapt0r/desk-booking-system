@@ -357,6 +357,6 @@ All functions can be managed in the administration, in particular:
 
 ## 11. Out of scope (not required)
 
-- No check-in by QR/NFC, no occupancy analytics, no calendar integration
-  (Microsoft 365/Google) – common on the market, but not part of the project scope.
+- No check-in by QR/NFC, no direct integration with Microsoft 365/Google
+  (only calendar file and calendar subscription, see B-10) – common on the market, but not part of the project scope.
 - No native mobile app; mobile use through the responsive browser client.

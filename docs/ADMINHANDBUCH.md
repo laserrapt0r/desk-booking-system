@@ -196,8 +196,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   Objekts: In einem schrägen Zimmer heißt „gleiche Höhe“ parallel zu dessen Wänden. An Nachbarn mit anderer
   Drehung rastet nur die Mitte ein. **Umschalt** schaltet das Einrasten ab.
 - **Auswahl ausrichten:** Zwei oder mehr Möbel auswählen und unter **Ausrichten** eine Kante oder Mitte
-  anklicken. Das **durchgehend umrandete** Objekt ist der Bezug und bleibt stehen; ein Klick auf ein anderes der Auswahl
-  macht dieses zum Bezug. Links, rechts, oben und unten gelten so, wie Sie es auf dem Bildschirm sehen, auch bei gedrehter
+  anklicken. Das **durchgehend umrandete** Möbelstück ist der Bezug und bleibt stehen, zunächst das zuletzt gewählte;
+  ein Klick auf ein anderes der Auswahl macht dieses zum Bezug. Zimmer, Gänge, Wände, Türen und Fenster in der Auswahl bleiben unberührt. Links, rechts, oben und unten gelten so, wie Sie es auf dem Bildschirm sehen, auch bei gedrehter
   Ansicht. **Abstand ↔/↕** verteilt ab drei Objekten die Zwischenräume gleichmäßig. **Drehung
   angleichen** übernimmt die Drehung des Bezugs, bei einem einzelnen Objekt die der nächsten Wand, jeweils auf dem
   kürzesten Weg – gegenüberstehende Tische bleiben also gegenüber. Würden sich Objekte
@@ -288,7 +288,8 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   (alle Wandlängen bleiben erhalten), die schließende Wand gleicht aus. Fest
   vorgegebene Winkel bleiben auch beim **Ziehen anderer Ecken oder Wände**
   erhalten, werden **mit dem Layout gespeichert** und am Eckgriff **violett**
-  markiert. Mit **„Automatisch"** lösen Sie die Vorgabe wieder – die Ecke ist
+  markiert. Lassen sich mehrere feste Winkel nicht zugleich einhalten, wird die Änderung
+  abgelehnt; beim Entfernen einer Ecke entfallen die Vorgaben ihrer Nachbarecken. Mit **„Automatisch"** lösen Sie die Vorgabe wieder – die Ecke ist
   dann wie gewohnt frei ziehbar.
 - **Gangabschnitte:** Ein Gang besteht aus **eigenständigen Gangabschnitten** (freie
   Vierecke). Jeder Abschnitt lässt sich **einzeln löschen (Entf), ankoppeln und
@@ -373,7 +374,9 @@ meldet die Anzahl stornierter Buchungen nach dem Veröffentlichen.
 ### 4.5 Export / Import
 
 Unter *Bereiche* exportieren Sie die gesamte Raumkonfiguration (Bereiche, Grundrisse,
-Schreibtische, Parameter) als **JSON** und importieren sie wieder. Der Import aktualisiert
+Schreibtische, Parameter) samt Adresse, Land, Region und Zeitzone der Standorte als **JSON** und importieren
+sie wieder. Fehlende Standorte legt der Import mit diesen Angaben an, auch solche ohne Bereiche; vorhandene bleiben unverändert; weicht bei einem vorhandenen
+Land oder Zeitzone ab, erscheint ein Hinweis. Der Import aktualisiert
 Bereiche anhand ihrer Kennung und Schreibtische anhand ihres Namens; ältere Exportdateien
 (Version 1) werden automatisch übernommen. Doppelte Tischnamen innerhalb eines Bereichs und
 ungültige Farbangaben werden mit einer Fehlermeldung abgelehnt; Tische, die durch den
@@ -409,7 +412,8 @@ Laufende und künftige Buchungen können Sie dort **aufheben** (Rückfrage, dana
 „storniert" gekennzeichnet); beendete lassen sich nicht mehr ändern.
 
 **Aufbewahrung:** Buchungen werden **30 Tage nach ihrem Ende automatisch endgültig
-gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Die Übersicht
+gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Derselbe Lauf entfernt abgelaufene Sitzungen,
+abgelaufene Links zum Zurücksetzen des Passworts und alte Einträge der Anmeldesperre. Die Übersicht
 kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
 **Auslastung:** Darunter steht je Bereich, welcher Anteil der frei buchbaren Schreibtische gebucht ist: im

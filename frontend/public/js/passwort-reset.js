@@ -20,6 +20,12 @@ if (token) {
   document.getElementById("request-form").hidden = false;
 }
 
+// Link aus der Mail in den schon offenen Tab eingefügt: Dabei ändert sich nur das Fragment,
+// der Browser lädt die Seite nicht neu
+window.addEventListener("hashchange", () => {
+  if (new URLSearchParams(location.hash.slice(1)).get("token")) location.reload();
+});
+
 document.getElementById("request-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   try {

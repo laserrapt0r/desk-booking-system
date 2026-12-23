@@ -147,7 +147,8 @@ class BookingRequest(NamedTuple):
 def check_request(db: Session, payload: BookingPayload, actor: User) -> BookingRequest:
     """Prüft alles, was nicht vom Tag abhängt, und sperrt Tisch und Personen."""
     cfg = settings_service.get_all(db)
-    _time_window(payload, cfg)
+    # Nur Art und Uhrzeiten: Der Tag wird in free_window() geprüft (und wäre am 31.12.9999 nicht berechenbar)
+    _time_window(payload.model_copy(update={"date": date.min}), cfg)
     # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
     # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
     # (z. B. gerade deaktiviert oder fest vergeben)
@@ -177,8 +178,8 @@ def check_request(db: Session, payload: BookingPayload, actor: User) -> BookingR
 
 def free_window(db: Session, req: BookingRequest, payload: BookingPayload) -> tuple[datetime, datetime]:
     """Zeitraum am Tag `payload.date`; HTTPException, wenn er dort nicht buchbar ist."""
-    start_at, end_at = _time_window(payload, req.cfg)
     validate_date_in_range(db, payload.date, for_booking=True, room=req.desk.room, cfg=req.cfg)
+    start_at, end_at = _time_window(payload, req.cfg)
     if end_at <= clock.room_now(req.desk.room):
         raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
     _check_daily_limit(db, req.cfg, req.actor, payload.date, req.for_self)

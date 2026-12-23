@@ -72,6 +72,8 @@ Buchungsdialog **Termin wiederholen** an und wählen Sie Wochentage, Rhythmus un
 Die Vorschau zeigt, welche Termine gebucht werden und welche warum entfallen, etwa weil der Tisch schon
 vergeben ist. **Feiertage** bleiben ausgelassen, solange der Haken gesetzt ist. Eine Serie reicht höchstens so weit
 wie der Buchungshorizont, und die Tageslimits gelten für jeden Termin.
+Ist der Tisch gerade am gewählten Tag vergeben, öffnen Sie ihn über **Liste alle Schreibtische**; die übrigen
+Termine lassen sich trotzdem buchen.
 
 ### Für andere Personen buchen
 

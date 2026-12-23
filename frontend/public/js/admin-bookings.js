@@ -83,7 +83,9 @@ function showMore(count = PAGE_SIZE) {
           await load({ keepShown: true });
           refocus();
         } catch (err) {
+          if (err.status === 404) await load({ keepShown: true }).catch(() => {});  // anderswo schon storniert
           showStatus(status, err.message, "error");
+          refocus();
         }
       });
       row.lastElementChild.appendChild(button);
@@ -100,6 +102,7 @@ async function loadOccupancy() {
   const start = document.getElementById("occupancy-start").value;
   const end = document.getElementById("occupancy-end").value;
   if (!start || !end) return;
+  clearStatus(status);
   const response = await fetchOccupancy(start, end);
   if (response.stale) return;
   document.getElementById("occupancy-body").innerHTML = response.value.areas.map((area) => `

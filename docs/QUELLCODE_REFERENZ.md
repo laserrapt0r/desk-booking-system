@@ -23,8 +23,8 @@ API-Endpunkte, Datenmodell, Einstellungsschlüssel und Austauschformate.
   nginx leitet `/api/` und `/auth/` an das Backend weiter und setzt Security-Header/CSP.
 - **backend**: REST-API (JSON), Session-Cookie-Authentifizierung, Geschäftslogik,
   Hintergrundjobs (Erinnerungsmails, Auto-Anwesenheit, Löschfristen).
-- **db**: PostgreSQL 16 (Volume `dbdata`); Datei-Uploads (Keytab, Mail-Zertifikat) im
-  Volume `appdata` (`/data`).
+- **db**: PostgreSQL 16 (`./data/db`); Datei-Uploads (Keytab, Mail-Zertifikat) im
+  `./data/app` (im Container `/data`).
 
 ## 2. Verzeichnisstruktur
 
@@ -35,6 +35,7 @@ raumbuchungssystem/
 ├── README.md / README.de.md  # Projektseite auf Englisch / Deutsch
 ├── docs/                     # Anforderungen, User Stories, Handbücher, diese Referenz; englische Fassungen in docs/en/
 ├── .github/
+│   ├── workflows/tests.yml        # CI: API-, Browser-, Upgrade- und LDAP-/Kerberos-Tests
 │   ├── workflows/supply-chain.yml # CI: pip-audit (OSV) + Trivy-Image-Scans, wöchentlich + je Push
 │   └── dependabot.yml        # Update-PRs (pip/Docker/Actions) mit 7 Tagen Karenzzeit
 ├── backend/
@@ -50,6 +51,9 @@ raumbuchungssystem/
 │       ├── security.py       # Hashing, Sessions, CSRF-Token, Brute-Force-Schutz
 │       ├── fields.py         # Eingabetypen (einzeilige Namen, Sortierung), Prüfung auf unspeicherbare Zeichen
 │       ├── locks.py          # Transaktionsweite Advisory-Locks (Konten, Einstellungen, Raum-Import)
+│       ├── i18n.py, lang/    # Servertexte in mehreren Sprachen
+│       ├── clock.py          # Ortszeit je Standort
+│       ├── holidays.py       # Feiertage je Land und Region, eigene freie Tage
 │       ├── deps.py           # FastAPI-Dependencies (Auth, Berechtigungen)
 │       ├── settings_service.py # Key-Value-Systemeinstellungen inkl. Defaults
 │       ├── seed.py           # Erstbefüllung (Rollen, Admin, Parameter, 2 Gänge)
@@ -62,6 +66,7 @@ raumbuchungssystem/
 │       ├── geometry.py       # Layout-Geometrie: Zimmer, Punkt-in-Zimmer, Platzierungsregeln
 │       ├── roomio.py         # JSON-Austauschformat: Export/-Import der Raumkonfiguration
 │       ├── services/         # Geschäftslogik (von Routern genutzt, keine HTTP-Routen)
+│       │   ├── assignments.py # feste Arbeitsplätze
 │       │   ├── authz.py      # Schutz vor Rechteausweitung (Vergleich der admin.*-Rechte)
 │       │   ├── booking_rules.py # Statuskonstanten, Datumsfenster, Stornierung, Tischsperren
 │       │   ├── series.py     # Serienbuchung: Termine aufzählen, Vorschau, Storno ab einem Termin
@@ -89,17 +94,17 @@ raumbuchungssystem/
 │               ├── feedback.py  # Fehlermeldungen und Featurewünsche
 │               └── common.py    # gemeinsame Konstanten (Importgröße)
 ├── frontend/
-│   ├── Dockerfile            # nginx:1.27-alpine
+│   ├── Dockerfile            # nginx:alpine
 │   ├── nginx.conf            # Proxy, CSP & Security-Header
 │   └── public/
 │       ├── index.html            # Buchungsseite (Raumplan + Liste)
-│       ├── login.html / meine-buchungen.html / hilfe.html / profil.html
+│       ├── login.html / meine-buchungen.html / hilfe.html / profil.html / feedback.html / passwort-reset.html
 │       ├── admin/                # Admin-Seiten (index, benutzer, rollen, standorte,
-│       │                         #  raeume, buchungen, editor, parameter, objektmasse,
+│       │                         #  raeume, buchungen, editor, objektmasse,
 │       │                         #  einstellungen, ldap, mail, fehlermeldungen)
 │       ├── css/app.css           # zentrales Stylesheet (responsive, barrierefrei)
 │       └── js/                   # ES-Module (siehe Abschnitt 6)
-└── tests/                    # pytest-E2E-Suite (125 Tests), siehe tests/README.md
+└── tests/                    # pytest-Suite (API, Browser, LDAP/Kerberos; über 400 Testfunktionen), siehe tests/README.md
 ```
 
 ---
@@ -111,7 +116,8 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `DATABASE_PASSWORD`, `INI
 (Pflicht bei leerer Datenbank, kein Standardwert), `PUBLIC_BASE_URL` (Fallback für
 `app.base_url`), `DATA_DIR`, `DOCS_DIR`, `SESSION_COOKIE` (= `sdb_session`), `SESSION_LIFETIME_HOURS` (12),
 `LOGIN_MAX_FAILURES` (10) / `LOGIN_WINDOW_MINUTES` (15), Pfade `KEYTAB_PATH`,
-`MAIL_CERT_PATH`, `MAIL_KEY_PATH`.
+`LDAP_CA_PATH`, `MAIL_CERT_PATH`, `MAIL_KEY_PATH`, `APP_LANGUAGE`, `TIMEZONE` (Umgebungsvariable `TZ`),
+`BOOKING_RETENTION_DAYS` (30).
 
 ### 3.2 `db.py`
 - `engine`, `SessionLocal`, deklarative `Base`.
@@ -146,7 +152,7 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `DATABASE_PASSWORD`, `INI
   nicht lokalen Konten gegen einen Wegwerf-Hash (gleiche Laufzeit).
 - `create_session()` → `(session_token, csrf_token)`; nur der SHA-256-Hash des Tokens
   wird gespeichert. `get_session()`, `destroy_session()`, `cleanup_expired_sessions()`,
-  `token_hash()`.
+  `token_hash()`. `cleanup_expired()` räumt zusätzlich abgelaufene Reset-Links und Fehlversuche ab (Nachtlauf).
 - `revoke_credentials(db, user, keep_token=None)` – nach Passwortänderung/-reset:
   beendet alle übrigen Sessions des Benutzers und entwertet offene Reset-Links.
 - Brute-Force-Schutz: `is_login_blocked()` (≥10 Fehlversuche je Benutzername+IP,
@@ -237,7 +243,7 @@ Erstbefüllung bei leerer Datenbank:
 ### 3.11 `scheduler.py`
 - `start()` / `shutdown()` – APScheduler (`config.TIMEZONE`), Jobs im 60-s-Intervall bzw. per Cron.
 - `process_reminders()` – (endgültig abgelehnte Mails werden nicht wiederholt, bei gestörtem Mailserver 5 Minuten Pause) wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
-  mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
+  mit `start_at` im Vorlauffenster, `reminder_sent = false` → Erinnerungsmail in der Sprache der Person
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` – je Buchung
   sofort committet (max. 1 Mail je Buchung, auch wenn eine spätere Mail scheitert).
 - `process_auto_presence()` – automatische Anwesenheit; löscht zuvor Einträge vergangener Tage (je Standort
@@ -386,7 +392,7 @@ erfordern den Header `X-CSRF-Token`.
 
 | Methode & Pfad | Beschreibung |
 |---|---|
-| `GET /api/help/docs` | verfügbare Dokumente, **dreistufig rollenbasiert** (Whitelist verhindert Path Traversal): Stufe `user` = `benutzerhandbuch` (alle); Stufe `admin` = `adminhandbuch`, `features`, `changelog` (jede admin.*-Berechtigung, auch Fachadmins); Stufe `fulladmin` = `anforderungen`, `userstories`, `quellcode` (nur Volladministratoren mit allen admin.*-Rechten, `User.has_all_admin_perms()`) |
+| `GET /api/help/docs` | verfügbare Dokumente, **dreistufig rollenbasiert** (Whitelist verhindert Path Traversal): Stufe `user` = `benutzerhandbuch` (alle); Stufe `admin` = `adminhandbuch`, `features` (jede admin.*-Berechtigung, auch Fachadmins); Stufe `fulladmin` = `anforderungen`, `userstories`, `quellcode`, `changelog` (nur Volladministratoren mit allen admin.*-Rechten, `User.has_all_admin_perms()`) |
 | `GET /api/help/docs/{key}` | Markdown → HTML gerendert (`render_markdown`, Extensions: tables, fenced_code, toc); rohes HTML in den Dokumenten wird escaped; nicht sichtbare Dokumente liefern 404 |
 
 Die technische Betriebsdokumentation (`docs/BETRIEB.md`, u. a. Docker und initiales
@@ -399,7 +405,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | Statistik | `GET /stats` | beliebige `admin.*` |
 | Auslastung | `GET /occupancy?start=&end=` (höchstens 400 Tage; nur Anzahlen) | `admin.rooms` |
 | Benutzer | `GET/POST /users`, `PUT/DELETE /users/{id}` (Anzeigename, E-Mail, Passwort-Reset, Rollen, aktiv; Selbst-Löschung/-Deaktivierung blockiert; Konten mit Rechten, die der Handelnde nicht hat, sind tabu; Passwort-Reset beendet die Sessions des Kontos; Löschen storniert künftige Buchungen der Person) | `admin.users` |
-| Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; nur eigene Rechte vergeb-/entziehbar; Systemrollen unlöschbar, nicht umbenennbar, außer `REVOCABLE_PERMS` keine Rechte entziehbar; `language`: vorgegebene Sprache, fehlend = unverändert) | `admin.users` |
+| Rollen | `GET/POST /roles`, `PUT/DELETE /roles/{id}` (Berechtigungen validiert; nur eigene Rechte vergeb-/entziehbar; Systemrollen unlöschbar, nicht umbenennbar, außer `REVOCABLE_PERMS` keine Rechte entziehbar; `language`: vorgegebene Sprache, beim `PUT` bleibt Fehlendes unverändert, `grant`/`revoke` ändern einzelne Rechte) | `admin.users` |
 | AD-Mapping | `GET/POST /ad-mappings`, `DELETE /ad-mappings/{id}` (nur auf Rollen mit eigenen Rechten) | `admin.users` |
 | Räume | `GET/POST /rooms`, `GET/PUT/DELETE /rooms/{id}` (Löschen blockiert bei zukünftigen Buchungen; Deaktivieren mit solchen → 409 `BESTAETIGUNG_ERFORDERLICH` mit `future_bookings`, mit `cancel_bookings: true` werden sie storniert), `PUT /rooms/{id}/layout` (**Veröffentlichen**: Layoutelemente, Tische anlegen/ändern/entfernen – mit Buchungen nur deaktivieren bzw. nach Rückfrage `BESTAETIGUNG_ERFORDERLICH` löschen, Parameterwerte, Raumparameter; **Platzierungsvalidierung** über `geometry.validate_furniture` → 422 bei Tischen außerhalb von Zimmern oder Überlappungen; löscht einen gespeicherten Entwurf), `PUT/DELETE /rooms/{id}/draft` (**Entwurf** speichern/verwerfen – unveröffentlicht, unter „Buchen" nicht sichtbar), `POST /rooms/{id}/apply-room-text-styles` (Standard-Schriftbild `editor.room_text_styles` auf alle Zimmer des Bereichs anwenden, inkl. Entwurf) | `admin.rooms` |
 | Editor-Daten | `GET /editor-config` (`{parameters, settings}` – Parameterkatalog und nur die `editor.*`-Einstellungen) | `admin.rooms` |
@@ -418,7 +424,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
   Negotiate-Header werden durchgereicht).
 - Security-Header + strikte CSP (`default-src 'self'`, kein Inline-Script/Style,
   `frame-ancestors 'none'`).
-- `client_max_body_size 12m` (Import/Uploads).
+- `client_max_body_size 27m` (Import/Uploads).
 
 ## 6. Frontend: JavaScript-Module (`frontend/public/js/`)
 
@@ -436,7 +442,6 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `admin-users.js` | Benutzer-CRUD, Rollen-Checkboxen, Passwort-Reset, Edit-Dialog |
 | `admin-roles.js` | Rollen-CRUD mit Berechtigungskatalog; AD-Gruppen-Mappings |
 | `admin-rooms.js` | Raum-CRUD, Link zum Editor, JSON-Export (Download) und -Import (Upload) |
-
 | `settings-form.js` | generischer Mechanismus: Felder mit `data-key` (Kontrollkästchen mit `data-option` bilden ein Objekt) ↔ `/api/admin/settings` (`fillSettings`, `collectSettings`, `bindSettingsForm`) |
 | `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen + **Default-Maße** neuer Editor-Objekte |
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
@@ -464,9 +469,11 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 
 - Einheiten: Pixel; 100 px ≙ 1 m.
 - `type` ∈ `room | wall | corridor | door | window | label | cabinet | locker | stairs |
-  zone | server | copier | supply_cabinet | fire_extinguisher | defibrillator | first_aid`.
-  Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet`
-  (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
+  zone | server | copier | supply_cabinet | fire_extinguisher | defibrillator | first_aid |
+  elevator | water_dispenser | kitchen | coffee_machine | fridge | dishwasher | wc_women | wc_men |
+  wc_accessible | shower | shredder | escape_route_left | escape_route_right | viko_system | kicker`.
+  Einrichtung mit Überlappungsprüfung: `cabinet, locker, server, copier, supply_cabinet, shredder,
+  viko_system, kicker` (`FURNITURE_ELEMENT_TYPES`); die Sicherheits-Icons (Feuerlöscher, Defi, Erste-Hilfe)
   sind wandmontiert und ausgenommen.
 - Zimmer-Elemente können über `points` (≥ 3 Eckpunkte) eine **freie Form (z. B. Trapez)**
   haben; `x/y/w/h` führen dann das Hüllrechteck. Backend: `_point_in_polygon`
@@ -496,7 +503,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 ## 7b. Mehrsprachigkeit
 
 Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen in
-`frontend/public/lang/en.json` und `backend/app/lang/en.json`; ohne Eintrag erscheint Deutsch.
+`frontend/public/lang/<sprache>.json` und `backend/app/lang/<sprache>.json` (en, fr, es, it); ohne Eintrag erscheint Deutsch.
 
 - **Oberfläche** (`js/i18n.js`): `t("Text {name}", { name })`; Werte für `innerHTML` vorher
   maskieren. `translateTree()` übersetzt die Texte der HTML-Seiten beim Laden. Enthält ein Satz
@@ -505,7 +512,7 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
   gespeichert bleiben sie deutsch.
 - **Server** (`i18n.py`): `tr("Text {name}", name=…)`, nie auf Modulebene. Die Middleware setzt die
   Sprache je Anfrage (Cookie `sdb_lang`, sonst `Accept-Language`), Hintergrundmails nutzen
-  `use_language(mail_language(db, user.language))`.
+  `use_language(mail_language(db, user.preferred_language))`.
 - Der erste Parameter ist immer **ein** Text in doppelten Anführungszeichen, denn
   `tests/i18n_check.py` liest ihn aus dem Quelltext und meldet fehlende und ungenutzte Einträge.
 - **Weitere Sprache:** beide `lang/<code>.json`, `LANGUAGES` in `i18n.js` und `i18n.py`, die
@@ -552,7 +559,7 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
 | `reminder.enabled`, `reminder.lead_hours` | false, 24 | Erinnerungsmails |
 | `editor.object_sizes` | je Objekttyp `{w, h}` in cm | Default-Maße neuer Editor-Objekte (Administration „Objekte") |
 | `editor.object_hover` | je Objekttyp bool | Mouseover-Standard je Objekttyp im Buchungsplan |
-| `editor.label_style` | Größe 14, schwarz | Standard-Schriftbild des Objekts „Beschriftung" |
+| `editor.label_style` | Größe 14, `#334155` | Standard-Schriftbild des Objekts „Beschriftung" |
 | `editor.room_text_styles` | name/number/area | Standard-Schriftbild der Zimmer-Textausgaben |
 
 ## 9. Sicherheitsmechanismen (Implementierungsorte)
@@ -583,7 +590,7 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
 `feature_requests` + `feature_votes` (Unique je Nutzer). Erweiterungen: `users`
 (`first_name`, `last_name`, `must_change_password`), `desks` (`desk_type`,
 `assigned_user_id`), `bookings` (`auto_presence`, `auto_presence_hour`,
-`auto_presence_done`). Bestands-DBs werden per `main.run_migrations()`
+`auto_presence_done`). Bestands-DBs werden per `migrations.run_upgrades()`
 (`ADD COLUMN IF NOT EXISTS`) nachgezogen.
 
 **Neue Module/Jobs**: `holidays.py` (Gauß-Osterformel; Katalog
@@ -667,10 +674,10 @@ Tabelle `schema_info`; `run_upgrades()` führt beim Start alle Migrationen aus, 
 Version neuer als die gespeicherte ist (idempotente Statements, Bestands-DBs ohne
 Eintrag = Version „0" → kompletter Upgradepfad). Version sichtbar in Fußzeile
 (`/api/me → app_version`) und `/api/health`; Changelog: `docs/CHANGELOG.md`
-(im Hilfe-Viewer für Admins).
+(im Hilfe-Viewer nur für Volladministratoren).
 
 **Build-Aktualität**: Backend-Dockerfile führt `apt-get upgrade` aus und installiert
-Python-Pakete mit `~=`-Bereichen (`pip install --upgrade`); Frontend nutzt den
+Python-Pakete ausschließlich aus dem gehashten `requirements.lock` (`--require-hashes`); Frontend nutzt den
 gleitenden Tag `nginx:alpine` + `apk upgrade` und bewusst keine externen
 JS-Bibliotheken (kein npm).
 
@@ -724,6 +731,8 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `browser/test_runden_0210.py` – dieselbe Version in der Oberfläche.
 - `browser/test_editor_zufall.py` – zufällige Editor-Abläufe (`ZUFALL=von-bis`, Standard 1–6).
 - `test_buchungsserien.py` – Serien (Recht, Vorschau, Feiertage, Storno), Kalenderdatei und -Abo, Auslastung.
+- `test_standorte.py` – Land, Region und Zeitzone je Standort; `test_sprache.py` – Sprachdateien und Sprachwahl;
+  `test_directory_config.py` – Einstellungen der Verzeichnisanbindung.
 - `test_modell.py` – zufällige Buchungsabläufe gegen ein Referenzmodell (`MODELL_SEED`, `MODELL_SCHRITTE`).
 - `test_zz_client_ip.py` – gefälschte IP-Header umgehen die Anmeldesperre nicht (läuft zuletzt).
 - `jobs_check.py` – Hintergrundjobs mit gestellter Uhr, läuft im Backend-Container.

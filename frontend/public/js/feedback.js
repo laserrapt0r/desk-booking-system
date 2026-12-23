@@ -1,6 +1,6 @@
 /* Feedback-Seite: Featurewünsche mit Voting (👍) und Fehlermeldungen mit Screenshots. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, guard, appendUpload } from "./common.js";
+import { initShell, showStatus, escapeHtml, guard, appendUpload, clearStatus, refocus } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -29,7 +29,7 @@ async function loadFeatures() {
         <div class="flex-spacer">
           <strong>${escapeHtml(feature.title)}</strong>
           ${feature.done ? ` <span class="badge green">${t("umgesetzt")}</span>` : ""}
-          <div>${escapeHtml(feature.description)}</div>
+          <div class="keep-lines">${escapeHtml(feature.description)}</div>
           <div class="hint">${t("von {name} am {date}", { name: escapeHtml(feature.created_by), date: escapeHtml(feature.created_at) })}</div>
         </div>
         <div data-admin-actions="${feature.id}" data-done="${feature.done}"></div>
@@ -65,21 +65,33 @@ function setupFeatureActions(list) {
   list.addEventListener("click", guard(async (event) => {
     const button = event.target.closest("button");
     if (!button || !list.contains(button)) return;
-    if (button.dataset.vote) {
-      const voted = button.dataset.voted === "true";
-      await api(`/api/features/${button.dataset.vote}/vote`, { method: voted ? "DELETE" : "POST" });
-      await loadFeatures();
-      list.querySelector(`[data-vote="${button.dataset.vote}"]`)?.focus({ preventScroll: true });
-    } else if (button.dataset.toggleDone) {
-      const done = button.dataset.done === "true";
-      await api(`/api/admin/features/${button.dataset.toggleDone}`, { method: "PUT", body: { done: !done } });
-      await loadFeatures();
-    } else if (button.dataset.deleteFeature) {
-      if (!confirm(t("Diesen Featurewunsch wirklich löschen?"))) return;
-      await api(`/api/admin/features/${button.dataset.deleteFeature}`, { method: "DELETE" });
-      await loadFeatures();
+    clearStatus(status);
+    try {
+      await featureAction(list, button);
+    } catch (err) {
+      if (err.status === 404) await loadFeatures();  // anderswo schon gelöscht
+      throw err;
     }
   }, status));
+}
+
+async function featureAction(list, button) {
+  if (button.dataset.vote) {
+    const voted = button.dataset.voted === "true";
+    await api(`/api/features/${button.dataset.vote}/vote`, { method: voted ? "DELETE" : "POST" });
+    await loadFeatures();
+    list.querySelector(`[data-vote="${button.dataset.vote}"]`)?.focus({ preventScroll: true });
+  } else if (button.dataset.toggleDone) {
+    const done = button.dataset.done === "true";
+    await api(`/api/admin/features/${button.dataset.toggleDone}`, { method: "PUT", body: { done: !done } });
+    await loadFeatures();
+    refocus(`[data-toggle-done="${button.dataset.toggleDone}"]`);
+  } else if (button.dataset.deleteFeature) {
+    if (!confirm(t("Diesen Featurewunsch wirklich löschen?"))) return;
+    await api(`/api/admin/features/${button.dataset.deleteFeature}`, { method: "DELETE" });
+    await loadFeatures();
+    refocus();
+  }
 }
 
 async function loadMyBugs() {

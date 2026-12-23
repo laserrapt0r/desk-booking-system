@@ -8,9 +8,12 @@ angezeigt.
 
 ## 1. Installation & Start
 
-Voraussetzungen: Docker mit Compose-Plugin.
+Voraussetzungen: Docker mit Compose-Plugin; für den Produktivbetrieb zusätzlich ein
+HTTPS-Reverse-Proxy (siehe [3.2](#32-https--produktion)).
 
 ```bash
+git clone https://github.com/laserrapt0r/desk-booking-system.git
+cd desk-booking-system
 cp .env.example .env       # Werte anpassen (siehe unten)!
 docker compose up -d --build
 ```
@@ -24,7 +27,7 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) – **Pflicht**. Die Datenbank übernimmt es nur beim allerersten Start; spätere Änderung siehe unten |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
-| `APP_LANGUAGE` | Optional: `de`, `en`, `fr` oder `es` – Sprache der Beispieldaten und Voreinstellung bei der Erstinstallation; leer = Beispieldaten deutsch, Oberfläche nach dem Browser |
+| `APP_LANGUAGE` | Optional: `de`, `en`, `fr`, `es` oder `it` – Sprache der Beispieldaten und Voreinstellung bei der Erstinstallation; leer = Beispieldaten deutsch, Oberfläche nach dem Browser |
 | `TIMEZONE` | Optional: Zeitzone der Installation, z. B. `Europe/Paris`; leer = `Europe/Berlin` |
 | `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
 | `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
@@ -76,7 +79,8 @@ Alle Daten liegen außerhalb der Container im Projektverzeichnis `./data/` und �
 **Zugriffslogs:** Nur nginx protokolliert Zugriffe. Das Backend läuft mit
 `--no-access-log`, damit sich nicht ablesen lässt, wann von welcher Adresse eine
 Anwesenheit gebucht wurde (Anforderung V3-01). Ein vorgelagerter Proxy sollte
-`/api/presence` ebenfalls nicht protokollieren.
+`/api/presence` und `/api/calendar/` ebenfalls nicht protokollieren: Die Adresse eines
+Kalender-Abos enthält den geheimen Link der Person.
 
 ## 3. Betrieb
 
@@ -126,7 +130,9 @@ Eine Sicherung aus einer **neueren** Version nicht in eine ältere Anwendung ein
 
 Für den Produktivbetrieb einen HTTPS-Reverse-Proxy (z. B. nginx/Traefik mit TLS) vor
 den Frontend-Container schalten und anschließend in der Administration unter
-*Buchung & System* das **Secure-Flag** für Session-Cookies aktivieren.
+*Buchung & System* das **Secure-Flag** für Session-Cookies aktivieren. Erst einschalten, wenn
+HTTPS funktioniert: Über reines `http://` verwirft der Browser jede Anmeldung (siehe
+[3.3a](#33a-administration-ausgesperrt)).
 
 **Basis-URL:** Links in E-Mails (Passwort vergessen) werden ausschließlich aus der
 konfigurierten Basis-URL gebaut – Einstellung `app.base_url` in der Administration,
@@ -232,6 +238,8 @@ Deaktivierung auf, beendet alte Sitzungen):
 docker compose exec -u appuser backend python -m app.notzugang passwort admin
 ```
 
+Das Passwort braucht mindestens 10 Zeichen und muss bei der nächsten Anmeldung geändert werden.
+
 Wurde das **Secure-Flag** aktiviert, obwohl die Anwendung nur über `http://` erreichbar ist,
 verwirft der Browser jede Anmeldung. Zurückstellen:
 
@@ -297,7 +305,7 @@ docker compose build backend
 - **Automatische Scans:** Der GitHub-Actions-Workflow
   `.github/workflows/supply-chain.yml` prüft bei jedem Push/PR und wöchentlich
   per **pip-audit** (OSV-Datenbank: Schwachstellen und bekannt bösartige
-  Pakete) und **Trivy** (eigene Images + postgres-Basisimage inkl.
+  Pakete) und **Trivy** (eigene Images für Backend, Frontend und Datenbank inkl.
   OS-Schichten; CRITICAL/HIGH mit Fix ⇒ Lauf schlägt fehl).
 - **Dependabot** (`.github/dependabot.yml`) schlägt wöchentlich Updates für
   Python-Pakete, Docker-Basisimages und GitHub Actions vor – mit **7 Tagen

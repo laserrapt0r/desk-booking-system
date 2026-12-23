@@ -69,7 +69,7 @@ def test_ziehen_rastet_auf_gleicher_hoehe(oeffne, admin, neuer_bereich, grad):
     # Umschalt schaltet den Magneten ab
     page.keyboard.down("Shift")
     mitte = (d["B"]["x"] + 70, d["B"]["y"] + 40)
-    ziehe(page, mitte, (mitte[0] + 3, mitte[1] + 4))
+    ziehe(page, mitte, (mitte[0] + 5, mitte[1] + 6))
     page.keyboard.up("Shift")
     assert spanne(tische(page)["B"], grad, quer=True)[0] != pytest.approx(spanne(d["A"], grad, quer=True)[0], abs=0.5)
     assert "Entwurf gespeichert" in speichere_entwurf(page)

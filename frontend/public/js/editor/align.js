@@ -167,6 +167,14 @@ export function renderGuides(world) {
 const alignableSelection = () => (state.multiSelection.length ? state.multiSelection
   : state.selected ? [state.selected] : []).filter((entry) => isAlignable(entry.ref));
 
+/** Bezugsobjekt der Auswahl: das zuletzt gewählte Möbelstück (Bauteile zählen nicht).
+ *  Es bleibt beim Ausrichten stehen und ist im Plan mit durchgezogenem Rahmen markiert. */
+export function alignReference() {
+  const entries = alignableSelection();
+  if (entries.length < 2) return null;
+  return (entries.find((e) => e.ref === state.selected?.ref) || entries.at(-1)).ref;
+}
+
 /** Achsen des Bezugsobjekts, so gewählt, dass „rechts“ und „unten“ auf dem Bildschirm stimmen. */
 function screenFrame(reference) {
   const view = currentViewAngle();
@@ -206,8 +214,8 @@ function shift(item, axis, distance) {
 /** Kante ("min", "max") oder Mitte ("mid") aller Objekte auf die des Bezugsobjekts legen. */
 function alignSelection(direction, edge) {
   const entries = alignableSelection();
-  const reference = (entries.find((e) => e.ref === state.selected?.ref) || entries[0])?.ref;
-  if (entries.length < 2) return;
+  const reference = alignReference();
+  if (!reference) return;
   const axis = screenFrame(reference)[direction];
   const goal = extent(exactCorners(reference), axis)[edge];
   applyChecked(entries, () => {
@@ -220,9 +228,8 @@ function alignSelection(direction, edge) {
 /** Gleiche Abstände zwischen den Objekten; die beiden äußeren bleiben stehen. */
 function distributeSelection(direction) {
   const entries = alignableSelection();
-  const reference = (entries.find((e) => e.ref === state.selected?.ref) || entries[0])?.ref;
   if (entries.length < 3) return;
-  const axis = screenFrame(reference)[direction];
+  const axis = screenFrame(alignReference())[direction];
   const row = entries.map(({ ref }) => ({ ref, ...extent(exactCorners(ref), axis) })).sort((a, b) => a.mid - b.mid);
   const last = row.at(-1);
   const gap = (last.max - row[0].min - row.reduce((sum, o) => sum + o.max - o.min, 0)) / (row.length - 1);
@@ -242,10 +249,13 @@ function matchRotation() {
   if (!entries.length) return;
   let goal;
   if (entries.length > 1) {
-    goal = (entries.find((e) => e.ref === state.selected?.ref) || entries[0]).ref.rotation || 0;
+    goal = alignReference().rotation || 0;
   } else {
     const wall = nearestWallSegment(itemCenter(entries[0].ref), Infinity);
-    if (!wall) return;
+    if (!wall) {
+      showStatus(status(), t("Im Plan gibt es keine Wand, an die sich die Drehung angleichen ließe."), "error");
+      return;
+    }
     goal = (Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI;
   }
   applyChecked(entries, () => {
@@ -302,6 +312,7 @@ export function startMarquee(event) {
   let box = null;
   const move = (evt) => {
     if (evt.pointerId !== pointerId) return;
+    if (!frame.isConnected) el("editor-svg").appendChild(frame);  // Zoomen zeichnet den Plan neu
     const p = displayPoint(evt);
     box = [Math.min(start.x, p.x), Math.min(start.y, p.y), Math.max(start.x, p.x), Math.max(start.y, p.y)];
     frame.setAttribute("x", box[0]);

@@ -40,7 +40,9 @@ def _event(booking: Booking, now: str) -> list[str]:
     if booking.is_full_day:
         times = [f"DTSTART;VALUE=DATE:{booking.start_at:%Y%m%d}", f"DTEND;VALUE=DATE:{booking.end_at:%Y%m%d}"]
     else:
-        times = [f"DTSTART:{_utc(booking.start_at, zone)}", f"DTEND:{_utc(booking.end_at, zone)}"]
+        start, end = _utc(booking.start_at, zone), _utc(booking.end_at, zone)
+        # Die bei der Umstellung auf Sommerzeit ausgefallene Stunde hat keine Dauer: ohne Ende (RFC 5545, 3.6.1)
+        times = [f"DTSTART:{start}", *([f"DTEND:{end}"] if end > start else [])]
     return [
         "BEGIN:VEVENT",
         f"UID:booking-{booking.id}-{booking.created_at:%Y%m%d%H%M%S}@shared-desk",
@@ -53,12 +55,17 @@ def _event(booking: Booking, now: str) -> list[str]:
     ]
 
 
+# Ein Kalender braucht mindestens einen Bestandteil; ohne Buchungen steht hier nur die Zeitzone
+_EMPTY = ["BEGIN:VTIMEZONE", "TZID:UTC", "BEGIN:STANDARD", "DTSTART:19700101T000000",
+          "TZOFFSETFROM:+0000", "TZOFFSETTO:+0000", "END:STANDARD", "END:VTIMEZONE"]
+
+
 def calendar_text(bookings: Iterable[Booking], name: str) -> str:
     now = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     lines = [
         "BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//Shared Desk//{config.APP_VERSION}//EN",
         "CALSCALE:GREGORIAN", "METHOD:PUBLISH", f"X-WR-CALNAME:{_text(name)}", "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
-        *(line for booking in bookings for line in _event(booking, now)),
+        *([line for booking in bookings for line in _event(booking, now)] or _EMPTY),
         "END:VCALENDAR",
     ]
     return "\r\n".join(_fold(line) for line in lines) + "\r\n"

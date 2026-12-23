@@ -14,6 +14,8 @@ import { flushSnapDelta, flushSnapTargets, roomSnapDelta, snapOpeningToWall, wal
 import { markDirty, snap, state } from "./state.js";
 import { dropUnchangedUndo, pushUndo } from "./undo.js";
 
+const CLICK_TOLERANCE = 3;  // Bildschirm-px: weniger Bewegung ist ein Klick, kein Ziehen
+
 /** Zieh-Vorgang: onMove(pos, evt) höchstens einmal je Bildschirmbild
  *  (requestAnimationFrame) – Zeiger-Ereignisse kommen oft schneller, als der
  *  Plan neu gezeichnet werden kann. Beim Loslassen wird die letzte Position
@@ -25,6 +27,7 @@ export function startDrag(event, onMove, onEnd) {
   event.preventDefault();
   event.stopPropagation();
   const pointerId = event.pointerId;
+  let moved = false;
   let pending = null;
   let frame = 0;
   const flush = () => {
@@ -36,6 +39,9 @@ export function startDrag(event, onMove, onEnd) {
   };
   const move = (evt) => {
     if (pointerId != null && evt.pointerId !== pointerId) return;
+    // Zittern beim Klicken verschiebt nichts (sonst zöge der Magnet das Objekt weg)
+    moved ||= Math.hypot(evt.clientX - event.clientX, evt.clientY - event.clientY) >= CLICK_TOLERANCE;
+    if (!moved) return;
     pending = evt;
     if (!frame) frame = requestAnimationFrame(flush);
   };
@@ -44,6 +50,7 @@ export function startDrag(event, onMove, onEnd) {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    state.drags -= 1;
     if (frame) cancelAnimationFrame(frame);
     flush();
     if (state.guides.length) {
@@ -53,6 +60,7 @@ export function startDrag(event, onMove, onEnd) {
     if (onEnd) onEnd();
     dropUnchangedUndo();  // bloßer Klick: kein wirkungsloser Schritt für "Rückgängig"
   };
+  state.drags += 1;
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
@@ -102,16 +110,17 @@ export function enableMoveDrag(shape, item, kind) {
       // Klick auf ein Objekt der Mehrfachauswahl: ALLE gemeinsam verschieben
       pushUndo();
       const origin = svgPoint(event);
-      const starts = state.multiSelection.map((s) => positionSnapshot(s.ref));
+      const entries = [...state.multiSelection];
+      const starts = entries.map((s) => positionSnapshot(s.ref));
       // Der Inhalt mitgezogener Zimmer wandert mit (sofern nicht selbst gewählt)
-      const carry = carriedContents(state.multiSelection.map((s) => s.ref),
-        new Set(state.multiSelection.map((s) => s.ref)));
+      const carry = carriedContents(entries.map((s) => s.ref), new Set(entries.map((s) => s.ref)));
       let lastValid = { dx: 0, dy: 0 };
       let dragMoved = false;
-      // Die Gruppe richtet sich mit dem angefassten Objekt aus (Zimmer haben eigene Magnete)
-      const magnetic = isAlignable(item) && !carry.length && state.multiSelection.every((s) => s.ref.type !== "room");
+      // Die Gruppe richtet sich mit dem angefassten Objekt aus – nur reine Möbelgruppen:
+      // Bauteile haben eigene Magnete und bleiben auf dem 1-cm-Raster
+      const magnetic = entries.every((s) => isAlignable(s.ref));
       const itemStart = { x: item.x, y: item.y };
-      const together = new Set(state.multiSelection.map((s) => s.ref));
+      const together = new Set(entries.map((s) => s.ref));
       startDrag(event, (pos, evt) => {
         let dx = snap(pos.x - origin.x);
         let dy = snap(pos.y - origin.y);
@@ -123,7 +132,7 @@ export function enableMoveDrag(shape, item, kind) {
           dx = aligned.x - itemStart.x;
           dy = aligned.y - itemStart.y;
         }
-        if (applyMultiDelta(starts, dx, dy, carry)) lastValid = { dx, dy };
+        if (applyMultiDelta(entries, starts, dx, dy, carry)) lastValid = { dx, dy };
         markDirty(); render(); renderProps(false);
       }, () => {
         if (shiftClick && !dragMoved) {
@@ -132,10 +141,10 @@ export function enableMoveDrag(shape, item, kind) {
           return;
         }
         if (!dragMoved) state.selected = { kind, ref: item };  // Klick: neues Bezugsobjekt zum Ausrichten
-        if (state.multiSelection.some((s) => s.ref._invalid)) {
-          applyMultiDelta(starts, lastValid.dx, lastValid.dy, carry);
+        if (entries.some((s) => s.ref._invalid)) {
+          applyMultiDelta(entries, starts, lastValid.dx, lastValid.dy, carry);
         }
-        for (const s of state.multiSelection) markPlacement(s.ref);
+        for (const s of entries) markPlacement(s.ref);
         render(); renderProps(!dragMoved);
       });
       return;
@@ -148,9 +157,9 @@ export function enableMoveDrag(shape, item, kind) {
       select({ kind, ref: item });
     }
     pushUndo();
-    let shiftMoved = false;
+    let dragMoved = false;
     const shiftClickEnd = () => {
-      if (shiftClick && !shiftMoved) toggleMultiSelect({ kind, ref: item });
+      if (shiftClick && !dragMoved) toggleMultiSelect({ kind, ref: item });
     };
     const origin = svgPoint(event);
     if (item.type === "corridor" && item.corners?.length) {
@@ -171,7 +180,7 @@ export function enableMoveDrag(shape, item, kind) {
             y: Math.round(p.y + flush.dy),
           }));
         }
-        if (dx || dy) shiftMoved = true;
+        if (dx || dy) dragMoved = true;
         item.corners = cand;
         syncCorridorBBox(item);
         markDirty(); render(); renderProps(false);
@@ -194,7 +203,7 @@ export function enableMoveDrag(shape, item, kind) {
             dy = Math.round(dy + flush.dy);
           }
         }
-        if (dx || dy) shiftMoved = true;
+        if (dx || dy) dragMoved = true;
         item.points = startPoints.map((p) => ({ x: p.x + dx, y: p.y + dy }));
         if (item.type === "room" && startLabel.x != null && startLabel.y != null) {
           item.label_x = startLabel.x + dx;
@@ -250,7 +259,7 @@ export function enableMoveDrag(shape, item, kind) {
         ? alignSnap(item, candidate.x, candidate.y, new Set([item])) : null;
       state.guides = aligned?.guides ?? [];
       if (aligned) Object.assign(candidate, { x: aligned.x, y: aligned.y });
-      if (dragged) shiftMoved = true;
+      if (dragged) dragMoved = true;
       const valid = placementValid(candidate, kind, item);
       if (valid) lastValid = { x: candidate.x, y: candidate.y };
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen
@@ -261,7 +270,7 @@ export function enableMoveDrag(shape, item, kind) {
       item._invalid = !valid;
       markDirty(); render(); renderProps(false);
     }, () => {
-      if (shiftClick && !shiftMoved) {
+      if (shiftClick && !dragMoved) {
         markPlacement(item);
         shiftClickEnd();
         return;
@@ -275,7 +284,7 @@ export function enableMoveDrag(shape, item, kind) {
       markPlacement(item);
       // Türen und Fenster docken an der nächstgelegenen Wand an
       // (Dicke, Ausrichtung, deckend) – nicht bei gedrückter Shift-Taste
-      if (!magnetOff && (item.type === "door" || item.type === "window")
+      if (dragMoved && !magnetOff && (item.type === "door" || item.type === "window")
           && snapOpeningToWall(item)) {
         markDirty();
       }
@@ -368,13 +377,13 @@ export function applySnapshotDelta(item, start, dx, dy) {
   }
 }
 
-/** Verschiebt die gesamte Mehrfachauswahl; ungültige Positionen (z. B. Tisch
+/** Verschiebt mehrere Objekte gemeinsam; ungültige Positionen (z. B. Tisch
  *  außerhalb eines Zimmers) werden rot markiert und nur als Ganzes übernommen. */
-export function applyMultiDelta(starts, dx, dy, carry = []) {
-  state.multiSelection.forEach((s, i) => applySnapshotDelta(s.ref, starts[i], dx, dy));
+export function applyMultiDelta(entries, starts, dx, dy, carry = []) {
+  entries.forEach((s, i) => applySnapshotDelta(s.ref, starts[i], dx, dy));
   applyCarry(carry, dx, dy);
   let valid = true;
-  for (const s of state.multiSelection) {
+  for (const s of entries) {
     const ok = placementValid(s.ref, s.kind, s.ref);
     s.ref._invalid = !ok;
     if (!ok) valid = false;

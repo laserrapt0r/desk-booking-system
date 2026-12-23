@@ -25,6 +25,10 @@ def test_nichts_ragt_hinaus(oeffne, admin, neuer_benutzer, neuer_bereich, suffix
         assert person.post("/api/features", json={"title": lang, "description": lang}).status_code == 201
         meldung = person.post("/api/bugreports", data={"title": lang, "description": lang, "steps": lang})
         assert meldung.status_code == 201
+    anmeldung = oeffne(None, None)
+    anmeldung.set_viewport_size({"width": 320, "height": 700})
+    anmeldung.goto("/login.html", wait_until="networkidle")
+    assert anmeldung.evaluate("document.documentElement.scrollWidth") <= 320
     page = oeffne(admin, None)
     page.set_viewport_size({"width": 390, "height": 844})
     zu_breit = {}

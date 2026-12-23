@@ -12,6 +12,7 @@ Technische Betriebsdokumentation (Docker, Startpasswörter) ist bewusst NICHT ü
 die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md, docs/en/OPERATIONS.md).
 """
 import os
+import re
 
 import markdown
 from fastapi import APIRouter, Depends, HTTPException
@@ -95,4 +96,5 @@ def render_markdown(text: str) -> str:
     )
     md.preprocessors.deregister("html_block")
     md.inlinePatterns.deregister("html")
-    return md.convert(text)
+    # Verweise auf andere Dateien des Projekts führen in der Anwendung ins Leere: nur der Text bleibt
+    return re.sub(r'<a href="(?!https?:|mailto:|[#/])[^"]*"[^>]*>(.*?)</a>', r"\1", md.convert(text), flags=re.S)

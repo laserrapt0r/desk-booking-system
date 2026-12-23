@@ -181,8 +181,8 @@ Women’s/Men’s/Accessible toilet); you maintain the default dimensions of new
   the object you are dragging: in a slanted room, "the same height" means parallel to its walls. With
   neighbours at a different rotation, only the centres snap. **Shift** turns snapping off.
 - **Aligning a selection:** select two or more pieces of furniture and click an edge or centre under **Align**. The
-  object with the **solid outline** is the reference and stays where it is; click another object in the selection to
-  make it the reference. Left, right, top and bottom are as you see them on the screen, even in a rotated view.
+  piece with the **solid outline** is the reference and stays where it is – initially the one selected last; click
+  another one in the selection to make it the reference. Rooms, corridors, walls, doors and windows in the selection are not moved. Left, right, top and bottom are as you see them on the screen, even in a rotated view.
   **Spacing ↔/↕** evens out the gaps between three or more objects. **Match rotation** applies the rotation
   of the reference, or that of the nearest wall for a single object, by the shortest turn – so desks facing each
   other keep facing each other. If objects would overlap or desks would be outside a room, nothing is changed.
@@ -267,7 +267,8 @@ Women’s/Men’s/Accessible toilet); you maintain the default dimensions of new
   the outgoing wall rotates rigidly around the corner together with all subsequent corners (all
   their wall lengths are kept), and the closing wall adjusts to fit. Fixed angles are also kept
   when you **drag other corners or walls**, are **saved with the layout** and are marked in
-  **purple** on the corner handle. Use **"Automatic"** to remove the fixed angle – the corner
+  **purple** on the corner handle. If several fixed angles cannot be kept at the same time, the change is
+  rejected; removing a corner also removes the fixed angles of its neighbours. Use **"Automatic"** to remove the fixed angle – the corner
   can then be dragged freely as usual.
 - **Corridor sections:** a corridor consists of **independent corridor sections** (free-form
   quadrilaterals). Each section can be **deleted (Del), attached and detached individually** and
@@ -346,7 +347,9 @@ editor shows the number of cancelled bookings after publishing.
 ### 4.5 Export / import
 
 Under *Areas* you can export the entire room configuration (areas, floor plans, desks,
-parameters) as **JSON** and import it again. The import updates areas by their ID and desks by
+parameters) as **JSON**, including the address, country, region and time zone of the sites, and import it
+again. The import creates missing sites with these details, including sites without areas; existing sites are left unchanged; if the country or time zone of an existing
+site differs, a note is shown. The import updates areas by their ID and desks by
 their name; older export files (version 1) are converted automatically. Duplicate desk names
 within an area and invalid colour values are rejected with an error message; desks that are
 deactivated by the import lose their future bookings. If a whole area is deactivated in the
@@ -379,7 +382,8 @@ You can **cancel** current and future bookings there (after confirmation; they a
 as "cancelled"); bookings that have ended can no longer be changed.
 
 **Retention:** bookings are **automatically and permanently deleted 30 days after they end**
-(nightly background job, and also when the backend starts). The overview can therefore go back
+(nightly background job, and also when the backend starts). The same job removes expired sessions, expired
+password reset links and old entries of the login lockout. The overview can therefore go back
 no more than 30 days.
 
 **Occupancy:** below the list you can see, for each area, what share of the freely bookable desks is booked: on

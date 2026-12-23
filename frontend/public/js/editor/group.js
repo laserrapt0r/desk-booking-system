@@ -19,6 +19,7 @@ import { markDirty, state, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 let clipboard = [];  // kopierte Einträge {kind, ref} in ihrer ursprünglichen Lage
+let clipboardOrigin = { x: 0, y: 0 };  // Ursprung des Plans beim Kopieren
 
 export const hasClipboard = () => clipboard.length > 0;
 
@@ -190,6 +191,7 @@ export function copySelection() {
   const entries = entriesWithContents();
   if (!entries.length) return;
   clipboard = cloneEntries(entries);
+  clipboardOrigin = state.origin;
   updateGroupActions();
   showStatus(status(), entries.length === 1
     ? t("Objekt kopiert – einfügen mit Strg+V oder per Rechtsklick an einer Stelle.")
@@ -200,11 +202,15 @@ export function copySelection() {
 export function pasteClipboard(at = null) {
   if (!clipboard.length) return;
   flushPendingPropEdit();
+  const copies = cloneEntries(clipboard);
+  // Speichern kann den Plan seit dem Kopieren verschoben haben
+  for (const { ref } of copies) {
+    applySnapshotDelta(ref, positionSnapshot(ref), state.origin.x - clipboardOrigin.x, state.origin.y - clipboardOrigin.y);
+  }
   if (!at) {
-    insertNearby(clipboard);
+    insertNearby(copies);
     return;
   }
-  const copies = cloneEntries(clipboard);
   const points = copies.flatMap((e) => cornersOf(e.ref));
   const middle = (key) => (Math.min(...points.map((p) => p[key])) + Math.max(...points.map((p) => p[key]))) / 2;
   let dx = Math.round(at.x - middle("x"));

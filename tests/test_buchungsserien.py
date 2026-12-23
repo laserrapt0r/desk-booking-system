@@ -73,6 +73,13 @@ def test_rhythmus_und_feiertage(admin, normal_user, test_room):
         assert admin.put("/api/admin/settings", json={"holidays.active": gesetzlich, "holidays.custom": []}).ok
 
 
+def test_letzter_darstellbarer_tag(normal_user, test_room):
+    ich, tisch = normal_user["client"], test_room["desks"][0]["id"]
+    ende = {"desk_id": tisch, "date": "9999-12-31"}
+    assert ich.post("/api/bookings", json=ende).status_code == 422
+    assert ich.post("/api/bookings/series", json={**ende, "until": "9999-12-31", "weekdays": [4]}).status_code == 422
+
+
 def test_serie_grenzen(admin, normal_user, test_room):
     ich, tisch = normal_user["client"], test_room["desks"][0]["id"]
     for falsch in ({"bis": 1}, {"bis": 29}, {"bis": 4000}, {"ab": -1}, {"weekdays": []}, {"weekdays": [7]}, {"every_weeks": 0},

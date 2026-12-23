@@ -7,6 +7,7 @@ import { LANGUAGES, t, tName } from "./i18n.js";
 const status = document.getElementById("page-status");
 let catalog = {};
 let roles = [];
+let editRole = null;  // bearbeitete Rolle, wie sie beim Öffnen des Formulars war
 let ownPerms = new Set();  // Rechte des Handelnden: nur diese darf er vergeben/entziehen
 
 const NEW_ROLE = ["booking.series"];  // Vorauswahl neuer Rollen
@@ -45,6 +46,7 @@ function setNameLocked(locked) {
 }
 
 function resetRoleForm() {
+  editRole = null;
   document.getElementById("role-id").value = "";
   document.getElementById("role-form").reset();
   setNameLocked(false);
@@ -72,6 +74,7 @@ async function loadRoles() {
     editButton.className = "small secondary";
     editButton.textContent = t("Bearbeiten");
     editButton.addEventListener("click", () => {
+      editRole = role;
       document.getElementById("role-id").value = role.id;
       document.getElementById("role-name").value = role.name;
       document.getElementById("role-desc").value = role.description;
@@ -95,6 +98,7 @@ async function loadRoles() {
         if (!confirm(t("Rolle '{name}' wirklich löschen?", { name: tName(role.name) }))) return;
         try {
           await api(`/api/admin/roles/${role.id}`, { method: "DELETE" });
+          if (document.getElementById("role-id").value === String(role.id)) resetRoleForm();
           showStatus(status, t("Rolle gelöscht."), "success");
           await loadRoles();
           await loadMappings();
@@ -163,19 +167,30 @@ async function init() {
     };
     try {
       if (roleId) {
-        await api(`/api/admin/roles/${roleId}`, { method: "PUT", body });
+        // Nur Geändertes senden: Hat inzwischen jemand anderes der Rolle ein Recht
+        // entzogen, machte das veraltete Formular das sonst rückgängig
+        const change = { grant: body.permissions.filter((p) => !editRole.permissions.includes(p)),
+          revoke: editRole.permissions.filter((p) => !body.permissions.includes(p)) };
+        for (const key of ["name", "description", "language"]) {
+          if (body[key] !== editRole[key]) change[key] = body[key];
+        }
+        await api(`/api/admin/roles/${roleId}`, { method: "PUT", body: change });
       } else {
         await api("/api/admin/roles", { method: "POST", body });
       }
       showStatus(status, t("Rolle gespeichert."), "success");
       resetRoleForm();
       await loadRoles();
+      await loadMappings();  // zeigt die Rollennamen
     } catch (err) {
       showStatus(status, err.message, "error");
     }
   });
 
-  document.getElementById("role-reset").addEventListener("click", resetRoleForm);
+  document.getElementById("role-reset").addEventListener("click", () => {
+    resetRoleForm();
+    document.getElementById("role-name").focus();  // der Knopf ist jetzt ausgeblendet
+  });
 
   document.getElementById("mapping-form").addEventListener("submit", async (event) => {
     event.preventDefault();

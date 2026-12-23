@@ -140,8 +140,6 @@ def _parse_filters(db: Session, raw_filters: list[str]) -> tuple[list, list]:
             value = "true" if definition.value_type == "bool" else "1"
         target = desk_filters if definition.applies_to in ("desk", "both") else area_filters
         target.append((definition, value))
-        if definition.applies_to == "both":
-            area_filters.append((definition, value))
     return desk_filters, area_filters
 
 
@@ -220,7 +218,9 @@ def free_rooms(
                 continue
             # Fest zugewiesene Plätze sind nicht frei buchbar
             bookable = [d for d in desks_in_zimmer if d.assigned_user_id is None]
-            matching = [d for d in bookable if _matches(desk_params[d.id], desk_filters)]
+            # Merkmale mit Geltung „Beides“: Angabe am Tisch, ersatzweise die des Bereichs
+            matching = [d for d in bookable if _matches(
+                {**area_params[area.id], **{k: v for k, v in desk_params[d.id].items() if v}}, desk_filters)]
             free = [d for d in matching if d.id not in booked_desk_ids]
             if not free:
                 continue

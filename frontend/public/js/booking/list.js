@@ -16,6 +16,7 @@ export function showDeskInPlan(desk) {
   setView("plan");
   const zimmer = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
   centerPlanOnZimmer(zimmer);
+  el("view-plan").focus({ preventScroll: true });  // die Liste mit dem gedrückten Knopf ist jetzt ausgeblendet
 }
 
 /** Such- und Ausstattungsfilter der Schreibtisch-Liste: Die Suche greift nur

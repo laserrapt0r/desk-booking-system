@@ -33,6 +33,10 @@ export function flushPendingPropEdit() {
 /** Mehrfachauswahl per Strg+Klick: Objekt hinzufügen bzw. wieder abwählen. */
 export function toggleMultiSelect(entry) {
   flushPendingPropEdit();
+  if (!state.multiSelection.length && state.selected?.ref === entry.ref) {
+    select(null);
+    return;
+  }
   const index = state.multiSelection.findIndex((s) => s.ref === entry.ref);
   if (index >= 0) {
     state.multiSelection.splice(index, 1);
@@ -48,7 +52,9 @@ export function toggleMultiSelect(entry) {
     select(only);
     return;
   }
-  state.selected = entry;
+  // Bezugsobjekt ist das zuletzt gewählte; wird es abgewählt, das zuletzt gewählte der übrigen
+  if (index < 0) state.selected = entry;
+  else if (state.selected?.ref === entry.ref) state.selected = state.multiSelection.at(-1);
   state.selectedCorridorVertex = null;
   state.selectedWallIndex = null;
   hideWallEditor();

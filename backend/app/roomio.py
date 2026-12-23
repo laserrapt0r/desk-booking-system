@@ -288,6 +288,17 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
     return found
 
 
+def _create_location(db: Session, known: ExportLocation) -> Location:
+    try:
+        clock.check_place(known.country, known.region, known.timezone)
+    except ValueError as exc:
+        raise ImportError_(tr("Standort '{location}': {error}", location=known.name, error=exc)) from exc
+    location = Location(**known.model_dump())
+    db.add(location)
+    db.flush()
+    return location
+
+
 def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
                          details: dict[str, ExportLocation]) -> Floor:
     """Neue Standorte erhalten Adresse, Land und Zeitzone aus `details`; vorhandene bleiben,
@@ -300,15 +311,7 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
         location = db.scalar(select(Location).where(Location.name == "Standort"))
     location_name, wanted_floor = location_name or default_location, floor_name or default_floor
     if location is None:
-        known = details.get(location_name)
-        if known:
-            try:
-                clock.check_place(known.country, known.region, known.timezone)
-            except ValueError as exc:
-                raise ImportError_(tr("Standort '{location}': {error}", location=location_name, error=exc)) from exc
-        location = Location(**known.model_dump()) if known else Location(name=location_name)
-        db.add(location)
-        db.flush()
+        location = _create_location(db, details.get(location_name) or ExportLocation(name=location_name))
     floor = db.scalar(
         select(Floor).where(Floor.location_id == location.id, Floor.name == wanted_floor)
     )
@@ -373,6 +376,9 @@ def import_rooms(db: Session, data: dict) -> dict:
     # gesucht und sonst angelegt – ohne Eindeutigkeit in der Datenbank
     advisory_lock(db, ROOM_IMPORT)
     locations = {loc.name: loc for loc in parsed.locations}
+    places_by_name: dict[str, set[tuple[str, str, str]]] = {}
+    for loc in parsed.locations:
+        places_by_name.setdefault(loc.name, set()).add((loc.country, loc.region, loc.timezone))
     warnings = _placement_warnings(parsed.rooms)
     # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
     assignees = _find_assignees(db, parsed.rooms)
@@ -461,14 +467,25 @@ def import_rooms(db: Session, data: dict) -> dict:
         apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
         # Erst nach den Stornierungen umhängen: Was „künftig“ ist, bestimmt die bisherige Ortszeit
         if r.location or r.floor:
-            floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations)
-            room.floor_id = floor.id
+            floor = room.floor
+            # Liegt der Bereich schon dort, bleibt er: Namen von Standorten sind nicht eindeutig
+            if floor is None or (floor.location.name, floor.name) != (r.location, r.floor):
+                floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations)
+                room.floor_id = floor.id
             here, known = floor.location, locations.get(floor.location.name)
             if known and (known.country or known.timezone) and (
-                    (here.country, here.region, here.timezone) != (known.country, known.region, known.timezone)):
+                    (here.country, here.region, here.timezone) not in places_by_name[here.name]):
                 differing.add(here.name)
+    # Standorte ohne Bereiche gehören zur Sicherung dazu; unbrauchbare Angaben halten den Import nicht auf
+    skipped: list[str] = []
+    for known in parsed.locations:
+        if db.scalar(select(Location.id).where(Location.name == known.name).limit(1)) is None:
+            try:
+                _create_location(db, known)
+            except ImportError_ as exc:
+                skipped.append(str(exc))
 
     db.flush()
     places = [tr("Standort '{location}' ist schon vorhanden und behält sein Land und seine Zeitzone; die Datei nennt andere.",
                  location=name) for name in sorted(differing)]
-    return {"stats": stats, "warnings": cancellations + places + warnings}
+    return {"stats": stats, "warnings": cancellations + places + skipped + warnings}

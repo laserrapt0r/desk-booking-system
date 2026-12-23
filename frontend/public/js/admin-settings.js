@@ -28,6 +28,8 @@ async function buildHolidays() {
   document.getElementById("holidays-regional").innerHTML = holidays.filter((h) => !h.nationwide).map(box).join("");
 
   const select = document.getElementById("holiday-state");
+  const hint = document.getElementById("holiday-state-hint");
+  hint.dataset.initial = hint.textContent;
   select.insertAdjacentHTML("beforeend", states.map((s) => `<option value="${s.key}">${escapeHtml(s.name)}</option>`).join(""));
   select.addEventListener("change", () => {
     const state = select.value;
@@ -36,7 +38,7 @@ async function buildHolidays() {
       document.getElementById(`holiday-${h.key}`).checked = h.nationwide || h.states.includes(state);
     }
     const partial = holidays.filter((h) => h.partial[state]).map((h) => `${h.name} (${h.partial[state]})`);
-    document.getElementById("holiday-state-hint").textContent = partial.length
+    hint.textContent = partial.length
       ? t("Häkchen für {state} gesetzt, noch nicht gespeichert. Bei Bedarf selbst anhaken: {holidays}.", { state: names[state], holidays: partial.join(", ") })
       : t("Häkchen für {state} gesetzt, noch nicht gespeichert.", { state: names[state] });
   });
@@ -118,7 +120,12 @@ async function init() {
   const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays(), setupHolidayCountry()]);
   setupCustomHolidays();
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
-    onSaved: (fresh) => { if (fresh["app.language"] !== settings["app.language"]) resetLanguage(); },
+    onSaved: (fresh) => {
+      document.getElementById("holiday-state").value = "";
+      const hint = document.getElementById("holiday-state-hint");
+      hint.textContent = hint.dataset.initial;
+      if (fresh["app.language"] !== settings["app.language"]) resetLanguage();
+    },
   });
   if (lockSecurityFields(document.getElementById("settings-form"), me)) {
     showStatus(status, `${t("Basis-URL und Cookie-Schutz sind schreibgeschützt.")} ${FULL_ADMIN_HINT}`, "info");

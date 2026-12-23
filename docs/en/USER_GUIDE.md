@@ -66,7 +66,8 @@ If you have the necessary permission, you can book a desk for several days at on
 in the booking dialog and choose the weekdays, the interval and the last day. The preview shows which dates will
 be booked and which will be left out and why, for example because the desk is already taken. **Public
 holidays** are skipped as long as the box is ticked. A series can extend no further than the booking horizon, and
-the daily limits apply to each date.
+the daily limits apply to each date. If the desk is taken on the day you have selected, open it from the **List of
+all desks**; you can still book the other dates.
 
 ### Booking for other people
 

@@ -7,6 +7,7 @@ import { countryName, fillCountries, fillRegions, loadPlaces } from "./places.js
 
 const status = document.getElementById("page-status");
 let locations = [];
+let editLocation = null;  // bearbeiteter Standort, wie er beim Öffnen des Dialogs war
 
 /** Felder für Land, Region und Zeitzone in ein Formular einsetzen. Leer heißt: wie in den
  *  Einstellungen bzw. Zeitzone der Installation. */
@@ -153,6 +154,7 @@ const actions = {
     const form = document.getElementById("location-edit-form");
     const dialog = document.getElementById("location-dialog");
     form.dataset.location = location.id;
+    editLocation = location;
     document.getElementById("location-edit-name").value = location.name;
     document.getElementById("location-edit-address").value = location.address || "";
     clearStatus(document.getElementById("location-dialog-status"));
@@ -205,6 +207,7 @@ function setupDelegation(box) {
     if (!button || !box.contains(button)) return;
     const key = Object.keys(actions).find((k) => button.dataset[k] !== undefined);
     if (!key) return;
+    clearStatus(status);  // eine frühere Fehlermeldung gilt nicht mehr
     await actions[key](button);
     refocus(key.endsWith("Edit") ? `[data-${key === "locEdit" ? "loc" : "floor"}-edit="${button.dataset[key]}"]` : null);
   }, status));
@@ -217,7 +220,9 @@ function setupDelegation(box) {
       method: "POST",
       body: { location_id: Number(form.dataset.floorForm), name: input.value.trim() || t("Stockwerk") },
     });
+    clearStatus(status);
     await load();
+    document.querySelector(`[data-floor-form="${form.dataset.floorForm}"] input`)?.focus();
   }, status));
 }
 
@@ -228,14 +233,17 @@ function setupEditDialog() {
   form.addEventListener("submit", guard(async (event) => {
     event.preventDefault();
     const id = form.dataset.location;
-    await api(`/api/admin/locations/${id}`, {
-      method: "PUT",
-      body: {
-        name: document.getElementById("location-edit-name").value.trim() || t("Standort"),
-        address: document.getElementById("location-edit-address").value.trim(),
-        ...placeValues(form),
-      },
-    });
+    const values = {
+      name: document.getElementById("location-edit-name").value.trim() || t("Standort"),
+      address: document.getElementById("location-edit-address").value.trim(),
+      ...placeValues(form),
+    };
+    // Nur Geändertes senden, sonst machte ein veraltetes Formular fremde Änderungen rückgängig.
+    // Land und Region gehören zusammen
+    const changed = (key) => values[key] !== (editLocation[key] || "");
+    const body = Object.fromEntries(Object.entries(values).filter(([key]) => changed(key)
+      || (["country", "region"].includes(key) && (changed("country") || changed("region")))));
+    await api(`/api/admin/locations/${id}`, { method: "PUT", body });
     dialog.close();
     await load();
     refocus(`[data-loc-edit="${id}"]`);

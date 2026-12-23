@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { el, fmtNumber, showStatus } from "../common.js";
 import { t } from "../i18n.js";
-import { contentBBox, fitView, updateRotationLabel } from "./camera.js";
+import { contentBBox, fitView, moveOrigin, updateRotationLabel } from "./camera.js";
 import { upgradeCorridors } from "./corridors.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
 import { render } from "./render.js";
@@ -45,11 +45,7 @@ export function normalizeForSave() {
       desk.x += dx;
       desk.y += dy;
     }
-    // Ausschnitt mitnehmen, damit das Bild beim Speichern stehen bleibt (er lebt
-    // im Anzeige-Raum: die Verschiebung durch die Ansicht-Drehung abbilden)
-    const m = state.worldTransform;
-    state.view.x += m.a * dx + m.c * dy;
-    state.view.y += m.b * dx + m.d * dy;
+    moveOrigin(dx, dy);
   }
   state.layout.width = Math.max(200, Math.round(box.w + 2 * M));
   state.layout.height = Math.max(200, Math.round(box.h + 2 * M));
@@ -114,6 +110,7 @@ export async function saveDraft(overwrite = false) {
     if (confirmOverwrite(err)) return await saveDraft(true);
     showStatus(status(), message(err), "error");
     render();
+    renderProps(false);  // auch hier kann der Plan verschoben sein
   } finally {
     setSaving(false);
     button.disabled = false;
@@ -160,6 +157,7 @@ export async function publish(options = {}) {
       showStatus(status(), message(err), "error");
     }
     render();
+    renderProps(false);  // auch hier kann der Plan verschoben sein
   } finally {
     setSaving(false);
     button.disabled = false;
@@ -175,6 +173,7 @@ export async function restorePublished(overwrite = false) {
     const base = overwrite ? "" : `?base_revision=${state.room.revision}`;
     const discarded = await api(`/api/admin/rooms/${state.roomId}/draft${base}`, { method: "DELETE" });
     state.room.revision = discarded.revision;
+    state.origin = state.publishedOrigin ?? state.origin;
     applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
     state.dirty = false;
     showStatus(status(), t("Der zuletzt veröffentlichte Stand wurde wiederhergestellt."), "success");
@@ -202,6 +201,7 @@ export function applyRoom(data, { keepCamera = false } = {}) {
     || (data.layout && data.layout.width ? data.layout : null)
     || { width: 1000, height: 600, elements: [] };
   state.layout = sourceLayout;
+  if (!draft) state.publishedOrigin = state.origin;
   // Altformat-Gänge (Polylinie) in einzelne, eigenständige Viereck-Abschnitte zerlegen
   state.layout.elements = upgradeCorridors(state.layout.elements || []);
   const sourceDesks = draft ? (draft.desks || []) : (data.desks || []);

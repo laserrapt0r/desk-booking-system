@@ -1,21 +1,28 @@
 /* Profilseite: Kontodaten anzeigen, Passwort ändern (nur lokale Konten). */
 import { api, clearMe } from "./api.js";
-import { initShell, showStatus, escapeHtml, guard } from "./common.js";
+import { initShell, showStatus, escapeHtml, guard, refocus } from "./common.js";
 import { LANGUAGES, t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 
-/** Kalender-Abo: Der Link ist nur direkt nach dem Erzeugen sichtbar (der Server speichert nur seinen Hash). */
+/** Kalender-Abo: Der Link ist nur direkt nach dem Erzeugen sichtbar (der Server speichert nur seinen Hash).
+ *  Rückgabe: Funktion, die das Abo als beendet anzeigt. */
 async function setupCalendar() {
   const el = (id) => document.getElementById(id);
   const { enabled, active } = await api("/api/me/calendar");
-  if (!enabled && !active) return;
+  if (!enabled && !active) return () => {};
   let current = active;
   const show = () => {
     el("calendar-state").textContent = current ? t("Es ist ein Kalenderlink eingerichtet.") : t("Es ist kein Kalenderlink eingerichtet.");
     el("calendar-create").textContent = current ? t("Neuen Link erzeugen") : t("Link erzeugen");
     el("calendar-create").hidden = !enabled;
     el("calendar-delete").hidden = !current;
+  };
+  const ended = () => {
+    current = false;
+    el("calendar-link").value = "";
+    el("calendar-link-box").hidden = true;
+    show();
   };
   el("calendar-create").addEventListener("click", guard(async () => {
     if (current && !confirm(t("Der bisherige Link funktioniert danach nicht mehr. Neuen Link erzeugen?"))) return;
@@ -29,10 +36,9 @@ async function setupCalendar() {
   el("calendar-delete").addEventListener("click", guard(async () => {
     if (!confirm(t("Kalender-Abo abschalten? Der Link funktioniert danach nicht mehr."))) return;
     await api("/api/me/calendar", { method: "DELETE" });
-    current = false;
-    el("calendar-link").value = "";
-    el("calendar-link-box").hidden = true;
-    show();
+    ended();
+    showStatus(status, t("Das Kalender-Abo ist abgeschaltet."), "success");
+    refocus("#calendar-create:not([hidden])");
   }, status));
   el("calendar-copy").addEventListener("click", async () => {
     el("calendar-link").select();
@@ -45,6 +51,7 @@ async function setupCalendar() {
   });
   show();
   el("calendar-card").hidden = false;
+  return ended;
 }
 
 async function init() {
@@ -75,7 +82,7 @@ async function init() {
     location.reload();
   }, status));
 
-  if (!forced) await setupCalendar();
+  const calendarEnded = forced ? () => {} : await setupCalendar();
 
   if (user.auth_source === "local") {
     document.getElementById("password-card").hidden = false;
@@ -102,6 +109,7 @@ async function init() {
           location.href = "/";
           return;
         }
+        calendarEnded();  // der Server hat den Link mit dem alten Passwort widerrufen
         showStatus(status, t("Das Passwort wurde geändert."), "success");
       } catch (err) {
         showStatus(status, err.message, "error");

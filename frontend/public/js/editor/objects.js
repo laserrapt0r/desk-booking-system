@@ -111,7 +111,7 @@ export function addObject(type, at = null) {
   } else if (type === "corridor") {
     // Eigenständiger Viereck-Abschnitt (Anfang links, Ende links, Ende rechts, Anfang rechts)
     const width = defaults.h || 150;
-    const length = 300;
+    const length = defaults.w || 300;
     const center = { x: x + length / 2, y: y + width / 2 };
     const element = {
       id: newElementId(), type,

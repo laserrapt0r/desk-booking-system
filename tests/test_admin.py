@@ -190,3 +190,19 @@ def test_rolle_gibt_sprache_vor(admin):
             admin.delete(f"/api/admin/users/{konto}")
         for kennung in rollen:
             admin.delete(f"/api/admin/roles/{kennung}")
+
+
+def test_rolle_aendert_nur_mitgeschicktes(admin, suffix):
+    rolle = admin.post("/api/admin/roles", json={
+        "name": f"Teil {suffix}", "description": "Alt", "permissions": ["booking.create", "booking.others"]}).json()
+    pfad = f"/api/admin/roles/{rolle['id']}"
+    try:
+        neu = admin.put(pfad, json={"revoke": ["booking.others"], "grant": ["presence.view"]}).json()
+        assert (neu["name"], neu["description"], neu["permissions"]) == (
+            rolle["name"], "Alt", ["booking.create", "presence.view"])
+        assert admin.put(pfad, json={"description": "Neu"}).json()["permissions"] == neu["permissions"]
+        assert admin.put(pfad, json={"permissions": []}).json()["permissions"] == []
+        for falsch in ({"grant": ["gibt.es.nicht"]}, {"name": ""}):
+            assert admin.put(pfad, json=falsch).status_code in (400, 422), falsch
+    finally:
+        admin.delete(pfad)

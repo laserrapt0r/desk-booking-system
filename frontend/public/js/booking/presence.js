@@ -1,7 +1,7 @@
 /* Startseite: heutige Reservierungen, Anwesenheit und
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, refocus, showStatus, todayIso } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
@@ -47,6 +47,8 @@ export async function loadTodayBookings() {
         } catch (err) {
           if (err.status === 404) await reloadBookings();  // anderswo schon storniert
           showStatus(status(), err.message, "error");
+        } finally {
+          refocus();
         }
       });
       item.appendChild(release);
@@ -185,6 +187,7 @@ export function setupPresence() {
       });
       el("presence-room").value = "";
       await loadPresence();
+      el("presence-out").focus();  // der gedrückte Knopf ist jetzt ausgeblendet
     } catch (err) {
       if (err.status === 409) await loadPresence();  // zeigt den jetzigen Personenkreis
       showStatus(presenceStatus, err.message, "error");
@@ -195,6 +198,7 @@ export function setupPresence() {
     try {
       await api("/api/presence", { method: "POST", body: { present: false } });
       await loadPresence();
+      el("presence-in").focus();
     } catch (err) {
       showStatus(presenceStatus, err.message, "error");
     }

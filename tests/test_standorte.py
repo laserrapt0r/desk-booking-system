@@ -172,10 +172,11 @@ def test_export_und_import(admin, standort, suffix):
     falsch = {"country": "FR", "region": "BY"}
     antwort = importiere({**neu, "locations": [{"name": f"Neu {suffix}", **falsch}]})
     assert antwort.status_code == 422 and "BY" in antwort.text
-    neu["locations"].append({"name": "Unbenutzt", **falsch})  # stört nicht
+    neu["locations"].append({"name": "Unbenutzt", **falsch})  # nur ein Hinweis
     try:
         erster = importiere(neu)
-        assert erster.ok and not any("Neu" in w for w in erster.json()["warnings"])
+        assert erster.ok and any("Unbenutzt" in w and "BY" in w for w in erster.json()["warnings"])
+        assert not any("Neu" in w for w in erster.json()["warnings"])
         ort = next(o for o in admin.get(ORT).json() if o["name"] == f"Neu {suffix}")
         assert {k: ort[k] for k in felder} == felder
         # Vorhandene Standorte überschreibt der Import nicht; ältere Dateien ohne Angaben gehen weiterhin
@@ -191,3 +192,31 @@ def test_export_und_import(admin, standort, suffix):
         for o in admin.get(ORT).json():
             if o["name"] == f"Neu {suffix}":
                 admin.delete(f"{ORT}/{o['id']}")
+
+
+def test_eigener_export_aendert_nichts(admin, suffix):
+    """Gleichnamige Standorte bleiben auseinander; Standorte ohne Bereiche kommen wieder."""
+    name, orte = f"Haus {suffix}", []
+    for zone in ("Europe/Berlin", "America/New_York"):
+        ort = admin.post(ORT, json={"name": name, "timezone": zone}).json()["id"]
+        stock = admin.post("/api/admin/floors", json={"location_id": ort, "name": "EG"}).json()["id"]
+        raum = admin.post("/api/admin/rooms", json={"name": "B", "room_number": f"H{len(orte)}-{suffix}", "floor_id": stock}).json()["id"]
+        orte.append((ort, stock, raum))
+    leer = admin.post(ORT, json={"name": f"Leer {suffix}", "country": "AT", "timezone": "Europe/Vienna"}).json()["id"]
+    try:
+        export = admin.get("/api/admin/export").json()
+        export["rooms"] = [r for r in export["rooms"] if r["room_number"].endswith(suffix)]
+        assert len(export["rooms"]) == 2
+        admin.delete(f"{ORT}/{leer}")
+        antwort = admin.post("/api/admin/import", files={"file": ("r.json", json.dumps(export))})
+        assert antwort.ok and not [w for w in antwort.json()["warnings"] if name in w], antwort.text
+        stand = {r["id"]: r["floor_id"] for r in admin.get("/api/admin/rooms").json()}
+        assert [stand[raum] for _, _, raum in orte] == [stock for _, stock, _ in orte]
+        neu = next(o for o in admin.get(ORT).json() if o["name"] == f"Leer {suffix}")
+        assert (neu["country"], neu["timezone"]) == ("AT", "Europe/Vienna")
+        leer = neu["id"]
+    finally:
+        for ort, _, raum in orte:
+            admin.delete(f"/api/admin/rooms/{raum}")
+            admin.delete(f"{ORT}/{ort}")
+        admin.delete(f"{ORT}/{leer}")

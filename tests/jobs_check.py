@@ -14,7 +14,7 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import clock, config, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
+from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Location, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
@@ -208,6 +208,13 @@ def check_round_0210(db, user) -> None:
     except HTTPException as exc:
         assert exc.status_code == 403
     assert user_service.sso_user(db, "neu", cfg).username == "neu"
+    for dienst in ("PC01$", "http/server"):
+        try:
+            user_service.sso_user(db, dienst, cfg)
+        except HTTPException as exc:
+            assert exc.status_code == 403
+        else:
+            raise AssertionError(dienst)
 
     admin = db.scalar(select(User).where(User.username == "admin"))
     # LDAP nachträglich eingeschaltet: das per Kerberos angelegte Konto bleibt dasselbe
@@ -618,6 +625,34 @@ def main() -> None:
         _rename_ad_role(db, "Alt", "Neu")
         assert json.loads(user.ad_role_names) == ["Benutzer", "Neu"]
         db.rollback()
+
+        # Die letzte AD-Rolle wird gelöscht: Neben einer manuellen Rolle greift wieder die Standardrolle
+        manual, gone = Role(name="Von Hand"), Role(name="Aus dem AD")
+        db.add_all([manual, gone])
+        user.roles, user.ad_role_names = [manual, gone], json.dumps([gone.name])
+        db.flush()
+        _rename_ad_role(db, gone.name, None)
+        user.roles = [manual]
+        ldap_auth.sync_ad_roles(db, user, [], settings_service.get_all(db))
+        assert {role.name for role in user.roles} == {"Von Hand", "Benutzer"}
+        db.rollback()
+
+        # Tisch im Editor gelöscht: Die automatische Anwesenheit endet mit der Buchung
+        reset(db)
+        set_clock(day + timedelta(hours=9))
+        room = Room(name="Lösch", room_number="LOESCH", layout={})
+        room.desks = [Desk(name="L1", x=0, y=0, w=100, h=80)]
+        db.add(room)
+        db.commit()
+        book(db, room.desks[0], user, day, day + DAY, auto_presence=True, auto_presence_hour=0)
+        scheduler.process_auto_presence()
+        db.expire_all()
+        assert uid in shown(db)
+        layout._remove_desks(db, room, set(), confirmed=True)
+        db.commit()
+        assert uid not in shown(db)
+        db.delete(room)
+        db.commit()
 
         # AD-Volladmin mit manueller Rolle zählt nur, solange AD-Anmeldung möglich ist
         base = authz.count_full_admins(db)

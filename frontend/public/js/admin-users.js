@@ -157,11 +157,20 @@ async function init() {
     try {
       await api(`/api/admin/users/${editUser.id}`, { method: "PUT", body });
       document.getElementById("edit-dialog").close();
-      showStatus(status, t("Änderungen gespeichert."), "success");
-      await loadUsers();
-      refocus(`[data-edit="${editUser.id}"]`);
     } catch (err) {
       showStatus(document.getElementById("edit-status"), err.message, "error");
+      return;
+    }
+    if (editUser.id === ownId && body.role_ids) {
+      location.reload();  // eigene Rechte geändert: Menü und Seite danach aufbauen
+      return;
+    }
+    try {
+      await loadUsers();
+      showStatus(status, t("Änderungen gespeichert."), "success");
+      refocus(`[data-edit="${editUser.id}"]`);
+    } catch (err) {
+      showStatus(status, err.message, "error");
     }
   });
 

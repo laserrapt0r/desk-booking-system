@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import kerberos_auth, ldap_auth, settings_service
 from ..i18n import tr
+from ..locks import ACCOUNTS, advisory_lock
 from ..models import Role, User
 
 log = logging.getLogger(__name__)
@@ -71,6 +72,9 @@ def login_directory_user(db: Session, info: dict) -> User:
     """Konto zu einem authentifizierten AD-Benutzer (ldap_auth.fetch_user) anlegen
     bzw. auffrischen und die Rollen aus seinen Gruppen übernehmen. AccountConflict,
     wenn der Name schon anders vergeben ist."""
+    # Wird gerade eine Rolle umbenannt oder gelöscht, erst danach abgleichen: Der Merker
+    # der AD-Rollen führt Namen. Vor jeder Zeilensperre, wie in der Benutzerverwaltung
+    advisory_lock(db, ACCOUNTS)
     _adopt_kerberos_account(db, info)
     user = ldap_auth.upsert_ldap_user(db, info["username"], **info["details"])
     ldap_auth.sync_ad_roles(db, user, info["groups"], settings_service.get_all(db))
@@ -107,6 +111,10 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
             log.error("SSO für %r abgelehnt: %s", principal_name, exc)
             raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung für dieses Konto nicht möglich.")) from exc
 
+    # Computerkonten (PC01$) und Dienste (HTTP/server) erkennt sonst nur das Verzeichnis
+    if principal_name.endswith("$") or "/" in principal_name:
+        log.warning("SSO für %r abgelehnt: Computer- oder Dienstkonto.", principal_name)
+        raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung für dieses Konto nicht möglich."))
     existing = db.scalar(select(User).where(User.username == principal_name.lower()))
     if existing is not None:
         if existing.auth_source != "ldap":

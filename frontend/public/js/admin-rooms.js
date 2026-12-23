@@ -155,7 +155,10 @@ async function init() {
     }
   });
 
-  document.getElementById("room-reset").addEventListener("click", resetForm);
+  document.getElementById("room-reset").addEventListener("click", () => {
+    resetForm();
+    document.getElementById("room-name").focus();  // der Knopf ist jetzt ausgeblendet
+  });
 
   document.getElementById("import-form").addEventListener("submit", async (event) => {
     event.preventDefault();
