@@ -111,7 +111,7 @@ n’est pas rétabli à la connexion.
 ## 3a. Sites et étages
 
 Sous *Sites*, vous représentez la structure des bâtiments : les **sites** (adresse facultative, nom
-par défaut « Site ») contiennent des **étages** (nom libre, nom par défaut « Étage »). Les boutons
+par défaut « Site ») contiennent des **étages** (nom libre, nom par défaut « Étage », unique sur un même site). Les boutons
 fléchés permettent de modifier l’ordre. L’association d’un couloir à un étage et son ordre se
 définissent sous *Zones* ; la page de réservation trie les zones en conséquence (site · étage –
 couloir).

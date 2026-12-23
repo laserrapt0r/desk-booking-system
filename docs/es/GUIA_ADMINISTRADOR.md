@@ -101,7 +101,7 @@ al usuario: mientras tenga otro rol, no volverá a recibirlo al iniciar sesión.
 ## 3a. Sedes y plantas
 
 En *Sedes* se reproduce la estructura de los edificios: las **sedes** (con dirección opcional; nombre
-predeterminado: «Sede») contienen **plantas** (nombre libre; nombre predeterminado: «Planta»). El orden se cambia
+predeterminado: «Sede») contienen **plantas** (nombre libre; nombre predeterminado: «Planta», único en cada sede). El orden se cambia
 con los botones de flecha. La asignación de un pasillo a una planta y su orden se definen en *Zonas*; la página de
 reservas ordena las zonas en consecuencia (sede · planta – pasillo).
 

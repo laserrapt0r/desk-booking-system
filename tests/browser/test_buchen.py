@@ -192,7 +192,7 @@ def test_eigene_feiertage(oeffne, admin, feiertage_allein):
         admin.put("/api/admin/settings", json={"holidays.custom": []})
 
 
-def test_feiertage_auch_vergangen(oeffne, admin):
+def test_feiertage_auch_vergangen(oeffne, admin, feiertage_allein):
     page = oeffne(admin, pfad=None)
 
     def me(route):

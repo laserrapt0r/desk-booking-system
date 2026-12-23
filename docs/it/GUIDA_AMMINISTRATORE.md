@@ -109,7 +109,7 @@ altro ruolo, quello predefinito non viene riassegnato all’accesso.
 
 In *Sedi* si rappresenta la struttura degli edifici: le **sedi** (con indirizzo
 facoltativo, nome predefinito «Sede») contengono i **piani** (denominazione libera, nome predefinito
-«Piano»). L’ordine si modifica con i pulsanti freccia. L’associazione di un
+«Piano», univoco nella stessa sede). L’ordine si modifica con i pulsanti freccia. L’associazione di un
 corridoio a un piano e la sua posizione nell’ordine si definiscono in *Aree*; la
 pagina di prenotazione ordina le aree di conseguenza (sede · piano – corridoio).
 

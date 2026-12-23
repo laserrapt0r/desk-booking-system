@@ -109,7 +109,7 @@ outra função, ela não volta no login.
 
 Em *Unidades*, você representa a estrutura dos prédios: as **unidades** (com endereço
 opcional, nome padrão “Unidade”) contêm **andares** (nome livre, nome padrão
-“Andar”). A ordem é alterada com os botões de seta. A atribuição de um
+“Andar”, único em cada unidade). A ordem é alterada com os botões de seta. A atribuição de um
 corredor a um andar e sua posição na ordem são definidas em *Áreas*; a
 página de reservas ordena as áreas da mesma forma (unidade · andar – corredor).
 

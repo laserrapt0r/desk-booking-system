@@ -224,8 +224,7 @@ def test_eigener_export_aendert_nichts(admin, suffix):
 
 
 def test_import_behaelt_reihenfolge_und_leere_stockwerke(admin, standort, suffix):
-    for name in ("EG", "1. OG"):
-        assert admin.post("/api/admin/floors", json={"location_id": standort["id"], "name": name}).ok
+    assert admin.post("/api/admin/floors", json={"location_id": standort["id"], "name": "1. OG"}).ok
     def stockwerke(name):
         return [f["name"] for f in next(o for o in admin.get(ORT).json() if o["name"] == name)["floors"]]
     vorher = stockwerke(standort["name"])
