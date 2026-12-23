@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
 from .holidays import DEFAULT_ACTIVE, check_custom
+from .i18n import LANGUAGES, tr
 from .locks import SETTINGS, advisory_lock
 from .models import Setting
 
@@ -20,6 +21,7 @@ LDAP_ACTIVE_PERSON = ("(!(objectClass=computer))"
 DEFAULTS: dict[str, Any] = {
     # Allgemein
     "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
+    "app.language": "auto",              # auto (nach dem Browser) | de | en
     # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
     # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
     "app.base_url": "",
@@ -197,14 +199,14 @@ def parse_bool(value: Any) -> bool:
             return True
         if text in ("false", "0", "nein", "no", "off", ""):
             return False
-    raise ValueError(f"Wahrheitswert erwartet, erhalten: {value!r}")
+    raise ValueError(tr("Wahrheitswert erwartet, erhalten: {value}", value=repr(value)))
 
 
 def _parse_int(value: Any) -> int:
     if isinstance(value, bool):
-        raise ValueError("Zahl erwartet")
+        raise ValueError(tr("Zahl erwartet"))
     if isinstance(value, float) and not value.is_integer():
-        raise ValueError("Ganze Zahl erwartet")
+        raise ValueError(tr("Ganze Zahl erwartet"))
     return int(value)
 
 
@@ -291,7 +293,7 @@ _DICT_SANITIZERS = {
 
 def _check_base_url(value: str) -> None:
     if value and not re.match(r"^https?://[^\s/?#]+(/[^\s?#]*)?$", value):
-        raise ValueError("Bitte eine vollständige URL angeben, z. B. https://buchung.firma.de")
+        raise ValueError(tr("Bitte eine vollständige URL angeben, z. B. https://buchung.firma.de"))
 
 
 # Wertebereiche einzelner Einstellungen (ValueError → 422)
@@ -308,6 +310,7 @@ _RANGES: dict[str, tuple[int, int]] = {
 _CHOICES: dict[str, tuple[str, ...]] = {
     "mail.security": ("none", "starttls", "ssl"),
     "presence.visibility": ("all", "permission", "off"),
+    "app.language": ("auto", *LANGUAGES),
 }
 _STR_CHECKS = {
     "app.base_url": _check_base_url,
@@ -354,7 +357,7 @@ def normalize(key: str, value: Any) -> Any:
     """Typ- und Wertebereichsprüfung anhand des Default-Werts; ValueError/TypeError
     bei ungültigen Eingaben, 422 bei nicht speicherbaren Zeichen."""
     if key not in DEFAULTS:
-        raise ValueError(f"Unbekannte Einstellung: {key}")
+        raise ValueError(tr("Unbekannte Einstellung: {key}", key=key))
     ensure_safe_text(value)
     default = DEFAULTS[key]
     # bool vor int prüfen (bool ist Unterklasse von int)
@@ -365,22 +368,22 @@ def normalize(key: str, value: Any) -> Any:
         if key in _RANGES:
             low, high = _RANGES[key]
             if not low <= value <= high:
-                raise ValueError(f"Wert muss zwischen {low} und {high} liegen")
+                raise ValueError(tr("Wert muss zwischen {low} und {high} liegen", low=low, high=high))
         return value
     if isinstance(default, str):
         if value is None or isinstance(value, (dict, list)):
-            raise ValueError("Text erwartet")
+            raise ValueError(tr("Text erwartet"))
         value = str(value).strip() if key in _STR_CHECKS or key in _CHOICES else str(value)
         if key not in SECRET_KEYS:
             check_single_line(value)
         if key in _CHOICES and value not in _CHOICES[key]:
-            raise ValueError(f"Erlaubt sind: {', '.join(_CHOICES[key])}")
+            raise ValueError(tr("Erlaubt sind: {values}", values=", ".join(_CHOICES[key])))
         if key in _STR_CHECKS:
             _STR_CHECKS[key](value)
         return value
     if isinstance(default, dict):
         if not isinstance(value, dict):
-            raise ValueError("Objekt (dict) erwartet")
+            raise ValueError(tr("Objekt (dict) erwartet"))
         sanitizer = _DICT_SANITIZERS.get(key)
         return sanitizer(value) if sanitizer else dict(value)
     if key == "holidays.custom":
@@ -411,12 +414,10 @@ def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -
     (ein Altbestand blockiert so keine fremden Änderungen)."""
     keys = {"booking.day_start", "booking.day_end"}
     if (changed is None or changed & keys) and values["booking.day_start"] >= values["booking.day_end"]:
-        raise ValueError("Der Buchungsbeginn (booking.day_start) muss vor dem Ende "
-                         "(booking.day_end) liegen")
+        raise ValueError(tr("Der Buchungsbeginn (booking.day_start) muss vor dem Ende (booking.day_end) liegen"))
     keys = {"booking.allow_daily", "booking.allow_hourly"}
     if (changed is None or changed & keys) and not any(values[k] for k in keys):
-        raise ValueError("Tages- und Stundenbuchung können nicht beide abgeschaltet sein – "
-                         "sonst ist keine Buchung mehr möglich")
+        raise ValueError(tr("Tages- und Stundenbuchung können nicht beide abgeschaltet sein – sonst ist keine Buchung mehr möglich"))
 
 
 # Gespeicherte Passwörter und das Verbindungsziel, an das sie gesendet werden.
@@ -444,16 +445,17 @@ def moved_secret_targets(current: dict[str, Any], merged: dict[str, Any]) -> dic
     return moved
 
 
-SECRET_LABELS = {"ldap.bind_password": "Bind-Passwort (LDAP)", "mail.password": "Passwort des Mailservers"}
+SECRET_LABELS = {
+    "ldap.bind_password": "Bind-Passwort (LDAP)",  # tr
+    "mail.password": "Passwort des Mailservers",  # tr
+}
 
 
 def check_secret_targets(current: dict[str, Any], merged: dict[str, Any], updates: dict[str, Any]) -> None:
     for secret, changed in moved_secret_targets(current, merged).items():
         if secret not in updates:  # sonst: wird gerade neu gesetzt oder (Import) gelöscht
-            raise ValueError(
-                f"Das Verbindungsziel wurde geändert ({', '.join(changed)}). Bitte das {SECRET_LABELS[secret]} "
-                "erneut eingeben – das gespeicherte Passwort wird an ein neues Ziel nicht übertragen."
-            )
+            raise ValueError(tr("Das Verbindungsziel wurde geändert ({keys}). Bitte das {password} erneut eingeben – das gespeicherte Passwort wird an ein neues Ziel nicht übertragen.",
+                                keys=", ".join(changed), password=tr(SECRET_LABELS[secret])))
 
 
 def changed_keys(db: Session, updates: dict[str, Any]) -> set[str]:
@@ -482,7 +484,7 @@ def set_many(db: Session, updates: dict[str, Any]) -> None:
         try:
             normalized[key] = normalize(key, value)
         except (ValueError, TypeError) as exc:
-            raise ValueError(f"Ungültiger Wert für {key}: {exc}") from exc
+            raise ValueError(tr("Ungültiger Wert für {key}: {error}", key=key, error=exc)) from exc
     current = _lock_and_reload(db)
     merged = dict(current)
     merged.update(normalized)

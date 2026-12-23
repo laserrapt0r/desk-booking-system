@@ -1,6 +1,7 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
 import { initShell, showStatus, escapeHtml, fmtBookingLabel, canCancel, guard, latestOnly, refocus } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
@@ -30,13 +31,13 @@ async function load() {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "small danger";
-      button.textContent = "Stornieren";
-      button.setAttribute("aria-label", `Buchung ${b.desk_name} am ${fmtBookingLabel(b)} stornieren`);
+      button.textContent = t("Stornieren");
+      button.setAttribute("aria-label", t("Buchung {desk} am {date} stornieren", { desk: b.desk_name, date: fmtBookingLabel(b) }));
       button.addEventListener("click", async () => {
-        if (!confirm(`Buchung für ${b.desk_name} (${fmtBookingLabel(b)}) wirklich stornieren?`)) return;
+        if (!confirm(t("Buchung für {desk} ({date}) wirklich stornieren?", { desk: b.desk_name, date: fmtBookingLabel(b) }))) return;
         try {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
-          showStatus(status, "Die Buchung wurde storniert.", "success");
+          showStatus(status, t("Die Buchung wurde storniert."), "success");
           await load();
           refocus();
         } catch (err) {

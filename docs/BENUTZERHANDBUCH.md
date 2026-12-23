@@ -14,6 +14,8 @@ unter **Hilfe** abrufbar.
 - **Windows-Anmeldung (SSO)**: Falls die Schaltfläche angezeigt wird, werden Sie ohne
   Passworteingabe angemeldet (nur an Windows-Arbeitsplätzen in der Firmendomäne).
 
+Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch oder Englisch) wählen.
+
 Oben rechts sehen Sie nach der Anmeldung Ihren Namen. Über **Abmelden** beenden Sie
 die Sitzung.
 
@@ -134,6 +136,8 @@ gelöscht** – weiter zurück reicht kein Verlauf.
 Über Ihren Namen (oben rechts) erreichen Sie **Mein Profil**:
 
 - Ihre Kontodaten und Berechtigungen im Überblick.
+- **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch oder Englisch angezeigt wird. Die
+  Sprache lässt sich auch auf der Anmeldeseite wählen.
 - **Passwort ändern** (nur lokale Konten): aktuelles Passwort eingeben, neues Passwort
   zweimal eingeben (mindestens 10 Zeichen, anders als das bisherige). AD-Passwörter verwaltet Ihre Windows-Anmeldung.
 

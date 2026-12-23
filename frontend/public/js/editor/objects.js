@@ -1,6 +1,7 @@
 /* Objekte hinzufügen: Standardmaße, freie Plätze, Tischnamen. */
 import { showStatus } from "../common.js";
 import { rotatePointAround } from "../geometry.js";
+import { t } from "../i18n.js";
 import { ELEMENT_COLORS, FACTORY_SIZES, FURNITURE_TYPES } from "../object-types.js";
 import { centerViewOn, currentViewAngle, worldViewCenter } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
@@ -24,8 +25,8 @@ export const newElementId = () => `el-${state.keyCounter++}-${state.desks.length
 export function nextRoomText() {
   const texts = new Set(roomsOf().map((r) => r.text));
   let n = roomsOf().length + 1;
-  while (texts.has(`Zimmer ${n}`)) n += 1;
-  return `Zimmer ${n}`;
+  while (texts.has(t("Zimmer {n}", { n }))) n += 1;
+  return t("Zimmer {n}", { n });
 }
 
 export function nextDeskName() {
@@ -51,7 +52,7 @@ export function addObject(type, at = null) {
   const isDeskType = type === "desk" || type === "meeting";
   if (isDeskType) {
     if (!roomsOf().length) {
-      showStatus(status(), "Bitte zuerst ein Zimmer anlegen – Tische können nur in Zimmern platziert werden.", "error");
+      showStatus(status(), t("Bitte zuerst ein Zimmer anlegen – Tische können nur in Zimmern platziert werden."), "error");
       return;
     }
     if (at) {
@@ -59,13 +60,13 @@ export function addObject(type, at = null) {
       // mit der das Objekt eingefügt wird)
       const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: insertRotation };
       if (!centerInAnyRoom(x, y, defaults.w, defaults.h) || overlapsOther(candidate)) {
-        showStatus(status(), "An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen und dürfen nichts überlappen.", "error");
+        showStatus(status(), t("An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen und dürfen nichts überlappen."), "error");
         return;
       }
     } else {
       const spot = findFreeSpotInRooms(defaults.w, defaults.h, insertRotation);
       if (!spot) {
-        showStatus(status(), "Kein freier Platz in den Zimmern gefunden. Bitte Zimmer vergrößern oder Objekte verschieben.", "error");
+        showStatus(status(), t("Kein freier Platz in den Zimmern gefunden. Bitte Zimmer vergrößern oder Objekte verschieben."), "error");
         return;
       }
       x = spot.x;
@@ -75,7 +76,7 @@ export function addObject(type, at = null) {
     if (at) {
       const candidate = { x, y, w: defaults.w, h: defaults.h, rotation: insertRotation, type };
       if (overlapsOther(candidate)) {
-        showStatus(status(), "An dieser Stelle nicht möglich: Das Objekt würde andere Einrichtung überlappen.", "error");
+        showStatus(status(), t("An dieser Stelle nicht möglich: Das Objekt würde andere Einrichtung überlappen."), "error");
         return;
       }
     } else {
@@ -129,9 +130,9 @@ export function addObject(type, at = null) {
       id: newElementId(), type, x, y,
       w: defaults.w, h: defaults.h,
       rotation: type === "room" ? 0 : insertRotation,
-      text: type === "label" ? "Beschriftung"
+      text: type === "label" ? t("Beschriftung")
         : type === "room" ? nextRoomText()
-        : type === "locker" ? "Spinde" : "",
+        : type === "locker" ? t("Spinde") : "",
       color: defaults.color,
     };
     if (type === "label") {

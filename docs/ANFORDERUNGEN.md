@@ -93,7 +93,7 @@ Anforderungen.
 |-----|-------------|
 | U-01 | **Modernes, intuitives** Design; Systemname **„Shared-Desk-Buchung"** |
 | U-02 | Buchungsoberfläche **responsive** (Desktop-Browser und Smartphone/iOS); Administration ohne spezielle Mobil-Optimierung |
-| U-03 | **Barrierefreiheit gemäß deutschen Anforderungen** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantisches HTML, Tastaturbedienbarkeit, ausreichende Kontraste, ARIA, Fokus-Sichtbarkeit, `lang="de"`, Alternativen zur rein grafischen Buchung (Listenansicht) |
+| U-03 | **Barrierefreiheit gemäß deutschen Anforderungen** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantisches HTML, Tastaturbedienbarkeit, ausreichende Kontraste, ARIA, Fokus-Sichtbarkeit, `lang` passend zur Sprache, Alternativen zur rein grafischen Buchung (Listenansicht) |
 | U-04 | **Anleitung im Markdown-Format**, abrufbar **im System über einen integrierten md-Viewer**; **rollenbasiert**: Nicht-Administratoren sehen nur das Benutzerhandbuch (normale Benutzung), Administratoren zusätzlich das Adminhandbuch (nur Funktionen innerhalb der Anwendung). **Technische Betriebsinhalte** (Docker, initiales Adminpasswort) erscheinen nicht in der Anwendung, sondern nur in der Betriebsdokumentation des Repositories |
 
 ## 9. Administration (Gesamtübersicht)
@@ -156,9 +156,10 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | Nr. | Anforderung |
 |-----|-------------|
 | KA-01 | Standard-Buchungshorizont: **maximal 4 Wochen** im Voraus; konfigurierbar |
-| KA-02 | **Gesetzliche Feiertage** aller Bundesländer werden im Buchungskalender angezeigt; welche, ist in der Administration **je Bundesland und einzeln wählbar** (Voreinstellung: bundesweite); **Buchung bleibt an jedem Tag möglich** |
+| KA-02 | **Gesetzliche Feiertage** aller Bundesländer werden im Buchungskalender angezeigt; welche, ist in der Administration **je Bundesland und einzeln wählbar** (Voreinstellung: bundesweite); eigene freie Tage und Zeiträume sind ergänzbar; **Buchung bleibt an jedem Tag möglich** |
 | KA-03 | Im Kalender ist standardmäßig der **nächste Arbeitstag (Mo–Fr)** vorausgewählt (auch wenn er ein Feiertag ist) |
 | KA-04 | Startseite zeigt die **Reservierungen des heutigen Tages** (keine bzw. Raumnummer und von–bis) mit Möglichkeit zur **Freigabe** |
+| KA-05 | Oberfläche, Meldungen und E-Mails gibt es auf **Deutsch und Englisch**; wählbar je Person, Voreinstellung in der Administration |
 
 ### 10.6 Feedback & Betrieb
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ...db import get_db
 from ...deps import require_perms
 from ...fields import Name, SortOrder
+from ...i18n import tr
 from ...models import Floor, Location, Room, User
 
 router = APIRouter()
@@ -69,7 +70,7 @@ def update_location(location_id: int, payload: LocationPayload, db: Session = De
                     _: User = Depends(require_perms("admin.rooms"))):
     location = db.get(Location, location_id)
     if location is None:
-        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
     _apply(location, payload)
     return {"ok": True}
 
@@ -79,11 +80,11 @@ def delete_location(location_id: int, db: Session = Depends(get_db),
                     _: User = Depends(require_perms("admin.rooms"))):
     location = db.get(Location, location_id)
     if location is None:
-        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
     floor_ids = [f.id for f in location.floors]
     if floor_ids and db.scalar(select(Room).where(Room.floor_id.in_(floor_ids)).limit(1)):
         raise HTTPException(status_code=409,
-                            detail="Der Standort enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+                            detail=tr("Der Standort enthält noch Gänge/Bereiche. Bitte zuerst umziehen."))
     db.delete(location)
     return {"ok": True}
 
@@ -92,7 +93,7 @@ def delete_location(location_id: int, db: Session = Depends(get_db),
 def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
     if db.get(Location, payload.location_id) is None:
-        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
     floor = Floor(**payload.model_dump())
     db.add(floor)
     db.flush()
@@ -104,10 +105,10 @@ def update_floor(floor_id: int, payload: FloorUpdate, db: Session = Depends(get_
                  _: User = Depends(require_perms("admin.rooms"))):
     floor = db.get(Floor, floor_id)
     if floor is None:
-        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Stockwerk nicht gefunden."))
     if "location_id" in payload.model_fields_set and (
             payload.location_id is None or db.get(Location, payload.location_id) is None):
-        raise HTTPException(status_code=404, detail="Standort nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
     _apply(floor, payload)
     return {"ok": True}
 
@@ -117,9 +118,9 @@ def delete_floor(floor_id: int, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
     floor = db.get(Floor, floor_id)
     if floor is None:
-        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Stockwerk nicht gefunden."))
     if db.scalar(select(Room).where(Room.floor_id == floor_id).limit(1)):
         raise HTTPException(status_code=409,
-                            detail="Das Stockwerk enthält noch Gänge/Bereiche. Bitte zuerst umziehen.")
+                            detail=tr("Das Stockwerk enthält noch Gänge/Bereiche. Bitte zuerst umziehen."))
     db.delete(floor)
     return {"ok": True}

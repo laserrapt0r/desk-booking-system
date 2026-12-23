@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anmelden – Shared-Desk-Buchung</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/i18n-wait.js"></script>
 </head>
 <body class="login-page">
   <main class="login-card card">
@@ -16,7 +17,7 @@
         <rect x="8" y="12" width="8" height="2.2" rx="1" fill="currentColor" opacity="0.55"/>
       </svg>
     </p>
-    <h1 id="app-title">Shared-Desk-Buchung</h1>
+    <h1 id="app-title" data-no-i18n>Shared-Desk-Buchung</h1>
     <p id="login-status" class="alert" role="alert" aria-live="assertive"></p>
     <form id="login-form" novalidate>
       <div class="field">
@@ -35,6 +36,7 @@
     <p id="sso-box" hidden class="text-center mb-0">
       <a class="btn secondary w-full" href="/auth/sso" id="sso-link">Windows-Anmeldung (SSO)</a>
     </p>
+    <p id="language-choice" class="language-choice" role="group" aria-label="Sprache"></p>
   </main>
   <script type="module" src="/js/login.js"></script>
 </body>

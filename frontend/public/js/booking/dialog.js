@@ -1,6 +1,7 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
 import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus } from "../common.js";
+import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
 import { deskState, settings, state, status } from "./state.js";
@@ -16,14 +17,14 @@ export function dialogInterval() {
 
 export function bookingListHtml(deskId) {
   const bookings = state.availability.bookings?.[deskId] || [];
-  if (!bookings.length) return "<p>Keine Buchungen an diesem Tag.</p>";
+  if (!bookings.length) return `<p>${t("Keine Buchungen an diesem Tag.")}</p>`;
   const items = bookings
     .map((b) => {
       const time = fmtBookingTime(b);
       const who = b.booked_for ? ` – ${escapeHtml(b.booked_for)}` : "";
-      const mine = b.mine ? ' <span class="badge blue">eigene</span>' : "";
+      const mine = b.mine ? ` <span class="badge blue">${t("eigene")}</span>` : "";
       const cancel = b.can_cancel && b.id
-        ? ` <button type="button" class="small danger" data-cancel="${b.id}">Stornieren</button>`
+        ? ` <button type="button" class="small danger" data-cancel="${b.id}">${t("Stornieren")}</button>`
         : "";
       return `<li>${time}${who}${mine}${cancel}</li>`;
     })
@@ -35,12 +36,12 @@ export function bookingListHtml(deskId) {
 function renderDialogBookings(desk) {
   const occupancy = deskState(desk);
   el("dialog-bookings").innerHTML = occupancy === "unknown"
-    ? "<p>Die Belegung konnte nicht geladen werden.</p>" : bookingListHtml(desk.id);
+    ? `<p>${t("Die Belegung konnte nicht geladen werden.")}</p>` : bookingListHtml(desk.id);
   el("dialog-book").disabled = ["booked", "assigned", "inactive", "unknown"].includes(occupancy)
     || !state.me.user.permissions.includes("booking.create");
   el("dialog-bookings").querySelectorAll("[data-cancel]").forEach((button) => {
     button.addEventListener("click", async () => {
-      if (!confirm("Diese Buchung wirklich stornieren?")) return;
+      if (!confirm(t("Diese Buchung wirklich stornieren?"))) return;
       try {
         await api(`/api/bookings/${button.dataset.cancel}`, { method: "DELETE" });
         await reloadBookings();
@@ -73,7 +74,7 @@ async function showOutdated(desk, err) {
     }
   }
   if (isShown(desk)) showStatus(el("dialog-status"), err.message, "error");
-  else showStatus(status(), `Schreibtisch ${desk.name}: ${err.message}`, "error");
+  else showStatus(status(), t("Schreibtisch {desk}: {message}", { desk: desk.name, message: err.message }), "error");
 }
 
 export function openDialog(desk) {
@@ -81,13 +82,13 @@ export function openDialog(desk) {
   state.selectedUser = null;
   const dialog = el("desk-dialog");
   if (!dialog.open) state.dialogKey = document.activeElement?.dataset?.focusKey || null;
-  el("dialog-title").textContent = `Schreibtisch ${desk.name} – ${state.currentRoom.name}`;
+  el("dialog-title").textContent = t("Schreibtisch {desk} – {area}", { desk: desk.name, area: state.currentRoom.name });
   const params = Object.entries(desk.params || {})
-    .map(([k, v]) => `<li>${escapeHtml(k)}: ${v === "true" ? "ja" : v === "false" ? "nein" : escapeHtml(v)}</li>`)
+    .map(([k, v]) => `<li>${escapeHtml(tName(k))}: ${v === "true" ? t("ja") : v === "false" ? t("nein") : escapeHtml(v)}</li>`)
     .join("");
   el("dialog-body").innerHTML = `
-    ${params ? `<h3>Ausstattung</h3><ul>${params}</ul>` : ""}
-    <h3>Buchungen am ${fmtDate(el("booking-date").value)}</h3>
+    ${params ? `<h3>${t("Ausstattung")}</h3><ul>${params}</ul>` : ""}
+    <h3>${t("Buchungen am {date}", { date: fmtDate(el("booking-date").value) })}</h3>
     <div id="dialog-bookings"></div>`;
   renderDialogBookings(desk);
 
@@ -113,7 +114,9 @@ export function openDialog(desk) {
   const occupancy = deskState(desk);
   if (occupancy === "assigned") {
     showStatus(el("dialog-status"),
-      `Fester Arbeitsplatz${desk.assigned_to ? ` von ${desk.assigned_to}` : ""} – nicht frei buchbar.`, "info");
+      desk.assigned_to
+      ? t("Fester Arbeitsplatz von {name} – nicht frei buchbar.", { name: desk.assigned_to })
+      : t("Fester Arbeitsplatz – nicht frei buchbar."), "info");
   }
   if (!dialog.open) dialog.showModal();
 }
@@ -205,15 +208,15 @@ export function setupDialog() {
           option.className = "secondary small";
           option.setAttribute("role", "option");
           option.style.margin = "0.15rem 0.15rem 0 0";
-          option.textContent = `${entry.display_name} (${entry.username}, ${entry.source === "ldap" ? "AD" : "lokal"})`;
+          option.textContent = `${entry.display_name} (${entry.username}, ${entry.source === "ldap" ? "AD" : t("lokal")})`;
           option.addEventListener("click", () => {
             state.selectedUser = entry;
-            el("user-selected").textContent = `Ausgewählt: ${entry.display_name} (${entry.username})`;
+            el("user-selected").textContent = t("Ausgewählt: {name} ({username})", { name: entry.display_name, username: entry.username });
             clearStatus(el("dialog-status"));  // z. B. "Bitte zuerst einen Benutzer auswählen."
           });
           box.appendChild(option);
         });
-        if (!results.length) box.textContent = "Keine Treffer.";
+        if (!results.length) box.textContent = t("Keine Treffer.");
       } catch (err) {
         showStatus(el("dialog-status"), err.message, "error");
       }
@@ -240,14 +243,14 @@ export function setupDialog() {
     if (mode !== "self") payload.auto_presence = false;  // Anwesenheit nur für sich selbst
     if (mode === "user") {
       if (!state.selectedUser) {
-        showStatus(el("dialog-status"), "Bitte zuerst einen Benutzer auswählen.", "error");
+        showStatus(el("dialog-status"), t("Bitte zuerst einen Benutzer auswählen."), "error");
         return;
       }
       payload.for_username = state.selectedUser.username;
     } else if (mode === "extern") {
       const name = el("extern-name").value.trim();
       if (!name) {
-        showStatus(el("dialog-status"), "Bitte den Namen der externen Person eingeben.", "error");
+        showStatus(el("dialog-status"), t("Bitte den Namen der externen Person eingeben."), "error");
         return;
       }
       payload.external_name = name;
@@ -257,7 +260,7 @@ export function setupDialog() {
       if (isShown(desk)) el("desk-dialog").close();
       // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
       await reloadBookings();
-      showStatus(status(), `Buchung für Schreibtisch ${desk.name} wurde angelegt.`, "success");
+      showStatus(status(), t("Buchung für Schreibtisch {desk} wurde angelegt.", { desk: desk.name }), "success");
     } catch (err) {
       await showOutdated(desk, err);
     }

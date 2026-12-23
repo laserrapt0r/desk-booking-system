@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, guard, refocus } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let locations = [];
@@ -9,7 +10,7 @@ let locations = [];
 async function load() {
   locations = await api("/api/admin/locations");
   const box = document.getElementById("locations");
-  box.innerHTML = locations.length ? "" : '<p class="hint">Noch keine Standorte angelegt.</p>';
+  box.innerHTML = locations.length ? "" : `<p class="hint">${t("Noch keine Standorte angelegt.")}</p>`;
 
   locations.forEach((location, locIndex) => {
     const card = document.createElement("div");
@@ -17,33 +18,33 @@ async function load() {
     card.innerHTML = `
       <div class="flex-row">
         <strong class="loc-title">${escapeHtml(location.name)}</strong>
-        <span class="hint">${escapeHtml(location.address || "ohne Adresse")}</span>
+        <span class="hint">${escapeHtml(location.address || t("ohne Adresse"))}</span>
         <span class="flex-spacer"></span>
-        <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="Standort nach oben">▲</button>
-        <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="Standort nach unten">▼</button>
-        <button type="button" class="small secondary" data-loc-edit="${location.id}">Bearbeiten</button>
-        <button type="button" class="small danger" data-loc-del="${location.id}">Löschen</button>
+        <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="${t("Standort nach oben")}">▲</button>
+        <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="${t("Standort nach unten")}">▼</button>
+        <button type="button" class="small secondary" data-loc-edit="${location.id}">${t("Bearbeiten")}</button>
+        <button type="button" class="small danger" data-loc-del="${location.id}">${t("Löschen")}</button>
       </div>
-      <h3>Stockwerke</h3>
+      <h3>${t("Stockwerke")}</h3>
       <ul class="plain-list" data-floors="${location.id}"></ul>
       <form data-floor-form="${location.id}" class="plan-toolbar">
         <div class="field">
-          <label for="floor-name-${location.id}">Neues Stockwerk</label>
-          <input type="text" id="floor-name-${location.id}" value="Stockwerk" required maxlength="255" class="w-14">
+          <label for="floor-name-${location.id}">${t("Neues Stockwerk")}</label>
+          <input type="text" id="floor-name-${location.id}" value="${t("Stockwerk")}" required maxlength="255" class="w-14">
         </div>
-        <button type="submit" class="small">Hinzufügen</button>
+        <button type="submit" class="small">${t("Hinzufügen")}</button>
       </form>`;
     const floorList = card.querySelector(`[data-floors="${location.id}"]`);
     location.floors.forEach((floor, floorIndex) => {
       const item = document.createElement("li");
       item.className = "flex-row floor-row";
       item.innerHTML = `
-        <span>${escapeHtml(floor.name)} <span class="hint">(${floor.room_count} Bereiche)</span></span>
+        <span>${escapeHtml(floor.name)} <span class="hint">${floor.room_count === 1 ? t("(1 Bereich)") : t("({n} Bereiche)", { n: floor.room_count })}</span></span>
         <span class="flex-spacer"></span>
-        <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="Stockwerk nach oben">▲</button>
-        <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="Stockwerk nach unten">▼</button>
-        <button type="button" class="small secondary" data-floor-edit="${floor.id}:${location.id}">Umbenennen</button>
-        <button type="button" class="small danger" data-floor-del="${floor.id}">Löschen</button>`;
+        <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach oben")}">▲</button>
+        <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach unten")}">▼</button>
+        <button type="button" class="small secondary" data-floor-edit="${floor.id}:${location.id}">${t("Umbenennen")}</button>
+        <button type="button" class="small danger" data-floor-del="${floor.id}">${t("Löschen")}</button>`;
       floorList.appendChild(item);
     });
     box.appendChild(card);
@@ -80,18 +81,18 @@ const actions = {
   async locDown(button) { await moveLocation(Number(button.dataset.locDown), 1); },
   async locEdit(button) {
     const location = locations.find((l) => l.id === Number(button.dataset.locEdit));
-    const name = prompt("Name des Standorts:", location.name);
+    const name = prompt(t("Name des Standorts:"), location.name);
     if (name === null) return;
-    const address = prompt("Adresse (optional):", location.address || "");
+    const address = prompt(t("Adresse (optional):"), location.address || "");
     if (address === null) return;
     await api(`/api/admin/locations/${location.id}`, {
       method: "PUT",
-      body: { name: name.trim() || "Standort", address: address.trim() },
+      body: { name: name.trim() || t("Standort"), address: address.trim() },
     });
     await load();
   },
   async locDel(button) {
-    if (!confirm("Standort inklusive Stockwerke wirklich löschen?")) return;
+    if (!confirm(t("Standort inklusive Stockwerke wirklich löschen?"))) return;
     await api(`/api/admin/locations/${button.dataset.locDel}`, { method: "DELETE" });
     await load();
   },
@@ -101,16 +102,16 @@ const actions = {
     const [floorId, locId] = button.dataset.floorEdit.split(":");
     const location = locations.find((l) => l.id === Number(locId));
     const floor = location.floors.find((f) => f.id === Number(floorId));
-    const name = prompt("Name des Stockwerks:", floor.name);
+    const name = prompt(t("Name des Stockwerks:"), floor.name);
     if (name === null) return;
     await api(`/api/admin/floors/${floor.id}`, {
       method: "PUT",
-      body: { name: name.trim() || "Stockwerk" },
+      body: { name: name.trim() || t("Stockwerk") },
     });
     await load();
   },
   async floorDel(button) {
-    if (!confirm("Stockwerk wirklich löschen?")) return;
+    if (!confirm(t("Stockwerk wirklich löschen?"))) return;
     await api(`/api/admin/floors/${button.dataset.floorDel}`, { method: "DELETE" });
     await load();
   },
@@ -145,7 +146,7 @@ function setupDelegation(box) {
     const input = form.querySelector("input");
     await api("/api/admin/floors", {
       method: "POST",
-      body: { location_id: Number(form.dataset.floorForm), name: input.value.trim() || "Stockwerk" },
+      body: { location_id: Number(form.dataset.floorForm), name: input.value.trim() || t("Stockwerk") },
     });
     await load();
   }, status));
@@ -155,18 +156,19 @@ async function init() {
   await initAdmin("standorte", "admin.rooms");
   setupDelegation(document.getElementById("locations"));
   await load();
+  document.getElementById("location-name").value = t("Standort");
   document.getElementById("location-form").addEventListener("submit", guard(async (event) => {
     event.preventDefault();
     await api("/api/admin/locations", {
       method: "POST",
       body: {
-        name: document.getElementById("location-name").value.trim() || "Standort",
+        name: document.getElementById("location-name").value.trim() || t("Standort"),
         address: document.getElementById("location-address").value.trim(),
       },
     });
     event.target.reset();
-    document.getElementById("location-name").value = "Standort";
-    showStatus(status, "Standort angelegt.", "success");
+    document.getElementById("location-name").value = t("Standort");
+    showStatus(status, t("Standort angelegt."), "success");
     await load();
   }, status));
 }

@@ -1,5 +1,6 @@
 /* Auswahl, Mehrfachauswahl und Löschen. */
 import { showStatus } from "../common.js";
+import { t } from "../i18n.js";
 import { desksInRoom } from "./placement.js";
 import { hideContextMenu, hideRotateIndicator, hideWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
@@ -99,11 +100,11 @@ function roomHasRemainingDesks(roomEl, deletedRefs) {
 
 export function deleteSelected() {
   if (state.multiSelection.length > 1) {
-    if (!confirm(`${state.multiSelection.length} ausgewählte Objekte löschen?`)) return;
+    if (!confirm(t("{n} ausgewählte Objekte löschen?", { n: state.multiSelection.length }))) return;
     const refs = new Set(state.multiSelection.map((s) => s.ref));
     for (const s of state.multiSelection) {
       if (s.ref.type === "room" && roomHasRemainingDesks(s.ref, refs)) {
-        showStatus(status(), "In einem der Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen.", "error");
+        showStatus(status(), t("In einem der Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen."), "error");
         return;
       }
     }
@@ -118,12 +119,12 @@ export function deleteSelected() {
   if (!state.selected) return;
   const item = state.selected.ref;
   if (state.selected.kind === "desk") {
-    if (!confirm(`Schreibtisch '${item.name}' entfernen?`)) return;
+    if (!confirm(t("Schreibtisch '{name}' entfernen?", { name: item.name }))) return;
     pushUndo();
     state.desks = state.desks.filter((d) => d !== item);
   } else {
     if (item.type === "room" && roomHasRemainingDesks(item, new Set([item]))) {
-      showStatus(status(), "In diesem Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen.", "error");
+      showStatus(status(), t("In diesem Zimmer stehen noch Schreibtische. Bitte zuerst verschieben oder löschen."), "error");
       return;
     }
     pushUndo();

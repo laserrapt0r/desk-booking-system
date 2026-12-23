@@ -20,6 +20,7 @@
 import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
 import { el, showStatus } from "../common.js";
+import { t } from "../i18n.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
@@ -100,7 +101,7 @@ export async function init() {
   await initAdmin("raeume", "admin.rooms");
   state.roomId = Number(new URLSearchParams(location.search).get("id"));
   if (!state.roomId) {
-    showStatus(status(), "Kein Bereich angegeben. Bitte über die Raumliste öffnen.", "error");
+    showStatus(status(), t("Kein Bereich angegeben. Bitte über die Raumliste öffnen."), "error");
     return;
   }
   // Eigener Endpunkt mit Recht admin.rooms (Parameter + Editor-Einstellungen),
@@ -122,7 +123,7 @@ export async function init() {
   el("restore-btn").addEventListener("click", () => restorePublished());
   el("undo-btn").addEventListener("click", undo);
   el("discard-btn").addEventListener("click", () => {
-    if (state.dirty && !confirm("Alle nicht gespeicherten Änderungen verwerfen?")) return;
+    if (state.dirty && !confirm(t("Alle nicht gespeicherten Änderungen verwerfen?"))) return;
     state.dirty = false;  // beforeunload-Nachfrage unterdrücken – Verwerfen ist gewollt
     location.href = "/admin/raeume.html";
   });

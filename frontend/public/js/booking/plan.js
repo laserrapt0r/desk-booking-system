@@ -1,5 +1,6 @@
 /* Raumplan: Kamera (Pan + Zoom), Zeichnen, Tooltips und Symbol-Legende. */
 import { el, escapeHtml, fmtBookingTime } from "../common.js";
+import { t } from "../i18n.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { RESCUE_SIGNS, SVG_NS, deskFeatureText, keepTextReadable, deskVisual, elementShape } from "../plan-render.js";
 import { openDialog } from "./dialog.js";
@@ -76,18 +77,18 @@ export function deskTooltipHtml(desk) {
     return `<strong>${escapeHtml(desk.name)}</strong><br>${STATE_LABELS.unknown}`;
   }
   if (occupancy === "inactive") {
-    lines.push("Dieser Schreibtisch ist nicht buchbar.");
+    lines.push(t("Dieser Schreibtisch ist nicht buchbar."));
   } else if (occupancy === "assigned") {
-    lines.push(`Fester Arbeitsplatz${desk.assigned_to ? `: ${escapeHtml(desk.assigned_to)}` : ""}`);
+    lines.push(t("Fester Arbeitsplatz") + (desk.assigned_to ? `: ${escapeHtml(desk.assigned_to)}` : ""));
   } else {
     const bookings = state.availability.bookings?.[desk.id] || [];
     if (!bookings.length) {
-      lines.push("Keine Buchungen am gewählten Tag.");
+      lines.push(t("Keine Buchungen am gewählten Tag."));
     }
     for (const b of bookings) {
       const time = fmtBookingTime(b);
       // Ist "Buchende anzeigen" deaktiviert, liefert die API keinen Namen
-      lines.push(`${time}: ${b.booked_for ? escapeHtml(b.booked_for) : "belegt"}`);
+      lines.push(`${time}: ${b.booked_for ? escapeHtml(b.booked_for) : t("belegt")}`);
     }
   }
   return `<strong>${escapeHtml(desk.name)}</strong> – ${STATE_LABELS[occupancy]}<br>${lines.join("<br>")}`;
@@ -143,7 +144,7 @@ export function renderPlan() {
   // a11y-Name als aria-label statt <title>-Element: ein <title> erzeugt beim
   // Hovern einen nativen Browser-Tooltip („Raumplan …“), der die eigenen
   // Schreibtisch-/Objekt-Tooltips nach kurzer Zeit überblendet
-  svg.setAttribute("aria-label", `Raumplan ${state.currentRoom.name} (${state.currentRoom.room_number})`);
+  svg.setAttribute("aria-label", t("Raumplan {name} ({number})", { name: state.currentRoom.name, number: state.currentRoom.room_number }));
 
   // Boden; das Verschieben (Pan) fängt der pointerdown-Handler des SVG ab
   const floor = document.createElementNS(SVG_NS, "rect");
@@ -174,7 +175,7 @@ export function renderPlan() {
     const shape = deskVisual(desk, { fill: STATE_COLORS[occupancy] });
     shape.dataset.focusKey = `plan-${desk.id}`;
     const features = deskFeatureText(desk);
-    const baseLabel = `Schreibtisch ${desk.name}, ${STATE_LABELS[occupancy]}${features ? ", " + features : ""}`;
+    const baseLabel = `${t("Schreibtisch {name}", { name: desk.name })}, ${STATE_LABELS[occupancy]}${features ? ", " + features : ""}`;
     if (selectable) {
       shape.classList.add("desk-shape");
       shape.setAttribute("tabindex", "0");
@@ -183,7 +184,7 @@ export function renderPlan() {
     } else {
       // Nicht anwählbar: kein Klickziel (Pan funktioniert darüber), nur Anzeige
       shape.setAttribute("role", "img");
-      shape.setAttribute("aria-label", `${baseLabel} – nicht anwählbar`);
+      shape.setAttribute("aria-label", `${baseLabel} – ${t("nicht anwählbar")}`);
     }
 
     const cx = desk.x + desk.w / 2;

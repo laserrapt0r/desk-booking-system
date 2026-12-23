@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, refocus } from "./common.js";
+import { t, tName } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let roles = [];
@@ -26,8 +27,8 @@ function roleCheckboxes(container, prefix, selectedIds = []) {
       <div class="checkbox-row">
         <input type="checkbox" id="${prefix}-role-${role.id}" value="${role.id}"
                ${selectedIds.includes(role.id) ? "checked" : ""} ${locked ? "disabled" : ""}>
-        <label for="${prefix}-role-${role.id}">${escapeHtml(role.name)}${locked
-          ? ' <span class="hint">– enthält Administrationsrechte, die Sie selbst nicht besitzen</span>' : ""}</label>
+        <label for="${prefix}-role-${role.id}">${escapeHtml(tName(role.name))}${locked
+          ? ` <span class="hint">${t("– enthält Administrationsrechte, die Sie selbst nicht besitzen")}</span>` : ""}</label>
       </div>`;
     })
     .join("");
@@ -46,17 +47,17 @@ async function loadUsers() {
     row.innerHTML = `
       <th scope="row">${escapeHtml(user.username)}</th>
       <td>${escapeHtml(user.display_name)}</td>
-      <td><span class="badge ${user.auth_source === "ldap" ? "blue" : "gray"}">${user.auth_source === "ldap" ? "AD" : "lokal"}</span></td>
-      <td>${user.roles.map((r) => escapeHtml(r.name)).join(", ") || "–"}</td>
-      <td><span class="badge ${user.is_active ? "green" : "red"}">${user.is_active ? "aktiv" : "deaktiviert"}</span></td>
+      <td><span class="badge ${user.auth_source === "ldap" ? "blue" : "gray"}">${user.auth_source === "ldap" ? t("AD") : t("lokal")}</span></td>
+      <td>${user.roles.map((r) => escapeHtml(tName(r.name))).join(", ") || "–"}</td>
+      <td><span class="badge ${user.is_active ? "green" : "red"}">${user.is_active ? t("aktiv") : t("deaktiviert")}</span></td>
       <td></td>`;
     const actions = row.lastElementChild;
     const foreign = user.id !== ownId && user.roles.some((r) => isLocked(roles.find((x) => x.id === r.id) || { permissions: [] }))
-      ? "Dieses Konto hat Administrationsrechte, die Sie selbst nicht besitzen" : "";
+      ? t("Dieses Konto hat Administrationsrechte, die Sie selbst nicht besitzen") : "";
 
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
-    editButton.textContent = "Bearbeiten";
+    editButton.textContent = t("Bearbeiten");
     editButton.dataset.edit = user.id;
     editButton.addEventListener("click", () => openEdit(user));
     disable(editButton, foreign);
@@ -65,13 +66,13 @@ async function loadUsers() {
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
     deleteButton.style.marginLeft = "0.4rem";
-    deleteButton.textContent = "Löschen";
-    disable(deleteButton, user.id === ownId ? "Das eigene Konto kann nicht gelöscht werden" : foreign);
+    deleteButton.textContent = t("Löschen");
+    disable(deleteButton, user.id === ownId ? t("Das eigene Konto kann nicht gelöscht werden") : foreign);
     deleteButton.addEventListener("click", async () => {
-      if (!confirm(`Benutzer '${user.username}' wirklich löschen?`)) return;
+      if (!confirm(t("Benutzer '{name}' wirklich löschen?", { name: user.username }))) return;
       try {
         await api(`/api/admin/users/${user.id}`, { method: "DELETE" });
-        showStatus(status, "Benutzer gelöscht.", "success");
+        showStatus(status, t("Benutzer gelöscht."), "success");
         await loadUsers();
         refocus();
       } catch (err) {
@@ -85,7 +86,7 @@ async function loadUsers() {
 
 function openEdit(user) {
   editUser = user;
-  document.getElementById("edit-title").textContent = `Benutzer '${user.username}' bearbeiten`;
+  document.getElementById("edit-title").textContent = t("Benutzer '{name}' bearbeiten", { name: user.username });
   document.getElementById("edit-display").value = user.display_name;
   document.getElementById("edit-email").value = user.email;
   // AD-Angaben überschreibt die nächste Anmeldung ohnehin
@@ -124,7 +125,7 @@ async function init() {
           role_ids: selectedRoleIds(document.getElementById("new-roles")),
         },
       });
-      showStatus(status, "Benutzer wurde angelegt.", "success");
+      showStatus(status, t("Benutzer wurde angelegt."), "success");
       event.target.reset();
       await loadUsers();
     } catch (err) {
@@ -156,7 +157,7 @@ async function init() {
     try {
       await api(`/api/admin/users/${editUser.id}`, { method: "PUT", body });
       document.getElementById("edit-dialog").close();
-      showStatus(status, "Änderungen gespeichert.", "success");
+      showStatus(status, t("Änderungen gespeichert."), "success");
       await loadUsers();
       refocus(`[data-edit="${editUser.id}"]`);
     } catch (err) {

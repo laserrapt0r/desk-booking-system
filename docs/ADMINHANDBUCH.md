@@ -414,7 +414,13 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   bundesweiten. Die Auswahl eines **Bundeslands** setzt die passenden Häkchen, danach lässt sich
   jeder Feiertag einzeln ändern (etwa bei Standorten in mehreren Ländern). Feiertage, die nur in
   Teilen eines Landes gelten, nennt die Seite zum Selbstanhaken. Sie erscheinen beim Buchen als
-  Hinweis und sperren keine Buchung.
+  Hinweis und sperren keine Buchung. Unter **Eigene Feiertage und freie Tage** lassen sich
+  weitere Tage oder Zeiträume mit eigenem Namen eintragen, auf Wunsch jährlich wiederkehrend –
+  etwa Betriebsferien oder Feiertage eines Standorts im Ausland.
+- **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch* oder *English*. Gilt für alle, die
+  in ihrem Profil keine eigene Sprache gewählt haben, und für E-Mails an sie (bei *Nach dem
+  Browser* sind E-Mails deutsch). Mitgelieferte Rollen und Merkmale erscheinen übersetzt; selbst
+  vergebene Namen, Räume und eigene Feiertage bleiben, wie sie eingegeben wurden.
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
   und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).

@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, appendUpload, refocus } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let floorOptions = [];
@@ -17,7 +18,7 @@ async function loadFloorOptions() {
   }
   const select = document.getElementById("room-floor");
   const chosen = select.value;  // offenes Formular behält seine Auswahl
-  select.innerHTML = '<option value="">(kein Stockwerk zugeordnet)</option>'
+  select.innerHTML = `<option value="">${t("(kein Stockwerk zugeordnet)")}</option>`
     + floorOptions.map((f) => `<option value="${f.id}">${escapeHtml(f.label)}</option>`).join("");
   select.value = floorOptions.some((f) => String(f.id) === chosen) ? chosen : "";
 }
@@ -28,8 +29,8 @@ function resetForm() {
   document.getElementById("room-form").reset();
   document.getElementById("room-active").checked = true;
   document.getElementById("room-sort").value = "0";
-  document.getElementById("room-form-title").textContent = "Neuen Bereich anlegen";
-  document.getElementById("room-submit").textContent = "Bereich anlegen";
+  document.getElementById("room-form-title").textContent = t("Neuen Bereich anlegen");
+  document.getElementById("room-submit").textContent = t("Bereich anlegen");
   document.getElementById("room-reset").hidden = true;
 }
 
@@ -42,22 +43,22 @@ async function loadRooms() {
     const row = document.createElement("tr");
     row.innerHTML = `
       <th scope="row">${escapeHtml(room.room_number)}</th>
-      <td>${escapeHtml(room.name)}<div class="hint">${escapeHtml(place || "kein Stockwerk")}${room.description ? " · " + escapeHtml(room.description) : ""}</div></td>
+      <td>${escapeHtml(room.name)}<div class="hint">${escapeHtml(place || t("kein Stockwerk"))}${room.description ? " · " + escapeHtml(room.description) : ""}</div></td>
       <td>${room.desk_count}</td>
-      <td><span class="badge ${room.is_active ? "green" : "red"}">${room.is_active ? "aktiv" : "inaktiv"}</span></td>
+      <td><span class="badge ${room.is_active ? "green" : "red"}">${room.is_active ? t("aktiv") : t("inaktiv")}</span></td>
       <td></td>`;
     const actions = row.lastElementChild;
 
     const editorLink = document.createElement("a");
     editorLink.className = "btn small";
     editorLink.href = `/admin/editor.html?id=${room.id}`;
-    editorLink.textContent = "Grafischer Editor";
+    editorLink.textContent = t("Grafischer Editor");
     actions.appendChild(editorLink);
 
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
     editButton.style.marginLeft = "0.4rem";
-    editButton.textContent = "Bearbeiten";
+    editButton.textContent = t("Bearbeiten");
     editButton.addEventListener("click", () => {
       editRoom = room;
       document.getElementById("room-id").value = room.id;
@@ -72,8 +73,8 @@ async function loadRooms() {
       floorSelect.value = room.floor_id || "";
       document.getElementById("room-sort").value = room.sort_order || 0;
       document.getElementById("room-active").checked = room.is_active;
-      document.getElementById("room-form-title").textContent = `Bereich '${room.name}' bearbeiten`;
-      document.getElementById("room-submit").textContent = "Speichern";
+      document.getElementById("room-form-title").textContent = t("Bereich '{name}' bearbeiten", { name: room.name });
+      document.getElementById("room-submit").textContent = t("Speichern");
       document.getElementById("room-reset").hidden = false;
       document.getElementById("room-number").focus();
     });
@@ -82,12 +83,12 @@ async function loadRooms() {
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
     deleteButton.style.marginLeft = "0.4rem";
-    deleteButton.textContent = "Löschen";
+    deleteButton.textContent = t("Löschen");
     deleteButton.addEventListener("click", async () => {
-      if (!confirm(`Bereich '${room.name}' inklusive aller Schreibtische wirklich löschen?`)) return;
+      if (!confirm(t("Bereich '{name}' inklusive aller Schreibtische wirklich löschen?", { name: room.name }))) return;
       try {
         await api(`/api/admin/rooms/${room.id}`, { method: "DELETE" });
-        showStatus(status, "Bereich gelöscht.", "success");
+        showStatus(status, t("Bereich gelöscht."), "success");
         if (editRoom?.id === room.id) resetForm();
         await loadRooms();
         refocus();
@@ -109,7 +110,7 @@ async function saveRoom(roomId, body) {
   } catch (err) {
     const marker = "BESTAETIGUNG_ERFORDERLICH: ";
     if (err.status !== 409 || !err.message.startsWith(marker)) throw err;
-    if (!confirm(`${err.message.slice(marker.length)}\n\nBereich trotzdem deaktivieren?`)) return null;
+    if (!confirm(`${err.message.slice(marker.length)}\n\n${t("Bereich trotzdem deaktivieren?")}`)) return null;
     return api(path, { method: "PUT", body: { ...body, cancel_bookings: true } });
   }
 }
@@ -139,11 +140,11 @@ async function init() {
         const saved = await saveRoom(roomId, changes);
         if (!saved) return;  // Rückfrage verneint: Formular bleibt stehen
         const cancelled = saved.cancelled_bookings
-          ? ` ${saved.cancelled_bookings} künftige Buchung(en) wurden storniert.` : "";
-        showStatus(status, `Bereich gespeichert.${cancelled}`, "success");
+          ? ` ${t("{n} künftige Buchung(en) wurden storniert.", { n: saved.cancelled_bookings })}` : "";
+        showStatus(status, `${t("Bereich gespeichert.")}${cancelled}`, "success");
       } else {
         const room = await api("/api/admin/rooms", { method: "POST", body });
-        showStatus(status, `Bereich angelegt. Gestalten Sie ihn jetzt im grafischen Editor.`, "success");
+        showStatus(status, t("Bereich angelegt. Gestalten Sie ihn jetzt im grafischen Editor."), "success");
         location.href = `/admin/editor.html?id=${room.id}`;
         return;
       }
@@ -163,14 +164,12 @@ async function init() {
     const formData = new FormData();
     const result = document.getElementById("import-result");
     try {
-      await appendUpload(formData, "file", input.files[0], "Import-Datei");
+      await appendUpload(formData, "file", input.files[0], t("Import-Datei"));
       const data = await api("/api/admin/import", { method: "POST", formData });
       const s = data.stats;
       showStatus(
         result,
-        `Import erfolgreich: ${s.rooms_created} Bereiche neu, ${s.rooms_updated} aktualisiert, ` +
-        `${s.desks_created} Schreibtische neu, ${s.desks_updated} aktualisiert, ` +
-        `${s.desks_deactivated} deaktiviert, ${s.parameters_created} Parameter neu.`,
+        t("Import erfolgreich: {rooms_created} Bereiche neu, {rooms_updated} aktualisiert, {desks_created} Schreibtische neu, {desks_updated} aktualisiert, {desks_deactivated} deaktiviert, {parameters_created} Parameter neu.", s),
         "success"
       );
       // Hinweise des Servers (z. B. stornierte Buchungen), je Zeile einer
@@ -181,7 +180,7 @@ async function init() {
           list.appendChild(document.createElement("li")).textContent = String(warning);
         }
         result.classList.replace("success", "warning");
-        result.append(" Bitte beachten:", list);
+        result.append(` ${t("Bitte beachten:")}`, list);
       }
       input.value = "";
       await loadFloorOptions();  // der Import kann Stockwerke anlegen

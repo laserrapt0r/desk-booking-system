@@ -2,13 +2,14 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, refocus } from "./common.js";
+import { t, tName } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let catalog = {};
 let roles = [];
 let ownPerms = new Set();  // Rechte des Handelnden: nur diese darf er vergeben/entziehen
 
-const LOCKED_REASON = "Die Rolle enthält Administrationsrechte, die Sie selbst nicht besitzen";
+const LOCKED_REASON = t("Die Rolle enthält Administrationsrechte, die Sie selbst nicht besitzen");
 const isLocked = (role) => Boolean(role?.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p)));
 
 /** Rechte-Checkboxen. Gesperrt (Backend lehnt sonst mit 400/403 ab):
@@ -21,8 +22,8 @@ function renderPermCheckboxes(selected = [], { system = false } = {}) {
       // Wie backend services/authz.py: nur admin.*-Rechte sind geschützt
       const notOwn = perm.startsWith("admin.") && !ownPerms.has(perm);
       const systemLocked = system && checked;
-      const why = notOwn ? "Sie besitzen dieses Administrationsrecht selbst nicht"
-        : systemLocked ? "Systemrollen können keine Rechte entzogen werden" : "";
+      const why = notOwn ? t("Sie besitzen dieses Administrationsrecht selbst nicht")
+        : systemLocked ? t("Systemrollen können keine Rechte entzogen werden") : "";
       return `
       <div class="checkbox-row">
         <input type="checkbox" id="perm-${escapeHtml(perm)}" value="${escapeHtml(perm)}"
@@ -37,7 +38,7 @@ function renderPermCheckboxes(selected = [], { system = false } = {}) {
 function setNameLocked(locked) {
   const name = document.getElementById("role-name");
   name.readOnly = locked;
-  name.title = locked ? "Systemrollen können nicht umbenannt werden" : "";
+  name.title = locked ? t("Systemrollen können nicht umbenannt werden") : "";
 }
 
 function resetRoleForm() {
@@ -45,8 +46,8 @@ function resetRoleForm() {
   document.getElementById("role-form").reset();
   setNameLocked(false);
   renderPermCheckboxes();
-  document.getElementById("role-form-title").textContent = "Neue Rolle anlegen";
-  document.getElementById("role-submit").textContent = "Rolle anlegen";
+  document.getElementById("role-form-title").textContent = t("Neue Rolle anlegen");
+  document.getElementById("role-submit").textContent = t("Rolle anlegen");
   document.getElementById("role-reset").hidden = true;
 }
 
@@ -59,22 +60,22 @@ async function loadRoles() {
   for (const role of roles) {
     const row = document.createElement("tr");
     row.innerHTML = `
-      <th scope="row">${escapeHtml(role.name)}${role.is_system ? ' <span class="badge gray">System</span>' : ""}
-        <div class="hint">${escapeHtml(role.description)}</div></th>
+      <th scope="row">${escapeHtml(tName(role.name))}${role.is_system ? ` <span class="badge gray">${t("System")}</span>` : ""}
+        <div class="hint">${escapeHtml(tName(role.description))}</div></th>
       <td>${role.permissions.map((p) => escapeHtml(catalog[p] || p)).join("<br>") || "–"}</td>
       <td></td>`;
     const actions = row.lastElementChild;
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
-    editButton.textContent = "Bearbeiten";
+    editButton.textContent = t("Bearbeiten");
     editButton.addEventListener("click", () => {
       document.getElementById("role-id").value = role.id;
       document.getElementById("role-name").value = role.name;
       document.getElementById("role-desc").value = role.description;
       setNameLocked(role.is_system);
       renderPermCheckboxes(role.permissions, { system: role.is_system });
-      document.getElementById("role-form-title").textContent = `Rolle '${role.name}' bearbeiten`;
-      document.getElementById("role-submit").textContent = "Speichern";
+      document.getElementById("role-form-title").textContent = t("Rolle '{name}' bearbeiten", { name: tName(role.name) });
+      document.getElementById("role-submit").textContent = t("Speichern");
       document.getElementById("role-reset").hidden = false;
       document.getElementById("role-name").focus();
     });
@@ -83,14 +84,14 @@ async function loadRoles() {
       const deleteButton = document.createElement("button");
       deleteButton.className = "small danger";
       deleteButton.style.marginLeft = "0.4rem";
-      deleteButton.textContent = "Löschen";
+      deleteButton.textContent = t("Löschen");
       deleteButton.disabled = isLocked(role);
       deleteButton.title = isLocked(role) ? LOCKED_REASON : "";
       deleteButton.addEventListener("click", async () => {
-        if (!confirm(`Rolle '${role.name}' wirklich löschen?`)) return;
+        if (!confirm(t("Rolle '{name}' wirklich löschen?", { name: tName(role.name) }))) return;
         try {
           await api(`/api/admin/roles/${role.id}`, { method: "DELETE" });
-          showStatus(status, "Rolle gelöscht.", "success");
+          showStatus(status, t("Rolle gelöscht."), "success");
           await loadRoles();
           await loadMappings();
           refocus();
@@ -104,7 +105,7 @@ async function loadRoles() {
   }
   const select = document.getElementById("mapping-role");
   select.innerHTML = roles.filter((r) => !isLocked(r))
-    .map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+    .map((r) => `<option value="${r.id}">${escapeHtml(tName(r.name))}</option>`).join("");
 }
 
 async function loadMappings() {
@@ -115,18 +116,18 @@ async function loadMappings() {
     const row = document.createElement("tr");
     row.innerHTML = `
       <td>${escapeHtml(mapping.group_dn)}</td>
-      <td>${escapeHtml(mapping.role?.name || "–")}</td>
+      <td>${escapeHtml(tName(mapping.role?.name) || "–")}</td>
       <td></td>`;
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
-    deleteButton.textContent = "Löschen";
+    deleteButton.textContent = t("Löschen");
     const locked = isLocked(roles.find((r) => r.id === mapping.role?.id));
     deleteButton.disabled = locked;
     deleteButton.title = locked ? LOCKED_REASON : "";
     deleteButton.addEventListener("click", async () => {
       try {
         await api(`/api/admin/ad-mappings/${mapping.id}`, { method: "DELETE" });
-        showStatus(status, "Zuordnung gelöscht.", "success");
+        showStatus(status, t("Zuordnung gelöscht."), "success");
         await loadMappings();
         refocus();
       } catch (err) {
@@ -160,7 +161,7 @@ async function init() {
       } else {
         await api("/api/admin/roles", { method: "POST", body });
       }
-      showStatus(status, "Rolle gespeichert.", "success");
+      showStatus(status, t("Rolle gespeichert."), "success");
       resetRoleForm();
       await loadRoles();
     } catch (err) {
@@ -181,7 +182,7 @@ async function init() {
         },
       });
       document.getElementById("mapping-dn").value = "";
-      showStatus(status, "Zuordnung angelegt.", "success");
+      showStatus(status, t("Zuordnung angelegt."), "success");
       await loadMappings();
     } catch (err) {
       showStatus(status, err.message, "error");

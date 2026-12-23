@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import config, security, settings_service
+from .i18n import tr
 from .models import AdGroupMapping, Role, User
 
 log = logging.getLogger(__name__)
@@ -169,26 +170,25 @@ def test_connection(db: Session, overrides: dict | None = None) -> tuple[bool, s
     if overrides:
         cfg.update({k: v for k, v in overrides.items() if k.startswith("ldap.")})
     if not cfg["ldap.host"]:
-        return False, "Kein LDAP-Server konfiguriert."
+        return False, tr("Kein LDAP-Server konfiguriert.")
     try:
         with _directory(cfg) as connect, connect(*_service_account(cfg)) as conn:
             _search(conn, cfg["ldap.base_dn"], "(objectClass=*)", search_scope="BASE")
-        return True, "Verbindung und Bind erfolgreich, Basis-DN erreichbar."
+        return True, tr("Verbindung und Bind erfolgreich, Basis-DN erreichbar.")
     except DirectoryUnavailable as exc:  # nur die Kategorie an die Oberfläche
-        return False, f"Fehler: {_describe(exc.__cause__)} Details im Backend-Log."
+        return False, tr("Fehler: {error} Details im Backend-Log.", error=_describe(exc.__cause__))
 
 
 def _describe(cause: BaseException | None) -> str:
     if isinstance(cause, BindRejected):
         if cause.code == _STRONGER_AUTH_REQUIRED:
-            return "Der Server verlangt eine verschlüsselte Verbindung (LDAPS oder StartTLS)."
-        return "Der Server hat den Bind abgelehnt (Bind-DN/Passwort prüfen)."
+            return tr("Der Server verlangt eine verschlüsselte Verbindung (LDAPS oder StartTLS).")
+        return tr("Der Server hat den Bind abgelehnt (Bind-DN/Passwort prüfen).")
     if "certificate" in str(cause).lower():
-        return ("Das Serverzertifikat ist nicht vertrauenswürdig (Zertifizierungsstelle, "
-                "Ablaufdatum und Hostname prüfen).")
+        return tr("Das Serverzertifikat ist nicht vertrauenswürdig (Zertifizierungsstelle, Ablaufdatum und Hostname prüfen).")
     if "LDAP-Suche" in str(cause):
-        return "Der Bind war erfolgreich, aber der Basis-DN ist nicht lesbar."
-    return "Verbindung zum LDAP-Server fehlgeschlagen."
+        return tr("Der Bind war erfolgreich, aber der Basis-DN ist nicht lesbar.")
+    return tr("Verbindung zum LDAP-Server fehlgeschlagen.")
 
 
 def _is_usable(entry, username: str) -> bool:
@@ -336,7 +336,7 @@ def upsert_ldap_user(db: Session, username: str, **details) -> User:
                 return _upsert(db, username, **details)
         except IntegrityError:
             continue
-    raise AccountConflict(f"Das Konto '{username}' ließ sich nicht eindeutig zuordnen.")
+    raise AccountConflict(tr("Das Konto '{name}' ließ sich nicht eindeutig zuordnen.", name=username))
 
 
 def _upsert(
@@ -353,7 +353,7 @@ def _upsert(
     username = username.lower()
     if max(len(username), len(ldap_uuid), len(upn)) > MAX_TEXT:
         # Kennungen nie kürzen: Zwei Konten könnten sonst zusammenfallen
-        raise AccountConflict(f"Anmeldename oder UUID ist länger als {MAX_TEXT} Zeichen: {username[:60]}…")
+        raise AccountConflict(tr("Anmeldename oder UUID ist länger als {max} Zeichen: {name}…", max=MAX_TEXT, name=username[:60]))
     user = security.locked_user(db, User.ldap_uuid == ldap_uuid) if ldap_uuid else None
     if user is None:
         user = security.locked_user(db, User.username == username)
@@ -362,17 +362,17 @@ def _upsert(
             # angelegte Kennung mit dem Namen einer gelöschten oder ein falsch
             # konfiguriertes UUID-Attribut: nicht übernehmen
             raise AccountConflict(
-                f"Der Anmeldename '{username}' gehört bereits zu einem anderen AD-Objekt."
+                tr("Der Anmeldename '{name}' gehört bereits zu einem anderen AD-Objekt.", name=username)
             )
     elif user.username != username:
         holder = db.scalar(select(User).where(User.username == username, User.id != user.id))
         if holder is not None:
             raise AccountConflict(
-                f"Der Anmeldename '{username}' ist bereits einem anderen Konto zugeordnet."
+                tr("Der Anmeldename '{name}' ist bereits einem anderen Konto zugeordnet.", name=username)
             )
     if user is not None and user.auth_source != "ldap":
         raise AccountConflict(
-            f"Es existiert bereits ein lokales Konto '{user.username}' - AD-Konto wird nicht zugeordnet."
+            tr("Es existiert bereits ein lokales Konto '{name}' - AD-Konto wird nicht zugeordnet.", name=user.username)
         )
     if user is None:
         user = User(username=username, display_name=username, auth_source="ldap", password_hash=None)

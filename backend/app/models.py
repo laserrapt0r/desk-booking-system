@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+from .i18n import tr
 
 user_roles = Table(
     "user_roles",
@@ -37,6 +38,7 @@ class User(Base):
     first_name: Mapped[str] = mapped_column(String(255), default="")
     last_name: Mapped[str] = mapped_column(String(255), default="")
     email: Mapped[str] = mapped_column(String(255), default="")
+    language: Mapped[str] = mapped_column(String(8), default="", server_default="")  # leer = Voreinstellung
     password_hash: Mapped[str | None] = mapped_column(String(512), nullable=True)
     auth_source: Mapped[str] = mapped_column(String(16), default="local")  # local | ldap
     # JSON-Liste der Rollennamen, die bei der letzten Anmeldung aus AD-Gruppen
@@ -243,7 +245,7 @@ class Booking(Base):
             return self.external_name
         if self.user:
             return self.user.display_name
-        return "Unbekannt"
+        return tr("Unbekannt")
 
 
 class Setting(Base):

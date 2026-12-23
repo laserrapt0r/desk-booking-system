@@ -2,14 +2,20 @@
 Datumsrechnung gilt in Berliner Zeit, egal wo der Browser steht."""
 import importlib.util
 import random
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import ModuleType
 from zoneinfo import ZoneInfo
 
 import pytest
 
+# Ohne die Pakete des Servers: Übersetzungen durch den deutschen Text ersetzen
+sys.modules["regeln"] = ModuleType("regeln")
+sys.modules["regeln.i18n"] = ModuleType("regeln.i18n")
+sys.modules["regeln.i18n"].tr = lambda text, **werte: text.format(**werte)
 _spec = importlib.util.spec_from_file_location(
-    "geometry", Path(__file__).resolve().parents[2] / "backend/app/geometry.py")
+    "regeln.geometry", Path(__file__).resolve().parents[2] / "backend/app/geometry.py")
 geometry = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(geometry)
 

@@ -7,6 +7,7 @@
    dialog (Buchungsdialog), presence (heutige Reservierungen, Anwesenheit). */
 import { api } from "../api.js";
 import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso } from "../common.js";
+import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
 import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updateSymbolLegend, zoomPlanAt } from "./plan.js";
@@ -55,7 +56,8 @@ export function renderAll() {
   renderList();
   updateSymbolLegend();
   el("room-info").textContent = state.currentRoom
-    ? `${state.currentRoom.name} (Kennung ${state.currentRoom.room_number})${state.currentRoom.description ? " – " + state.currentRoom.description : ""}`
+    ? t("{name} (Kennung {number})", { name: state.currentRoom.name, number: state.currentRoom.room_number })
+      + (state.currentRoom.description ? ` – ${state.currentRoom.description}` : "")
     : "";
 }
 
@@ -80,7 +82,7 @@ export async function loadAvailability() {
     const date = el("booking-date").value;
     if (!date) {
       fetchAvailability.invalidate();
-      throw new Error("Bitte ein Datum wählen.");
+      throw new Error(t("Bitte ein Datum wählen."));
     }
     const response = await fetchAvailability(date, state.currentRoom.id);
     if (response.stale) return;
@@ -212,7 +214,7 @@ export async function init() {
   loadPresence();
   loadRoomNumbers();
   if (!state.rooms.length) {
-    showStatus(status(), "Es sind noch keine Räume angelegt.", "info");
+    showStatus(status(), t("Es sind noch keine Räume angelegt."), "info");
     return;
   }
   state.currentRoom = state.rooms[0];

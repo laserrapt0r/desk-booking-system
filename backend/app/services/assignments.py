@@ -3,6 +3,7 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from ..i18n import tr
 from ..models import Desk, User
 from .booking_rules import cancel_future_bookings
 from .users import get_or_fetch_user
@@ -12,14 +13,14 @@ def _ensure_active(user: User) -> None:
     if not user.is_active:
         raise HTTPException(
             status_code=422,
-            detail=f"Das Konto '{user.username}' ist deaktiviert und kann keinen festen Arbeitsplatz erhalten.",
+            detail=tr("Das Konto '{name}' ist deaktiviert und kann keinen festen Arbeitsplatz erhalten.", name=user.username),
         )
 
 
 def find_assignee(db: Session, username: str) -> User:
     """Person für eine feste Zuweisung: lokal, sonst aus dem AD. HTTPException, wenn
     es sie nicht gibt oder das Konto deaktiviert ist."""
-    user = get_or_fetch_user(db, username, purpose="für feste Zuweisung")
+    user = get_or_fetch_user(db, username, for_assignment=True)
     _ensure_active(user)
     return user
 

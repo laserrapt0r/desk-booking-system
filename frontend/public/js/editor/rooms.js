@@ -3,6 +3,7 @@
  *  verschoben wird. */
 import { showStatus } from "../common.js";
 import { lineIntersection, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
+import { t } from "../i18n.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
 import { syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
@@ -45,8 +46,8 @@ export function applyWallLength(item, index, meters) {
   }) && !polygonSelfIntersects(points);
   if (!(meters > 0) || !keepsShape) {
     showStatus(status(), meters > 0
-      ? "Mit dieser Länge ginge die Zimmerform nicht auf: Eine andere Wand würde verschwinden oder sich überschneiden."
-      : "Bitte eine Wandlänge größer als 0 eingeben.", "error");
+      ? t("Mit dieser Länge ginge die Zimmerform nicht auf: Eine andere Wand würde verschwinden oder sich überschneiden.")
+      : t("Bitte eine Wandlänge größer als 0 eingeben."), "error");
     renderProps(false);
     return;
   }

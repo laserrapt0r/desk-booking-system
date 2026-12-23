@@ -1,11 +1,12 @@
 /* Gemeinsames Seitengerüst: Kopfzeile, Navigation, Statusmeldungen, Hilfsfunktionen. */
 import { api, requireSession, clearMe } from "./api.js";
+import { lang, locale, t } from "./i18n.js";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Buchen", key: "buchen" },
-  { href: "/meine-buchungen.html", label: "Meine Buchungen", key: "meine" },
-  { href: "/feedback.html", label: "Feedback", key: "feedback" },
-  { href: "/hilfe.html", label: "Hilfe", key: "hilfe" },
+  { href: "/", label: t("Buchen"), key: "buchen" },
+  { href: "/meine-buchungen.html", label: t("Meine Buchungen"), key: "meine" },
+  { href: "/feedback.html", label: t("Feedback"), key: "feedback" },
+  { href: "/hilfe.html", label: t("Hilfe"), key: "hilfe" },
 ];
 
 const LOGO_SVG = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -32,16 +33,16 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
     );
     if (me.user.is_admin) {
       items.push(
-        `<li><a href="/admin/" ${activeKey === "admin" ? 'aria-current="page"' : ""}>Administration</a></li>`
+        `<li><a href="/admin/" ${activeKey === "admin" ? 'aria-current="page"' : ""}>${t("Administration")}</a></li>`
       );
     }
     header.innerHTML = `
       <div class="site-inner">
         <a class="brand" href="/">${LOGO_SVG}<span>${escapeHtml(me.app_name)}</span></a>
-        <nav class="main" aria-label="Hauptnavigation"><ul>${items.join("")}</ul></nav>
+        <nav class="main" aria-label="${t("Hauptnavigation")}"><ul>${items.join("")}</ul></nav>
         <div class="user-box">
-          <span class="user-name">Angemeldet als <strong><a href="/profil.html">${escapeHtml(me.user.display_name)}</a></strong></span>
-          <button type="button" id="logout-btn" class="secondary small">Abmelden</button>
+          <span class="user-name">${t("Angemeldet als")} <strong><a href="/profil.html">${escapeHtml(me.user.display_name)}</a></strong></span>
+          <button type="button" id="logout-btn" class="secondary small">${t("Abmelden")}</button>
         </div>
       </div>`;
     document.getElementById("logout-btn").addEventListener("click", async () => {
@@ -50,9 +51,9 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
       location.href = "/login.html";
     });
   }
-  document.title = `${document.querySelector("h1")?.textContent || "Seite"} – ${me.app_name}`;
+  document.title = `${document.querySelector("h1")?.textContent || t("Seite")} – ${me.app_name}`;
   const footer = document.querySelector("footer.site");
-  if (footer) footer.textContent = `${me.app_name} · Version ${me.app_version || ""}`;
+  if (footer) footer.textContent = `${me.app_name} · ${t("Version")} ${me.app_version || ""}`;
   return me;
 }
 
@@ -164,21 +165,16 @@ export function parseServerDate(iso) {
   return new Date(utc);
 }
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", {
-  timeZone: TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric",
+const dateFmt = new Intl.DateTimeFormat(locale, {
+  timeZone: TIME_ZONE, day: lang === "de" ? "2-digit" : "numeric", month: lang === "de" ? "2-digit" : "short", year: "numeric",
 });
-const timeFmt = new Intl.DateTimeFormat("de-DE", {
+const timeFmt = new Intl.DateTimeFormat(locale, {
   timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit",
 });
 
-/** "TT.MM.JJJJ" – reine Datumsangaben ("YYYY-MM-DD") ohne Umweg über Date. */
+/** "22.12.2026" bzw. "22 Dec 2026"; reine Datumsangaben gelten als Berliner Tag. */
 export function fmtDate(iso) {
-  const text = String(iso ?? "");
-  if (/^\d{4}-\d\d-\d\d$/.test(text)) {
-    const [y, m, d] = text.split("-");
-    return `${d}.${m}.${y}`;
-  }
-  return dateFmt.format(parseServerDate(text));
+  return dateFmt.format(parseServerDate(iso));
 }
 
 /** "HH:MM" in Berliner Zeit. */
@@ -186,22 +182,22 @@ export function fmtTime(iso) {
   return timeFmt.format(parseServerDate(iso));
 }
 
-/** "TT.MM.JJJJ, HH:MM Uhr" in Berliner Zeit. */
+/** Datum und Uhrzeit in Berliner Zeit. */
 export function fmtDateTime(iso) {
-  return `${fmtDate(iso)}, ${fmtTime(iso)} Uhr`;
+  return t("{date}, {time} Uhr", { date: fmtDate(iso), time: fmtTime(iso) });
 }
 
 /** Zeitspanne einer Buchung: "Ganzer Tag" bzw. "08:00–12:00 Uhr". */
-export function fmtBookingTime(booking, fullDayLabel = "Ganzer Tag") {
+export function fmtBookingTime(booking, fullDayLabel = t("Ganzer Tag")) {
   if (booking.is_full_day) return fullDayLabel;
-  return `${fmtTime(booking.start)}–${fmtTime(booking.end)} Uhr`;
+  return t("{from}–{to} Uhr", { from: fmtTime(booking.start), to: fmtTime(booking.end) });
 }
 
 /** Datum + Zeitspanne einer Buchung für Listen: "22.12.2026 (ganzer Tag)"
  *  bzw. "22.12.2026, 08:00–12:00 Uhr". */
 export function fmtBookingLabel(booking) {
   const date = fmtDate(booking.start);
-  if (booking.is_full_day) return `${date} (ganzer Tag)`;
+  if (booking.is_full_day) return t("{date} (ganzer Tag)", { date });
   return `${date}, ${fmtBookingTime(booking)}`;
 }
 
@@ -215,6 +211,12 @@ export function isFuture(iso) {
 export function canCancel(booking) {
   return booking.can_cancel ?? isFuture(booking.end);
 }
+
+/** Zahl in der Schreibweise der Sprache ("12,5" bzw. "12.5"). */
+export const fmtNumber = (value, digits = 2) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+
+/** Namen vergleichen wie im Wörterbuch, Zahlen darin nach ihrem Wert. */
+export const compareNames = (a, b) => a.localeCompare(b, lang, { numeric: true });
 
 /** Heutiges Datum (YYYY-MM-DD) in Berliner Zeit. */
 export function todayIso() {
@@ -239,17 +241,14 @@ export function weekdayIso(isoDate) {
  *  Browser (z. B. Firefox unter Ubuntu) dürfen Dateien aus manchen Ordnern
  *  nicht lesen – fetch() bricht dann ohne Request mit einem generischen
  *  Fehler ab ("Failed to fetch" / "Access denied"). Durch das Vorablesen
- *  entsteht stattdessen eine verständliche deutsche Fehlermeldung. */
+ *  entsteht stattdessen eine verständliche Fehlermeldung. */
 export async function readUploadFile(file, label) {
   try {
     const buffer = await file.arrayBuffer();
     // MIME-Typ übernehmen: das Backend prüft ihn (z. B. image/png bei Screenshots)
     return new Blob([buffer], { type: file.type || "application/octet-stream" });
   } catch {
-    throw new Error(`Die Datei „${file.name}" (${label}) konnte nicht gelesen werden `
-      + `(Zugriff verweigert). Läuft der Browser in einer Sandbox (Snap/Flatpak), `
-      + `kopieren Sie die Datei bitte in Ihren persönlichen Ordner und wählen Sie `
-      + `sie erneut aus.`);
+    throw new Error(t("Die Datei „{file}“ ({label}) konnte nicht gelesen werden (Zugriff verweigert). Läuft der Browser in einer Sandbox (Snap/Flatpak), kopieren Sie die Datei bitte in Ihren persönlichen Ordner und wählen Sie sie erneut aus.", { file: file.name, label }));
   }
 }
 

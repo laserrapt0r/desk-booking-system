@@ -16,6 +16,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from . import config, kerberos_auth, migrations, scheduler, security, settings_service
 from .db import Base, SessionLocal, engine
 from .fields import UNSAFE_DETAIL, german_message, reject_unsafe_json
+from .i18n import request_language, set_language, tr
 from .routers import admin, auth, bookings, extras, help as help_router, rooms
 from .seed import seed
 
@@ -95,16 +96,16 @@ def error_response(request: Request, exc: Exception) -> JSONResponse:
     cause = getattr(exc, "orig", None) or exc
     if isinstance(exc, (IntegrityError, StaleDataError)) or getattr(cause, "sqlstate", None) in RETRY_STATES:
         status = 409
-        detail = "Die Daten wurden gleichzeitig geändert. Bitte neu laden und erneut versuchen."
+        detail = tr("Die Daten wurden gleichzeitig geändert. Bitte neu laden und erneut versuchen.")
     elif isinstance(exc, (OperationalError, InterfaceError, PoolTimeout)):
         status = 503
-        detail = "Die Datenbank ist derzeit nicht erreichbar. Bitte später erneut versuchen."
+        detail = tr("Die Datenbank ist derzeit nicht erreichbar. Bitte später erneut versuchen.")
     elif isinstance(exc, UnicodeEncodeError):
-        status, detail = 422, UNSAFE_DETAIL
+        status, detail = 422, tr(UNSAFE_DETAIL)
     elif isinstance(exc, RecursionError):
-        status, detail = 422, "Die Daten sind zu tief verschachtelt."
+        status, detail = 422, tr("Die Daten sind zu tief verschachtelt.")
     else:
-        status, detail = 422, "Ungültige Eingabe (unzulässige Zeichen oder Werte)."
+        status, detail = 422, tr("Ungültige Eingabe (unzulässige Zeichen oder Werte).")
     constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
     log.warning("%s %s -> %s: %s%s", request.method, request.url.path, status,
                 type(cause).__name__, f" ({constraint})" if constraint else "")
@@ -181,6 +182,7 @@ async def request_middleware(request: Request, call_next):
     Fehlerstatus Rollback. Sicherheits-Header kommen auf JEDE Antwort.
     Sämtliche DB-Arbeit läuft im Threadpool, nie im Event-Loop: Ist der
     Verbindungspool ausgelastet, warten nur Worker-Threads, nicht der Server."""
+    set_language(request_language(request))
     try:
         response = await _handle(request, call_next)
     except EXPECTED_ERRORS as exc:
@@ -203,7 +205,7 @@ async def _handle(request: Request, call_next):
         if csrf_failed:
             response = JSONResponse(
                 status_code=403,
-                content={"detail": "CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden."},
+                content={"detail": tr("CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden.")},
             )
         else:
             response = await call_next(request)

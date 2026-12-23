@@ -1,6 +1,7 @@
 /* Schwebende Bedienelemente: Kontextmenü, Wandlängen-Feld,
    Eckwinkel-Feld und Grad-Anzeige beim Drehen. */
-import { showStatus } from "../common.js";
+import { compareNames, showStatus } from "../common.js";
+import { t } from "../i18n.js";
 import { cornerInteriorAngle, midPt, polygonSelfIntersects, roomCorners, roomPolygon } from "../geometry.js";
 import { hasClipboard, pasteClipboard } from "./group.js";
 import { svgPoint, worldToScreen } from "./camera.js";
@@ -28,7 +29,7 @@ export function setupContextMenu(svg) {
   contextMenuEl = menu;
   menu.id = "editor-context-menu";
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", "Objekt an dieser Stelle hinzufügen");
+  menu.setAttribute("aria-label", t("Objekt an dieser Stelle hinzufügen"));
   menu.hidden = true;
   document.body.appendChild(menu);
 
@@ -63,7 +64,7 @@ export function setupContextMenu(svg) {
   const pasteItem = document.createElement("button");
   pasteItem.type = "button";
   pasteItem.setAttribute("role", "menuitem");
-  pasteItem.textContent = "Kopie hier einfügen";
+  pasteItem.textContent = t("Kopie hier einfügen");
   pasteItem.addEventListener("click", () => {
     menu.hidden = true;
     if (target) pasteClipboard(target);
@@ -72,13 +73,12 @@ export function setupContextMenu(svg) {
 
   const title = document.createElement("div");
   title.className = "context-title";
-  title.textContent = "Hier hinzufügen:";
+  title.textContent = t("Hier hinzufügen:");
   menu.appendChild(title);
   // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent),
   // alphabetisch sortiert für schnelles Auffinden
   const paletteButtons = [...document.querySelectorAll("[data-add]")].sort((a, b) =>
-    a.textContent.replace(/^\+\s*/, "").localeCompare(
-      b.textContent.replace(/^\+\s*/, ""), "de"));
+    compareNames(a.textContent.replace(/^\+\s*/, ""), b.textContent.replace(/^\+\s*/, "")));
   for (const paletteButton of paletteButtons) {
     const item = document.createElement("button");
     item.type = "button";
@@ -98,8 +98,8 @@ export function setupContextMenu(svg) {
     // Nahe einer Zimmerwand? Dann "Eckpunkt hinzufügen" anbieten
     edgeTarget = nearestRoomEdge(target, Math.max(12, state.view.w / 60));
     if (edgeTarget) {
-      const label = edgeTarget.room.room_number || edgeTarget.room.text || "Zimmer";
-      vertexItem.textContent = `Eckpunkt hinzufügen (${label})`;
+      const label = edgeTarget.room.room_number || edgeTarget.room.text || t("Zimmer");
+      vertexItem.textContent = t("Eckpunkt hinzufügen ({label})", { label });
       vertexItem.hidden = false;
     } else {
       vertexItem.hidden = true;
@@ -134,7 +134,7 @@ export function showWallEditor(item, index) {
     wallEditorEl = document.createElement("div");
     wallEditorEl.id = "wall-editor";
     wallEditorEl.innerHTML = `
-      <label for="wall-editor-input">Wand <span id="wall-editor-nr"></span> (m)</label>
+      <label for="wall-editor-input">${t("Wand {n} (m)", { n: '<span id="wall-editor-nr"></span>' })}</label>
       <input type="number" id="wall-editor-input" step="0.1" min="0.2">`;
     document.body.appendChild(wallEditorEl);
     wallEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -207,9 +207,9 @@ export function showCornerEditor(item, index) {
     cornerEditorEl = document.createElement("div");
     cornerEditorEl.id = "corner-editor";
     cornerEditorEl.innerHTML = `
-      <label for="corner-editor-input">Ecke <span id="corner-editor-nr"></span> – Winkel (°)</label>
+      <label for="corner-editor-input">${t("Ecke {n} – Winkel (°)", { n: '<span id="corner-editor-nr"></span>' })}</label>
       <input type="number" id="corner-editor-input" step="0.1" min="1" max="359">
-      <button type="button" id="corner-editor-auto" class="secondary">Automatisch</button>
+      <button type="button" id="corner-editor-auto" class="secondary">${t("Automatisch")}</button>
       <span id="corner-editor-state"></span>`;
     document.body.appendChild(cornerEditorEl);
     cornerEditorEl.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -228,14 +228,14 @@ export function showCornerEditor(item, index) {
   input.value = fixedValue != null
     ? Number(fixedValue)
     : Math.round(cornerInteriorAngle(points, index) * 10) / 10;
-  stateLabel.textContent = fixedValue != null ? "fest" : "automatisch";
+  stateLabel.textContent = fixedValue != null ? t("fest") : t("automatisch");
   input.onchange = () => {
     const value = Number(input.value);
     if (!Number.isFinite(value) || value < 1 || value > 359) return;
     const trial = structuredClone(item);
     applyCornerAngle(trial, index, value);
     if (roomPolygon(trial) && polygonSelfIntersects(trial.points)) {
-      showStatus(status(), "Mit diesem Winkel würden sich die Wände des Zimmers überschneiden.", "error");
+      showStatus(status(), t("Mit diesem Winkel würden sich die Wände des Zimmers überschneiden."), "error");
       showCornerEditor(item, index);  // bisherigen Wert wieder anzeigen
       return;
     }

@@ -4,6 +4,7 @@ import logging
 import os
 
 from . import config
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -70,12 +71,12 @@ def check_keytab(path: str, spn: str) -> str | None:
         _accept_credentials("", store)
     except gssapi.exceptions.GSSError as exc:
         log.warning("Keytab abgelehnt: %s", exc)
-        raise ValueError("Die Datei ist keine gültige Keytab oder enthält keine Schlüssel.") from exc
+        raise ValueError(tr("Die Datei ist keine gültige Keytab oder enthält keine Schlüssel.")) from exc
     try:
         if spn:
             _accept_credentials(spn, store)
     except gssapi.exceptions.GSSError:
-        return f"Die Keytab enthält keinen Schlüssel für den eingestellten Service-Principal '{spn}'."
+        return tr("Die Keytab enthält keinen Schlüssel für den eingestellten Service-Principal '{spn}'.", spn=spn)
     return None
 
 

@@ -6,6 +6,7 @@
    ohne Rand gezeichnet entsteht so ein nahtloser Übergang. */
 import { showStatus } from "../common.js";
 import { closestPointOnSegment, midPt, movePt, quadCentroid, unitVec } from "../geometry.js";
+import { t } from "../i18n.js";
 import { corridorPoints } from "../plan-render.js";
 import { snapToleranceWorld } from "./camera.js";
 import { typeDefaults } from "./objects.js";
@@ -175,7 +176,7 @@ export function coupleCorridor(item) {
     (e) => e !== item && e.type === "corridor" && corridorQuad(e)
   );
   if (!quad || !others.length) {
-    showStatus(status(), "Kein anderer Gangabschnitt zum Ankoppeln vorhanden.", "error");
+    showStatus(status(), t("Kein anderer Gangabschnitt zum Ankoppeln vorhanden."), "error");
     return;
   }
   let best = null;
@@ -193,15 +194,14 @@ export function coupleCorridor(item) {
   const b = closestPointOnQuadOutline(best.other, quad[ib]);
   if (Math.hypot(a.x - b.x, a.y - b.y) < GRID) {
     // Beide Ecken landeten auf derselben Stelle: aus dem Abschnitt würde ein Dreieck
-    showStatus(status(), "Ankoppeln hier nicht möglich: Der nächste Gangabschnitt liegt nur über Eck. "
-      + "Bitte den Abschnitt näher heranrücken oder passend drehen.", "error");
+    showStatus(status(), t("Ankoppeln hier nicht möglich: Der nächste Gangabschnitt liegt nur über Eck. Bitte den Abschnitt näher heranrücken oder passend drehen."), "error");
     return;
   }
   pushUndo();
   item.corners = quad.map((p, i) => (i === ia ? a : i === ib ? b : p));
   syncCorridorBBox(item);
   markDirty(); render(); renderProps(false);
-  showStatus(status(), "Gangabschnitt angekoppelt.", "success");
+  showStatus(status(), t("Gangabschnitt angekoppelt."), "success");
 }
 
 /** Abkoppeln: Abschnitt freistellen (leicht versetzen), danach frei verschiebbar. */
@@ -210,7 +210,7 @@ export function decoupleCorridor(item) {
   item.corners = item.corners.map((p) => ({ x: p.x + GRID * 3, y: p.y + GRID * 3 }));
   syncCorridorBBox(item);
   markDirty(); render(); renderProps(false);
-  showStatus(status(), "Gangabschnitt abgekoppelt (versetzt) – er lässt sich jetzt frei verschieben.", "info");
+  showStatus(status(), t("Gangabschnitt abgekoppelt (versetzt) – er lässt sich jetzt frei verschieben."), "info");
 }
 
 /** Neuen, eigenständigen Abschnitt an einer Endkante anfügen; die geteilte

@@ -68,6 +68,9 @@ def pruefen() -> None:
     # 0.22.0: bisherige Feiertage bleiben, neu hinzugekommene sind aus
     names = {h["name"] for h in user.call("GET", "/api/holidays?start=2026-01-01&end=2026-12-31")}
     assert len(names) == 16 and "Augsburger Friedensfest" in names and "Reformationstag" not in names, names
+    # 0.23.0: bleibt für alle deutsch, auch mit englischem Browser
+    assert settings["app.language"] == "de" and user.call("GET", "/api/me")["user"]["language"] == ""
+    assert user.call("GET", "/auth/language")["language"] == "de"
     form = {k: v for k, v in settings.items() if k.startswith(("app.", "booking."))}
     admin.call("PUT", "/api/admin/settings", form)
     # Seed-Plan der alten Version erfüllt die Regeln und lässt sich unverändert veröffentlichen

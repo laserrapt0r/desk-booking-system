@@ -13,6 +13,7 @@ from ... import geometry, roomio, settings_service
 from ...db import get_db
 from ...deps import require_perms
 from ...fields import Name, SortOrder, parse_json_file
+from ...i18n import tr
 from ...models import Floor, ParameterDefinition, Room, User
 from ...services import layout as layout_service
 from ...services.booking_rules import cancel_future_bookings, count_future_bookings, lock_desks_of_rooms
@@ -79,16 +80,16 @@ def _room_dict(db: Session, r: Room, include_desks: bool = True) -> dict:
     return data
 
 
-def _get_room(db: Session, room_id: int, detail: str = "Raum nicht gefunden.") -> Room:
+def _get_room(db: Session, room_id: int, detail: str | None = None) -> Room:
     room = db.get(Room, room_id)
     if room is None:
-        raise HTTPException(status_code=404, detail=detail)
+        raise HTTPException(status_code=404, detail=detail or tr("Raum nicht gefunden."))
     return room
 
 
 def _check_floor(db: Session, floor_id: int | None) -> None:
     if floor_id is not None and db.get(Floor, floor_id) is None:
-        raise HTTPException(status_code=404, detail="Stockwerk nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Stockwerk nicht gefunden."))
 
 
 # Für den Editor nötige, nicht geheime Einstellungen
@@ -126,7 +127,7 @@ def admin_get_room(room_id: int, db: Session = Depends(get_db),
 def create_room(payload: RoomPayload, db: Session = Depends(get_db),
                 _: User = Depends(require_perms("admin.rooms"))):
     if db.scalar(select(Room).where(Room.room_number == payload.room_number)):
-        raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
+        raise HTTPException(status_code=409, detail=tr("Die Kennung ist bereits vergeben."))
     _check_floor(db, payload.floor_id)
     room = Room(
         name=payload.name,
@@ -149,7 +150,7 @@ def update_room(room_id: int, payload: RoomUpdate, db: Session = Depends(get_db)
     changes = payload.model_dump(exclude_unset=True, exclude={"cancel_bookings"})
     if "room_number" in changes and db.scalar(
             select(Room).where(Room.room_number == payload.room_number, Room.id != room_id)):
-        raise HTTPException(status_code=409, detail="Die Kennung ist bereits vergeben.")
+        raise HTTPException(status_code=409, detail=tr("Die Kennung ist bereits vergeben."))
     _check_floor(db, payload.floor_id)
     cancelled = 0
     if not payload.is_active:
@@ -157,8 +158,7 @@ def update_room(room_id: int, payload: RoomUpdate, db: Session = Depends(get_db)
         future = count_future_bookings(db, room.id)
         if future and not payload.cancel_bookings:
             return JSONResponse(status_code=409, content={
-                "detail": f"BESTAETIGUNG_ERFORDERLICH: Der Bereich hat noch {future} künftige Buchung(en), "
-                          "die beim Deaktivieren storniert werden.",
+                "detail": tr("BESTAETIGUNG_ERFORDERLICH: Der Bereich hat noch {n} künftige Buchung(en), die beim Deaktivieren storniert werden.", n=future),
                 "future_bookings": future,
             })
         cancelled = cancel_future_bookings(db, room_id=room.id)
@@ -177,8 +177,7 @@ def delete_room(room_id: int, db: Session = Depends(get_db),
     if future:
         raise HTTPException(
             status_code=409,
-            detail=f"Der Bereich hat noch {future} zukünftige Buchung(en). "
-                   "Bitte zuerst stornieren oder den Bereich deaktivieren.",
+            detail=tr("Der Bereich hat noch {n} zukünftige Buchung(en). Bitte zuerst stornieren oder den Bereich deaktivieren.", n=future),
         )
     db.delete(room)
     return {"ok": True}
@@ -189,7 +188,7 @@ def apply_room_text_styles(room_id: int, db: Session = Depends(get_db),
                            _: User = Depends(require_perms("admin.rooms"))):
     """Wendet das Standard-Schriftbild auf alle Zimmer des Bereichs an
     (veröffentlichtes Layout und ggf. Entwurf)."""
-    room = _get_room(db, room_id, "Bereich nicht gefunden.")
+    room = _get_room(db, room_id, tr("Bereich nicht gefunden."))
     return {"updated": layout_service.apply_room_text_styles(db, room)}
 
 
@@ -242,7 +241,7 @@ def import_config(file: UploadFile, db: Session = Depends(get_db),
                   _: User = Depends(require_perms("admin.rooms"))):
     raw = file.file.read(MAX_IMPORT_SIZE + 1)
     if len(raw) > MAX_IMPORT_SIZE:
-        raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
+        raise HTTPException(status_code=422, detail=tr("Datei zu groß (max. 10 MB)."))
     data = parse_json_file(raw)
     try:
         result = roomio.import_rooms(db, data)

@@ -2,6 +2,7 @@
    Koordinatenumrechnung Bildschirm ↔ Anzeige ↔ Welt. */
 import { el } from "../common.js";
 import { quadCentroid, rotatedAabb } from "../geometry.js";
+import { t } from "../i18n.js";
 import { corridorPoints } from "../plan-render.js";
 import { hideWallEditor, setupContextMenu } from "./popups.js";
 import { render } from "./render.js";
@@ -86,7 +87,7 @@ export function updateView() {
   const scale = viewScale();
   gripRadius = Math.max(9, 7 / scale);
   const percent = Math.round((scale / viewScale(displaySurface())) * 100);
-  el("zoom-level").textContent = `${percent} %`;
+  el("zoom-level").textContent = t("{percent} %", { percent });
 }
 
 /** Radius der Griffe in Welt-px: 9 cm, in weit herausgezoomten Ansichten

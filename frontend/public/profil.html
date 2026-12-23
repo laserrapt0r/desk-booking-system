@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profil – Shared-Desk-Buchung</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/i18n-wait.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -17,6 +18,13 @@
     <div class="card" id="profile-card">
       <h2>Kontodaten</h2>
       <dl id="profile-data"></dl>
+      <div class="field">
+        <label for="language">Sprache</label>
+        <select id="language" aria-describedby="language-hint">
+          <option value="">Voreinstellung</option>
+        </select>
+        <span class="hint" id="language-hint">Gilt für die Oberfläche und für E-Mails an Sie.</span>
+      </div>
     </div>
 
     <div class="card" id="password-card" hidden>

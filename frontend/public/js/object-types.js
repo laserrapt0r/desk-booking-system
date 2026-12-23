@@ -18,53 +18,55 @@
      hover      – Mouseover im Buchungsplan standardmäßig an (null = Tisch,
                   zeigt stattdessen die Buchungen) */
 
+import { t } from "./i18n.js";
+
 const T = (label, color, w, h, hover, flags = {}) => ({ label, color, size: { w, h }, hover, ...flags });
 
 export const OBJECT_TYPES = {
-  room: T("Zimmer", "#f8fafc", 300, 400, false),
-  desk: T("Schreibtisch", null, 140, 80, null, { rotatable: true }),
-  meeting: T("Besprechungstisch", null, 220, 120, null, { rotatable: true }),
-  corridor: T("Gangabschnitt", "#e5e7eb", 300, 100, false),
-  wall: T("Wand", "#334155", 200, 8, false, { rotatable: true }),
-  door: T("Tür", "#b45309", 90, 12, false, { rotatable: true }),
-  window: T("Fenster", "#7dd3fc", 160, 12, false, { rotatable: true }),
-  cabinet: T("Schrank", "#a16207", 120, 45, false, { rotatable: true, furniture: true }),
-  locker: T("Spind-Schrank", "#94a3b8", 120, 50, true, { rotatable: true, furniture: true, freeLabel: true }),
-  supply_cabinet: T("Büromittelschrank", "#7c6f5a", 120, 50, false, { rotatable: true, furniture: true, freeLabel: true }),
-  copier: T("Kopierer", "#6b7280", 100, 60, true, { rotatable: true, furniture: true }),
-  server: T("Server", "#1e293b", 80, 120, true, { rotatable: true, furniture: true }),
-  stairs: T("Treppenhaus", "#cbd5e1", 250, 300, false, { rotatable: true }),
-  elevator: T("Aufzug", "#cbd5e1", 160, 180, true, { rotatable: true }),
-  label: T("Beschriftung", "#374151", 160, 30, false, { rotatable: true }),
-  zone: T("Zone", "#f1f5f9", 100, 100, false, { rotatable: true, legacy: true }),
-  fire_extinguisher: T("Feuerlöscher", "#dc2626", 26, 26, true, { rotatable: true, fixedColor: true }),
-  defibrillator: T("Defibrillator (Defi)", "#16a34a", 30, 30, true, { rotatable: true, fixedColor: true }),
-  first_aid: T("Erste-Hilfe-Koffer", "#16a34a", 30, 30, true, { rotatable: true, fixedColor: true }),
-  water_dispenser: T("Wasserspender", "#bfdbfe", 35, 35, true, { rotatable: true }),
-  kitchen: T("Küchenzeile", "#e7e5e4", 240, 60, true, { rotatable: true }),
-  coffee_machine: T("Kaffeemaschine", "#44403c", 35, 30, true, { rotatable: true }),
-  fridge: T("Kühlschrank", "#f1f5f9", 60, 65, true, { rotatable: true }),
-  dishwasher: T("Spülmaschine", "#e2e8f0", 60, 60, true, { rotatable: true }),
-  wc_women: T("WC Damen", "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
-  wc_men: T("WC Herren", "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
-  wc_accessible: T("WC barrierefrei", "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
-  shower: T("Dusche", "#1d4ed8", 40, 40, true, { rotatable: true }),
-  shredder: T("Aktenvernichter", "#52525b", 40, 35, true, { rotatable: true, furniture: true }),
-  escape_route_left: T("Fluchtweg links", "#15803d", 40, 20, true, { rotatable: true, fixedColor: true }),
-  escape_route_right: T("Fluchtweg rechts", "#15803d", 40, 20, true, { rotatable: true, fixedColor: true }),
-  viko_system: T("Viko-System", "#0f172a", 120, 15, true, { rotatable: true, furniture: true }),
-  kicker: T("Tischkicker", "#15803d", 140, 75, true, { rotatable: true, furniture: true }),
+  room: T(t("Zimmer"), "#f8fafc", 300, 400, false),
+  desk: T(t("Schreibtisch"), null, 140, 80, null, { rotatable: true }),
+  meeting: T(t("Besprechungstisch"), null, 220, 120, null, { rotatable: true }),
+  corridor: T(t("Gangabschnitt"), "#e5e7eb", 300, 100, false),
+  wall: T(t("Wand"), "#334155", 200, 8, false, { rotatable: true }),
+  door: T(t("Tür"), "#b45309", 90, 12, false, { rotatable: true }),
+  window: T(t("Fenster"), "#7dd3fc", 160, 12, false, { rotatable: true }),
+  cabinet: T(t("Schrank"), "#a16207", 120, 45, false, { rotatable: true, furniture: true }),
+  locker: T(t("Spind-Schrank"), "#94a3b8", 120, 50, true, { rotatable: true, furniture: true, freeLabel: true }),
+  supply_cabinet: T(t("Büromittelschrank"), "#7c6f5a", 120, 50, false, { rotatable: true, furniture: true, freeLabel: true }),
+  copier: T(t("Kopierer"), "#6b7280", 100, 60, true, { rotatable: true, furniture: true }),
+  server: T(t("Server"), "#1e293b", 80, 120, true, { rotatable: true, furniture: true }),
+  stairs: T(t("Treppenhaus"), "#cbd5e1", 250, 300, false, { rotatable: true }),
+  elevator: T(t("Aufzug"), "#cbd5e1", 160, 180, true, { rotatable: true }),
+  label: T(t("Beschriftung"), "#374151", 160, 30, false, { rotatable: true }),
+  zone: T(t("Zone"), "#f1f5f9", 100, 100, false, { rotatable: true, legacy: true }),
+  fire_extinguisher: T(t("Feuerlöscher"), "#dc2626", 26, 26, true, { rotatable: true, fixedColor: true }),
+  defibrillator: T(t("Defibrillator (Defi)"), "#16a34a", 30, 30, true, { rotatable: true, fixedColor: true }),
+  first_aid: T(t("Erste-Hilfe-Koffer"), "#16a34a", 30, 30, true, { rotatable: true, fixedColor: true }),
+  water_dispenser: T(t("Wasserspender"), "#bfdbfe", 35, 35, true, { rotatable: true }),
+  kitchen: T(t("Küchenzeile"), "#e7e5e4", 240, 60, true, { rotatable: true }),
+  coffee_machine: T(t("Kaffeemaschine"), "#44403c", 35, 30, true, { rotatable: true }),
+  fridge: T(t("Kühlschrank"), "#f1f5f9", 60, 65, true, { rotatable: true }),
+  dishwasher: T(t("Spülmaschine"), "#e2e8f0", 60, 60, true, { rotatable: true }),
+  wc_women: T(t("WC Damen"), "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
+  wc_men: T(t("WC Herren"), "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
+  wc_accessible: T(t("WC barrierefrei"), "#1d4ed8", 40, 40, true, { rotatable: true, fixedColor: true }),
+  shower: T(t("Dusche"), "#1d4ed8", 40, 40, true, { rotatable: true }),
+  shredder: T(t("Aktenvernichter"), "#52525b", 40, 35, true, { rotatable: true, furniture: true }),
+  escape_route_left: T(t("Fluchtweg links"), "#15803d", 40, 20, true, { rotatable: true, fixedColor: true }),
+  escape_route_right: T(t("Fluchtweg rechts"), "#15803d", 40, 20, true, { rotatable: true, fixedColor: true }),
+  viko_system: T(t("Viko-System"), "#0f172a", 120, 15, true, { rotatable: true, furniture: true }),
+  kicker: T(t("Tischkicker"), "#15803d", 140, 75, true, { rotatable: true, furniture: true }),
 };
 
 const entries = Object.entries(OBJECT_TYPES);
-const typesWith = (flag) => new Set(entries.filter(([, t]) => t[flag]).map(([k]) => k));
+const typesWith = (flag) => new Set(entries.filter(([, type]) => type[flag]).map(([k]) => k));
 
 /** Anzeigenamen je Typ. */
-export const TYPE_LABELS = Object.fromEntries(entries.map(([k, t]) => [k, t.label]));
+export const TYPE_LABELS = Object.fromEntries(entries.map(([k, type]) => [k, type.label]));
 
 /** Standardfarben der Layout-Elemente (Tische haben eigene Farben). */
 export const ELEMENT_COLORS = Object.fromEntries(
-  entries.filter(([, t]) => t.color).map(([k, t]) => [k, t.color]));
+  entries.filter(([, type]) => type.color).map(([k, type]) => [k, type.color]));
 
 export const ROTATABLE_TYPES = typesWith("rotatable");
 export const FURNITURE_TYPES = typesWith("furniture");
@@ -72,10 +74,10 @@ export const FREE_LABEL_TYPES = typesWith("freeLabel");
 export const FIXED_COLOR_TYPES = typesWith("fixedColor");
 
 /** Typen, die in Administration → Objekte konfigurierbar sind (ohne Altlasten). */
-export const CONFIGURABLE_TYPES = entries.filter(([, t]) => !t.legacy).map(([k]) => k);
+export const CONFIGURABLE_TYPES = entries.filter(([, type]) => !type.legacy).map(([k]) => k);
 
 /** Typen ohne Mouseover-Option (Tische zeigen stattdessen ihre Buchungen). */
-export const NO_HOVER_TYPES = new Set(entries.filter(([, t]) => t.hover === null).map(([k]) => k));
+export const NO_HOVER_TYPES = new Set(entries.filter(([, type]) => type.hover === null).map(([k]) => k));
 
 /** Werkseinstellungen (= Backend-DEFAULTS) für "Zurücksetzen". */
 export const FACTORY_SIZES = Object.fromEntries(

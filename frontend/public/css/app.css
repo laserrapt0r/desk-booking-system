@@ -141,6 +141,8 @@ h2 { font-size: 1.2rem; margin: 1.4rem 0 0.6rem; }
 .grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
+.i18n-wait body { visibility: hidden; }
+
 /* Formulare */
 label { display: block; font-weight: 600; margin-bottom: 0.2rem; }
 .field { margin-bottom: 0.9rem; }
@@ -644,3 +646,9 @@ footer.site {
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Sprachwahl auf der Anmeldeseite */
+.language-choice { display: flex; justify-content: center; gap: 1rem; margin: 1rem 0 0; }
+.link-button { background: none; border: 0; padding: 0.2rem; color: var(--primary); font-weight: 400; text-decoration: underline; }
+.link-button:hover { background: none; color: var(--primary-dark, var(--primary)); }
+.link-button[aria-current] { color: inherit; font-weight: 600; text-decoration: none; }

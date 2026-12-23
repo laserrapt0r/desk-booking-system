@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from . import config, geometry, mailer, settings_service
 from .db import SessionLocal
+from .i18n import fmt_date, fmt_datetime, mail_language, tr, use_language
 from .models import Booking, Presence
 from .services.booking_rules import STATUS_ACTIVE, clear_all_presence, purge_stale_presence, reset_auto_presence
 
@@ -102,19 +103,23 @@ def reminder_text(booking: Booking, app_name: str) -> tuple[str, str]:
     room = desk.room
     zimmer = geometry.zimmer_label_for_desk(desk)
     when = (
-        booking.start_at.strftime("%d.%m.%Y (ganztägig)")
+        tr("{date} (ganztägig)", date=fmt_date(booking.start_at))
         if booking.is_full_day
-        else f"{booking.start_at.strftime('%d.%m.%Y %H:%M')}–{booking.end_at.strftime('%H:%M')} Uhr"
+        else tr("{start}–{end} Uhr", start=fmt_datetime(booking.start_at), end=booking.end_at.strftime("%H:%M"))
     )
-    return f"Erinnerung: Buchung {desk.name}", (
-        f"Guten Tag {booking.user.display_name},\n\n"
-        f"dies ist eine Erinnerung an Ihre Schreibtischbuchung:\n\n"
-        f"  Schreibtisch: {desk.name}\n"
-        + (f"  Raum: {zimmer}\n" if zimmer else "")
-        + f"  Bereich: {room.name} ({room.room_number})\n"
-        f"  Zeitraum: {when}\n\n"
-        f"Viele Grüße\n{app_name}"
-    )
+    return tr("Erinnerung: Buchung {desk}", desk=desk.name), "\n".join([
+        tr("Guten Tag {name},", name=booking.user.display_name),
+        "",
+        tr("dies ist eine Erinnerung an Ihre Schreibtischbuchung:"),
+        "",
+        "  " + tr("Schreibtisch: {desk}", desk=desk.name),
+        *(["  " + tr("Raum: {room}", room=zimmer)] if zimmer else []),
+        "  " + tr("Bereich: {area} ({number})", area=room.name, number=room.room_number),
+        "  " + tr("Zeitraum: {period}", period=when),
+        "",
+        tr("Viele Grüße"),
+        app_name,
+    ])
 
 
 MAIL_PAUSE = timedelta(minutes=5)
@@ -157,7 +162,8 @@ def process_reminders() -> None:
                     continue
                 if not user.is_active:
                     continue
-                subject, body = reminder_text(booking, cfg["app.name"])
+                with use_language(mail_language(db, user.language)):
+                    subject, body = reminder_text(booking, cfg["app.name"])
                 try:
                     mailer.send_mail(db, user.email, subject, body, patience=300)
                     booking.reminder_sent = True

@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
 import { initAdmin } from "./admin-common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
@@ -37,8 +38,7 @@ async function load({ keepShown = false } = {}) {
     return;
   }
   document.getElementById("retention-hint").textContent =
-    `Buchungen werden ${data.retention_days} Tage nach ihrem Ende automatisch endgültig gelöscht. `
-    + `Frühester anzeigbarer Tag: ${fmtDate(data.earliest)}.`;
+    t("Buchungen werden {days} Tage nach ihrem Ende automatisch endgültig gelöscht. Frühester anzeigbarer Tag: {date}.", { days: data.retention_days, date: fmtDate(data.earliest) });
 
   document.getElementById("empty-hint").hidden = data.bookings.length > 0;
   // Nach einem Storno gleich viele Zeilen zeigen wie zuvor
@@ -54,11 +54,11 @@ function showMore(count = PAGE_SIZE) {
   const next = bookings.slice(shown, shown + count);
   shown += next.length;
   moreButton.hidden = shown >= bookings.length;
-  moreButton.textContent = `Weitere anzeigen (${shown} von ${bookings.length})`;
+  moreButton.textContent = t("Weitere anzeigen ({shown} von {total})", { shown, total: bookings.length });
   for (const b of next) {
     const row = document.createElement("tr");
     const badge = b.status === "active" ? "green" : "gray";
-    const statusLabel = b.status === "active" ? "aktiv" : "storniert";
+    const statusLabel = b.status === "active" ? t("aktiv") : t("storniert");
     row.innerHTML = `
       <td>${fmtBookingLabel(b)}</td>
       <th scope="row">${escapeHtml(b.desk_name)}</th>
@@ -72,14 +72,14 @@ function showMore(count = PAGE_SIZE) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "small danger";
-      button.textContent = "Aufheben";
+      button.textContent = t("Aufheben");
       button.setAttribute("aria-label",
-        `Buchung von ${b.booked_for} (${b.desk_name}, ${fmtBookingLabel(b)}) aufheben`);
+        t("Buchung von {person} ({desk}, {time}) aufheben", { person: b.booked_for, desk: b.desk_name, time: fmtBookingLabel(b) }));
       button.addEventListener("click", async () => {
-        if (!confirm(`Buchung von ${b.booked_for} für ${b.desk_name} (${fmtBookingLabel(b)}) wirklich aufheben?`)) return;
+        if (!confirm(t("Buchung von {person} für {desk} ({time}) wirklich aufheben?", { person: b.booked_for, desk: b.desk_name, time: fmtBookingLabel(b) }))) return;
         try {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
-          showStatus(status, "Die Buchung wurde aufgehoben.", "success");
+          showStatus(status, t("Die Buchung wurde aufgehoben."), "success");
           await load({ keepShown: true });
           refocus();
         } catch (err) {

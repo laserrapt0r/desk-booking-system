@@ -2,9 +2,13 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { escapeHtml, showStatus, appendUpload } from "./common.js";
+import { lang, locale, t } from "./i18n.js";
 import { bindSettingsForm, fillSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
+
+/** Tag und Monat: "1.5." bzw. "1 May". */
+const dayMonth = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: lang === "de" ? "numeric" : "short" });
 
 /** Feiertage als Kontrollkästchen; das Bundesland setzt sie nur vor. */
 async function buildHolidays() {
@@ -14,14 +18,11 @@ async function buildHolidays() {
     ...h.states.map((s) => names[s]),
     ...Object.entries(h.partial).map(([s, where]) => `${names[s]} (${where})`),
   ].join(", ");
-  const box = (h) => {
-    const [, month, day] = h.date.split("-").map(Number);
-    return `<div class="checkbox-row">
+  const box = (h) => `<div class="checkbox-row">
       <input type="checkbox" id="holiday-${h.key}" data-key="holidays.active" data-option="${h.key}">
       <label for="holiday-${h.key}">${escapeHtml(h.name)}
-        <span class="hint">${day}.${month}.${h.nationwide ? "" : ` · ${escapeHtml(scope(h))}`}</span></label>
+        <span class="hint">${dayMonth.format(new Date(h.date))}${h.nationwide ? "" : ` · ${escapeHtml(scope(h))}`}</span></label>
     </div>`;
-  };
   document.getElementById("holidays-nationwide").innerHTML = holidays.filter((h) => h.nationwide).map(box).join("");
   document.getElementById("holidays-regional").innerHTML = holidays.filter((h) => !h.nationwide).map(box).join("");
 
@@ -34,8 +35,9 @@ async function buildHolidays() {
       document.getElementById(`holiday-${h.key}`).checked = h.nationwide || h.states.includes(state);
     }
     const partial = holidays.filter((h) => h.partial[state]).map((h) => `${h.name} (${h.partial[state]})`);
-    document.getElementById("holiday-state-hint").textContent = `Häkchen für ${names[state]} gesetzt, noch nicht gespeichert.${
-      partial.length ? ` Bei Bedarf selbst anhaken: ${partial.join(", ")}.` : ""}`;
+    document.getElementById("holiday-state-hint").textContent = partial.length
+      ? t("Häkchen für {state} gesetzt, noch nicht gespeichert. Bei Bedarf selbst anhaken: {holidays}.", { state: names[state], holidays: partial.join(", ") })
+      : t("Häkchen für {state} gesetzt, noch nicht gespeichert.", { state: names[state] });
   });
 }
 
@@ -60,12 +62,12 @@ function setupCustomHolidays() {
     const row = document.createElement("div");
     row.className = "holiday-row";
     row.innerHTML = `
-      <label>Bezeichnung <input type="text" name="name" maxlength="100" required value="${escapeHtml(entry.name)}"></label>
-      <label>Von <input type="date" name="start" min="2000-01-01" max="2200-12-31" required value="${escapeHtml(entry.start)}"></label>
-      <label>Bis <input type="date" name="end" value="${escapeHtml(entry.end === entry.start ? "" : entry.end)}"></label>
-      <label class="inline"><input type="checkbox" name="yearly" ${entry.yearly ? "checked" : ""}> jährlich</label>
-      <button type="button" class="secondary small">Entfernen</button>`;
-    row.querySelector("button").setAttribute("aria-label", `${entry.name || "Neuen Feiertag"} entfernen`);
+      <label>${t("Bezeichnung")} <input type="text" name="name" maxlength="100" required value="${escapeHtml(entry.name)}"></label>
+      <label>${t("Von")} <input type="date" name="start" min="2000-01-01" max="2200-12-31" required value="${escapeHtml(entry.start)}"></label>
+      <label>${t("Bis")} <input type="date" name="end" value="${escapeHtml(entry.end === entry.start ? "" : entry.end)}"></label>
+      <label class="inline"><input type="checkbox" name="yearly" ${entry.yearly ? "checked" : ""}> ${t("jährlich")}</label>
+      <button type="button" class="secondary small">${t("Entfernen")}</button>`;
+    row.querySelector("button").setAttribute("aria-label", entry.name ? t("{name} entfernen", { name: entry.name }) : t("Neuen Feiertag entfernen"));
     row.querySelector("button").addEventListener("click", () => {
       row.remove();
       save();
@@ -95,7 +97,7 @@ async function init() {
   setupCustomHolidays();
   bindSettingsForm(document.getElementById("settings-form"), settings, status);
   if (lockSecurityFields(document.getElementById("settings-form"), me)) {
-    showStatus(status, `Basis-URL und Cookie-Schutz sind schreibgeschützt. ${FULL_ADMIN_HINT}`, "info");
+    showStatus(status, `${t("Basis-URL und Cookie-Schutz sind schreibgeschützt.")} ${FULL_ADMIN_HINT}`, "info");
   }
 
   document.getElementById("settings-import-form").addEventListener("submit", async (event) => {
@@ -105,12 +107,13 @@ async function init() {
     if (!input.files.length) return;
     const formData = new FormData();
     try {
-      await appendUpload(formData, "file", input.files[0], "Einstellungs-Datei");
+      await appendUpload(formData, "file", input.files[0], t("Einstellungs-Datei"));
       const data = await api("/api/admin/settings/import", { method: "POST", formData });
-      const skipped = data.skipped.length ? ` Übersprungen: ${data.skipped.join(", ")}` : "";
+      const skipped = data.skipped.length ? ` ${t("Übersprungen: {list}", { list: data.skipped.join(", ") })}` : "";
       const cleared = data.cleared?.length
-        ? ` Anderer Server als bisher – bitte neu eingeben: ${data.cleared.join(", ")}.` : "";
-      showStatus(result, `${data.imported} Einstellungen importiert.${skipped}${cleared}`, cleared ? "warning" : "success");
+        ? ` ${t("Anderer Server als bisher – bitte neu eingeben: {list}.", { list: data.cleared.join(", ") })}` : "";
+      const imported = data.imported === 1 ? t("1 Einstellung importiert.") : t("{n} Einstellungen importiert.", { n: data.imported });
+      showStatus(result, `${imported}${skipped}${cleared}`, cleared ? "warning" : "success");
       input.value = "";
       // Sonst schriebe das nächste Speichern die alten Werte des Formulars zurück
       fillSettings(document.getElementById("settings-form"), await api("/api/admin/settings"));

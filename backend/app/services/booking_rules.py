@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import settings_service
+from ..i18n import fmt_date, tr
 from ..models import Booking, Desk, Presence, Role, RolePermission
 
 STATUS_ACTIVE = "active"
@@ -23,13 +24,13 @@ def validate_date_in_range(db: Session, day: date, *, for_booking: bool, cfg: di
     if day > horizon:
         raise HTTPException(
             status_code=422,
-            detail=f"Buchungen sind nur bis {horizon.strftime('%d.%m.%Y')} im Voraus möglich.",
+            detail=tr("Buchungen sind nur bis {date} im Voraus möglich.", date=fmt_date(horizon)),
         )
     if day < today:
         if for_booking:
-            raise HTTPException(status_code=422, detail="Buchungen in der Vergangenheit sind nicht möglich.")
+            raise HTTPException(status_code=422, detail=tr("Buchungen in der Vergangenheit sind nicht möglich."))
         if not cfg["booking.history_enabled"]:
-            raise HTTPException(status_code=422, detail="Die Vergangenheitsansicht ist deaktiviert.")
+            raise HTTPException(status_code=422, detail=tr("Die Vergangenheitsansicht ist deaktiviert."))
 
 
 def cancel_future_bookings(
@@ -132,9 +133,7 @@ def ensure_presence_consent(db: Session, shown: PresenceShown | None) -> None:
     visibility = settings_service.get(db, "presence.visibility")
     audience = presence_audience(db) if visibility == "permission" else []
     if (visibility, audience) != (shown.visibility, shown.audience):
-        raise HTTPException(status_code=409, detail=(
-            "Wer die Anwesenheitsliste sieht, wurde inzwischen geändert. Bitte prüfen Sie die Angabe "
-            "auf der Startseite und bestätigen Sie erneut."))
+        raise HTTPException(status_code=409, detail=tr("Wer die Anwesenheitsliste sieht, wurde inzwischen geändert. Bitte prüfen Sie die Angabe auf der Startseite und bestätigen Sie erneut."))
 
 
 def reset_auto_presence(db: Session, until: datetime) -> None:

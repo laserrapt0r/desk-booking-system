@@ -2,48 +2,49 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, guard, refocus } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
-const STATUSES = [["new", "neu"], ["in_progress", "in Bearbeitung"], ["resolved", "behoben"]];
+const STATUSES = [["new", t("neu")], ["in_progress", t("in Bearbeitung")], ["resolved", t("behoben")]];
 
 async function load() {
   const reports = await api("/api/admin/bugreports");
   const box = document.getElementById("reports");
   // Angefangene Kommentare zu anderen Meldungen überstehen das Neuzeichnen
-  const drafts = [...box.querySelectorAll("textarea")].filter((t) => t.value).map((t) => [t.id, t.value]);
-  box.innerHTML = reports.length ? "" : '<p class="card hint">Keine Fehlermeldungen vorhanden.</p>';
+  const drafts = [...box.querySelectorAll("textarea")].filter((field) => field.value).map((field) => [field.id, field.value]);
+  box.innerHTML = reports.length ? "" : `<p class="card hint">${t("Keine Fehlermeldungen vorhanden.")}</p>`;
   for (const report of reports) {
     const card = document.createElement("div");
     card.className = "card";
     const images = report.images
       .map((img) => `<a href="/api/admin/bugreports/${report.id}/images/${img.id}" target="_blank" rel="noopener">
-        <img src="/api/admin/bugreports/${report.id}/images/${img.id}" alt="Screenshot: ${escapeHtml(img.filename)}"
+        <img src="/api/admin/bugreports/${report.id}/images/${img.id}" alt="${t("Screenshot: {file}", { file: escapeHtml(img.filename) })}"
              class="bug-shot"></a>`)
       .join("");
     card.innerHTML = `
       <div class="flex-row">
         <strong>#${report.id} ${escapeHtml(report.title)}</strong>
-        <span class="hint">von ${escapeHtml(report.created_by)} am ${escapeHtml(report.created_at)}</span>
+        <span class="hint">${t("von {name} am {date}", { name: escapeHtml(report.created_by), date: escapeHtml(report.created_at) })}</span>
         <span class="flex-spacer"></span>
-        <label for="status-${report.id}" class="hint">Status</label>
+        <label for="status-${report.id}" class="hint">${t("Status")}</label>
         <select id="status-${report.id}" data-status="${report.id}" class="w-auto">
           ${STATUSES.map(([value, label]) =>
             `<option value="${value}" ${report.status === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
-        <button type="button" class="small danger" data-delete="${report.id}">Löschen</button>
+        <button type="button" class="small danger" data-delete="${report.id}">${t("Löschen")}</button>
       </div>
-      ${report.description ? `<p><strong>Beschreibung:</strong><br>${escapeHtml(report.description).replaceAll("\n", "<br>")}</p>` : ""}
-      ${report.steps ? `<p><strong>Schritte zum Nachvollziehen:</strong><br>${escapeHtml(report.steps).replaceAll("\n", "<br>")}</p>` : ""}
+      ${report.description ? `<p><strong>${t("Beschreibung:")}</strong><br>${escapeHtml(report.description).replaceAll("\n", "<br>")}</p>` : ""}
+      ${report.steps ? `<p><strong>${t("Schritte zum Nachvollziehen:")}</strong><br>${escapeHtml(report.steps).replaceAll("\n", "<br>")}</p>` : ""}
       ${images ? `<div>${images}</div>` : ""}
-      <h3>Kommentare</h3>
+      <h3>${t("Kommentare")}</h3>
       ${report.comments.length ? `<ul class="plain-list">${report.comments.map((c) =>
         `<li class="hint">${escapeHtml(c.created_at)} – ${escapeHtml(c.author)}:<br>${escapeHtml(c.text).replaceAll("\n", "<br>")}</li>`).join("")}</ul>`
-        : '<p class="hint">Noch keine Kommentare.</p>'}
+        : `<p class="hint">${t("Noch keine Kommentare.")}</p>`}
       <div class="field">
-        <label for="comment-${report.id}">Kommentar hinzufügen <span class="hint">(auch für die meldende Person sichtbar)</span></label>
+        <label for="comment-${report.id}">${t("Kommentar hinzufügen")} <span class="hint">${t("(auch für die meldende Person sichtbar)")}</span></label>
         <textarea id="comment-${report.id}" rows="2" maxlength="8000"></textarea>
       </div>
-      <button type="button" class="small secondary" data-comment="${report.id}">Kommentar speichern</button>`;
+      <button type="button" class="small secondary" data-comment="${report.id}">${t("Kommentar speichern")}</button>`;
     box.appendChild(card);
   }
   for (const [id, text] of drafts) {
@@ -61,7 +62,7 @@ function setupDelegation(box) {
     await api(`/api/admin/bugreports/${select.dataset.status}`, {
       method: "PUT", body: { status: select.value },
     });
-    showStatus(status, "Status aktualisiert.", "success");
+    showStatus(status, t("Status aktualisiert."), "success");
   }, status));
   box.addEventListener("click", guard(async (event) => {
     const commentButton = event.target.closest("[data-comment]");
@@ -69,13 +70,13 @@ function setupDelegation(box) {
       const textarea = document.getElementById(`comment-${commentButton.dataset.comment}`);
       const text = textarea.value.trim();
       if (!text) {
-        showStatus(status, "Bitte zuerst einen Kommentartext eingeben.", "error");
+        showStatus(status, t("Bitte zuerst einen Kommentartext eingeben."), "error");
         return;
       }
       await api(`/api/admin/bugreports/${commentButton.dataset.comment}/comments`, {
         method: "POST", body: { text },
       });
-      showStatus(status, "Kommentar gespeichert.", "success");
+      showStatus(status, t("Kommentar gespeichert."), "success");
       textarea.value = "";
       await load();
       refocus(`[data-comment="${commentButton.dataset.comment}"]`);
@@ -83,9 +84,9 @@ function setupDelegation(box) {
     }
     const deleteButton = event.target.closest("[data-delete]");
     if (deleteButton) {
-      if (!confirm("Fehlermeldung inklusive Anhängen löschen?")) return;
+      if (!confirm(t("Fehlermeldung inklusive Anhängen löschen?"))) return;
       await api(`/api/admin/bugreports/${deleteButton.dataset.delete}`, { method: "DELETE" });
-      showStatus(status, "Fehlermeldung gelöscht.", "success");
+      showStatus(status, t("Fehlermeldung gelöscht."), "success");
       await load();
       refocus();
     }

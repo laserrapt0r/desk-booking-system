@@ -265,6 +265,15 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             + "}') ON CONFLICT (key) DO NOTHING",
         ],
     ),
+    (
+        "0.23.0",
+        [
+            # Mehrsprachigkeit: Bestehende Installationen bleiben für alle deutsch, bis die
+            # Administration oder die einzelne Person etwas anderes wählt
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(8) NOT NULL DEFAULT ''",
+            "INSERT INTO settings (key, value) VALUES ('app.language', '\"de\"') ON CONFLICT (key) DO NOTHING",
+        ],
+    ),
 ]
 
 

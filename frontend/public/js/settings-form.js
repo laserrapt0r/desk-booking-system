@@ -6,6 +6,7 @@
    Versteckte Felder mit data-json enthalten Listen; nach dem Füllen melden sie "filled". */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
+import { t } from "./i18n.js";
 
 // Sicherheitskritische Einstellungen (Spiegel von settings_service.SECURITY_CRITICAL_*):
 // ändern dürfen sie nur Volladministratoren; das Backend antwortet sonst mit 403.
@@ -14,7 +15,7 @@ const CRITICAL_KEYS = new Set([
   "mail.host", "mail.port", "mail.security", "mail.username", "mail.password",
   "mail.use_client_cert", "app.base_url", "security.cookie_secure",
 ]);
-export const FULL_ADMIN_HINT = "Nur Volladministratoren (alle Administrationsrechte) dürfen dies ändern.";
+export const FULL_ADMIN_HINT = t("Nur Volladministratoren (alle Administrationsrechte) dürfen dies ändern.");
 
 export function isSecurityCritical(key) {
   return CRITICAL_KEYS.has(key) || CRITICAL_PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -90,7 +91,7 @@ export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}
       const body = Object.fromEntries(Object.entries(values)
         .filter(([key, value]) => !same(value, loaded.get(form)[key])));
       await api("/api/admin/settings", { method: "PUT", body });
-      showStatus(statusElement, "Einstellungen gespeichert.", "success");
+      showStatus(statusElement, t("Einstellungen gespeichert."), "success");
       // Aktuellen Stand zeigen, auch inzwischen von anderen Geändertes; Passwortfelder
       // werden dabei geleert (leer = unverändert)
       const fresh = await api("/api/admin/settings");

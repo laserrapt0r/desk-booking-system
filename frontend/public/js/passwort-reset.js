@@ -1,7 +1,9 @@
 /* Passwort-vergessen: Link anfordern bzw. (mit Token aus der URL) neues Passwort setzen. */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
+import { t } from "./i18n.js";
 
+document.title = t("Passwort zurücksetzen");
 const status = document.getElementById("reset-status");
 // Token kommt als URL-Fragment (#token=…), damit es nicht in Server-/Proxy-Logs
 // landet; ?token= wird übergangsweise noch akzeptiert (ältere Mails).
@@ -35,7 +37,7 @@ document.getElementById("confirm-form").addEventListener("submit", async (event)
   event.preventDefault();
   const password = document.getElementById("new-password").value;
   if (password !== document.getElementById("new-password2").value) {
-    showStatus(status, "Die Passwörter stimmen nicht überein.", "error");
+    showStatus(status, t("Die Passwörter stimmen nicht überein."), "error");
     return;
   }
   try {
@@ -43,7 +45,7 @@ document.getElementById("confirm-form").addEventListener("submit", async (event)
       method: "POST",
       body: { token, new_password: password },
     });
-    showStatus(status, "Das Passwort wurde gesetzt. Sie können sich jetzt anmelden.", "success");
+    showStatus(status, t("Das Passwort wurde gesetzt. Sie können sich jetzt anmelden."), "success");
     setTimeout(() => { location.href = "/login.html"; }, 1500);
   } catch (err) {
     showStatus(status, err.message, "error");

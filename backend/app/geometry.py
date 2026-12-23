@@ -7,16 +7,22 @@ Prüfung der gedrehten Rechtecke, identisch zum Editor (frontend/public/js/geome
 """
 import math
 
+from .i18n import tr
+
 # Einrichtung, die der Überlappungsprüfung unterliegt (Sicherheits-Icons sind
 # wandmontiert und ausgenommen)
 FURNITURE_ELEMENT_TYPES = ("cabinet", "locker", "server", "copier", "supply_cabinet",
                            "shredder", "viko_system", "kicker")
 
 FURNITURE_LABELS = {
-    "cabinet": "Schrank", "locker": "Spind", "server": "Server",
-    "copier": "Kopierer", "supply_cabinet": "Büromittelschrank",
-    "viko_system": "Viko-System", "kicker": "Tischkicker",
-    "shredder": "Aktenvernichter",
+    "cabinet": "Schrank",  # tr
+    "locker": "Spind",  # tr
+    "server": "Server",  # tr
+    "copier": "Kopierer",  # tr
+    "supply_cabinet": "Büromittelschrank",  # tr
+    "viko_system": "Viko-System",  # tr
+    "kicker": "Tischkicker",  # tr
+    "shredder": "Aktenvernichter",  # tr
 }
 
 
@@ -178,28 +184,28 @@ def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
     errors: list[str] = []
     if not room_rects(layout):
         if any(d.get("is_active", True) for d in desks):
-            errors.append("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
+            errors.append(tr("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren."))
         return errors
 
     for zimmer in room_rects(layout):
         if polygon_self_intersects(zimmer.get("points") or []):
             name = zimmer.get("room_number") or zimmer.get("text") or zimmer.get("id")
-            errors.append(f"Die Wände von Zimmer '{name}' überschneiden sich.")
+            errors.append(tr("Die Wände von Zimmer '{name}' überschneiden sich.", name=name))
 
     furniture: list[tuple[str, tuple, list[tuple]]] = []
     for desk in desks:
         if not desk.get("is_active", True):
             continue
         if not center_in_any_room(layout, desk["x"], desk["y"], desk["w"], desk["h"]):
-            errors.append(f"Schreibtisch '{desk['name']}' liegt außerhalb eines Zimmers.")
-        furniture.append((f"Schreibtisch '{desk['name']}'", *_shape(desk)))
+            errors.append(tr("Schreibtisch '{name}' liegt außerhalb eines Zimmers.", name=desk["name"]))
+        furniture.append((tr("Schreibtisch '{name}'", name=desk["name"]), *_shape(desk)))
     for element in (layout or {}).get("elements", []):
         if element.get("type") in FURNITURE_ELEMENT_TYPES:
-            kind = FURNITURE_LABELS.get(element.get("type"), "Objekt")
+            kind = tr(FURNITURE_LABELS[element["type"]])
             label = f"{kind} '{element.get('text') or element.get('id')}'"
             furniture.append((label, *_shape(element)))
     for i, (name_a, box_a, corners_a) in enumerate(furniture):
         for name_b, box_b, corners_b in furniture[i + 1:]:
             if _aabb_overlap(box_a, box_b) and rects_overlap(corners_a, corners_b):
-                errors.append(f"{name_a} überlappt mit {name_b}.")
+                errors.append(tr("{a} überlappt mit {b}.", a=name_a, b=name_b))
     return errors

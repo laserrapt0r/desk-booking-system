@@ -483,6 +483,25 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 - Schreibtische liegen **nicht** im Layout, sondern als eigene Datensätze (`desks`),
   da Buchungen auf sie verweisen.
 
+## 7b. Mehrsprachigkeit
+
+Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen in
+`frontend/public/lang/en.json` und `backend/app/lang/en.json`; ohne Eintrag erscheint Deutsch.
+
+- **Oberfläche** (`js/i18n.js`): `t("Text {name}", { name })`; Werte für `innerHTML` vorher
+  maskieren. `translateTree()` übersetzt die Texte der HTML-Seiten beim Laden. Enthält ein Satz
+  Auszeichnung, darf der ganze Inhalt des Elements als Schlüssel dienen. `tName()` übersetzt nur
+  mitgelieferte Namen aus der Datenbank (Systemrollen, Merkmale; Schlüssel `name:…`);
+  gespeichert bleiben sie deutsch.
+- **Server** (`i18n.py`): `tr("Text {name}", name=…)`, nie auf Modulebene. Die Middleware setzt die
+  Sprache je Anfrage (Cookie `sdb_lang`, sonst `Accept-Language`), Hintergrundmails nutzen
+  `use_language(mail_language(db, user.language))`.
+- Der erste Parameter ist immer **ein** Text in doppelten Anführungszeichen, denn
+  `tests/i18n_check.py` liest ihn aus dem Quelltext und meldet fehlende und ungenutzte Einträge.
+- **Weitere Sprache:** beide `lang/<code>.json`, `LANGUAGES` in `i18n.js` und `i18n.py`, die
+  Schreibweise von Datum und Zahlen (`locale`, `fmt_date`), `LanguagePayload` in `routers/auth.py`
+  und das Auswahlfeld in `einstellungen.html`.
+
 ## 8. Einstellungsschlüssel (`settings_service.DEFAULTS`)
 
 | Schlüssel | Default | Bedeutung |
@@ -497,6 +516,8 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | `booking.limit_others_per_day` | 6 | Tageslimit Buchungen für andere (intern+extern) je buchender Person (0 = unbegrenzt) |
 | `booking.history_enabled` | false | Vergangenheitsansicht |
 | `holidays.active` | bundesweite | angezeigte Feiertage (`{schlüssel: bool}`); Katalog für die Auswahl: `GET /api/admin/holidays` |
+| `holidays.custom` | [] | eigene Feiertage und Zeiträume: `[{name, start, end, yearly}]`, höchstens 200 |
+| `app.language` | "auto" | Sprache ohne eigene Wahl (`auto`, `de`, `en`); `users.language` geht vor |
 | `presence.visibility` | "all" | Anwesenheitsliste: `all`, `permission` (Recht `presence.view`) oder `off`; Ausschalten und Erweitern leeren die Liste (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
 | `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |

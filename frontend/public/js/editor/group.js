@@ -4,6 +4,7 @@
    die Platzierungsregeln eingehalten sind. */
 import { el, showStatus } from "../common.js";
 import { itemCenter, pointInRoom, polygonInnerPoint, polygonsOverlap, roomCorners, roomPolygon, rotatePointAround, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
+import { t } from "../i18n.js";
 import { FURNITURE_TYPES } from "../object-types.js";
 import { centerViewOn, contentBBox, currentViewAngle } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
@@ -152,7 +153,8 @@ function insertCopies(copies, { dx, dy }) {
       if (ref.type === "room") {
         cleared ||= Boolean(ref.room_number);
         ref.room_number = "";
-        if (/^Zimmer \d+$/.test(ref.text || "")) ref.text = nextRoomText();
+        // Vorgabenamen beider Sprachen: der Plan kann in der anderen angelegt sein
+        if (/^(Zimmer|Room) \d+$/.test(ref.text || "")) ref.text = nextRoomText();
       }
       state.layout.elements.push(ref);
     }
@@ -162,15 +164,16 @@ function insertCopies(copies, { dx, dy }) {
   const shown = state.worldTransform.transformPoint(new DOMPoint(...Object.values(itemCenter(copies[0].ref))));
   const { x, y, w, h } = state.view;
   if (shown.x < x || shown.x > x + w || shown.y < y || shown.y > y + h) centerViewOn(copies[0].ref);
-  showStatus(status(), (copies.length === 1 ? "Kopie eingefügt." : `Kopie mit ${copies.length} Objekten eingefügt – sie ist als Ganzes ausgewählt.`)
-    + (cleared ? " Raumnummern und feste Zuweisungen wurden nicht übernommen, bitte neu vergeben." : ""), "success");
+  const inserted = copies.length === 1 ? t("Kopie eingefügt.") : t("Kopie mit {n} Objekten eingefügt – sie ist als Ganzes ausgewählt.", { n: copies.length });
+  showStatus(status(), cleared
+    ? `${inserted} ${t("Raumnummern und feste Zuweisungen wurden nicht übernommen, bitte neu vergeben.")}` : inserted, "success");
 }
 
 function insertNearby(entries) {
   const copies = cloneEntries(entries);
   const offset = findFreeOffset(copies);
   if (!offset) {
-    showStatus(status(), "Kein freier Platz für die Kopie gefunden. Bitte Zimmer vergrößern oder Objekte verschieben.", "error");
+    showStatus(status(), t("Kein freier Platz für die Kopie gefunden. Bitte Zimmer vergrößern oder Objekte verschieben."), "error");
     return;
   }
   insertCopies(copies, offset);
@@ -188,7 +191,9 @@ export function copySelection() {
   if (!entries.length) return;
   clipboard = cloneEntries(entries);
   updateGroupActions();
-  showStatus(status(), `${entries.length === 1 ? "Objekt" : `${entries.length} Objekte`} kopiert – einfügen mit Strg+V oder per Rechtsklick an einer Stelle.`, "success");
+  showStatus(status(), entries.length === 1
+    ? t("Objekt kopiert – einfügen mit Strg+V oder per Rechtsklick an einer Stelle.")
+    : t("{n} Objekte kopiert – einfügen mit Strg+V oder per Rechtsklick an einer Stelle.", { n: entries.length }), "success");
 }
 
 /** Zwischenablage einfügen: an der Stelle `at` (Rechtsklick) oder am nächsten freien Platz. */
@@ -214,7 +219,7 @@ export function pasteClipboard(at = null) {
     }
   }
   if (!placementChecker(copies)(dx, dy)) {
-    showStatus(status(), "An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen, Einrichtung darf sich nicht überlappen.", "error");
+    showStatus(status(), t("An dieser Stelle nicht möglich: Tische müssen in einem Zimmer liegen, Einrichtung darf sich nicht überlappen."), "error");
     return;
   }
   insertCopies(copies, { dx, dy });
@@ -284,7 +289,7 @@ export function rotateSelection(degrees) {
   const turned = cloneEntries(entries);
   for (const { ref } of turned) rotateItem(ref, center, normalized(degrees));
   if (!placementChecker(turned, { ignore: new Set(entries.map((e) => e.ref)) })(0, 0)) {
-    showStatus(status(), "Drehen hier nicht möglich: Tische lägen außerhalb eines Zimmers oder Einrichtung würde sich überlappen.", "error");
+    showStatus(status(), t("Drehen hier nicht möglich: Tische lägen außerhalb eines Zimmers oder Einrichtung würde sich überlappen."), "error");
     return;
   }
   pushUndo();

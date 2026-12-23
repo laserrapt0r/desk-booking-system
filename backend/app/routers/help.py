@@ -18,21 +18,24 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .. import config
 from ..deps import get_current_user
+from ..i18n import SOURCE, current_language, tr
 from ..models import User
 
 router = APIRouter(prefix="/api/help")
 
 # Whitelist der abrufbaren Dokumente (verhindert Path Traversal):
-# key -> (Dateiname, Titel, Sichtbarkeitsstufe)
+# key -> (Titel, Dateiname, Sichtbarkeitsstufe)
 DOCUMENTS = {
-    "benutzerhandbuch": ("BENUTZERHANDBUCH.md", "Benutzerhandbuch", "user"),
-    "adminhandbuch": ("ADMINHANDBUCH.md", "Adminhandbuch", "admin"),
-    "features": ("FEATUREUEBERSICHT.md", "Featureübersicht", "admin"),
-    "changelog": ("CHANGELOG.md", "Changelog", "fulladmin"),
-    "anforderungen": ("ANFORDERUNGEN.md", "Anforderungen", "fulladmin"),
-    "userstories": ("USER_STORIES.md", "User Stories", "fulladmin"),
-    "quellcode": ("QUELLCODE_REFERENZ.md", "Quellcode-Referenz", "fulladmin"),
+    "benutzerhandbuch": ("Benutzerhandbuch", "BENUTZERHANDBUCH.md", "user"),  # tr
+    "adminhandbuch": ("Adminhandbuch", "ADMINHANDBUCH.md", "admin"),  # tr
+    "features": ("Featureübersicht", "FEATUREUEBERSICHT.md", "admin"),  # tr
+    "changelog": ("Changelog", "CHANGELOG.md", "fulladmin"),  # tr
+    "anforderungen": ("Anforderungen", "ANFORDERUNGEN.md", "fulladmin"),  # tr
+    "userstories": ("User Stories", "USER_STORIES.md", "fulladmin"),  # tr
+    "quellcode": ("Quellcode-Referenz", "QUELLCODE_REFERENZ.md", "fulladmin"),  # tr
 }
+# Übersetzte Fassungen; alle übrigen Dokumente gibt es nur auf Deutsch
+TRANSLATIONS = {("en", "benutzerhandbuch"): "en/USER_GUIDE.md"}
 
 
 def _allowed(user: User, level: str) -> bool:
@@ -46,25 +49,29 @@ def _allowed(user: User, level: str) -> bool:
 @router.get("/docs")
 def list_docs(user: User = Depends(get_current_user)):
     available = []
-    for key, (filename, title, level) in DOCUMENTS.items():
+    for key, (title, filename, level) in DOCUMENTS.items():
         if _allowed(user, level) and os.path.isfile(os.path.join(config.DOCS_DIR, filename)):
-            available.append({"key": key, "title": title})
+            available.append({"key": key, "title": tr(title)})
     return available
 
 
 @router.get("/docs/{key}")
 def get_doc(key: str, user: User = Depends(get_current_user)):
     if key not in DOCUMENTS:
-        raise HTTPException(status_code=404, detail="Dokument nicht gefunden.")
-    filename, title, level = DOCUMENTS[key]
+        raise HTTPException(status_code=404, detail=tr("Dokument nicht gefunden."))
+    title, filename, level = DOCUMENTS[key]
     if not _allowed(user, level):
-        raise HTTPException(status_code=404, detail="Dokument nicht gefunden.")
-    path = os.path.join(config.DOCS_DIR, filename)
+        raise HTTPException(status_code=404, detail=tr("Dokument nicht gefunden."))
+    translated = os.path.join(config.DOCS_DIR, TRANSLATIONS.get((current_language(), key), ""))
+    german_only = current_language() != SOURCE and not os.path.isfile(translated)
+    path = translated if os.path.isfile(translated) else os.path.join(config.DOCS_DIR, filename)
     if not os.path.isfile(path):
-        raise HTTPException(status_code=404, detail="Dokument nicht vorhanden.")
+        raise HTTPException(status_code=404, detail=tr("Dokument nicht vorhanden."))
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    return {"key": key, "title": title, "html": render_markdown(text)}
+    hint = tr("Dieses Dokument gibt es nur auf Deutsch.")
+    note = f"<p><strong>{hint}</strong></p>\n" if german_only else ""
+    return {"key": key, "title": tr(title), "html": note + render_markdown(text)}
 
 
 def render_markdown(text: str) -> str:

@@ -1,12 +1,13 @@
 /* Listenansicht der Schreibtische mit Such- und Ausstattungsfiltern. */
-import { el, escapeHtml } from "../common.js";
+import { compareNames, el, escapeHtml } from "../common.js";
+import { t, tName } from "../i18n.js";
 import { openDialog } from "./dialog.js";
 import { centerPlanOnZimmer } from "./plan.js";
 import { STATE_LABELS, deskState, state, zimmerContaining } from "./state.js";
 
 export function paramsText(params) {
   return Object.entries(params || {})
-    .map(([k, v]) => `${k}: ${v === "true" ? "ja" : v === "false" ? "nein" : v}`)
+    .map(([k, v]) => `${tName(k)}: ${v === "true" ? t("ja") : v === "false" ? t("nein") : v}`)
     .join(", ") || "–";
 }
 
@@ -74,25 +75,25 @@ export function renderList() {
   const sortedGroups = [...groups.values()].sort((a, b) => {
     // Tische ohne Zimmer bzw. unbenannte Zimmer ("Raum –") ans Ende
     if (!a.zimmer || !b.zimmer) return Number(!a.zimmer) - Number(!b.zimmer);
-    return a.zimmer.localeCompare(b.zimmer, "de", { numeric: true });
+    return compareNames(a.zimmer, b.zimmer);
   });
 
   for (const { key, zimmerEl, zimmer, desks } of sortedGroups) {
     const groupRow = document.createElement("tr");
     groupRow.className = "desk-group";
     groupRow.dataset.group = key;
-    groupRow.innerHTML = `<th scope="colgroup" colspan="5">Raum ${escapeHtml(zimmer || "–")}</th>`;
+    groupRow.innerHTML = `<th scope="colgroup" colspan="5">${t("Raum {room}", { room: escapeHtml(zimmer || "–") })}</th>`;
     tbody.appendChild(groupRow);
 
-    desks.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+    desks.sort((a, b) => compareNames(a.name, b.name));
     for (const desk of desks) {
       const occupancy = deskState(desk);
       const stateLabel = occupancy === "assigned" && desk.assigned_to
-        ? `fest: ${desk.assigned_to}` : STATE_LABELS[occupancy];
+        ? t("fest: {name}", { name: desk.assigned_to }) : STATE_LABELS[occupancy];
       const badge = occupancy === "free" ? "green"
         : ["partial", "inactive", "unknown"].includes(occupancy) ? "gray"
         : occupancy === "assigned" ? "blue" : "red";
-      const typeHint = desk.desk_type === "meeting" ? " (Besprechungstisch)" : "";
+      const typeHint = desk.desk_type === "meeting" ? ` (${t("Besprechungstisch")})` : "";
       const row = document.createElement("tr");
       row.innerHTML = `
         <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
@@ -119,7 +120,7 @@ export function renderList() {
         details.type = "button";
         details.dataset.focusKey = `list-${desk.id}`;
         details.className = "small";
-        details.textContent = "Details / Buchen";
+        details.textContent = t("Details / Buchen");
         details.addEventListener("click", () => openDialog(desk));
         actions.append(details);
       }
@@ -127,7 +128,7 @@ export function renderList() {
       toPlan.type = "button";
       toPlan.className = "small secondary";
       toPlan.style.marginLeft = "0.3rem";
-      toPlan.textContent = "Zum Raumplan";
+      toPlan.textContent = t("Zum Raumplan");
       toPlan.addEventListener("click", () => showDeskInPlan(desk));
       actions.append(toPlan);
       tbody.appendChild(row);

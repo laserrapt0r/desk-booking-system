@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import settings_service
 from ..fields import check_single_line
+from ..i18n import tr
 from ..models import Booking, Desk, User
 from .booking_rules import STATUS_ACTIVE, PresenceShown, ensure_presence_consent, validate_date_in_range
 from .users import get_or_fetch_user
@@ -31,21 +32,21 @@ class BookingPayload(BaseModel):
     def check_hours(self):
         if not self.full_day:
             if self.start_hour is None or self.end_hour is None:
-                raise ValueError("Bei stundenweiser Buchung sind Beginn und Ende erforderlich.")
+                raise ValueError(tr("Bei stundenweiser Buchung sind Beginn und Ende erforderlich."))
             if self.end_hour <= self.start_hour:
-                raise ValueError("Das Ende muss nach dem Beginn liegen.")
+                raise ValueError(tr("Das Ende muss nach dem Beginn liegen."))
         if self.external_name is not None:
             self.external_name = check_single_line(self.external_name.strip())
             if not self.external_name:
-                raise ValueError("Der Name der externen Person darf nicht leer sein.")
+                raise ValueError(tr("Der Name der externen Person darf nicht leer sein."))
         if self.for_username and self.external_name:
-            raise ValueError("Bitte entweder einen Benutzer oder einen externen Namen angeben.")
+            raise ValueError(tr("Bitte entweder einen Benutzer oder einen externen Namen angeben."))
         return self
 
 
 def _require_others_perm(actor: User) -> None:
     if not actor.has_perm("booking.others"):
-        raise HTTPException(status_code=403, detail="Keine Berechtigung, für andere zu buchen.")
+        raise HTTPException(status_code=403, detail=tr("Keine Berechtigung, für andere zu buchen."))
 
 
 def resolve_target(db: Session, payload: BookingPayload, actor: User) -> tuple[User | None, str | None]:
@@ -56,9 +57,9 @@ def resolve_target(db: Session, payload: BookingPayload, actor: User) -> tuple[U
     if payload.for_username and payload.for_username.strip().lower() != actor.username:
         _require_others_perm(actor)
         # Unbekannte AD-Benutzer (noch nie angemeldet) werden aus dem AD übernommen
-        user = get_or_fetch_user(db, payload.for_username, purpose="wurde")
+        user = get_or_fetch_user(db, payload.for_username)
         if not user.is_active:
-            raise HTTPException(status_code=422, detail=f"Das Konto '{user.username}' ist deaktiviert.")
+            raise HTTPException(status_code=422, detail=tr("Das Konto '{name}' ist deaktiviert.", name=user.username))
         return user, None
     return actor, None
 
@@ -66,15 +67,15 @@ def resolve_target(db: Session, payload: BookingPayload, actor: User) -> tuple[U
 def _time_window(payload: BookingPayload, cfg: dict) -> tuple[datetime, datetime]:
     if payload.full_day:
         if not cfg["booking.allow_daily"]:
-            raise HTTPException(status_code=422, detail="Tagesbuchungen sind deaktiviert.")
+            raise HTTPException(status_code=422, detail=tr("Tagesbuchungen sind deaktiviert."))
         start_at = datetime.combine(payload.date, time.min)
         return start_at, start_at + timedelta(days=1)
     if not cfg["booking.allow_hourly"]:
-        raise HTTPException(status_code=422, detail="Stundenbuchungen sind deaktiviert.")
+        raise HTTPException(status_code=422, detail=tr("Stundenbuchungen sind deaktiviert."))
     if payload.start_hour < int(cfg["booking.day_start"]) or payload.end_hour > int(cfg["booking.day_end"]):
         raise HTTPException(
             status_code=422,
-            detail=f"Buchbar von {cfg['booking.day_start']}:00 bis {cfg['booking.day_end']}:00 Uhr.",
+            detail=tr("Buchbar von {start}:00 bis {end}:00 Uhr.", start=cfg["booking.day_start"], end=cfg["booking.day_end"]),
         )
     start_at = datetime.combine(payload.date, time(hour=payload.start_hour))
     end_at = datetime.combine(payload.date, time.min) + timedelta(hours=payload.end_hour)
@@ -95,10 +96,10 @@ def _lock_people(db: Session, actor: User, target: User | None) -> None:
         .with_for_update(key_share=True)
     ).tuples().all())
     if not active.get(actor.id):
-        raise HTTPException(status_code=401, detail="Nicht angemeldet")
+        raise HTTPException(status_code=401, detail=tr("Nicht angemeldet"))
     if target is not None and not active.get(target.id):
         raise HTTPException(status_code=404,
-                            detail=f"Das Konto '{target.username}' wurde gelöscht oder deaktiviert.")
+                            detail=tr("Das Konto '{name}' wurde gelöscht oder deaktiviert.", name=target.username))
 
 
 def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self: bool) -> None:
@@ -117,8 +118,8 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
                 Booking.user_id == actor.id, *day_filter))
             if own >= limit:
                 raise HTTPException(status_code=422, detail=(
-                    f"Tageslimit erreicht: Es sind höchstens {limit} eigene "
-                    f"Buchung{'en' if limit != 1 else ''} pro Tag möglich."))
+                    tr("Tageslimit erreicht: Es sind höchstens 1 eigene Buchung pro Tag möglich.") if limit == 1
+                    else tr("Tageslimit erreicht: Es sind höchstens {limit} eigene Buchungen pro Tag möglich.", limit=limit)))
     else:
         limit = int(cfg["booking.limit_others_per_day"])
         if limit > 0:
@@ -128,8 +129,8 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
                 *day_filter))
             if others >= limit:
                 raise HTTPException(status_code=422, detail=(
-                    f"Tageslimit erreicht: Es sind höchstens {limit} "
-                    f"Buchung{'en' if limit != 1 else ''} für andere Personen pro Tag möglich."))
+                    tr("Tageslimit erreicht: Es sind höchstens 1 Buchung für andere Personen pro Tag möglich.") if limit == 1
+                    else tr("Tageslimit erreicht: Es sind höchstens {limit} Buchungen für andere Personen pro Tag möglich.", limit=limit)))
 
 
 def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking:
@@ -138,7 +139,7 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
     validate_date_in_range(db, payload.date, for_booking=True, cfg=cfg)
     start_at, end_at = _time_window(payload, cfg)
     if end_at <= datetime.now():
-        raise HTTPException(status_code=422, detail="Der Buchungszeitraum liegt vollständig in der Vergangenheit.")
+        raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
 
     # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
     # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
@@ -149,9 +150,9 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if desk is None or not desk.is_active or not desk.room.is_active:
-        raise HTTPException(status_code=404, detail="Schreibtisch nicht gefunden oder nicht buchbar.")
+        raise HTTPException(status_code=404, detail=tr("Schreibtisch nicht gefunden oder nicht buchbar."))
     if desk.assigned_user_id is not None:
-        raise HTTPException(status_code=409, detail="Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben.")
+        raise HTTPException(status_code=409, detail=tr("Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben."))
 
     target_user, external_name = resolve_target(db, payload, actor)
     for_self = external_name is None and target_user is not None and target_user.id == actor.id
@@ -159,7 +160,7 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
             and payload.auto_presence_hour >= payload.end_hour:
         raise HTTPException(
             status_code=422,
-            detail="Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen.",
+            detail=tr("Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen."),
         )
     if payload.auto_presence and for_self:
         ensure_presence_consent(db, payload.presence_shown)
@@ -175,7 +176,7 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
         )
     )
     if conflict:
-        raise HTTPException(status_code=409, detail="Der Schreibtisch ist im gewählten Zeitraum bereits gebucht.")
+        raise HTTPException(status_code=409, detail=tr("Der Schreibtisch ist im gewählten Zeitraum bereits gebucht."))
 
     booking = Booking(
         desk_id=desk.id,

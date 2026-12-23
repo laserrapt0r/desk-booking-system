@@ -1,4 +1,5 @@
 /* Zentraler API-Client: fetch-Wrapper mit CSRF-Header und Fehlerbehandlung. */
+import { t } from "./i18n.js";
 
 let meCache = null;
 
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 }
 
 async function parseError(response) {
-  let message = `Fehler ${response.status}`;
+  let message = t("Fehler {status}", { status: response.status });
   try {
     const data = await response.json();
     if (typeof data.detail === "string") message = data.detail;
@@ -18,10 +19,10 @@ async function parseError(response) {
   } catch { /* Antwort war kein JSON */ }
   // nginx antwortet bei zu großen Uploads mit einer HTML-Seite
   if (response.status === 413) {
-    message = "Die hochgeladenen Daten sind zu groß (höchstens 27 MB je Vorgang, 5 MB je Bild).";
+    message = t("Die hochgeladenen Daten sind zu groß (höchstens 27 MB je Vorgang, 5 MB je Bild).");
   }
   if ([502, 504].includes(response.status)) {
-    message = "Der Server ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen.";
+    message = t("Der Server ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen.");
   }
   return new ApiError(response.status, message);
 }
@@ -33,8 +34,7 @@ export function setUnsavedWorkCheck(fn) {
   hasUnsavedWork = fn;
 }
 
-export const SESSION_EXPIRED_MESSAGE = "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich in einem "
-  + "neuen Browser-Tab an und speichern Sie hier dann erneut – Ihre Änderungen bleiben erhalten.";
+export const SESSION_EXPIRED_MESSAGE = t("Ihre Sitzung ist abgelaufen. Bitte melden Sie sich in einem neuen Browser-Tab an und speichern Sie hier dann erneut – Ihre Änderungen bleiben erhalten.");
 
 /** Zur Anmeldeseite leiten; nach dem Login geht es zur aktuellen Seite zurück. */
 function redirectToLogin() {
@@ -84,7 +84,7 @@ async function request(path, options = {}, retried = false) {
   } catch (err) {
     if (err?.name === "AbortError") throw err;  // bewusst abgebrochen
     // fetch() wirft nur bei Netzwerkproblemen (Server/Verbindung weg)
-    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen.");
+    throw new ApiError(0, t("Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen."));
   }
   if (!response.ok) {
     const error = await parseError(response);
@@ -113,8 +113,7 @@ async function request(path, options = {}, retried = false) {
       const fresh = await fetchMe(true);
       if (fresh.user.id === loaded.user.id) return request(path, options, true);
       meCache = loaded;  // die Seite gehört weiter zum alten Konto, auch beim nächsten Versuch
-      throw new ApiError(403, "In einem anderen Tab hat sich inzwischen ein anderes Konto angemeldet. "
-        + "Bitte die Seite neu laden.");
+      throw new ApiError(403, t("In einem anderen Tab hat sich inzwischen ein anderes Konto angemeldet. Bitte die Seite neu laden."));
     }
     throw error;
   }
@@ -130,7 +129,7 @@ export async function fetchMe(force = false) {
   try {
     response = await fetch("/api/me", { credentials: "same-origin" });
   } catch {
-    throw new ApiError(0, "Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen.");
+    throw new ApiError(0, t("Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen."));
   }
   if (!response.ok) throw await parseError(response);
   const me = await response.json();

@@ -1,7 +1,7 @@
 import os
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.22.0"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.23.0"  # Bei Änderungen: docs/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 # Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
 # die Admin-Übersicht kann höchstens so weit zurückblicken.
@@ -16,6 +16,8 @@ DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
 INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
 # Fallback für die Einstellung app.base_url (Links in E-Mails, z. B. Passwort-Reset)
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
+# Sprache der Erstbefüllung und Voreinstellung (de | en); leer = nach dem Browser
+APP_LANGUAGE = os.environ.get("APP_LANGUAGE", "").strip().lower()
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DOCS_DIR = os.environ.get("DOCS_DIR", "/docs")
 

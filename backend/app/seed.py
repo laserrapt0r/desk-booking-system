@@ -5,7 +5,8 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import config, security
+from . import config, security, settings_service
+from .i18n import LANGUAGES, SOURCE, tr, use_language
 from .models import (
     Desk,
     Floor,
@@ -56,7 +57,7 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
         {"id": f"{prefix}-w-rechts", "type": "wall", "x": width - 12, "y": 0, "w": 12, "h": height, "rotation": 0, "text": "", "color": wall},
         # Gang als Polylinie (kann im Editor um Ecken erweitert werden)
         {"id": f"{prefix}-gang", "type": "corridor", "x": 0, "y": 0, "w": 0, "h": GANG_BREITE,
-         "rotation": 0, "text": "Gang", "color": "#e5e7eb",
+         "rotation": 0, "text": tr("Gang"), "color": "#e5e7eb",
          "points": [{"x": MARGIN, "y": corridor_y}, {"x": width - MARGIN, "y": corridor_y}]},
     ]
 
@@ -66,7 +67,7 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
         top = i < ZIMMER_JE_REIHE
         zx = MARGIN + col * ZIMMER_W
         zy = MARGIN if top else MARGIN + ZIMMER_H + GANG_BREITE
-        name = f"Zimmer {room_number}.{i + 1:02d}"
+        name = tr("Zimmer {number}", number=f"{room_number}.{i + 1:02d}")
         elements.append({
             "id": f"{prefix}-z{i + 1:02d}", "type": "room", "x": zx, "y": zy,
             "w": ZIMMER_W, "h": ZIMMER_H, "rotation": 0, "text": name, "color": "#f8fafc",
@@ -85,12 +86,12 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
 
 def _seed_roles(db: Session) -> dict[str, Role]:
     roles = {
-        "Administrator": ("Vollzugriff auf alle Funktionen", list(security.PERMISSIONS)),
+        "Administrator": (tr("Vollzugriff auf alle Funktionen"), list(security.PERMISSIONS)),
         "Buchungsverwalter": (
-            "Darf buchen und Buchungen für Dritte anlegen",
+            tr("Darf buchen und Buchungen für Dritte anlegen"),
             ["booking.create", "booking.others"],
         ),
-        "Benutzer": ("Darf Schreibtische buchen", ["booking.create"]),
+        "Benutzer": (tr("Darf Schreibtische buchen"), ["booking.create"]),
     }
     result = {}
     for name, (desc, perms) in roles.items():
@@ -103,19 +104,19 @@ def _seed_roles(db: Session) -> dict[str, Role]:
 
 def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None:
     # Default-Hierarchie: Standort "Standort" mit einem Stockwerk "Stockwerk"
-    location = Location(name="Standort", address="", sort_order=0)
+    location = Location(name=tr("Standort"), address="", sort_order=0)
     db.add(location)
     db.flush()
-    floor = Floor(location_id=location.id, name="Stockwerk", sort_order=0)
+    floor = Floor(location_id=location.id, name=tr("Stockwerk"), sort_order=0)
     db.add(floor)
     db.flush()
 
-    for idx, (name, number) in enumerate([("Gang 1", "G1"), ("Gang 2", "G2")], start=1):
+    for idx, (name, number) in enumerate([(tr("Gang 1"), "G1"), (tr("Gang 2"), "G2")], start=1):
         layout, zimmer_rects = _corridor_layout(f"g{idx}", number)
         room = Room(
             name=name,
             room_number=number,
-            description=f"Vorkonfigurierter {name} mit 14 Zimmern (2 oder 4 Schreibtische)",
+            description=tr("Vorkonfigurierter {name} mit 14 Zimmern (2 oder 4 Schreibtische)", name=name),
             layout=layout,
             floor_id=floor.id,
             sort_order=idx - 1,
@@ -169,6 +170,19 @@ def seed(db: Session) -> None:
             ".env ein eigenes Startpasswort hinterlegen."
         )
 
+    with use_language(config.APP_LANGUAGE or SOURCE):
+        _seed_data(db)
+    if config.APP_LANGUAGE in LANGUAGES:
+        settings_service.set_value(db, "app.language", config.APP_LANGUAGE)
+        with use_language(config.APP_LANGUAGE):
+            settings_service.set_value(db, "app.name", tr("Shared-Desk-Buchung"))
+    db.commit()
+    log.info("Erstbefüllung abgeschlossen (Admin-Konto: 'admin').")
+
+
+def _seed_data(db: Session) -> None:
+    """Beispieldaten in der aktuellen Sprache. Rollen- und Merkmalsnamen sind Kennungen
+    (z. B. ldap.default_role) und bleiben deutsch; die Oberfläche übersetzt sie."""
     roles = _seed_roles(db)
 
     admin = User(
@@ -201,5 +215,3 @@ def seed(db: Session) -> None:
     db.flush()
 
     _seed_rooms(db, param_defs)
-    db.commit()
-    log.info("Erstbefüllung abgeschlossen (Admin-Konto: 'admin').")

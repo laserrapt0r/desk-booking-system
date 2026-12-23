@@ -1,6 +1,7 @@
 /* Integrierter Markdown-Viewer: zeigt die vom Backend gerenderte Dokumentation an. */
 import { api } from "./api.js";
 import { initShell, showStatus, guard, latestOnly } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let docs = [];
@@ -36,7 +37,7 @@ async function init() {
   await initShell("hilfe");
   docs = await api("/api/help/docs");
   if (!docs.length) {
-    showStatus(status, "Keine Dokumente verfügbar.", "info");
+    showStatus(status, t("Keine Dokumente verfügbar."), "info");
     return;
   }
   renderTabs();

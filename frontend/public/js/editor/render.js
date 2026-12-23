@@ -1,6 +1,7 @@
 /* Zeichnen des Editor-Plans (SVG) inkl. Auswahl-Umrissen. */
 import { el } from "../common.js";
 import { roomCorners, rotatedCorners } from "../geometry.js";
+import { t } from "../i18n.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { SVG_NS, deskVisual, elementShape, keepTextReadable } from "../plan-render.js";
 import { baseSurface, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
@@ -86,7 +87,7 @@ export function makeInteractive(shape, item, kind) {
   shape.setAttribute("tabindex", "0");
   shape.setAttribute("role", "button");
   const label = kind === "desk"
-    ? `Schreibtisch ${item.name}`
+    ? t("Schreibtisch {name}", { name: item.name })
     : `${TYPE_LABELS[item.type] || item.type}${item.text ? " " + item.text : ""}`;
   shape.setAttribute("aria-label", label);
 
@@ -106,9 +107,9 @@ export function handleCircle(svg, x, y, title, className = "handle") {
   circle.setAttribute("cy", y);
   circle.setAttribute("r", handleRadius());
   circle.setAttribute("class", className);
-  const t = document.createElementNS(SVG_NS, "title");
-  t.textContent = title;
-  circle.appendChild(t);
+  const titleEl = document.createElementNS(SVG_NS, "title");
+  titleEl.textContent = title;
+  circle.appendChild(titleEl);
   svg.appendChild(circle);
   return circle;
 }

@@ -10,10 +10,12 @@ from typing import Annotated, Any
 from fastapi import HTTPException, Request
 from pydantic import AfterValidator, Field, StringConstraints
 
+from .i18n import tr
+
 _UNSAFE = re.compile("[\x00\ud800-\udfff]")
 # Steuerzeichen inkl. Zeilenumbrüchen (auch U+2028/2029)
 _CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
-UNSAFE_DETAIL = "Ungültige Eingabe: Der Text enthält unzulässige Zeichen."
+UNSAFE_DETAIL = "Ungültige Eingabe: Der Text enthält unzulässige Zeichen."  # tr
 
 
 def has_unsafe_text(data: Any) -> bool:
@@ -35,7 +37,7 @@ def has_unsafe_text(data: Any) -> bool:
 
 def ensure_safe_text(data: Any) -> None:
     if has_unsafe_text(data):
-        raise HTTPException(status_code=422, detail=UNSAFE_DETAIL)
+        raise HTTPException(status_code=422, detail=tr(UNSAFE_DETAIL))
 
 
 async def reject_unsafe_json(request: Request) -> None:
@@ -59,9 +61,9 @@ def parse_json_file(raw: bytes) -> Any:
     try:
         data = json.loads(raw.decode("utf-8"))
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=f"Datei ist kein gültiges JSON: {exc}") from exc
+        raise HTTPException(status_code=422, detail=tr("Datei ist kein gültiges JSON: {error}", error=exc)) from exc
     except RecursionError as exc:
-        raise HTTPException(status_code=422, detail="Datei ist zu tief verschachtelt.") from exc
+        raise HTTPException(status_code=422, detail=tr("Datei ist zu tief verschachtelt.")) from exc
     ensure_safe_text(data)
     return data
 
@@ -77,13 +79,13 @@ def to_single_line(text: str) -> str:
 
 def check_single_line(text: str) -> str:
     if _CONTROL.search(text):
-        raise ValueError("Zeilenumbrüche und Steuerzeichen sind nicht erlaubt")
+        raise ValueError(tr("Zeilenumbrüche und Steuerzeichen sind nicht erlaubt"))
     return text
 
 
 def _check_not_blank(text: str) -> str:
     if not text.strip():
-        raise ValueError("Der Text darf nicht nur aus Leerzeichen bestehen")
+        raise ValueError(tr("Der Text darf nicht nur aus Leerzeichen bestehen"))
     return text
 
 
@@ -101,16 +103,17 @@ SortOrder = Annotated[int, Field(ge=-2**31, le=2**31 - 1)]
 
 # Meldungen der Eingabeprüfung (Pydantic liefert nur Englisch), nach Fehlerart
 _MESSAGES = {
-    "missing": "Angabe fehlt",
-    "string_too_short": "mindestens {min_length} Zeichen",
-    "string_too_long": "höchstens {max_length} Zeichen",
-    "too_long": "höchstens {max_length} Einträge",
-    "greater_than": "muss größer als {gt} sein",
-    "greater_than_equal": "mindestens {ge}",
-    "less_than": "muss kleiner als {lt} sein",
-    "less_than_equal": "höchstens {le}",
-    "json_invalid": "kein gültiges JSON",
+    "missing": "Angabe fehlt",  # tr
+    "string_too_short": "mindestens {min_length} Zeichen",  # tr
+    "string_too_long": "höchstens {max_length} Zeichen",  # tr
+    "too_long": "höchstens {max_length} Einträge",  # tr
+    "greater_than": "muss größer als {gt} sein",  # tr
+    "greater_than_equal": "mindestens {ge}",  # tr
+    "less_than": "muss kleiner als {lt} sein",  # tr
+    "less_than_equal": "höchstens {le}",  # tr
+    "json_invalid": "kein gültiges JSON",  # tr
 }
+_INVALID = "ungültiger Wert"  # tr
 
 
 def german_message(error: dict) -> str:
@@ -118,9 +121,9 @@ def german_message(error: dict) -> str:
     den Vorsatz "Value error, ", sonst Feldname und Regel."""
     message = error["msg"]
     if message.startswith("value is not a valid email address"):
-        return "Ungültige E-Mail-Adresse."
+        return tr("Ungültige E-Mail-Adresse.")
     if error["type"] == "value_error":
         return message.removeprefix("Value error, ")
     field = next((str(part) for part in reversed(error["loc"]) if isinstance(part, str)), "")
-    rule = _MESSAGES.get(error["type"], "ungültiger Wert").format_map(error.get("ctx") or {})
+    rule = tr(_MESSAGES.get(error["type"], _INVALID)).format_map(error.get("ctx") or {})
     return f"{field}: {rule}" if field and field != "body" else rule[0].upper() + rule[1:]

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import geometry, settings_service
 from ..db import get_db
 from ..deps import get_current_user
+from ..i18n import tr
 from ..models import Booking, Desk, ParameterDefinition, Room, User
 from ..services.booking_rules import STATUS_ACTIVE, validate_date_in_range
 from ..services.parameters import params_for_desks, params_for_rooms
@@ -20,9 +21,9 @@ def _desk_public(d: Desk, params: dict[str, str], show_booker: bool, is_admin: b
     assigned = None
     if d.assigned_user_id:
         if show_booker or is_admin:
-            assigned = d.assigned_user.display_name if d.assigned_user else "fest vergeben"
+            assigned = d.assigned_user.display_name if d.assigned_user else tr("fest vergeben")
         else:
-            assigned = "fest vergeben"
+            assigned = tr("fest vergeben")
     return {
         "id": d.id,
         "name": d.name,
@@ -131,7 +132,7 @@ def _parse_filters(db: Session, raw_filters: list[str]) -> tuple[list, list]:
         name, _, value = raw.partition("=")
         definition = defs.get(name.strip())
         if definition is None:
-            raise HTTPException(status_code=422, detail=f"Unbekannter Filter-Parameter: '{name}'")
+            raise HTTPException(status_code=422, detail=tr("Unbekannter Filter-Parameter: '{name}'", name=name))
         value = value.strip()
         if not value:
             value = "true" if definition.value_type == "bool" else "1"
@@ -223,7 +224,7 @@ def free_rooms(
                     "area_number": area.room_number,
                     "location": location,
                     "floor": floor,
-                    "zimmer": zimmer.get("text") or "Zimmer",
+                    "zimmer": zimmer.get("text") or tr("Zimmer"),
                     "room_number": zimmer.get("room_number", ""),
                     "beamer": bool(zimmer.get("beamer")),
                     "desks_total": len(desks_in_zimmer),

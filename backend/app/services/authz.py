@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import settings_service
+from ..i18n import tr
 from ..locks import ACCOUNTS, advisory_lock
 from ..models import Role, RolePermission, User, user_roles
 
@@ -31,8 +32,7 @@ def ensure_can_grant(actor: User, perms: set[str]) -> None:
     if missing:
         raise HTTPException(
             status_code=403,
-            detail="Sie können nur Berechtigungen vergeben oder entziehen, die Sie selbst besitzen "
-                   f"(fehlend: {', '.join(sorted(missing))}).",
+            detail=tr("Sie können nur Berechtigungen vergeben oder entziehen, die Sie selbst besitzen (fehlend: {names}).", names=", ".join(sorted(missing))),
         )
 
 
@@ -41,7 +41,7 @@ def ensure_can_manage(actor: User, target: User) -> None:
     verwalten (z. B. Passwort eines Volladministrators zurücksetzen)."""
     if target.id != actor.id and not admin_perms(target.permissions) <= actor.permissions:
         raise HTTPException(status_code=403,
-                            detail="Dieses Konto hat Berechtigungen, die Sie selbst nicht besitzen.")
+                            detail=tr("Dieses Konto hat Berechtigungen, die Sie selbst nicht besitzen."))
 
 
 def ensure_can_change_settings(actor: User, changed: set[str]) -> None:
@@ -53,8 +53,7 @@ def ensure_can_change_settings(actor: User, changed: set[str]) -> None:
     if critical and not actor.has_all_admin_perms():
         raise HTTPException(
             status_code=403,
-            detail="Diese Einstellungen dürfen nur Volladministratoren (alle Administrationsrechte) "
-                   f"ändern: {', '.join(critical)}.",
+            detail=tr("Diese Einstellungen dürfen nur Volladministratoren (alle Administrationsrechte) ändern: {keys}.", keys=", ".join(critical)),
         )
 
 
@@ -114,9 +113,9 @@ def lock_accounts(db: Session, actor: User) -> FullAdmins:
     db.expire_all()  # alles vor der Sperre Gelesene kann veraltet sein
     current = db.get(User, actor_id)
     if current is None or not current.is_active:
-        raise HTTPException(status_code=401, detail="Nicht angemeldet")
+        raise HTTPException(status_code=401, detail=tr("Nicht angemeldet"))
     if not current.has_perm("admin.users"):
-        raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Aktion")
+        raise HTTPException(status_code=403, detail=tr("Keine Berechtigung für diese Aktion"))
     return count_full_admins(db)
 
 
@@ -128,8 +127,7 @@ def ensure_full_admin_remains(db: Session, before: FullAdmins) -> None:
     if (before.safe and not after.safe) or (before.total and not after.total):
         raise HTTPException(
             status_code=409,
-            detail="Es muss mindestens ein aktiver Volladministrator bestehen bleiben, dessen Rechte "
-                   "nicht aus einer AD-Gruppe stammen (lokales Konto oder von Hand zugewiesene Rolle).",
+            detail=tr("Es muss mindestens ein aktiver Volladministrator bestehen bleiben, dessen Rechte nicht aus einer AD-Gruppe stammen (lokales Konto oder von Hand zugewiesene Rolle)."),
         )
 
 
@@ -144,7 +142,5 @@ def ensure_local_full_admin(db: Session) -> None:
     if not any(user.has_all_admin_perms() for user in local):
         raise HTTPException(
             status_code=409,
-            detail="Die Anmeldung über das Verzeichnis (LDAP/Kerberos) kann nicht abgeschaltet werden: Es gibt keinen aktiven Volladministrator mit "
-                   "lokalem Konto, danach könnte sich niemand mehr zur Verwaltung anmelden. "
-                   "Bitte zuerst unter „Benutzer“ ein lokales Konto mit allen Administrationsrechten anlegen.",
+            detail=tr("Die Anmeldung über das Verzeichnis (LDAP/Kerberos) kann nicht abgeschaltet werden: Es gibt keinen aktiven Volladministrator mit lokalem Konto, danach könnte sich niemand mehr zur Verwaltung anmelden. Bitte zuerst unter „Benutzer“ ein lokales Konto mit allen Administrationsrechten anlegen."),
         )

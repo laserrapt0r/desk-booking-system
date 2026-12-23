@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import config, settings_service
 from .fields import to_single_line
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -31,14 +32,14 @@ def describe_error(exc: Exception) -> str:
     if isinstance(exc, AddressNotSupported):
         return str(exc)
     if isinstance(exc, smtplib.SMTPAuthenticationError):
-        return "Anmeldung am Mailserver fehlgeschlagen."
+        return tr("Anmeldung am Mailserver fehlgeschlagen.")
     if isinstance(exc, smtplib.SMTPException):
-        return "Der Mailserver hat den Versand abgelehnt."
+        return tr("Der Mailserver hat den Versand abgelehnt.")
     if isinstance(exc, ssl.SSLError):
-        return "TLS-Verbindung zum Mailserver fehlgeschlagen."
+        return tr("TLS-Verbindung zum Mailserver fehlgeschlagen.")
     if isinstance(exc, OSError):
-        return "Mailserver nicht erreichbar."
-    return "Versand fehlgeschlagen."
+        return tr("Mailserver nicht erreichbar.")
+    return tr("Versand fehlgeschlagen.")
 
 
 def is_rejected(exc: Exception) -> bool:
@@ -68,15 +69,14 @@ def check_client_cert(cert: bytes, key: bytes) -> None:
         try:
             ssl.create_default_context().load_cert_chain(*paths, password="")
         except (ssl.SSLError, OSError, ValueError) as exc:
-            raise ValueError("Zertifikat und Schlüssel sind nicht lesbar oder passen nicht zusammen. Erwartet "
-                             "werden zwei PEM-Dateien, der Schlüssel ohne Passwort.") from exc
+            raise ValueError(tr("Zertifikat und Schlüssel sind nicht lesbar oder passen nicht zusammen. Erwartet werden zwei PEM-Dateien, der Schlüssel ohne Passwort.")) from exc
 
 
 def _ssl_context(cfg: dict) -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     if cfg["mail.use_client_cert"]:
         if not (os.path.isfile(config.MAIL_CERT_PATH) and os.path.isfile(config.MAIL_KEY_PATH)):
-            raise MailConfigError("Client-Zertifikat aktiviert, aber nicht hochgeladen")
+            raise MailConfigError(tr("Client-Zertifikat aktiviert, aber nicht hochgeladen"))
         # password: sonst fragte OpenSSL bei verschlüsseltem Schlüssel am Terminal nach
         ctx.load_cert_chain(certfile=config.MAIL_CERT_PATH, keyfile=config.MAIL_KEY_PATH, password="")
     return ctx
@@ -88,7 +88,7 @@ def send_mail(db: Session, to: str, subject: str, body: str, *, patience: int = 
     ginge trotzdem beim nächsten Versuch noch einmal hinaus."""
     cfg = settings_service.get_all(db)
     if not cfg["mail.enabled"] or not cfg["mail.host"]:
-        raise MailConfigError("Mailversand ist nicht konfiguriert/aktiviert")
+        raise MailConfigError(tr("Mailversand ist nicht konfiguriert/aktiviert"))
 
     msg = EmailMessage()
     msg["From"] = cfg["mail.from"] or cfg["mail.username"]
@@ -115,7 +115,7 @@ def send_mail(db: Session, to: str, subject: str, body: str, *, patience: int = 
         server.ehlo_or_helo_if_needed()
         if not to.isascii() and not server.has_extn("smtputf8"):
             # smtplib meldete das wie eine Serverstörung – betroffen ist aber nur diese Mail
-            raise AddressNotSupported("Der Mailserver unterstützt keine Umlaute oder Sonderzeichen in E-Mail-Adressen.")
+            raise AddressNotSupported(tr("Der Mailserver unterstützt keine Umlaute oder Sonderzeichen in E-Mail-Adressen."))
         if getattr(server, "sock", None):
             server.sock.settimeout(patience)
         server.send_message(msg)
@@ -133,6 +133,6 @@ def send_test_mail(db: Session, to: str) -> None:
     send_mail(
         db,
         to,
-        f"Testmail – {app_name}",
-        "Diese Testnachricht bestätigt, dass der Mailversand korrekt konfiguriert ist.",
+        tr("Testmail – {app}", app=app_name),
+        tr("Diese Testnachricht bestätigt, dass der Mailversand korrekt konfiguriert ist."),
     )

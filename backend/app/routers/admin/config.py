@@ -17,6 +17,7 @@ from ... import config, holidays, kerberos_auth, ldap_auth, mailer, settings_ser
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
 from ...fields import Name, parse_json_file
+from ...i18n import tr
 from ...locks import ACCOUNTS, advisory_lock
 from ...models import ParameterDefinition, Role, User
 from ...services.authz import (
@@ -54,7 +55,7 @@ def list_parameters(db: Session = Depends(get_db), _: User = Depends(require_per
 def create_parameter(payload: ParameterPayload, db: Session = Depends(get_db),
                      _: User = Depends(require_perms("admin.settings"))):
     if db.scalar(select(ParameterDefinition).where(ParameterDefinition.name == payload.name)):
-        raise HTTPException(status_code=409, detail="Ein Parameter mit diesem Namen existiert bereits.")
+        raise HTTPException(status_code=409, detail=tr("Ein Parameter mit diesem Namen existiert bereits."))
     p = ParameterDefinition(**payload.model_dump())
     db.add(p)
     db.flush()
@@ -66,7 +67,7 @@ def delete_parameter(param_id: int, db: Session = Depends(get_db),
                      _: User = Depends(require_perms("admin.settings"))):
     p = db.get(ParameterDefinition, param_id)
     if p is None:
-        raise HTTPException(status_code=404, detail="Parameter nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Parameter nicht gefunden."))
     db.delete(p)  # Werte werden per CASCADE entfernt
     return {"ok": True}
 
@@ -97,7 +98,7 @@ def _check_default_role(db: Session, actor: User, updates: dict[str, Any]) -> No
     advisory_lock(db, ACCOUNTS)  # die Rolle nicht gleichzeitig löschen oder umbenennen
     role = db.scalar(select(Role).where(Role.name == str(new)))
     if role is None:
-        raise HTTPException(status_code=422, detail=f"Die Standardrolle '{new}' gibt es nicht.")
+        raise HTTPException(status_code=422, detail=tr("Die Standardrolle '{name}' gibt es nicht.", name=new))
     ensure_can_grant(actor, role_perms(role))
 
 
@@ -132,7 +133,7 @@ def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
     updates = {}
     for key, value in payload.items():
         if key not in settings_service.DEFAULTS:
-            raise HTTPException(status_code=422, detail=f"Unbekannte Einstellung: {key}")
+            raise HTTPException(status_code=422, detail=tr("Unbekannte Einstellung: {key}", key=key))
         # Leere Passwortfelder bedeuten: vorhandenes Passwort beibehalten
         if key in settings_service.SECRET_KEYS and value == "":
             continue
@@ -200,13 +201,10 @@ def _write_data_file(path: str, data: bytes, label: str,
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except OSError as exc:
-        log.error("%s konnte nicht gespeichert werden (%s): %s", label, path, exc)
+        log.error("Datei konnte nicht gespeichert werden (%s): %s", path, exc)
         raise HTTPException(
             status_code=500,
-            detail=(f"{label} konnte nicht gespeichert werden: {exc.strerror or exc}. "
-                    "Bitte auf dem Docker-Host die Schreibrechte des Verzeichnisses "
-                    "./data/app prüfen (muss für UID 1000 beschreibbar sein, "
-                    "z. B. mit: sudo chown -R 1000 ./data/app)."),
+            detail=tr("{label} konnte nicht gespeichert werden: {error}. Bitte auf dem Docker-Host die Schreibrechte des Verzeichnisses ./data/app prüfen (muss für UID 1000 beschreibbar sein, z. B. mit: sudo chown -R 1000 ./data/app).", label=label, error=exc.strerror or exc),
         ) from exc
     finally:
         if temp:
@@ -217,9 +215,9 @@ def _write_data_file(path: str, data: bytes, label: str,
 def upload_keytab(file: UploadFile, db: Session = Depends(get_db), _: User = Depends(require_full_admin)):
     data = file.file.read(1_000_001)
     if not data or len(data) > 1_000_000:
-        raise HTTPException(status_code=422, detail="Ungültige Keytab-Datei.")
+        raise HTTPException(status_code=422, detail=tr("Ungültige Keytab-Datei."))
     spn = kerberos_auth.service_principal(settings_service.get_all(db))
-    hint = _write_data_file(config.KEYTAB_PATH, data, "Keytab",
+    hint = _write_data_file(config.KEYTAB_PATH, data, tr("Keytab"),
                             check=lambda path: kerberos_auth.check_keytab(path, spn))
     kerberos_auth.apply_keytab_env()
     return {"ok": True, "warning": hint}
@@ -244,13 +242,13 @@ def upload_mail_cert(cert: UploadFile, key: UploadFile,
     cert_data = cert.file.read(1_000_001)
     key_data = key.file.read(1_000_001)
     if not cert_data or not key_data or len(cert_data) > 1_000_000 or len(key_data) > 1_000_000:
-        raise HTTPException(status_code=422, detail="Ungültige Zertifikats-/Schlüsseldatei.")
+        raise HTTPException(status_code=422, detail=tr("Ungültige Zertifikats-/Schlüsseldatei."))
     try:
         mailer.check_client_cert(cert_data, key_data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    _write_data_file(config.MAIL_CERT_PATH, cert_data, "Mail-Zertifikat")
-    _write_data_file(config.MAIL_KEY_PATH, key_data, "Mail-Schlüssel")
+    _write_data_file(config.MAIL_CERT_PATH, cert_data, tr("Mail-Zertifikat"))
+    _write_data_file(config.MAIL_KEY_PATH, key_data, tr("Mail-Schlüssel"))
     return {"ok": True}
 
 
@@ -271,12 +269,12 @@ def mail_test(payload: TestMailPayload, db: Session = Depends(get_db),
               _: User = Depends(require_full_admin)):
     try:
         mailer.send_test_mail(db, payload.to)
-        return {"ok": True, "message": f"Testmail an {payload.to} versendet."}
+        return {"ok": True, "message": tr("Testmail an {address} versendet.", address=payload.to)}
     except mailer.MailConfigError as exc:
-        return {"ok": False, "message": f"Fehler: {exc}"}
+        return {"ok": False, "message": tr("Fehler: {error}", error=exc)}
     except Exception as exc:  # noqa: BLE001 - Details nur ins Log (keine rohen Netzwerkfehler)
         log.warning("Testmail fehlgeschlagen: %r", exc)
-        return {"ok": False, "message": f"Fehler: {mailer.describe_error(exc)} Details im Backend-Log."}
+        return {"ok": False, "message": tr("Fehler: {error} Details im Backend-Log.", error=mailer.describe_error(exc))}
 
 
 # --- Einstellungen: JSON-Export/-Import -------------------------------------------
@@ -300,13 +298,13 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
                     actor: User = Depends(require_perms("admin.settings"))):
     raw = file.file.read(MAX_IMPORT_SIZE + 1)
     if len(raw) > MAX_IMPORT_SIZE:
-        raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
+        raise HTTPException(status_code=422, detail=tr("Datei zu groß (max. 10 MB)."))
     data = parse_json_file(raw)
     if not isinstance(data, dict) or not format_matches(data.get("format"), SETTINGS_FORMAT_ID):
-        raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
+        raise HTTPException(status_code=422, detail=tr("Unbekanntes Einstellungs-Format."))
     settings = data.get("settings") or {}
     if not isinstance(settings, dict):
-        raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
+        raise HTTPException(status_code=422, detail=tr("Unbekanntes Einstellungs-Format."))
     accepted = {}
     skipped = []
     for key, value in settings.items():
@@ -322,4 +320,4 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
     cleared = list(settings_service.moved_secret_targets(current, {**current, **accepted}))
     _store_settings(db, actor, {**accepted, **dict.fromkeys(cleared, "")})
     return {"ok": True, "imported": len(accepted), "skipped": skipped,
-            "cleared": [settings_service.SECRET_LABELS[key] for key in cleared]}
+            "cleared": [tr(settings_service.SECRET_LABELS[key]) for key in cleared]}

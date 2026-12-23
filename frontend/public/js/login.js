@@ -1,6 +1,7 @@
 /* Login-Seite: lokale/LDAP-Anmeldung und optional Kerberos-SSO. */
 import { api, clearMe } from "./api.js";
 import { showStatus, clearStatus } from "./common.js";
+import { LANGUAGES, chooseLanguage, lang, t } from "./i18n.js";
 
 const form = document.getElementById("login-form");
 const status = document.getElementById("login-status");
@@ -27,7 +28,7 @@ async function init() {
   try {
     const methods = await api("/auth/methods");
     document.getElementById("app-title").textContent = methods.app_name;
-    document.title = `Anmelden – ${methods.app_name}`;
+    document.title = `${t("Anmelden")} – ${methods.app_name}`;
     if (methods.kerberos) document.getElementById("sso-box").hidden = false;
   } catch { /* Standardtitel behalten */ }
 }
@@ -52,5 +53,17 @@ form.addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+
+/** Sprachwahl: jede Sprache in ihrer eigenen Schreibweise. */
+for (const [code, name] of Object.entries(LANGUAGES)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "link-button";
+  button.lang = code;
+  button.textContent = name;
+  if (code === lang) button.setAttribute("aria-current", "true");
+  button.addEventListener("click", () => chooseLanguage(code));
+  document.getElementById("language-choice").appendChild(button);
+}
 
 init();

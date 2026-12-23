@@ -11,6 +11,7 @@ from ... import config, security, settings_service
 from ...db import get_db
 from ...deps import require_perms
 from ...fields import Name
+from ...i18n import tr
 from ...models import AdGroupMapping, Presence, Role, RolePermission, User
 from ...services.authz import (
     FULL_ADMIN_PERMS,
@@ -35,7 +36,7 @@ def _check_email(value: str) -> str:
     try:
         return validate_email(value, check_deliverability=False).normalized
     except EmailNotValidError as exc:
-        raise ValueError("Ungültige E-Mail-Adresse.") from exc
+        raise ValueError(tr("Ungültige E-Mail-Adresse.")) from exc
 
 
 class UserCreate(BaseModel):
@@ -101,7 +102,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
     lock_accounts(db, actor)
     if db.scalar(select(User).where(User.username == payload.username.lower())):
-        raise HTTPException(status_code=409, detail="Benutzername ist bereits vergeben.")
+        raise HTTPException(status_code=409, detail=tr("Benutzername ist bereits vergeben."))
     user = User(
         username=payload.username.lower(),
         display_name=payload.display_name,
@@ -125,7 +126,7 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
     # Deaktivieren käme sonst eine nach dem Stornieren noch durch
     user = db.scalar(select(User).where(User.id == user_id).with_for_update(key_share=True))
     if user is None:
-        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Benutzer nicht gefunden."))
     ensure_can_manage(actor, user)
     if payload.display_name is not None:
         user.display_name = payload.display_name
@@ -138,20 +139,20 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     if payload.password:
         if user.auth_source != "local":
-            raise HTTPException(status_code=400, detail="AD-Passwörter werden im Active Directory verwaltet.")
+            raise HTTPException(status_code=400, detail=tr("AD-Passwörter werden im Active Directory verwaltet."))
         user.password_hash = security.hash_password(payload.password)
         # Bestehende Sitzungen des Kontos beenden (eigene aktuelle bleibt erhalten)
         keep = request.cookies.get(config.SESSION_COOKIE) if user.id == actor.id else None
         security.revoke_credentials(db, user, keep_token=keep)
     if payload.must_change_password is not None:
         if user.auth_source != "local":
-            raise HTTPException(status_code=400, detail="Nur für lokale Konten möglich.")
+            raise HTTPException(status_code=400, detail=tr("Nur für lokale Konten möglich."))
         user.must_change_password = payload.must_change_password
     if payload.role_ids is not None:
         user.roles = _roles_for_assignment(db, actor, list(user.roles), payload.role_ids)
     if payload.is_active is not None:
         if user.id == actor.id and not payload.is_active:
-            raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht deaktiviert werden.")
+            raise HTTPException(status_code=400, detail=tr("Das eigene Konto kann nicht deaktiviert werden."))
         user.is_active = payload.is_active
         if not payload.is_active:
             # Sonst lebten alte Sitzungen und Reset-Links beim Reaktivieren wieder auf
@@ -169,9 +170,9 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
     # Laufende Buchungen für die Person abwarten, neue scheitern danach
     user = db.scalar(select(User).where(User.id == user_id).with_for_update())
     if user is None:
-        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Benutzer nicht gefunden."))
     if user.id == actor.id:
-        raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht gelöscht werden.")
+        raise HTTPException(status_code=400, detail=tr("Das eigene Konto kann nicht gelöscht werden."))
     ensure_can_manage(actor, user)
     # Künftige Buchungen der Person freigeben (sonst blockieren verwaiste Buchungen
     # ohne Person die Tische)
@@ -202,7 +203,7 @@ def _role_dict(r: Role) -> dict:
 @router.get("/roles")
 def list_roles(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.users"))):
     return {
-        "catalog": security.PERMISSIONS,
+        "catalog": security.permissions_catalog(),
         "roles": [_role_dict(r) for r in db.scalars(select(Role).order_by(Role.name))],
     }
 
@@ -210,7 +211,7 @@ def list_roles(db: Session = Depends(get_db), _: User = Depends(require_perms("a
 def _validate_perms(perms: list[str]) -> list[str]:
     invalid = [p for p in perms if p not in security.PERMISSIONS]
     if invalid:
-        raise HTTPException(status_code=422, detail=f"Unbekannte Berechtigung: {', '.join(invalid)}")
+        raise HTTPException(status_code=422, detail=tr("Unbekannte Berechtigung: {names}", names=", ".join(invalid)))
     return sorted(set(perms))
 
 
@@ -219,7 +220,7 @@ def create_role(payload: RolePayload, db: Session = Depends(get_db),
                 actor: User = Depends(require_perms("admin.users"))):
     lock_accounts(db, actor)
     if db.scalar(select(Role).where(Role.name == payload.name)):
-        raise HTTPException(status_code=409, detail="Eine Rolle mit diesem Namen existiert bereits.")
+        raise HTTPException(status_code=409, detail=tr("Eine Rolle mit diesem Namen existiert bereits."))
     perms = _validate_perms(payload.permissions)
     ensure_can_grant(actor, set(perms))
     role = Role(name=payload.name, description=payload.description)
@@ -244,20 +245,21 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
     before = lock_accounts(db, actor)
     role = db.get(Role, role_id)
     if role is None:
-        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Rolle nicht gefunden."))
     perms = set(_validate_perms(payload.permissions))
     old_perms = role_perms(role)
     if role.is_system:
         # Systemrollen werden per Name referenziert (z. B. ldap.default_role)
         if payload.name != role.name:
-            raise HTTPException(status_code=400, detail="Systemrollen können nicht umbenannt werden.")
+            raise HTTPException(status_code=400, detail=tr("Systemrollen können nicht umbenannt werden."))
         if old_perms - perms:
             raise HTTPException(status_code=400,
-                                detail="Systemrollen können keine Berechtigungen entzogen werden.")
+                                detail=tr("Systemrollen können keine Berechtigungen entzogen werden."))
     if payload.name != role.name:
         if db.scalar(select(Role).where(Role.name == payload.name)):
-            raise HTTPException(status_code=409, detail="Eine Rolle mit diesem Namen existiert bereits.")
-        _ensure_not_default_role(db, role, "umbenannt")
+            raise HTTPException(status_code=409, detail=tr("Eine Rolle mit diesem Namen existiert bereits."))
+        _ensure_not_default_role(
+            db, role, tr("Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht umbenannt werden."))
         # Umbenennen ändert, welche Rolle über ihren Namen (z. B. Standardrolle,
         # Absprachen) gemeint ist: nur mit allen Admin-Rechten der Rolle
         ensure_can_grant(actor, old_perms)
@@ -289,13 +291,10 @@ def _rename_ad_role(db: Session, old: str, new: str) -> None:
             user.ad_role_names = json.dumps(sorted({new if n == old else n for n in names}))
 
 
-def _ensure_not_default_role(db: Session, role: Role, action: str) -> None:
+def _ensure_not_default_role(db: Session, role: Role, message: str) -> None:
     """Die Standardrolle für neue AD-Konten wird per Name referenziert."""
     if role.name == settings_service.get(db, "ldap.default_role"):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht {action} werden.",
-        )
+        raise HTTPException(status_code=409, detail=message)
 
 
 @router.delete("/roles/{role_id}")
@@ -304,10 +303,11 @@ def delete_role(role_id: int, db: Session = Depends(get_db),
     before = lock_accounts(db, actor)
     role = db.get(Role, role_id)
     if role is None:
-        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Rolle nicht gefunden."))
     if role.is_system:
-        raise HTTPException(status_code=400, detail="Systemrollen können nicht gelöscht werden.")
-    _ensure_not_default_role(db, role, "gelöscht")
+        raise HTTPException(status_code=400, detail=tr("Systemrollen können nicht gelöscht werden."))
+    _ensure_not_default_role(
+        db, role, tr("Die Rolle ist als Standardrolle für neue AD-Konten eingestellt und kann nicht gelöscht werden."))
     ensure_can_grant(actor, role_perms(role))
     db.delete(role)
     ensure_full_admin_remains(db, before)
@@ -335,7 +335,7 @@ def create_mapping(payload: MappingPayload, db: Session = Depends(get_db),
     lock_accounts(db, actor)
     role = db.get(Role, payload.role_id)
     if role is None:
-        raise HTTPException(status_code=404, detail="Rolle nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Rolle nicht gefunden."))
     # Sonst könnte man die eigene AD-Gruppe auf eine mächtigere Rolle abbilden
     ensure_can_grant(actor, role_perms(role))
     mapping = AdGroupMapping(group_dn=payload.group_dn.strip(), role_id=payload.role_id)
@@ -350,7 +350,7 @@ def delete_mapping(mapping_id: int, db: Session = Depends(get_db),
     before = lock_accounts(db, actor)
     mapping = db.get(AdGroupMapping, mapping_id)
     if mapping is None:
-        raise HTTPException(status_code=404, detail="Zuordnung nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Zuordnung nicht gefunden."))
     if mapping.role:
         ensure_can_grant(actor, role_perms(mapping.role))
     db.delete(mapping)
@@ -361,7 +361,6 @@ def delete_mapping(mapping_id: int, db: Session = Depends(get_db),
             m.role and FULL_ADMIN_PERMS <= role_perms(m.role) for m in db.scalars(select(AdGroupMapping))):
         raise HTTPException(
             status_code=409,
-            detail="Diese Zuordnung vergibt als letzte die vollen Administrationsrechte. Bitte zuerst einen "
-                   "Volladministrator mit lokalem Konto oder von Hand zugewiesener Rolle anlegen.",
+            detail=tr("Diese Zuordnung vergibt als letzte die vollen Administrationsrechte. Bitte zuerst einen Volladministrator mit lokalem Konto oder von Hand zugewiesener Rolle anlegen."),
         )
     return {"ok": True}

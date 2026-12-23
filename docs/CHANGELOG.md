@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.23.0 (23.12.2026)
+
+### Neu
+- **Englisch**: Oberfläche, Meldungen und E-Mails gibt es auf Deutsch und Englisch. Jede Person
+  wählt ihre Sprache im Profil oder auf der Anmeldeseite, die Voreinstellung legt die
+  Administration fest (Buchung & System → Sprache). Bestehende Installationen bleiben deutsch.
+  Neue richten sich nach dem Browser oder nach `APP_LANGUAGE` in der `.env`.
+- **Englische Dokumentation**: README, Installationsanleitung und Benutzerhandbuch. Admin- und
+  Betriebshandbuch gibt es weiterhin nur auf Deutsch.
+- **Eigene Feiertage und freie Tage** (Buchung & System → Feiertage): mit Name, Datum oder
+  Zeitraum, auf Wunsch jährlich wiederkehrend, etwa für Betriebsferien oder Feiertage in
+  anderen Ländern. Sie erscheinen im Kalender wie die gesetzlichen; Buchen bleibt möglich.
+
 ## Version 0.22.0 (23.12.2026)
 
 ### Neu

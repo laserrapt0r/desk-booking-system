@@ -2,6 +2,7 @@
    Zieh-Logik. */
 import { showStatus } from "../common.js";
 import { midPt, movePt, pointInPolygon, polygonSelfIntersects, quadCentroid, roomCorners, roomPolygon, rotatePointAround, rotatedCorners, unitVec } from "../geometry.js";
+import { t } from "../i18n.js";
 import { FREE_LABEL_TYPES, ROTATABLE_TYPES } from "../object-types.js";
 import { ROOM_WALL_STROKE, SVG_NS, elementLabelAnchor, roomLabelAnchor, roomLabelHeight, roomLabelShift } from "../plan-render.js";
 import { currentViewAngle, handleRadius, snapToleranceWorld, svgPoint } from "./camera.js";
@@ -49,8 +50,7 @@ function watchRoomShape(item) {
       if (item.points.some((p, i) => !same(p, start[i])) && applyFixedCornerAngles(item) && invalid(item.points)) {
         item.points = start;
         syncRoomBBox(item);
-        showStatus(status(), "Mit den fest vorgegebenen Winkeln würden sich die Wände überschneiden – "
-          + "die Änderung wurde zurückgenommen.", "error");
+        showStatus(status(), t("Mit den fest vorgegebenen Winkeln würden sich die Wände überschneiden – die Änderung wurde zurückgenommen."), "error");
       }
       const changed = item.points.some((p, i) => !same(p, start[i]));
       if (!changed) {
@@ -118,7 +118,7 @@ export function renderHandles(svg) {
     quad.forEach((corner, index) => {
       const cls = index === state.selectedCorridorVertex ? "handle vertex selected" : "handle vertex";
       const handle = handleCircle(svg, corner.x, corner.y,
-        `Ecke ${index + 1} ziehen (rastet an anderen Gangabschnitten ein) / als Abzweig-Ecke wählen`, cls);
+        t("Ecke {n} ziehen (rastet an anderen Gangabschnitten ein) / als Abzweig-Ecke wählen", { n: index + 1 }), cls);
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -157,7 +157,7 @@ export function renderHandles(svg) {
       line.setAttribute("x2", hx); line.setAttribute("y2", hy);
       line.setAttribute("class", "handle-line");
       svg.appendChild(line);
-      const rotateHandle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+      const rotateHandle = handleCircle(svg, hx, hy, t("Drehen (15°-Schritte; mit Shift/Strg gradgenau)"), "handle rotate");
       rotateHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -194,7 +194,7 @@ export function renderHandles(svg) {
       const centroid = quadCentroid(quad);
       if ((mid.x - centroid.x) * n.x + (mid.y - centroid.y) * n.y < 0) n = { x: -n.x, y: -n.y };
       const edgeHandle = handleCircle(svg, mid.x, mid.y,
-        "Diese Seite verschieben (nur diese Kante)", "handle edge");
+        t("Diese Seite verschieben (nur diese Kante)"), "handle edge");
       edgeHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -249,7 +249,7 @@ export function renderHandles(svg) {
         svg.appendChild(mark);
       }
       const handle = handleCircle(svg, mid.x, mid.y,
-        "Wand senkrecht verschieben / anklicken für Längeneingabe", "handle edge");
+        t("Wand senkrecht verschieben / anklicken für Längeneingabe"), "handle edge");
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -307,7 +307,7 @@ export function renderHandles(svg) {
     const below = labelAnchor.y + Math.max(0, roomLabelHeight(item) - 14) + grip + 4;
     const labelHandleY = clear(above) || !clear(below) ? above : below;
     const labelHandle = handleCircle(svg, labelAnchor.x, labelHandleY,
-      "Beschriftung verschieben", "handle label-handle");
+      t("Beschriftung verschieben"), "handle label-handle");
     labelHandle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
@@ -326,8 +326,8 @@ export function renderHandles(svg) {
       const handle = handleCircle(
         svg, corner.x, corner.y,
         fixedAngle != null
-          ? `Ecke mit festem Winkel ${fixedAngle}° – Mauszeiger hierher für die Winkel-Eingabe`
-          : "Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein) – Mauszeiger hierher für die Winkel-Eingabe",
+          ? t("Ecke mit festem Winkel {angle}° – Mauszeiger hierher für die Winkel-Eingabe", { angle: fixedAngle })
+          : t("Ecke ziehen (rastet auf 90° sowie an Wänden und Gängen ein) – Mauszeiger hierher für die Winkel-Eingabe"),
         fixedAngle != null ? "handle corner fixed-angle" : "handle corner",
       );
       // In der Nähe der Ecke öffnet sich das Winkel-Fensterchen
@@ -355,7 +355,7 @@ export function renderHandles(svg) {
         event.preventDefault();
         event.stopPropagation();
         if (corners.length <= 3) {
-          showStatus(status(), "Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen.", "error");
+          showStatus(status(), t("Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen."), "error");
           return;
         }
         pushUndo();
@@ -383,7 +383,7 @@ export function renderHandles(svg) {
     line.setAttribute("x2", hx); line.setAttribute("y2", hy);
     line.setAttribute("class", "handle-line");
     svg.appendChild(line);
-    const handle = handleCircle(svg, hx, hy, "Drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+    const handle = handleCircle(svg, hx, hy, t("Drehen (15°-Schritte; mit Shift/Strg gradgenau)"), "handle rotate");
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       pushUndo();
@@ -431,11 +431,11 @@ export function renderHandles(svg) {
           });
         });
       };
-      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, 0, "Länge ändern",
+      wallSizeHandle({ x: item.x + item.w, y: item.y + item.h / 2 }, 0, t("Länge ändern"),
         (candidate, startW, startH, localDx) => {
           resizeKeepingAnchor(candidate, Math.max(GRID, snap(startW + localDx)), startH);
         });
-      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, 90, "Breite (Dicke) ändern",
+      wallSizeHandle({ x: item.x + item.w / 2, y: item.y + item.h }, 90, t("Breite (Dicke) ändern"),
         (candidate, startW, startH, localDx, localDy) => {
           // Wände dürfen dünner als das Tastatur-Raster sein (Standard 8 cm)
           resizeKeepingAnchor(candidate, startW, Math.max(2, snap(startH + localDy)));
@@ -447,7 +447,7 @@ export function renderHandles(svg) {
       const resizeCorner = rotatePointAround(
         { x: item.x + item.w, y: item.y + item.h },
         { x: cx, y: cy }, item.rotation || 0);
-      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, "Größe ändern (mit Shift: Seitenverhältnis beibehalten)", "handle resize");
+      const resize = handleCircle(svg, resizeCorner.x, resizeCorner.y, t("Größe ändern (mit Shift: Seitenverhältnis beibehalten)"), "handle resize");
       resize.style.cursor = resizeCursor(45 + (item.rotation || 0));
       resize.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
@@ -491,7 +491,7 @@ export function renderHandles(svg) {
     if (FREE_LABEL_TYPES.has(item.type) && item.text) {
       const anchor = elementLabelAnchor(item);
       const labelHandle = handleCircle(svg, anchor.x, anchor.y - 14,
-        "Beschriftung verschieben", "handle label-handle");
+        t("Beschriftung verschieben"), "handle label-handle");
       labelHandle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();
@@ -504,7 +504,7 @@ export function renderHandles(svg) {
       const rotPos = rotatePointAround(
         { x: anchor.x + 28, y: anchor.y }, anchor, item.label_rotation || 0);
       const labelRotate = handleCircle(svg, rotPos.x, rotPos.y,
-        "Beschriftung drehen (15°-Schritte; mit Shift/Strg gradgenau)", "handle rotate");
+        t("Beschriftung drehen (15°-Schritte; mit Shift/Strg gradgenau)"), "handle rotate");
       labelRotate.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         pushUndo();

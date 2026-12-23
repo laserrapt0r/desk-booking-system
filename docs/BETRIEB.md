@@ -24,12 +24,15 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) – **Pflicht**. Die Datenbank übernimmt es nur beim allerersten Start; spätere Änderung siehe unten |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
+| `APP_LANGUAGE` | Optional: `de` oder `en` – Sprache der Beispieldaten und Voreinstellung bei der Erstinstallation; leer = nach dem Browser |
 | `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
 | `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
 | `HTTP_BIND` | Optional: Port oder Adresse und Port auf dem Server, z. B. `127.0.0.1:8080`; leer = `8080` |
 
 Werte mit `$` oder `#` in einfache Anführungszeichen setzen (`'a$b#c'`), sonst verändert
 Docker Compose sie.
+
+**Zeitzone:** derzeit fest auf `Europe/Berlin` eingestellt.
 
 **Datenbankpasswort später ändern:** neuen Wert in die `.env` eintragen, dann
 

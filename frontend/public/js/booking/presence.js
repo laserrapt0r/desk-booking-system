@@ -2,6 +2,7 @@
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
 import { canCancel, clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
+import { t, tName } from "../i18n.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
 
@@ -18,7 +19,7 @@ export async function loadTodayBookings() {
     const today = todayIso();
     const todays = data.bookings.filter((b) => b.start.slice(0, 10) === today);
     if (!todays.length) {
-      box.innerHTML = '<p class="hint">Keine Reservierungen für heute.</p>';
+      box.innerHTML = `<p class="hint">${t("Keine Reservierungen für heute.")}</p>`;
       return;
     }
     box.innerHTML = "";
@@ -26,23 +27,24 @@ export async function loadTodayBookings() {
     list.style.paddingLeft = "1.2rem";
     for (const b of todays) {
       const item = document.createElement("li");
-      const time = fmtBookingTime(b, "ganzer Tag");
-      const forWhom = b.for_me ? "" : ` – für ${escapeHtml(b.booked_for)}`;
-      const place = b.zimmer ? `Raum ${escapeHtml(b.zimmer)}` : `Bereich ${escapeHtml(b.room_number)}`;
+      const time = fmtBookingTime(b, t("ganzer Tag"));
+      const forWhom = b.for_me ? "" : ` – ${t("für {name}", { name: escapeHtml(b.booked_for) })}`;
+      const place = b.zimmer ? t("Raum {room}", { room: escapeHtml(b.zimmer) })
+        : t("Bereich {area}", { area: escapeHtml(b.room_number) });
       item.innerHTML = `${place}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
       list.appendChild(item);
       if (!canCancel(b)) continue;
       const release = document.createElement("button");
       release.type = "button";
       release.className = "small danger";
-      release.textContent = "Freigeben";
+      release.textContent = t("Freigeben");
       release.addEventListener("click", async () => {
-        if (!confirm(`Reservierung für ${b.desk_name} (${time}) freigeben?`)) return;
+        if (!confirm(t("Reservierung für {desk} ({time}) freigeben?", { desk: b.desk_name, time }))) return;
         try {
           await api(`/api/bookings/${b.id}`, { method: "DELETE" });
           // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
           await reloadBookings();
-          showStatus(status(), "Die Reservierung wurde freigegeben.", "success");
+          showStatus(status(), t("Die Reservierung wurde freigegeben."), "success");
         } catch (err) {
           if (err.status === 404) await reloadBookings();  // anderswo schon storniert
           showStatus(status(), err.message, "error");
@@ -65,12 +67,16 @@ export async function loadPresence() {
     el("presence-card").hidden = data.visibility === "off";
     el("presence-details").hidden = !data.can_view;
     el("presence-audience").textContent = data.visibility === "permission"
-      ? `Ihre Angabe sehen nur Personen mit folgenden Rollen: ${data.audience.join(", ") || "derzeit keine"}.`
-      : "Ihre Angabe sehen alle angemeldeten Personen.";
+      ? t("Ihre Angabe sehen nur Personen mit folgenden Rollen: {roles}.", { roles: data.audience.map(tName).join(", ") || t("derzeit keine") })
+      : t("Ihre Angabe sehen alle angemeldeten Personen.");
     const present = data.me.present;
-    el("presence-me").textContent = present
-      ? `Sie sind als anwesend gebucht${data.me.room_number ? ` (Raum ${data.me.room_number})` : ""}.`
-      : "Sie sind aktuell als abwesend gebucht.";
+    let mine = t("Sie sind aktuell als abwesend gebucht.");
+    if (present) {
+      mine = data.me.room_number
+        ? t("Sie sind als anwesend gebucht (Raum {room}).", { room: data.me.room_number })
+        : t("Sie sind als anwesend gebucht.");
+    }
+    el("presence-me").textContent = mine;
     // Nur die jeweils sinnvolle Aktion anbieten:
     // anwesend buchen nur wenn abwesend, abwesend buchen nur wenn anwesend
     el("presence-in").hidden = present;
@@ -80,7 +86,7 @@ export async function loadPresence() {
     const tbody = el("presence-table").querySelector("tbody");
     tbody.innerHTML = data.present
       .map((p) => `<tr><td>${escapeHtml(p.display_name)}</td><td>${escapeHtml(p.room_number || "–")}</td></tr>`)
-      .join("") || '<tr><td colspan="2">Niemand als anwesend gebucht.</td></tr>';
+      .join("") || `<tr><td colspan="2">${t("Niemand als anwesend gebucht.")}</td></tr>`;
   } catch { /* Anzeige optional */ }
 }
 
@@ -119,15 +125,14 @@ export function setupRoomAutocomplete() {
     const query = input.value.trim().toLowerCase();
     if (!state.roomNumbers.length) {
       // Keine Datenbasis: erklären statt schweigen
-      listEl.innerHTML = '<li class="ac-empty" aria-disabled="true">Keine Raumnummern vorhanden – '
-        + "im Raumeditor je Zimmer eine Raumnummer vergeben.</li>";
+      listEl.innerHTML = `<li class="ac-empty" aria-disabled="true">${t("Keine Raumnummern vorhanden – im Raumeditor je Zimmer eine Raumnummer vergeben.")}</li>`;
       listEl.hidden = false;
       input.setAttribute("aria-expanded", "true");
       return;
     }
     const matches = state.roomNumbers.filter((n) => n.toLowerCase().includes(query));
     if (!matches.length) {
-      listEl.innerHTML = '<li class="ac-empty" aria-disabled="true">Keine passende Raumnummer.</li>';
+      listEl.innerHTML = `<li class="ac-empty" aria-disabled="true">${t("Keine passende Raumnummer.")}</li>`;
       listEl.hidden = false;
       input.setAttribute("aria-expanded", "true");
       return;

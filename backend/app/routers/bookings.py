@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import geometry, ldap_auth, settings_service
 from ..db import get_db
 from ..deps import get_current_user, require_perms
+from ..i18n import tr
 from ..models import Booking, User
 from ..services import bookings as booking_service
 from ..services.booking_rules import STATUS_ACTIVE
@@ -79,12 +80,12 @@ def cancel_booking(
     # Sperre: ordnet Stornierung und automatische Anwesenheit (scheduler.py)
     booking = db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking))
     if booking is None or booking.status != STATUS_ACTIVE:
-        raise HTTPException(status_code=404, detail="Buchung nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Buchung nicht gefunden."))
     allowed = user.id in (booking.user_id, booking.booked_by_id) or user.has_perm("admin.rooms")
     if not allowed:
-        raise HTTPException(status_code=403, detail="Keine Berechtigung, diese Buchung zu stornieren.")
+        raise HTTPException(status_code=403, detail=tr("Keine Berechtigung, diese Buchung zu stornieren."))
     if booking.end_at <= datetime.now():
-        raise HTTPException(status_code=409, detail="Beendete Buchungen können nicht mehr storniert werden.")
+        raise HTTPException(status_code=409, detail=tr("Beendete Buchungen können nicht mehr storniert werden."))
     cancel(db, booking)
     return {"ok": True}
 
@@ -97,7 +98,7 @@ def search_users(
 ):
     """Nutzersuche (lokal + AD) für 'Buchung für andere' und feste Zuweisungen."""
     if not (user.has_perm("booking.others") or user.has_any_admin_perm()):
-        raise HTTPException(status_code=403, detail="Keine Berechtigung für die Benutzersuche.")
+        raise HTTPException(status_code=403, detail=tr("Keine Berechtigung für die Benutzersuche."))
     local = db.scalars(
         select(User)
         .where(

@@ -2,6 +2,8 @@
    Zimmer, Wände, Gänge (Polylinien, auch ums Eck), Türen, Fenster, Schränke,
    Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
 
+import { fmtNumber } from "./common.js";
+import { t } from "./i18n.js";
 import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
 import { distanceToOutline, roomCorners, pointInPolygon, polygonInnerPoint, roomPolygon, rotatedAabb } from "./geometry.js";
 
@@ -356,7 +358,7 @@ export function elementShape(element, desks = []) {
     if (element.room_number) {
       // Raumnummer des Zimmers (Raumnummern gehören an Zimmer, nicht an Gänge)
       const nr = roomText(element, "number", anchor.x, textY);
-      nr.textContent = `Raum ${element.room_number}`;
+      nr.textContent = t("Raum {number}", { number: element.room_number });
       labels.appendChild(nr);
       textY += roomTextStyle(element, "number").font_size + 3;
     }
@@ -364,7 +366,7 @@ export function elementShape(element, desks = []) {
       // Raumgröße in m² (1 m = 100 px), abschaltbar je Zimmer; Polygone via Shoelace
       const area = Math.round((roomArea(element) / 10000) * 10) / 10;
       const areaText = roomText(element, "area", anchor.x, textY);
-      areaText.textContent = `${String(area).replace(".", ",")} m²`;
+      areaText.textContent = `${fmtNumber(area, 1)} m²`;
       labels.appendChild(areaText);
     }
     fitRoomLabel(element, labels, desks);
@@ -390,7 +392,7 @@ export function elementShape(element, desks = []) {
         fill: "#ffffff", "pointer-events": "none",
       }));
       const vikoTitle = svgEl("title", {});
-      vikoTitle.textContent = "Viko-Anlage vorhanden";
+      vikoTitle.textContent = t("Viko-Anlage vorhanden");
       group.appendChild(vikoTitle);
     }
     if (element.beamer) {
@@ -405,7 +407,7 @@ export function elementShape(element, desks = []) {
         cx: bx + 13, cy: by + 5, r: "3", fill: "#fbbf24", "pointer-events": "none",
       }));
       const title = svgEl("title", {});
-      title.textContent = "Beamer vorhanden";
+      title.textContent = t("Beamer vorhanden");
       group.appendChild(title);
     }
     return group;
@@ -443,7 +445,7 @@ export function elementShape(element, desks = []) {
       x: cx, y: element.y - 5, "text-anchor": "middle", "font-size": "11",
       fill: "#334155", "pointer-events": "none",
     });
-    label.textContent = element.text || "Server";
+    label.textContent = element.text || t("Server");
     group.appendChild(label);
     return group;
   }
@@ -824,8 +826,8 @@ export function elementShape(element, desks = []) {
 function textExtent(texts) {
   const num = (text, name) => Number(text.getAttribute(name));
   return {
-    top: Math.min(...texts.map((t) => num(t, "y") - 0.72 * num(t, "font-size"))),
-    bottom: Math.max(...texts.map((t) => num(t, "y"))),
+    top: Math.min(...texts.map((text) => num(text, "y") - 0.72 * num(text, "font-size"))),
+    bottom: Math.max(...texts.map((text) => num(text, "y"))),
   };
 }
 
@@ -890,8 +892,8 @@ function fitRoomLabel(element, block, desks) {
   labelShifts.delete(element);
   const texts = [...block.children];
   if (!texts.length || element.label_rotation) return;
-  const width = Math.max(...texts.map((t) =>
-    t.textContent.length * Number(t.getAttribute("font-size")) * (t.getAttribute("font-weight") ? 0.7 : 0.6)));
+  const width = Math.max(...texts.map((text) =>
+    text.textContent.length * Number(text.getAttribute("font-size")) * (text.getAttribute("font-weight") ? 0.7 : 0.6)));
   const { top, bottom } = textExtent(texts);
   const corners = roomCorners(element);
   const from = { x: Number(texts[0].getAttribute("x")), y: (top + bottom) / 2 };
@@ -946,11 +948,11 @@ export function keepTextReadable(shape, viewAngle, always = false) {
 export function deskFeatureText(desk) {
   const parts = [];
   const monitors = parseInt(desk.params?.["Anzahl Bildschirme"] || "0", 10);
-  if (monitors > 0) parts.push(`${monitors} Bildschirm${monitors > 1 ? "e" : ""}`);
+  if (monitors > 0) parts.push(monitors === 1 ? t("1 Bildschirm") : t("{n} Bildschirme", { n: monitors }));
   const hv = desk.params?.["Höhenverstellbar"];
-  if (hv === "true") parts.push("höhenverstellbar");
-  else if (hv === "false") parts.push("nicht höhenverstellbar");
-  if (desk.params?.["Webcam"] === "true") parts.push("Webcam");
+  if (hv === "true") parts.push(t("höhenverstellbar"));
+  else if (hv === "false") parts.push(t("nicht höhenverstellbar"));
+  if (desk.params?.["Webcam"] === "true") parts.push(t("Webcam"));
   return parts.join(", ");
 }
 

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import geometry
 from .fields import ImportName, SingleLine, SortOrder
+from .i18n import SOURCE, default_language, tr, use_language
 from .locks import ROOM_IMPORT, advisory_lock
 from .models import Desk, Floor, Location, ParameterDefinition, Room, User
 from .services.assignments import assign_desk, find_assignee
@@ -242,13 +243,13 @@ def _placement_warnings(rooms: list[ExportRoom]) -> list[str]:
     Exporte bleiben nutzbar), nennt sie aber: Der Editor speichert den Bereich erst
     wieder, wenn sie behoben sind."""
     warnings = [
-        f"Bereich '{r.room_number}': {message}"
+        tr("Bereich '{area}': {message}", area=r.room_number, message=message)
         for r in rooms
         for message in geometry.validate_furniture(r.layout.model_dump(), [d.model_dump() for d in r.desks])
     ]
     if len(warnings) > MAX_WARNINGS:
         more = len(warnings) - MAX_WARNINGS
-        warnings = [*warnings[:MAX_WARNINGS], f"… und {more} weitere Hinweise."]
+        warnings = [*warnings[:MAX_WARNINGS], tr("… und {n} weitere Hinweise.", n=more)]
     return warnings
 
 
@@ -265,8 +266,10 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
                 raise  # AD nicht erreichbar: nicht für jede Person erneut auf die Zeitgrenze warten
             problems.append(str(exc.detail))
     if problems:
-        shown = " ".join(problems[:5]) + (f" (und {len(problems) - 5} weitere)" if len(problems) > 5 else "")
-        raise ImportError_(f"Feste Arbeitsplätze können nicht zugewiesen werden: {shown}")
+        shown = " ".join(problems[:5])
+        if len(problems) > 5:
+            shown += " " + tr("(und {n} weitere)", n=len(problems) - 5)
+        raise ImportError_(tr("Feste Arbeitsplätze können nicht zugewiesen werden: {names}", names=shown))
     return found
 
 
@@ -294,24 +297,28 @@ def import_rooms(db: Session, data: dict) -> dict:
     try:
         parsed = ExportFile.model_validate(data)
     except ValidationError as exc:
-        raise ImportError_(f"Ungültiges JSON-Format: {exc.errors()[0].get('msg', exc)}") from exc
+        raise ImportError_(tr("Ungültiges JSON-Format: {error}", error=exc.errors()[0].get("msg", exc))) from exc
     if not format_matches(parsed.format, FORMAT_ID):
-        raise ImportError_(f"Unbekanntes Format '{parsed.format}' (erwartet: '{FORMAT_ID}')")
+        raise ImportError_(tr("Unbekanntes Format '{format}' (erwartet: '{expected}')", format=parsed.format, expected=FORMAT_ID))
     if parsed.version not in SUPPORTED_VERSIONS:
-        raise ImportError_(f"Nicht unterstützte Version {parsed.version}")
+        raise ImportError_(tr("Nicht unterstützte Version {version}", version=parsed.version))
 
     numbers = [r.room_number for r in parsed.rooms]
     repeated = sorted({n for n in numbers if numbers.count(n) > 1})
     if repeated:
         # Der zweite Eintrag überschriebe den ersten und stornierte Buchungen
-        raise ImportError_(f"Die Datei enthält Bereichskennungen mehrfach: {', '.join(repeated)}")
+        raise ImportError_(tr("Die Datei enthält Bereichskennungen mehrfach: {numbers}", numbers=", ".join(repeated)))
     for r in parsed.rooms:
         names = [d.name for d in r.desks]
         duplicates = sorted({n for n in names if names.count(n) > 1})
         if duplicates:
             raise ImportError_(
-                f"Bereich '{r.room_number}': doppelte Schreibtischnamen: {', '.join(duplicates)}"
+                tr("Bereich '{area}': doppelte Schreibtischnamen: {names}", area=r.room_number, names=", ".join(duplicates))
             )
+
+    # Vorgabenamen werden gespeichert: in der Sprache der Installation, nicht der Person
+    with use_language(default_language(db) or SOURCE):
+        default_room, default_location, default_floor = tr("Zimmer"), tr("Standort"), tr("Stockwerk")
 
     # Kompatibilität Version 1: Layouts ohne Zimmer-Elemente erhalten automatisch
     # ein Zimmer um alle Schreibtische, damit die Platzierungsregeln erfüllt sind.
@@ -325,11 +332,10 @@ def import_rooms(db: Session, data: dict) -> dict:
             try:
                 r.layout.elements.append(ExportElement(
                     id="auto-zimmer", type="room", x=x0, y=y0, w=x1 - x0, h=y1 - y0,
-                    text="Zimmer", color="#f8fafc",
+                    text=default_room, color="#f8fafc",
                 ))
             except ValidationError as exc:
-                raise ImportError_(f"Bereich '{r.room_number}': Die Schreibtische liegen außerhalb "
-                                   "des darstellbaren Bereichs.") from exc
+                raise ImportError_(tr("Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.", area=r.room_number)) from exc
 
     # Parallele Importe nacheinander: Standorte und Stockwerke werden per Name
     # gesucht und sonst angelegt – ohne Eindeutigkeit in der Datenbank
@@ -339,11 +345,6 @@ def import_rooms(db: Session, data: dict) -> dict:
     assignees = _find_assignees(db, parsed.rooms)
 
     cancellations: list[str] = []
-
-    def note_cancelled(area, desk_name: str, reason: str, count: int) -> None:
-        if count:
-            cancellations.append(f"Bereich '{area.room_number}': Schreibtisch '{desk_name}' {reason}; "
-                                 f"{count} künftige Buchung(en) wurden storniert.")
 
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
              "desks_deactivated": 0, "parameters_created": 0}
@@ -378,15 +379,15 @@ def import_rooms(db: Session, data: dict) -> dict:
         if not r.is_active and room.id:
             cancelled = cancel_future_bookings(db, room_id=room.id)
             if cancelled:
-                cancellations.append(f"Bereich '{r.room_number}' ist deaktiviert; "
-                                     f"{cancelled} künftige Buchung(en) wurden storniert.")
+                cancellations.append(tr("Bereich '{area}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.",
+                                        area=r.room_number, n=cancelled))
         room.is_active = r.is_active
         room.sort_order = r.sort_order
         room.layout = r.layout.model_dump()
         room.revision = (room.revision or 0) + 1  # offene Editoren erkennen den neuen Stand
         room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
         if r.location or r.floor:
-            room.floor_id = _get_or_create_floor(db, r.location or "Standort", r.floor or "Stockwerk").id
+            room.floor_id = _get_or_create_floor(db, r.location or default_location, r.floor or default_floor).id
         db.flush()
 
         imported_names = {d.name for d in r.desks}
@@ -404,17 +405,24 @@ def import_rooms(db: Session, data: dict) -> dict:
             desk.rotation = dd.rotation
             desk.color = dd.color
             if desk.id and desk.is_active and not dd.is_active:
-                note_cancelled(r, dd.name, "ist deaktiviert", cancel_future_bookings(db, desk_id=desk.id))
+                cancelled = cancel_future_bookings(db, desk_id=desk.id)
+                if cancelled:
+                    cancellations.append(tr("Bereich '{area}': Schreibtisch '{desk}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.",
+                                            area=r.room_number, desk=dd.name, n=cancelled))
             desk.is_active = dd.is_active
-            note_cancelled(r, dd.name, "ist jetzt fest vergeben",
-                           assign_desk(db, desk, assignees.get(dd.assigned_username.strip())))
+            cancelled = assign_desk(db, desk, assignees.get(dd.assigned_username.strip()))
+            if cancelled:
+                cancellations.append(tr("Bereich '{area}': Schreibtisch '{desk}' ist jetzt fest vergeben; {n} künftige Buchung(en) wurden storniert.",
+                                        area=r.room_number, desk=dd.name, n=cancelled))
             db.flush()
             apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs)
         # Nicht mehr enthaltene Tische deaktivieren (Buchungshistorie bleibt erhalten)
         for name, desk in existing.items():
             if name not in imported_names and desk.is_active:
-                note_cancelled(r, name, "fehlt im Import und wurde deaktiviert",
-                               cancel_future_bookings(db, desk_id=desk.id))
+                cancelled = cancel_future_bookings(db, desk_id=desk.id)
+                if cancelled:
+                    cancellations.append(tr("Bereich '{area}': Schreibtisch '{desk}' fehlt im Import und wurde deaktiviert; {n} künftige Buchung(en) wurden storniert.",
+                                            area=r.room_number, desk=name, n=cancelled))
                 desk.is_active = False
                 stats["desks_deactivated"] += 1
 

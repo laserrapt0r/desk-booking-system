@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import geometry, roomio, settings_service
 from ..fields import Name
+from ..i18n import tr
 from ..models import Booking, Desk, Room
 from .assignments import assign_desk
 from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
@@ -60,7 +61,7 @@ def advance_revision(db: Session, room: Room, expected: int | None = None) -> No
     if expected is not None and expected != room.revision:
         raise HTTPException(
             status_code=409,
-            detail="BEREICH_GEAENDERT: Der Bereich wurde zwischenzeitlich an anderer Stelle geändert.",
+            detail=tr("BEREICH_GEAENDERT: Der Bereich wurde zwischenzeitlich an anderer Stelle geändert."),
         )
     room.revision += 1
 
@@ -89,18 +90,16 @@ def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) 
                 )
             )
             if upcoming:
-                warnings.append(f"'{desk.name}' ({upcoming} Buchung(en) heute/zukünftig)")
+                warnings.append(tr("'{desk}' ({n} Buchung(en) heute/zukünftig)", desk=desk.name, n=upcoming))
         if warnings:
             raise HTTPException(
                 status_code=409,
-                detail="BESTAETIGUNG_ERFORDERLICH: Folgende Schreibtische haben aktuelle oder "
-                       "zukünftige Buchungen, die beim Löschen mit entfernt werden: "
-                       + ", ".join(warnings),
+                detail=tr("BESTAETIGUNG_ERFORDERLICH: Folgende Schreibtische haben aktuelle oder zukünftige Buchungen, die beim Löschen mit entfernt werden: {desks}", desks=", ".join(warnings)),
             )
     notices = []
     for desk in removed:
         db.delete(desk)
-        notices.append(f"Schreibtisch '{desk.name}' wurde inklusive aller Buchungen gelöscht.")
+        notices.append(tr("Schreibtisch '{desk}' wurde inklusive aller Buchungen gelöscht.", desk=desk.name))
     db.flush()
     return notices
 
@@ -112,7 +111,7 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     names = [d.name for d in payload.desks]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
-        raise HTTPException(status_code=422, detail=f"Doppelter Schreibtischname: '{duplicates[0]}'")
+        raise HTTPException(status_code=422, detail=tr("Doppelter Schreibtischname: '{name}'", name=duplicates[0]))
     lock_desks_of_rooms(db, [room.id])
     advance_revision(db, room, payload.base_revision)
     room.layout = layout
@@ -128,7 +127,7 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
                 dp.id = None  # inzwischen anderswo gelöscht: mit diesem Stand neu anlegen
                 continue
             if desk.room_id != room.id:
-                raise HTTPException(status_code=422, detail="Ungültige Schreibtisch-ID.")
+                raise HTTPException(status_code=422, detail=tr("Ungültige Schreibtisch-ID."))
             existing[dp.id] = desk
     # Umbenennungen über eindeutige Zwischennamen: Tauschen oder Weiterreichen von
     # Namen (A→B, B→A) verletzt sonst kurzzeitig die Eindeutigkeit je Bereich
@@ -153,8 +152,8 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
         if desk.id and desk.is_active and not dp.is_active:
             cancelled = cancel_future_bookings(db, desk_id=desk.id)
             if cancelled:
-                notices.append(f"Schreibtisch '{dp.name}' wurde deaktiviert; "
-                               f"{cancelled} Buchung(en) wurden storniert.")
+                notices.append(tr("Schreibtisch '{desk}' wurde deaktiviert; {n} Buchung(en) wurden storniert.",
+                                  desk=dp.name, n=cancelled))
         desk.is_active = dp.is_active
         _apply_assignment(db, desk, dp, notices)
         db.flush()
@@ -169,11 +168,11 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
 def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, notices: list[str]) -> None:
     """Fester Arbeitsplatz laut Editor (leer = keiner)."""
     username = dp.assigned_username.strip()
-    user = get_or_fetch_user(db, username, purpose="für feste Zuweisung") if username else None
+    user = get_or_fetch_user(db, username, for_assignment=True) if username else None
     cancelled = assign_desk(db, desk, user)
     if cancelled:
-        notices.append(f"Schreibtisch '{dp.name}' ist jetzt fest vergeben; "
-                       f"{cancelled} Buchung(en) anderer Personen wurden storniert.")
+        notices.append(tr("Schreibtisch '{desk}' ist jetzt fest vergeben; {n} Buchung(en) anderer Personen wurden storniert.",
+                          desk=dp.name, n=cancelled))
 
 
 def apply_room_text_styles(db: Session, room: Room) -> int:

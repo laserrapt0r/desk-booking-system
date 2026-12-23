@@ -2,15 +2,16 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus } from "./common.js";
+import { t } from "./i18n.js";
 
 async function init() {
   await initAdmin("dashboard", null);
   const stats = await api("/api/admin/stats");
   const cards = [
-    ["Benutzer", stats.users],
-    ["Aktive Bereiche", stats.rooms],
-    ["Aktive Schreibtische", stats.desks],
-    ["Buchungen heute", stats.bookings_today],
+    [t("Benutzer"), stats.users],
+    [t("Aktive Bereiche"), stats.rooms],
+    [t("Aktive Schreibtische"), stats.desks],
+    [t("Buchungen heute"), stats.bookings_today],
   ];
   document.getElementById("stats-grid").innerHTML = cards
     .map(

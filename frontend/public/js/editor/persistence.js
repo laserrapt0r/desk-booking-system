@@ -1,6 +1,7 @@
 /* Laden, Entwurf speichern, Veröffentlichen und Wiederherstellen. */
 import { api } from "../api.js";
-import { el, showStatus } from "../common.js";
+import { el, fmtNumber, showStatus } from "../common.js";
+import { t } from "../i18n.js";
 import { contentBBox, fitView, updateRotationLabel } from "./camera.js";
 import { upgradeCorridors } from "./corridors.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
@@ -20,10 +21,9 @@ export function normalizeForSave() {
   const M = 40;
   const box = contentBBox();
   if (Math.max(box.w, box.h) + 2 * M > MAX_LAYOUT_SIZE) {
-    const meters = (px) => String(Math.ceil(px / 10) / 10).replace(".", ",");
-    throw new Error(`Der Plan ist mit ${meters(box.w)} m × ${meters(box.h)} m zu groß – speichern lassen sich `
-      + `höchstens ${meters(MAX_LAYOUT_SIZE - 2 * M)} m je Richtung. Bitte weit entfernte oder übergroße Objekte `
-      + "näher heranrücken, verkleinern oder löschen.");
+    const meters = (px) => fmtNumber(Math.ceil(px / 10) / 10, 1);
+    throw new Error(t("Der Plan ist mit {width} m × {height} m zu groß – speichern lassen sich höchstens {max} m je Richtung. Bitte weit entfernte oder übergroße Objekte näher heranrücken, verkleinern oder löschen.",
+      { width: meters(box.w), height: meters(box.h), max: meters(MAX_LAYOUT_SIZE - 2 * M) }));
   }
   // Nur um ganze cm verschieben: Das Hüllrechteck gedrehter Objekte ist krumm,
   // und der Plan soll auf dem 1-cm-Raster bleiben
@@ -80,10 +80,12 @@ const isOutdated = (err) => err.status === 409 && err.message.startsWith("BEREIC
 /** Hat inzwischen jemand anderes den Bereich gespeichert: nachfragen, ob dessen
  *  Stand überschrieben werden soll. */
 function confirmOverwrite(err) {
-  return isOutdated(err) && confirm(
-    "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).\n\n"
-    + "OK: mit Ihrem Stand überschreiben – die anderen Änderungen gehen verloren, dort neu angelegte "
-    + "Tische werden gelöscht.\nAbbrechen: nichts speichern. Laden Sie die Seite neu, um den anderen Stand zu sehen.");
+  return isOutdated(err) && confirm([
+    t("Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab)."),
+    "",
+    t("OK: mit Ihrem Stand überschreiben – die anderen Änderungen gehen verloren, dort neu angelegte Tische werden gelöscht."),
+    t("Abbrechen: nichts speichern. Laden Sie die Seite neu, um den anderen Stand zu sehen."),
+  ].join("\n"));
 }
 
 const message = (err) => err.message.replace(/^[A-Z_]+: /, "");
@@ -106,8 +108,8 @@ export async function saveDraft(overwrite = false) {
     render();
     renderProps(false);  // normalizeForSave kann den Plan verschoben haben
     showStatus(status(), state.dirty
-      ? "Entwurf gespeichert – spätere Änderungen sind noch nicht gespeichert."
-      : "Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar.", "success");
+      ? t("Entwurf gespeichert – spätere Änderungen sind noch nicht gespeichert.")
+      : t("Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar."), "success");
   } catch (err) {
     if (confirmOverwrite(err)) return await saveDraft(true);
     showStatus(status(), message(err), "error");
@@ -141,12 +143,12 @@ export async function publish(options = {}) {
     applyRoom(data, { keepCamera: true });
     state.dirty = false;
     const notices = data.notices?.length ? " " + data.notices.join(" ") : "";
-    showStatus(status(), "Entwurf veröffentlicht – die Änderungen sind jetzt unter „Buchen“ sichtbar." + notices, "success");
+    showStatus(status(), t("Entwurf veröffentlicht – die Änderungen sind jetzt unter „Buchen“ sichtbar.") + notices, "success");
   } catch (err) {
     // Warnung: entfernte Tische haben aktuelle/zukünftige Buchungen
     if (err.status === 409 && err.message.startsWith("BESTAETIGUNG_ERFORDERLICH")) {
       const detail = err.message.replace("BESTAETIGUNG_ERFORDERLICH: ", "");
-      if (confirm(`${detail}\n\nWirklich löschen? Alle betroffenen Buchungen werden dabei entfernt.`)) {
+      if (confirm(`${detail}\n\n${t("Wirklich löschen? Alle betroffenen Buchungen werden dabei entfernt.")}`)) {
         setSaving(false);
         button.disabled = false;
         await publish({ ...options, confirmDeletion: true });
@@ -167,7 +169,7 @@ export async function publish(options = {}) {
 /** Letzten veröffentlichten Stand wiederherstellen: verwirft Entwurf und
  *  aktuelle Bearbeitung. `overwrite`: auch einen inzwischen neueren Entwurf. */
 export async function restorePublished(overwrite = false) {
-  if (!overwrite && !confirm("Aktuelle Bearbeitung verwerfen und den zuletzt veröffentlichten Stand wiederherstellen?")) return;
+  if (!overwrite && !confirm(t("Aktuelle Bearbeitung verwerfen und den zuletzt veröffentlichten Stand wiederherstellen?"))) return;
   setSaving(true);
   try {
     const base = overwrite ? "" : `?base_revision=${state.room.revision}`;
@@ -175,12 +177,14 @@ export async function restorePublished(overwrite = false) {
     state.room.revision = discarded.revision;
     applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
     state.dirty = false;
-    showStatus(status(), "Der zuletzt veröffentlichte Stand wurde wiederhergestellt.", "success");
+    showStatus(status(), t("Der zuletzt veröffentlichte Stand wurde wiederhergestellt."), "success");
   } catch (err) {
-    if (isOutdated(err) && confirm(
-      "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).\n\n"
-      + "OK: trotzdem den veröffentlichten Stand laden – ein dort gespeicherter Entwurf geht verloren.\n"
-      + "Abbrechen: nichts verwerfen.")) return await restorePublished(true);
+    if (isOutdated(err) && confirm([
+      t("Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab)."),
+      "",
+      t("OK: trotzdem den veröffentlichten Stand laden – ein dort gespeicherter Entwurf geht verloren."),
+      t("Abbrechen: nichts verwerfen."),
+    ].join("\n"))) return await restorePublished(true);
     showStatus(status(), message(err), "error");
   } finally {
     setSaving(false);
@@ -203,9 +207,9 @@ export function applyRoom(data, { keepCamera = false } = {}) {
   const sourceDesks = draft ? (draft.desks || []) : (data.desks || []);
   state.desks = sourceDesks.map((d, index) => ({ ...d, _key: d.id ? `d-${d.id}` : `draft-${index}` }));
   state.roomParams = (draft ? draft.room_params : data.params) || {};
-  el("editor-title").textContent = `Raumeditor: ${data.name} (${data.room_number})`;
+  el("editor-title").textContent = t("Raumeditor: {name} ({number})", { name: data.name, number: data.room_number });
   if (draft) {
-    showStatus(status(), "Gespeicherter Entwurf geladen – unter „Buchen“ ist weiterhin der zuletzt veröffentlichte Stand sichtbar.", "info");
+    showStatus(status(), t("Gespeicherter Entwurf geladen – unter „Buchen“ ist weiterhin der zuletzt veröffentlichte Stand sichtbar."), "info");
   }
   state.undoStack = [];
   updateUndoButton();

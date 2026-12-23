@@ -8,15 +8,15 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import kerberos_auth, ldap_auth, settings_service
+from ..i18n import tr
 from ..models import Role, User
 
 log = logging.getLogger(__name__)
 
-DIRECTORY_DOWN = ("Das Benutzerverzeichnis (Active Directory) ist derzeit nicht erreichbar. "
-                  "Bitte versuchen Sie es in einigen Minuten erneut.")
+DIRECTORY_DOWN = "Das Benutzerverzeichnis (Active Directory) ist derzeit nicht erreichbar. Bitte versuchen Sie es in einigen Minuten erneut."  # tr
 
 
-def get_or_fetch_user(db: Session, username: str, *, purpose: str = "") -> User:
+def get_or_fetch_user(db: Session, username: str, *, for_assignment: bool = False) -> User:
     """Liefert einen Benutzer anhand des Anmeldenamens. Unbekannte Namen werden
     im AD nachgeschlagen und als AD-Konto angelegt (z. B. Buchung für eine
     Person, die sich noch nie angemeldet hat). 404, wenn es niemanden gibt;
@@ -27,7 +27,7 @@ def get_or_fetch_user(db: Session, username: str, *, purpose: str = "") -> User:
     uname = username.strip().lower()
     user = db.scalar(select(User).where(User.username == uname))
     if user is None:
-        user = _import_from_directory(db, uname, f" {purpose}" if purpose else "")
+        user = _import_from_directory(db, uname, for_assignment)
     return user
 
 
@@ -50,13 +50,15 @@ def _adopt_kerberos_account(db: Session, info: dict) -> None:
         db.flush()
 
 
-def _import_from_directory(db: Session, uname: str, suffix: str) -> User:
+def _import_from_directory(db: Session, uname: str, for_assignment: bool) -> User:
     try:
         info = ldap_auth.fetch_user(db, uname)
     except ldap_auth.DirectoryUnavailable as exc:
-        raise HTTPException(status_code=503, detail=DIRECTORY_DOWN) from exc
+        raise HTTPException(status_code=503, detail=tr(DIRECTORY_DOWN)) from exc
     if info is None:
-        raise HTTPException(status_code=404, detail=f"Benutzer '{uname}'{suffix} nicht gefunden.")
+        raise HTTPException(status_code=404, detail=(
+            tr("Benutzer '{name}' für feste Zuweisung nicht gefunden.", name=uname) if for_assignment
+            else tr("Benutzer '{name}' wurde nicht gefunden.", name=uname)))
     _adopt_kerberos_account(db, info)
     try:
         return ldap_auth.upsert_ldap_user(db, info["username"], **info["details"])
@@ -94,22 +96,22 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
         try:
             info = ldap_auth.fetch_user(db, principal_name)
         except ldap_auth.DirectoryUnavailable as exc:
-            raise HTTPException(status_code=503, detail=DIRECTORY_DOWN) from exc
+            raise HTTPException(status_code=503, detail=tr(DIRECTORY_DOWN)) from exc
         if info is None:
             log.warning("SSO für %r abgelehnt: kein nutzbares AD-Konto.", principal_name)
-            raise HTTPException(status_code=403, detail="SSO-Anmeldung nicht möglich (kein aktives Konto im Verzeichnis gefunden).")
+            raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung nicht möglich (kein aktives Konto im Verzeichnis gefunden)."))
         info["short_name"] = info.get("short_name") or principal_name
         try:
             return login_directory_user(db, info)
         except ldap_auth.AccountConflict as exc:
             log.error("SSO für %r abgelehnt: %s", principal_name, exc)
-            raise HTTPException(status_code=403, detail="SSO-Anmeldung für dieses Konto nicht möglich.") from exc
+            raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung für dieses Konto nicht möglich.")) from exc
 
     existing = db.scalar(select(User).where(User.username == principal_name.lower()))
     if existing is not None:
         if existing.auth_source != "ldap":
             log.error("SSO für %r abgelehnt: lokales Konto gleichen Namens.", principal_name)
-            raise HTTPException(status_code=403, detail="SSO-Anmeldung für dieses Konto nicht möglich.")
+            raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung für dieses Konto nicht möglich."))
         return existing
     # Mit LDAP angelegte Konten heißen nach dem UPN (mmuster@firma.de): dasselbe Konto
     # verwenden, sonst stünde die Person ohne ihre Buchungen und Rollen da
@@ -125,9 +127,7 @@ def sso_user(db: Session, principal_name: str, cfg: dict) -> User:
     if known:
         # Andere Domäne oder mehrdeutig: weder ein fremdes Konto nehmen noch ein zweites anlegen
         log.error("SSO für %r abgelehnt: vorhandene AD-Konten passen nicht eindeutig zu %r.", principal_name, upn)
-        raise HTTPException(status_code=403, detail=(
-            "SSO-Anmeldung nicht möglich: Das vorhandene AD-Konto lässt sich der Windows-Domäne "
-            "nicht eindeutig zuordnen. Bitte wenden Sie sich an die Administration."))
+        raise HTTPException(status_code=403, detail=tr("SSO-Anmeldung nicht möglich: Das vorhandene AD-Konto lässt sich der Windows-Domäne nicht eindeutig zuordnen. Bitte wenden Sie sich an die Administration."))
     user = ldap_auth.upsert_ldap_user(db, principal_name)
     _assign_default_role(db, user, cfg)
     return user

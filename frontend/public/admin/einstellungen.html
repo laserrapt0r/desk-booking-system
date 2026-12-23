@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buchung &amp; System – Administration</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/i18n-wait.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -22,6 +23,16 @@
           <div class="field">
             <label for="app-name">Name der Anwendung</label>
             <input type="text" id="app-name" maxlength="100" data-key="app.name">
+          </div>
+          <div class="field">
+            <label for="app-language">Sprache</label>
+            <select id="app-language" data-key="app.language" aria-describedby="app-language-hint">
+              <option value="auto">Nach dem Browser</option>
+              <option value="de" data-no-i18n>Deutsch</option>
+              <option value="en" data-no-i18n>English</option>
+            </select>
+            <p class="hint" id="app-language-hint">Voreinstellung für alle, die in ihrem Profil keine eigene Sprache
+              gewählt haben; gilt auch für E-Mails (bei „Nach dem Browser“ sind diese deutsch).</p>
           </div>
           <div class="field">
             <label for="base-url">Basis-URL <span class="hint">(z. B. https://buchung.firma.de)</span></label>

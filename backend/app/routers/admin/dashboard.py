@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, aliased, joinedload
 from ... import config, geometry, security
 from ...db import get_db
 from ...deps import require_any_admin_perm, require_perms
+from ...i18n import tr
 from ...models import Booking, Desk, Room, User
 from ...services.booking_rules import STATUS_ACTIVE
 
@@ -30,7 +31,7 @@ def stats(db: Session = Depends(get_db), _: User = Depends(require_any_admin_per
                 Booking.end_at > today,
             )
         ),
-        "permissions_catalog": security.PERMISSIONS,
+        "permissions_catalog": security.permissions_catalog(),
     }
 
 
@@ -49,9 +50,9 @@ def all_bookings(
     if start < earliest:
         start = earliest
     if end < start:
-        raise HTTPException(status_code=422, detail="Das Ende der Datumsspanne liegt vor dem Beginn.")
+        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt vor dem Beginn."))
     if end == date.max:  # der Folgetag wäre nicht mehr darstellbar
-        raise HTTPException(status_code=422, detail="Das Ende der Datumsspanne liegt zu weit in der Zukunft.")
+        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt zu weit in der Zukunft."))
     window_start = datetime.combine(start, time.min)
     window_end = datetime.combine(end, time.min) + timedelta(days=1)
     # Nur die benötigten Spalten statt vollständiger Objekte laden und das Zimmer je
@@ -83,7 +84,7 @@ def all_bookings(
             "is_full_day": b.is_full_day,
             "status": b.status,
             **desks[b.desk_id],
-            "booked_for": b.external_name or b.user_name or "Unbekannt",
+            "booked_for": b.external_name or b.user_name or tr("Unbekannt"),
             "booked_by": b.booker_name or "–",
         }
 

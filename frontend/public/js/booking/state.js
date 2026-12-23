@@ -1,9 +1,13 @@
 /* Gemeinsamer Zustand der Buchungsseite und tagesbezogener Tisch-Zustand. */
 import { el, parseServerDate } from "../common.js";
+import { t } from "../i18n.js";
 import { pointInRoom } from "../geometry.js";
 
 export const STATE_COLORS = { free: "#bbf7d0", partial: "#fde68a", booked: "#fecaca", assigned: "#ddd6fe", inactive: "#e2e8f0", unknown: "#e2e8f0" };
-export const STATE_LABELS = { free: "frei", partial: "teilweise belegt", booked: "ganztägig belegt", assigned: "fester Arbeitsplatz", inactive: "nicht buchbar", unknown: "Belegung unbekannt" };
+export const STATE_LABELS = {
+  free: t("frei"), partial: t("teilweise belegt"), booked: t("ganztägig belegt"),
+  assigned: t("fester Arbeitsplatz"), inactive: t("nicht buchbar"), unknown: t("Belegung unbekannt"),
+};
 
 /** Veränderlicher Seitenzustand (ein Objekt statt verstreuter Modulvariablen). */
 export const state = {

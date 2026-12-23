@@ -15,6 +15,7 @@ from .. import config, geometry, holidays as holidays_mod, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..fields import Title
+from ..i18n import fmt_date, fmt_datetime, tr
 from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
 from ..services.booking_rules import PresenceShown, ensure_presence_consent, presence_audience, purge_stale_presence
 
@@ -35,7 +36,7 @@ def holidays(
     start = start or today.replace(month=1, day=1)
     end = end or today.replace(month=12, day=31)
     if (end - start).days > 800:
-        raise HTTPException(status_code=422, detail="Zeitraum zu groß (max. 2 Jahre).")
+        raise HTTPException(status_code=422, detail=tr("Zeitraum zu groß (max. 2 Jahre)."))
     return holidays_mod.holidays_between(start, end, settings_service.get(db, "holidays.active"),
                                          settings_service.get(db, "holidays.custom"))
 
@@ -73,7 +74,7 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
         },
         "present": [
             {
-                "display_name": p.user.display_name if p.user else "Unbekannt",
+                "display_name": p.user.display_name if p.user else tr("Unbekannt"),
                 "room_number": p.room_number,
             }
             for p in entries
@@ -114,15 +115,14 @@ def set_presence(
     purge_stale_presence(db)
     if payload.present:
         if settings_service.get(db, "presence.visibility") == "off":
-            raise HTTPException(status_code=409, detail="Die Anwesenheitsliste ist ausgeschaltet.")
+            raise HTTPException(status_code=409, detail=tr("Die Anwesenheitsliste ist ausgeschaltet."))
         ensure_presence_consent(db, payload.shown)
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
         if room_number and room_number not in _existing_room_numbers(db):
             raise HTTPException(
                 status_code=422,
-                detail=f"Die Raumnummer '{room_number}' existiert nicht. "
-                       "Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.",
+                detail=tr("Die Raumnummer '{number}' existiert nicht. Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.", number=room_number),
             )
         # Atomar: parallele Klicks dürfen nicht an der Eindeutigkeit scheitern
         db.execute(
@@ -147,8 +147,8 @@ def _feature_dict(f: FeatureRequest, user: User) -> dict:
         "title": f.title,
         "description": f.description,
         "done": f.done,
-        "created_by": f.user.display_name if f.user else "Unbekannt",
-        "created_at": f.created_at.strftime("%d.%m.%Y"),
+        "created_by": f.user.display_name if f.user else tr("Unbekannt"),
+        "created_at": fmt_date(f.created_at),
         "votes": len(f.votes),
         "my_vote": any(v.user_id == user.id for v in f.votes),
     }
@@ -180,7 +180,7 @@ def vote_feature(feature_id: int, db: Session = Depends(get_db),
                  user: User = Depends(get_current_user)):
     feature = db.get(FeatureRequest, feature_id)
     if feature is None:
-        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Featurewunsch nicht gefunden."))
     # Atomar: parallele Klicks dürfen nicht an der Unique-Bedingung scheitern
     db.execute(
         pg_insert(FeatureVote)
@@ -197,7 +197,7 @@ def unvote_feature(feature_id: int, db: Session = Depends(get_db),
                    user: User = Depends(get_current_user)):
     feature = db.get(FeatureRequest, feature_id)
     if feature is None:
-        raise HTTPException(status_code=404, detail="Featurewunsch nicht gefunden.")
+        raise HTTPException(status_code=404, detail=tr("Featurewunsch nicht gefunden."))
     db.execute(delete(FeatureVote).where(
         FeatureVote.request_id == feature_id, FeatureVote.user_id == user.id))
     db.flush()
@@ -226,7 +226,7 @@ def create_bugreport(
     user: User = Depends(get_current_user),
 ):
     if len(files) > MAX_IMAGES:
-        raise HTTPException(status_code=422, detail=f"Maximal {MAX_IMAGES} Bilder erlaubt.")
+        raise HTTPException(status_code=422, detail=tr("Maximal {max} Bilder erlaubt.", max=MAX_IMAGES))
     # Obergrenze je Benutzer und Tag (Speicherplatz/Admin-Postfach); die Sperre auf
     # die eigene Benutzerzeile ordnet parallele Meldungen derselben Person
     db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
@@ -235,7 +235,7 @@ def create_bugreport(
     )) or 0
     if recent >= MAX_BUGREPORTS_PER_DAY:
         raise HTTPException(status_code=429,
-                            detail=f"Höchstens {MAX_BUGREPORTS_PER_DAY} Fehlermeldungen pro Tag. Bitte morgen erneut versuchen.")
+                            detail=tr("Höchstens {max} Fehlermeldungen pro Tag. Bitte morgen erneut versuchen.", max=MAX_BUGREPORTS_PER_DAY))
     # Erst ALLE Dateien prüfen und einlesen, dann schreiben (kein halber Bestand
     # bei einer ungültigen Datei)
     images: list[tuple[UploadFile, bytes]] = []
@@ -244,10 +244,10 @@ def create_bugreport(
             continue
         if upload.content_type not in ALLOWED_IMAGE_TYPES:
             raise HTTPException(status_code=422,
-                                detail="Nur Bilddateien (PNG, JPEG, GIF, WebP) sind erlaubt.")
+                                detail=tr("Nur Bilddateien (PNG, JPEG, GIF, WebP) sind erlaubt."))
         data = upload.file.read(MAX_IMAGE_SIZE + 1)
         if len(data) > MAX_IMAGE_SIZE:
-            raise HTTPException(status_code=422, detail="Bilder dürfen höchstens 5 MB groß sein.")
+            raise HTTPException(status_code=422, detail=tr("Bilder dürfen höchstens 5 MB groß sein."))
         images.append((upload, data))
 
     report = BugReport(user_id=user.id, title=title,
@@ -281,7 +281,7 @@ def create_bugreport(
         if isinstance(exc, OSError):
             log.error("Screenshot konnte nicht gespeichert werden: %s", exc)
             raise HTTPException(status_code=500,
-                                detail="Screenshot konnte nicht gespeichert werden.") from exc
+                                detail=tr("Screenshot konnte nicht gespeichert werden.")) from exc
         raise
     return {"id": report.id, "ok": True}
 
@@ -294,10 +294,10 @@ def my_bugreports(db: Session = Depends(get_db), user: User = Depends(get_curren
     return [
         {"id": r.id, "title": r.title, "status": r.status,
          "description": r.description or "", "steps": r.steps or "",
-         "created_at": r.created_at.strftime("%d.%m.%Y %H:%M"),
+         "created_at": fmt_datetime(r.created_at),
          # Rückmeldungen der Administration (Verlauf)
          "comments": [
-             {"text": c.text, "created_at": c.created_at.strftime("%d.%m.%Y %H:%M")}
+             {"text": c.text, "created_at": fmt_datetime(c.created_at)}
              for c in r.comments
          ]}
         for r in reports

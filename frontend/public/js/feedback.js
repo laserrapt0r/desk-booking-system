@@ -1,9 +1,10 @@
 /* Feedback-Seite: Featurewünsche mit Voting (👍) und Fehlermeldungen mit Screenshots. */
 import { api } from "./api.js";
 import { initShell, showStatus, escapeHtml, guard, appendUpload } from "./common.js";
+import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
-const BUG_STATUS = { new: ["neu", "blue"], in_progress: ["in Bearbeitung", "gray"], resolved: ["behoben", "green"] };
+const BUG_STATUS = { new: [t("neu"), "blue"], in_progress: [t("in Bearbeitung"), "gray"], resolved: [t("behoben"), "green"] };
 let me;
 
 async function loadFeatures() {
@@ -11,7 +12,7 @@ async function loadFeatures() {
   const list = document.getElementById("feature-list");
   list.innerHTML = "";
   if (!features.length) {
-    list.innerHTML = '<li class="hint">Noch keine Featurewünsche vorhanden.</li>';
+    list.innerHTML = `<li class="hint">${t("Noch keine Featurewünsche vorhanden.")}</li>`;
     return;
   }
   for (const feature of features) {
@@ -22,14 +23,14 @@ async function loadFeatures() {
       <div class="flex-start-row">
         <div>
           <button type="button" class="secondary${feature.my_vote ? " vote-active" : ""}" aria-pressed="${feature.my_vote}"
-                  aria-label="Für '${escapeHtml(feature.title)}' stimmen (aktuell ${feature.votes} Stimmen)"
+                  aria-label="${t("Für '{title}' stimmen (aktuell {n} Stimmen)", { title: escapeHtml(feature.title), n: feature.votes })}"
                   data-vote="${feature.id}" data-voted="${feature.my_vote}">👍 ${feature.votes}</button>
         </div>
         <div class="flex-spacer">
           <strong>${escapeHtml(feature.title)}</strong>
-          ${feature.done ? ' <span class="badge green">umgesetzt</span>' : ""}
+          ${feature.done ? ` <span class="badge green">${t("umgesetzt")}</span>` : ""}
           <div>${escapeHtml(feature.description)}</div>
-          <div class="hint">von ${escapeHtml(feature.created_by)} am ${escapeHtml(feature.created_at)}</div>
+          <div class="hint">${t("von {name} am {date}", { name: escapeHtml(feature.created_by), date: escapeHtml(feature.created_at) })}</div>
         </div>
         <div data-admin-actions="${feature.id}" data-done="${feature.done}"></div>
       </div>`;
@@ -47,13 +48,13 @@ async function loadFeatures() {
       doneButton.className = "small secondary";
       doneButton.dataset.toggleDone = id;
       doneButton.dataset.done = String(done);
-      doneButton.textContent = done ? "Als offen markieren" : "Als umgesetzt markieren";
+      doneButton.textContent = done ? t("Als offen markieren") : t("Als umgesetzt markieren");
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "small danger";
       deleteButton.style.marginLeft = "0.3rem";
       deleteButton.dataset.deleteFeature = id;
-      deleteButton.textContent = "Löschen";
+      deleteButton.textContent = t("Löschen");
       box.append(doneButton, deleteButton);
     });
   }
@@ -74,7 +75,7 @@ function setupFeatureActions(list) {
       await api(`/api/admin/features/${button.dataset.toggleDone}`, { method: "PUT", body: { done: !done } });
       await loadFeatures();
     } else if (button.dataset.deleteFeature) {
-      if (!confirm("Diesen Featurewunsch wirklich löschen?")) return;
+      if (!confirm(t("Diesen Featurewunsch wirklich löschen?"))) return;
       await api(`/api/admin/features/${button.dataset.deleteFeature}`, { method: "DELETE" });
       await loadFeatures();
     }
@@ -86,7 +87,7 @@ async function loadMyBugs() {
   const tbody = document.getElementById("my-bugs");
   tbody.innerHTML = "";
   if (!bugs.length) {
-    tbody.innerHTML = '<tr><td colspan="3" class="hint">Keine Meldungen.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="3" class="hint">${t("Keine Meldungen.")}</td></tr>`;
     return;
   }
   for (const b of bugs) {
@@ -101,10 +102,10 @@ async function loadMyBugs() {
     detail.className = "report-detail";
     detail.hidden = true;
     detail.innerHTML = `<td colspan="3"><div class="report-detail-body">
-        <h4>Fehlerbeschreibung</h4>
+        <h4>${t("Fehlerbeschreibung")}</h4>
         <p>${b.description ? escapeHtml(b.description) : "–"}</p>
-        ${b.steps ? `<h4>Schritte zum Nachvollziehen</h4><p>${escapeHtml(b.steps)}</p>` : ""}
-        ${(b.comments || []).length ? `<h4>Rückmeldungen der Administration</h4>${b.comments.map((c) =>
+        ${b.steps ? `<h4>${t("Schritte zum Nachvollziehen")}</h4><p>${escapeHtml(b.steps)}</p>` : ""}
+        ${(b.comments || []).length ? `<h4>${t("Rückmeldungen der Administration")}</h4>${b.comments.map((c) =>
           `<p><span class="hint">${escapeHtml(c.created_at)}:</span> ${escapeHtml(c.text)}</p>`).join("")}` : ""}
       </div></td>`;
     const body = detail.querySelector(".report-detail-body");
@@ -139,7 +140,7 @@ async function init() {
         },
       });
       event.target.reset();
-      showStatus(status, "Vielen Dank – Ihr Wunsch wurde eingereicht.", "success");
+      showStatus(status, t("Vielen Dank – Ihr Wunsch wurde eingereicht."), "success");
       await loadFeatures();
     } catch (err) {
       showStatus(status, err.message, "error");
@@ -155,11 +156,11 @@ async function init() {
     try {
       // Dateien vorab einlesen: verständliche Meldung statt "Failed to fetch"
       for (const file of document.getElementById("bug-files").files) {
-        await appendUpload(formData, "files", file, "Screenshot");
+        await appendUpload(formData, "files", file, t("Screenshot"));
       }
       await api("/api/bugreports", { method: "POST", formData });
       event.target.reset();
-      showStatus(status, "Vielen Dank – die Fehlermeldung wurde übermittelt.", "success");
+      showStatus(status, t("Vielen Dank – die Fehlermeldung wurde übermittelt."), "success");
       await loadMyBugs();
     } catch (err) {
       showStatus(status, err.message, "error");
