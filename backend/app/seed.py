@@ -85,13 +85,14 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
 
 
 def _seed_roles(db: Session) -> dict[str, Role]:
+    # Beschreibungen deutsch speichern: Die Rollenseite übersetzt sie in die Sprache der jeweiligen Person
     roles = {
-        "Administrator": (tr("Vollzugriff auf alle Funktionen"), [p for p in security.PERMISSIONS if p not in security.OPT_IN_PERMS]),
+        "Administrator": ("Vollzugriff auf alle Funktionen", [p for p in security.PERMISSIONS if p not in security.OPT_IN_PERMS]),
         "Buchungsverwalter": (
-            tr("Darf buchen und Buchungen für Dritte anlegen"),
+            "Darf buchen und Buchungen für Dritte anlegen",
             ["booking.create", "booking.others", "booking.series"],
         ),
-        "Benutzer": (tr("Darf Schreibtische buchen"), ["booking.create", "booking.series"]),
+        "Benutzer": ("Darf Schreibtische buchen", ["booking.create", "booking.series"]),
     }
     result = {}
     for name, (desc, perms) in roles.items():

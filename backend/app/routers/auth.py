@@ -5,6 +5,7 @@ import logging
 import re
 import secrets
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -228,10 +229,11 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-def _sso_page(status: int, message: str, negotiate: str | None = None) -> HTMLResponse:
+def _sso_page(request: Request, status: int, message: str, negotiate: str | None = None) -> HTMLResponse:
     """Antwort für Menschen: /auth/sso wird direkt im Browser geöffnet. Ohne Ticket
     zeigt er den Inhalt der 401-Antwort an – mit Weg zurück zur Passwort-Anmeldung."""
     title = tr("Windows-Anmeldung nicht möglich")
+    target = quote(_local_target(request.query_params.get("next", "")), safe="")
     return HTMLResponse(
         f"""<!DOCTYPE html>
 <html lang="{i18n.current_language()}">
@@ -241,7 +243,7 @@ def _sso_page(status: int, message: str, negotiate: str | None = None) -> HTMLRe
 <main>
 <h1>{title}</h1>
 <p>{html.escape(message)}</p>
-<p><a href="/login.html">{tr("Mit Benutzername und Passwort anmelden")}</a></p>
+<p><a href="/login.html?next={target}">{tr("Mit Benutzername und Passwort anmelden")}</a></p>
 </main>
 </body>
 </html>
@@ -264,7 +266,7 @@ def sso(request: Request, db: Session = Depends(get_db)):
     try:
         return _sso_login(request, db)
     except HTTPException as exc:
-        return _sso_page(exc.status_code, exc.detail)
+        return _sso_page(request, exc.status_code, exc.detail)
 
 
 def _sso_login(request: Request, db: Session) -> Response:
@@ -285,13 +287,13 @@ def _sso_login(request: Request, db: Session) -> Response:
 
     auth_header = request.headers.get("authorization", "")
     if not auth_header.startswith("Negotiate "):
-        return _sso_page(401, tr("Ihr Browser hat keine Windows-Anmeldung (Kerberos-Ticket) übermittelt."),
+        return _sso_page(request, 401, tr("Ihr Browser hat keine Windows-Anmeldung (Kerberos-Ticket) übermittelt."),
                          "Negotiate")
     principal, out_token = kerberos_auth.accept_negotiate(
         auth_header, kerberos_auth.service_principal(cfg)
     )
     if principal is None:
-        return _sso_page(401, tr("Die Windows-Anmeldung (Kerberos) ist fehlgeschlagen."),
+        return _sso_page(request, 401, tr("Die Windows-Anmeldung (Kerberos) ist fehlgeschlagen."),
                          f"Negotiate {out_token}" if out_token else "Negotiate")
 
     username, realm = kerberos_auth.split_principal(principal)

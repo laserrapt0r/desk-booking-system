@@ -14,6 +14,13 @@ startup from any older version.
   often.
 
 ### Fixed
+- **Floor plan:** long desk names, people's names and states stay on their desk, and long room names avoid desks. "Show on
+  floor plan" always brings the desk into view. The legend is printed in colour again.
+- **Room import** reports where a faulty file is wrong and which rule applies, in your own language; an overlong site name
+  no longer causes a server error.
+- **People search** no longer offers AD accounts that are deactivated in the application.
+- **Features:** overlong texts are limited on entry instead of being rejected only on publishing.
+- **Descriptions of the built-in roles** always appear in each person's language on new installations.
 - **Room import with many new AD people** no longer holds up sign-ins at the same time.
 - **Sites with the same name:** the room import brings back areas that were moved and no longer creates an extra site
   after an address was changed.

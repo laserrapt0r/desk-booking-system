@@ -11,7 +11,7 @@ import { loadCustomTypes } from "../custom-types.js";
 import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
-import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updateSymbolLegend, zoomPlanAt, panPlan } from "./plan.js";
+import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updatePlanView, updateSymbolLegend, zoomPlanAt, panPlan } from "./plan.js";
 import { loadPresence, loadRoomNumbers, loadTodayBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
 import { roomZone, settings, state, status } from "./state.js";
 
@@ -183,6 +183,7 @@ export function renderRoomTabs() {
 }
 
 export function setupControls() {
+  new ResizeObserver(updatePlanView).observe(el("plan-svg"));  // Fenstergröße, Drehen des Handys, Wechsel aus der Liste
   const dateInput = el("booking-date");
   dateInput.addEventListener("change", () => {
     state.wantedDate = dateInput.value;

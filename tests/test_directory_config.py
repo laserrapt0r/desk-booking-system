@@ -22,4 +22,4 @@ def test_sso_error_page_links_to_login():
     response = requests.get(f"{BASE}/auth/sso", timeout=10)
     assert response.status_code == 404
     assert response.headers["Content-Type"].startswith("text/html")
-    assert 'href="/login.html"' in response.text and "<script" not in response.text
+    assert 'href="/login.html?next=%2F"' in response.text and "<script" not in response.text

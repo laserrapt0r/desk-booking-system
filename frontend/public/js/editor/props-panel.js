@@ -321,7 +321,7 @@ export function renderProps(rebuild = true) {
       } else {
         html += `<div class="field"><label for="${fieldId}">${escapeHtml(tName(def.name))}</label>
           <input type="${def.value_type === "int" ? "number" : "text"}" id="${fieldId}"
-                 data-param="${escapeHtml(def.name)}" value="${escapeHtml(value)}"></div>`;
+                 data-param="${escapeHtml(def.name)}" maxlength="255" value="${escapeHtml(value)}"></div>`;
       }
     }
     html += `</fieldset>`;
@@ -610,7 +610,7 @@ export function renderRoomParams() {
       }
       return `<div class="field"><label for="${fieldId}">${escapeHtml(tName(def.name))}</label>
         <input type="${def.value_type === "int" ? "number" : "text"}" id="${fieldId}"
-               data-roomparam="${escapeHtml(def.name)}" value="${escapeHtml(value)}"></div>`;
+               data-roomparam="${escapeHtml(def.name)}" maxlength="255" value="${escapeHtml(value)}"></div>`;
     })
     .join("");
   for (const input of box.querySelectorAll("[data-roomparam]")) {

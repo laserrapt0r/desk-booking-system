@@ -69,8 +69,14 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
 window.addEventListener("pageshow", async (event) => {
   if (!event.persisted || !shownUser) return;
   document.documentElement.style.visibility = "hidden";
-  const response = await fetch("/api/me").catch(() => null);
-  if (response?.ok && (await response.json()).user.id === shownUser) document.documentElement.style.visibility = "";
+  let response;
+  while (!response) {
+    response = await fetch("/api/me").catch(() => null);
+    if (response?.status >= 500) response = null;
+    // Nicht neu laden: Ohne Server gingen Eingaben derselben Person verloren. OK versucht es erneut
+    if (!response) alert(t("Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen."));
+  }
+  if (response.ok && (await response.json()).user.id === shownUser) document.documentElement.style.visibility = "";
   else location.reload();
 });
 

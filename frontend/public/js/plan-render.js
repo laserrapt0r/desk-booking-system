@@ -951,24 +951,28 @@ function fitRoomLabel(element, block, desks) {
   const across = roomSpan(corners, from, "x");
   const free = element.label_x == null && !roomPolygon(element);
   if (across === null) return;
-  if (across >= width) {
-    const spot = free ? labelBesideDesks(element, desks, from, width, bottom - top) : null;
-    if (!spot) return;
-    const anchorY = roomLabelAnchor(element).y;
-    labelShifts.set(element, spot.y + (anchorY - from.y) * spot.scale - anchorY);
-    block.setAttribute("transform",
-      `translate(${from.x} ${spot.y}) scale(${spot.scale}) translate(${-from.x} ${-from.y})`);
-    return;
+  const place = (at, scale, turn = "") => block.setAttribute("transform",
+    `translate(${at.x} ${at.y})${turn} scale(${scale}) translate(${-from.x} ${-from.y})`);
+  const flat = Math.min(1, across / width);
+  if (flat < 1) {
+    const to = free ? { x: from.x, y: element.y + element.h / 2 } : from;
+    const upright = Math.min(1, (roomSpan(corners, to, "y") ?? 0) / width, (roomSpan(corners, to, "x") ?? 0) / (bottom - top));
+    const covered = () => free && flat >= 0.4 && desks.map(rotatedAabb).some(([x0, y0, x1, y1]) =>
+      Math.abs((x0 + x1) / 2 - to.x) < (x1 - x0 + (bottom - top) * upright) / 2
+      && Math.abs((y0 + y1) / 2 - to.y) < (y1 - y0 + width * upright) / 2);
+    if (upright > flat * 1.3 && !covered()) {
+      labelShifts.set(element, to.y - from.y);
+      place(to, Math.max(0.4, upright), " rotate(-90)");
+      return;
+    }
   }
-  const to = free ? { x: from.x, y: element.y + element.h / 2 } : from;
-  const flat = across / width;
-  const upright = Math.min(1, (roomSpan(corners, to, "y") ?? 0) / width, (roomSpan(corners, to, "x") ?? 0) / (bottom - top));
-  const turn = upright > flat * 1.3;
-  const target = turn ? to : from;
-  if (turn) labelShifts.set(element, to.y - from.y);
-  const scale = Math.max(0.4, turn ? upright : flat);
-  block.setAttribute("transform",
-    `translate(${target.x} ${target.y})${turn ? " rotate(-90)" : ""} scale(${scale}) translate(${-from.x} ${-from.y})`);
+  const size = Math.max(0.4, flat);
+  const spot = free ? labelBesideDesks(element, desks, from, width * size, (bottom - top) * size) : null;
+  if (spot) {
+    const anchorY = roomLabelAnchor(element).y;
+    labelShifts.set(element, spot.y + (anchorY - from.y) * size * spot.scale - anchorY);
+    place({ x: from.x, y: spot.y }, size * spot.scale);
+  } else if (flat < 1) place(from, size);
 }
 
 /** Dreht Beschriftungen, die durch die gedrehte Ansicht (viewAngle in Grad) auf

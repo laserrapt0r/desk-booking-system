@@ -287,7 +287,7 @@ Initial data for an empty database:
   deactivated people in `assigned_username` → 422.
 - Geometry: types `Coord` (±50,000), `Size`/`PositiveSize` (up to 50,000), `Angle`
   (±36,000), `FontSize` (0–1000), all without NaN/infinity; maximum counts
-  `MAX_ELEMENTS` 5000, `MAX_POINTS` 1000, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
+  `MAX_ELEMENTS` 5000, `MAX_POINTS` 100, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
   `MAX_PARAMS` 200 (they also apply to the editor, `services/layout.py`). When reading,
   `geometry.desk_box()` sanitises non-finite legacy values.
 - Colour fields are checked (`COLOR_PATTERN` for desks, `OPTIONAL_COLOR_PATTERN`
@@ -302,7 +302,7 @@ Initial data for an empty database:
   `zimmer_label_for_desk(desk)`, `zimmer_number_for_desk(desk)` (room number only).
 - `validate_furniture(layout, desks, own_furniture)` – checks "active desks only inside rooms" and
   "no overlapping furniture" (coarse test using bounding boxes, then an exact test using
-  separating axes: `rotated_corners`/`rects_overlap`, 1 px tolerance – the same calculation as in
+  separating axes: `rotated_corners`/`rects_overlap`, 1.6 px tolerance (constant in both functions) – the same calculation as in
   `frontend/public/js/geometry.js`; always change both places).
 
 ### 3.12b `services/` (business logic)
@@ -370,7 +370,7 @@ require the `X-CSRF-Token` header.
 | `GET /auth/methods` | public | sign-in methods (LDAP/Kerberos), name, logo and legal links for pages without sign-in |
 | `POST /auth/login` | public | local sign-in, otherwise LDAP; 429 if blocked by brute-force protection; sets the session cookie (HttpOnly, SameSite=Lax, optionally Secure), rotates the session |
 | `POST /auth/logout` | session | delete the session on the server, remove the cookie |
-| `GET /auth/sso` | public | Kerberos SSO: 401 + `WWW-Authenticate: Negotiate`, after the handshake a redirect to `/` with a session |
+| `GET /auth/sso` | public | Kerberos SSO: 401 + `WWW-Authenticate: Negotiate`, after the handshake a redirect to `next` (`/`) with a session |
 | `PUT /api/me/language` | session | own language; 403 if a role prescribes it |
 | `GET /api/me` | session | user, permissions, CSRF token, settings relevant to the interface |
 | `POST /api/me/password` | session | change own password (local accounts only, current password required, at least 10 characters); ends all other sessions |
@@ -573,7 +573,7 @@ The German text in the code is also the key; the translations are in
 | `holidays.country` / `holidays.region` | "DE" / "" | country and region for sites without their own setting |
 | `holidays.active` | nationwide ones | Germany only: public holidays shown (`{schlüssel: bool}`, `schlüssel` = key); catalogue to choose from: `GET /api/admin/holidays` |
 | `holidays.custom` | [] | custom holidays and periods: `[{name, start, end, yearly}]`, at most 200 |
-| `app.language` | "auto" | language if the user has not chosen one (`auto`, `de`, `en`, `fr`, `es`, `it`); these take precedence: `roles.language`, then `users.language` |
+| `app.language` | "auto" | language if the user has not chosen one (`auto`, `de`, `en`, `fr`, `es`, `it`, `pt`); these take precedence: `roles.language`, then `users.language` |
 | `calendar.feed_enabled` | true | allow calendar subscriptions through a secret link |
 | `presence.visibility` | "all" | presence list: `all`, `permission` (permission `presence.view`) or `off`; switching it off or widening it clears the list (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure flag of the session cookie (HTTPS) |
@@ -663,7 +663,7 @@ Copier, Server, Fire extinguisher, Defibrillator, First aid kit), projector chec
 `Beamer` (projector; `DELETE FROM parameter_definitions WHERE name='Beamer' AND applies_to='room'`).
 Further changes: the **booking plan** uses a viewBox camera with panning (dragging on the
 `pan-surface`, hand cursor) and zoom (`booking/plan.js`: `planView`, `startPlanPan` (one finger pans, two fingers zoom),
-`zoomPlanAt`, `centerPlanOnZimmer`); "Show on floor plan" centres using `zimmerContaining`
+`zoomPlanAt`, `centerPlanOnDesk`); "Show on floor plan" centres using `zimmerContaining`
 (point in polygon). Presence without a timestamp; custom autocomplete list
 (`setupRoomAutocomplete`, source `GET /api/room-numbers`); buttons depend on the state
 (global CSS fix `[hidden]{display:none!important}`, because `button{display:inline-flex}`

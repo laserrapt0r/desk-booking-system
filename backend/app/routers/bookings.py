@@ -133,8 +133,11 @@ def search_users(
         {"source": u.auth_source, "username": u.username, "display_name": u.display_name}
         for u in local
     ]
-    known = {r["username"] for r in results}
-    for entry in ldap_auth.search_users(db, q):
+    found = ldap_auth.search_users(db, q)
+    # Auch hier deaktivierte Konten: Für sie lässt sich nicht buchen
+    known = {r["username"] for r in results} | set(db.scalars(select(User.username).where(
+        User.username.in_([entry["username"] for entry in found]), User.is_active.is_(False))))
+    for entry in found:
         if entry["username"] not in known:
             # Ohne Mailadresse: Zum Auswählen genügt der Name
             results.append({key: entry[key] for key in ("source", "username", "display_name")})

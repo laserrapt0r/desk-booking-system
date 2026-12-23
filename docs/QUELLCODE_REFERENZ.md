@@ -287,7 +287,7 @@ Erstbefüllung bei leerer Datenbank:
   deaktivierte Personen in `assigned_username` → 422.
 - Geometrie: Typen `Coord` (±50 000), `Size`/`PositiveSize` (bis 50 000), `Angle`
   (±36 000), `FontSize` (0–1000), jeweils ohne NaN/Unendlich; Höchstzahlen
-  `MAX_ELEMENTS` 5000, `MAX_POINTS` 1000, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
+  `MAX_ELEMENTS` 5000, `MAX_POINTS` 100, `MAX_DESKS` 2000, `MAX_ROOMS` 1000,
   `MAX_PARAMS` 200 (gelten auch für den Editor, `services/layout.py`). Beim Lesen
   bereinigt `geometry.desk_box()` nicht endliche Altwerte.
 - Farbfelder werden geprüft (`COLOR_PATTERN` für Tische, `OPTIONAL_COLOR_PATTERN`
@@ -302,7 +302,7 @@ Erstbefüllung bei leerer Datenbank:
   `zimmer_label_for_desk(desk)`, `zimmer_number_for_desk(desk)` (nur Raumnummer).
 - `validate_furniture(layout, desks, own_furniture)` – prüft „aktive Tische nur in Zimmern" und
   „keine Überlappung von Einrichtung" (Grobtest über Hüllrechtecke, dann exakt über
-  Trennachsen: `rotated_corners`/`rects_overlap`, 1 px Toleranz – gleiche Rechnung wie
+  Trennachsen: `rotated_corners`/`rects_overlap`, 1,6 px Toleranz (Konstante in beiden Funktionen) – gleiche Rechnung wie
   `frontend/public/js/geometry.js`; Änderungen immer an beiden Stellen).
 
 ### 3.12b `services/` (Geschäftslogik)
@@ -370,7 +370,7 @@ erfordern den Header `X-CSRF-Token`.
 | `GET /auth/methods` | öffentlich | Loginverfahren (LDAP/Kerberos), Name, Logo und Rechtslinks für Seiten ohne Anmeldung |
 | `POST /auth/login` | öffentlich | Login lokal, sonst LDAP; 429 bei Brute-Force-Sperre; setzt Session-Cookie (HttpOnly, SameSite=Lax, optional Secure), rotiert Session |
 | `POST /auth/logout` | Session | Session serverseitig löschen, Cookie entfernen |
-| `GET /auth/sso` | öffentlich | Kerberos-SSO: 401 + `WWW-Authenticate: Negotiate`, nach Handshake Redirect `/` mit Session |
+| `GET /auth/sso` | öffentlich | Kerberos-SSO: 401 + `WWW-Authenticate: Negotiate`, nach Handshake Redirect `next` (`/`) mit Session |
 | `PUT /api/me/language` | Session | eigene Sprache; 403, wenn eine Rolle sie vorgibt |
 | `GET /api/me` | Session | Benutzer, Berechtigungen, CSRF-Token, UI-relevante Einstellungen |
 | `POST /api/me/password` | Session | eigenes Passwort ändern (nur lokale Konten, aktuelles Passwort nötig, min. 10 Zeichen); beendet alle anderen Sessions |
@@ -573,7 +573,7 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
 | `holidays.country` / `holidays.region` | "DE" / "" | Land und Region für Standorte ohne eigene Angabe |
 | `holidays.active` | bundesweite | nur bei Deutschland: angezeigte Feiertage (`{schlüssel: bool}`); Katalog für die Auswahl: `GET /api/admin/holidays` |
 | `holidays.custom` | [] | eigene Feiertage und Zeiträume: `[{name, start, end, yearly}]`, höchstens 200 |
-| `app.language` | "auto" | Sprache ohne eigene Wahl (`auto`, `de`, `en`, `fr`, `es`, `it`); es gehen vor: `roles.language`, dann `users.language` |
+| `app.language` | "auto" | Sprache ohne eigene Wahl (`auto`, `de`, `en`, `fr`, `es`, `it`, `pt`); es gehen vor: `roles.language`, dann `users.language` |
 | `calendar.feed_enabled` | true | Kalender-Abo über geheimen Link erlauben |
 | `presence.visibility` | "all" | Anwesenheitsliste: `all`, `permission` (Recht `presence.view`) oder `off`; Ausschalten und Erweitern leeren die Liste (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
@@ -663,7 +663,7 @@ Kopierer, Server, Feuerlöscher, Defi, Erste-Hilfe), Zimmer-Beamer-Checkbox, Fel
 `Beamer` (`DELETE FROM parameter_definitions WHERE name='Beamer' AND applies_to='room'`).
 Weitere Änderungen: **Buchungsplan** nutzt eine viewBox-Kamera mit Pan (Ziehen auf der
 `pan-surface`, Hand-Cursor) und Zoom (`booking/plan.js`: `planView`, `startPlanPan` (ein Finger verschiebt, zwei zoomen),
-`zoomPlanAt`, `centerPlanOnZimmer`); „Zum Raumplan" zentriert über `zimmerContaining`
+`zoomPlanAt`, `centerPlanOnDesk`); „Zum Raumplan" zentriert über `zimmerContaining`
 (Punkt-in-Polygon). Anwesenheit ohne Zeitstempel; eigene Autocomplete-Liste
 (`setupRoomAutocomplete`, Quelle `GET /api/room-numbers`); Buttons zustandsabhängig
 (globaler CSS-Fix `[hidden]{display:none!important}`, da `button{display:inline-flex}`

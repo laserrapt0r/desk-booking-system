@@ -97,6 +97,10 @@ Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, ma
                   AfterValidator(check_single_line)]
 # Import: unverändert übernehmen (Namen sind dort Schlüssel zum Bestand)
 ImportName = Annotated[SingleLine, Field(min_length=1, max_length=255), AfterValidator(_check_not_blank)]
+# Import: Angabe darf fehlen; nur Leerzeichen zählt als leer
+OptionalName = Annotated[SingleLine, Field(max_length=255), AfterValidator(lambda text: text if text.strip() else "")]
+# Wert eines Merkmals (Spalte parameter_values.value)
+ParamValue = Annotated[str, Field(max_length=255)]
 # Spaltentyp INTEGER
 SortOrder = Annotated[int, Field(ge=-2**31, le=2**31 - 1)]
 

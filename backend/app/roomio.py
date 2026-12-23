@@ -7,6 +7,7 @@ import base64
 import binascii
 import itertools
 import re
+from collections import Counter
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
@@ -15,12 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import clock, geometry, images, object_types
-from .fields import ImportName, SingleLine, SortOrder
+from .fields import ImportName, OptionalName, ParamValue, SortOrder, german_message
 from .i18n import SOURCE, default_language, tr, use_language
 from .locks import OBJECT_TYPES, ROOM_IMPORT, advisory_lock
 from .models import Desk, Floor, Location, ObjectType, ParameterDefinition, Room, User
 from .services.assignments import assign_desk, find_assignee
-from .services.users import look_up_unknown
 from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
 from .services.parameters import (
     apply_param_values,
@@ -29,6 +29,7 @@ from .services.parameters import (
     params_for_rooms,
 )
 from .services.rooms import location_floor_names
+from .services.users import look_up_unknown
 
 
 # Farbangaben: Hex-Farbe (#rgb … #rrggbbaa), bei Layout-Elementen/Textstilen
@@ -171,7 +172,7 @@ class ExportDesk(BaseModel):
     color: str = Field(default="#d9c8a9", max_length=16, pattern=COLOR_PATTERN)
     is_active: bool = True
     assigned_username: str = Field(default="", max_length=255)  # fester Arbeitsplatz (Benutzername)
-    params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
+    params: dict[str, ParamValue] = Field(default={}, max_length=MAX_PARAMS)
 
 
 class ExportRoom(BaseModel):
@@ -179,14 +180,14 @@ class ExportRoom(BaseModel):
     room_number: Annotated[ImportName, Field(max_length=64)]
     description: str = ""
     is_active: bool = True
-    location: SingleLine = ""   # Standortname
-    floor: SingleLine = ""      # Stockwerkname
+    location: OptionalName = ""   # Standortname
+    floor: OptionalName = ""      # Stockwerkname
     # Stelle des Standorts in `locations`: Namen sind nicht eindeutig (None: Datei vor 0.29.0)
     location_ref: int | None = Field(default=None, ge=0)
     sort_order: SortOrder = 0
     layout: ExportLayout = ExportLayout()
     desks: list[ExportDesk] = Field(default=[], max_length=MAX_DESKS)
-    params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
+    params: dict[str, ParamValue] = Field(default={}, max_length=MAX_PARAMS)
 
 
 class ExportFloor(BaseModel):
@@ -397,21 +398,27 @@ def _decoded(entry: ExportObjectType) -> bytes:
         raise ImportError_(tr("Das Bild der Objektart '{name}' ist beschädigt.", name=entry.name)) from exc
 
 
-def _match_twins(db: Session, locations: list[ExportLocation], twins: set[str]) -> dict[int, Location]:
-    """Vorhandene Standorte zu den Einträgen, deren Namen die Datei mehrfach enthält. Zuerst mit genau
-    denselben Angaben, dann mit gleichem Land und gleicher Zeitzone (Adresse geändert), dann irgendeiner
-    des Namens – wie bei eindeutigen Namen behält er seine Angaben. Reihenfolge wie im Export."""
+def _match_twins(db: Session, parsed: ExportFile, twins: set[str]) -> dict[int, Location]:
+    """Vorhandene Standorte zu den Einträgen, deren Namen die Datei mehrfach enthält. Zuerst zählen genau
+    dieselben Angaben, dann, wo die Bereiche des Eintrags heute liegen (Adresse geändert), zuletzt nur der
+    Name – wie bei eindeutigen Namen behält der Standort seine Angaben. Reihenfolge wie im Export."""
     free = list(db.scalars(select(Location).where(Location.name.in_(twins))
                            .order_by(Location.sort_order, Location.name, Location.id)))
+    if not free:
+        return {}
+    homes = dict(db.execute(select(Room.room_number, Floor.location_id).join(Floor, Room.floor_id == Floor.id)).tuples().all())
+    here = Counter((r.location_ref, homes.get(r.room_number)) for r in parsed.rooms)  # (Eintrag, Standort) → Bereiche
     matched: dict[int, Location] = {}
-    for fields in (("name", "address", "country", "region", "timezone"), ("name", "country", "region", "timezone"), ("name",)):
-        for index, known in enumerate(locations):
+    place = ("country", "region", "timezone")
+    for fields, with_rooms in ((("address", *place), True), (("address", *place), False), ((), True), (place, False), ((), False)):
+        for index, known in enumerate(parsed.locations):
             if known.name not in twins or index in matched:
                 continue
-            fitting = next((loc for loc in free if all(getattr(loc, f) == getattr(known, f) for f in fields)), None)
+            fitting = [loc for loc in free if loc.name == known.name and (here[index, loc.id] or not with_rooms)
+                       and all(getattr(loc, f) == getattr(known, f) for f in fields)]
             if fitting:
-                matched[index] = fitting
-                free.remove(fitting)
+                matched[index] = max(fitting, key=lambda loc: here[index, loc.id])
+                free.remove(matched[index])
     return matched
 
 
@@ -457,6 +464,12 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
     return floor
 
 
+def _where(error: dict) -> str:
+    """Meldung samt Stelle in der Datei, z. B. „rooms.3.desks.12: w: …“ (gezählt ab 0 wie in JSON)."""
+    path = ".".join(str(part) for part in error["loc"][:-1])
+    return f"{path}: {german_message(error)}" if path else german_message(error)
+
+
 def import_rooms(db: Session, data: dict) -> dict:
     """Importiert eine Raumkonfiguration. Bereiche werden anhand der Kennung aktualisiert
     oder neu angelegt; Schreibtische anhand ihres Namens im Raum.
@@ -465,7 +478,7 @@ def import_rooms(db: Session, data: dict) -> dict:
     try:
         parsed = ExportFile.model_validate(data)
     except ValidationError as exc:
-        raise ImportError_(tr("Ungültiges JSON-Format: {error}", error=exc.errors()[0].get("msg", exc))) from exc
+        raise ImportError_(tr("Ungültiges JSON-Format: {error}", error=_where(exc.errors()[0]))) from exc
     if not format_matches(parsed.format, FORMAT_ID):
         raise ImportError_(tr("Unbekanntes Format '{format}' (erwartet: '{expected}')", format=parsed.format, expected=FORMAT_ID))
     if parsed.version not in SUPPORTED_VERSIONS:
@@ -515,7 +528,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         places_by_name.setdefault(loc.name, set()).add((loc.country, loc.region, loc.timezone))
     # Mehrfach vergebene Namen: nach der Stelle in der Datei zuordnen
     twins = {name for name in locations if sum(loc.name == name for loc in parsed.locations) > 1}
-    resolved = _match_twins(db, parsed.locations, twins)
+    resolved = _match_twins(db, parsed, twins)
 
     def twin(index: int) -> Location:
         if index not in resolved:

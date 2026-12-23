@@ -46,14 +46,17 @@ export function planSvgPoint(event) {
   return p.matrixTransform(svg.getScreenCTM().inverse());
 }
 
-/** Zentriert den Plan auf ein Zimmer (behält den aktuellen Zoom bei). */
-export function centerPlanOnZimmer(zimmer) {
-  if (!zimmer) return;
+/** Zentriert den Plan auf das Zimmer des Tischs (behält den aktuellen Zoom bei), auf den
+ *  Tisch selbst, wenn er in keinem Zimmer steht oder sonst nicht im Bild wäre. */
+export function centerPlanOnDesk(desk, zimmer) {
   if (!state.planView) fitPlanView();
-  const cx = zimmer.x + zimmer.w / 2;
-  const cy = zimmer.y + zimmer.h / 2;
-  state.planView.x = cx - state.planView.w / 2;
-  state.planView.y = cy - state.planView.h / 2;
+  const view = state.planView;
+  const center = (item) => ({ x: item.x + item.w / 2, y: item.y + item.h / 2 });
+  const at = center(desk);
+  let target = zimmer ? center(zimmer) : at;
+  if (Math.abs(at.x - target.x) > (view.w - desk.w) / 2 || Math.abs(at.y - target.y) > (view.h - desk.h) / 2) target = at;
+  view.x = target.x - view.w / 2;
+  view.y = target.y - view.h / 2;
   updatePlanView();
 }
 
@@ -72,7 +75,7 @@ function showFocusedDesk(shape, desk) {
   const view = state.planView;
   const cx = desk.x + desk.w / 2;
   const cy = desk.y + desk.h / 2;
-  if (cx < view.x || cy < view.y || cx > view.x + view.w || cy > view.y + view.h) centerPlanOnZimmer(desk);
+  if (cx < view.x || cy < view.y || cx > view.x + view.w || cy > view.y + view.h) centerPlanOnDesk(desk);
   const box = shape.getBoundingClientRect();
   showTooltip(deskTooltipHtml(desk), { clientX: box.left, clientY: box.bottom });
 }
@@ -228,20 +231,22 @@ export function renderPlan() {
 
     const cx = desk.x + desk.w / 2;
     const cy = desk.y + desk.h / 2;
+    // Lange Texte kleiner, sonst liefen sie auf den Nachbartisch
+    const fitted = (text, size) => Math.max(6, Math.min(size, (desk.w - 8) / (0.56 * Math.max(1, text.length))));
     const name = document.createElementNS("http://www.w3.org/2000/svg", "text");
     name.classList.add("desk-label");
     name.setAttribute("x", cx);
     name.setAttribute("y", cy + 2);
     name.setAttribute("text-anchor", "middle");
-    name.setAttribute("font-size", "15");
+    name.setAttribute("font-size", fitted(desk.name, 15));
     name.textContent = desk.name;
     const stateText = document.createElementNS("http://www.w3.org/2000/svg", "text");
     stateText.classList.add("desk-state");
     stateText.setAttribute("x", cx);
     stateText.setAttribute("y", cy + 18);
     stateText.setAttribute("text-anchor", "middle");
-    stateText.setAttribute("font-size", "12");
     stateText.textContent = occupancy === "assigned" ? (desk.assigned_to || STATE_LABELS[occupancy]) : STATE_LABELS[occupancy];
+    stateText.setAttribute("font-size", fitted(stateText.textContent, 12));
     // Texte innerhalb der (ggf. rotierten) Gruppe anhängen, damit sie mitdrehen,
     // bei gegenüberstehenden Tischen aber nicht kopfüber stehen
     const texts = document.createElementNS("http://www.w3.org/2000/svg", "g");

@@ -14,6 +14,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Passwort angefordert wird.
 
 ### Behoben
+- **Raumplan:** Lange Tischnamen, Personennamen und Zustände bleiben auf ihrem Tisch, lange Zimmernamen weichen Tischen
+  aus. „Zum Raumplan“ zeigt den Tisch immer im Bild. Auf dem Ausdruck hat die Legende wieder Farben.
+- **Raumimport** nennt bei fehlerhaften Dateien die Stelle und die Regel in der eigenen Sprache; ein zu langer Standortname
+  führt nicht mehr zu einem Serverfehler.
+- **Personensuche** bietet in der Anwendung deaktivierte AD-Konten nicht mehr an.
+- **Merkmale:** Zu lange Texte werden schon bei der Eingabe begrenzt statt erst beim Veröffentlichen abgelehnt.
+- **Beschreibungen der mitgelieferten Rollen** erscheinen bei Neuinstallationen immer in der Sprache der Person.
 - **Raumimport mit vielen neuen AD-Personen** hält gleichzeitige Anmeldungen nicht mehr auf.
 - **Gleichnamige Standorte:** Der Raumimport holt verschobene Bereiche zurück und legt nach einer geänderten Adresse
   keinen zusätzlichen Standort an.

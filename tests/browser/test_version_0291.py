@@ -91,3 +91,31 @@ def test_zurueck_nach_abmelden(oeffne, neuer_benutzer):
     page.evaluate(holen)
     page.wait_for_url("**/login.html*")
     page.fehler.clear()  # die erwartete 401
+
+
+def test_lange_namen_bleiben_auf_dem_tisch(oeffne, admin, neuer_bereich):
+    lang = "Arbeitsplatz am Fenster Nordseite 12"
+    raum = zimmer("a", 100, 100, 300, 400, text="Besprechungsraum Geschäftsführung", room_number="")
+    bereich = neuer_bereich([raum], [tisch(lang, 180, 112), tisch("T2", 180, 300)])
+    page = oeffne(admin, "/")
+    page.evaluate("""async (raum) => {
+      const { state } = await import("/js/booking/state.js");
+      const { renderPlan, fitPlanView } = await import("/js/booking/plan.js");
+      state.currentRoom = state.rooms.find((r) => r.id === raum);
+      fitPlanView();
+      renderPlan();
+    }""", bereich["id"])
+    masse = page.evaluate("""() => {
+      const kasten = (n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      return {
+        tische: [...document.querySelectorAll("#plan-svg .desk-rect")].map(kasten),
+        texte: [...document.querySelectorAll("#plan-svg .desk-label, #plan-svg .desk-state")].map(kasten),
+        raum: [...document.querySelectorAll("#plan-svg text")].filter((n) => n.textContent.startsWith("Besprechungsraum")).map(kasten),
+      };
+    }""")
+    assert len(masse["texte"]) == 4 and len(masse["raum"]) == 1
+    for links, _, rechts, _ in masse["texte"]:
+        assert masse["tische"][0][0] - 1 <= links and rechts <= masse["tische"][0][2] + 1
+    a = masse["raum"][0]
+    for b in masse["tische"]:  # die Zimmerbeschriftung weicht aus
+        assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] + 1 or b[3] <= a[1] + 1, (a, b)

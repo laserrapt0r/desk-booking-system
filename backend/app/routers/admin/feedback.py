@@ -19,7 +19,6 @@ router = APIRouter()
 
 # --- Fehlermeldungen (Admin) --------------------------------------------------------
 
-BUG_STATUSES = ("new", "in_progress", "resolved")
 
 
 @router.get("/bugreports")

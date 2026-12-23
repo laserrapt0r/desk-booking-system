@@ -10,7 +10,7 @@ from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from .. import clock, geometry, object_types, roomio, settings_service
-from ..fields import Name
+from ..fields import Name, ParamValue
 from ..i18n import tr
 from ..models import Booking, Desk, Room, User
 from .assignments import assign_desk
@@ -31,13 +31,13 @@ class DeskPayload(BaseModel):
     color: str = Field(default="#d9c8a9", max_length=16, pattern=roomio.COLOR_PATTERN)
     is_active: bool = True
     assigned_username: str = Field(default="", max_length=255)  # fester Arbeitsplatz
-    params: dict[str, str] = Field(default={}, max_length=roomio.MAX_PARAMS)
+    params: dict[str, ParamValue] = Field(default={}, max_length=roomio.MAX_PARAMS)
 
 
 class LayoutPayload(BaseModel):
     layout: roomio.ExportLayout
     desks: list[DeskPayload] = Field(default=[], max_length=roomio.MAX_DESKS)
-    room_params: dict[str, str] = Field(default={}, max_length=roomio.MAX_PARAMS)
+    room_params: dict[str, ParamValue] = Field(default={}, max_length=roomio.MAX_PARAMS)
     # Stand (Room.revision), auf dem die Bearbeitung beruht; None = ohne Prüfung überschreiben
     base_revision: int | None = None
     # Bestätigung: entfernte Tische mit heutigen/zukünftigen Buchungen wirklich

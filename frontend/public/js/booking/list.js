@@ -2,7 +2,7 @@
 import { compareNames, el, escapeHtml, nameAction, setText } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { openDialog } from "./dialog.js";
-import { centerPlanOnZimmer } from "./plan.js";
+import { centerPlanOnDesk } from "./plan.js";
 import { STATE_LABELS, deskState, state, zimmerContaining } from "./state.js";
 
 export function paramsText(params) {
@@ -15,7 +15,7 @@ export function paramsText(params) {
 export function showDeskInPlan(desk) {
   setView("plan");
   const zimmer = zimmerContaining(desk.x + desk.w / 2, desk.y + desk.h / 2);
-  centerPlanOnZimmer(zimmer);
+  centerPlanOnDesk(desk, zimmer);
   el("view-plan").focus({ preventScroll: true });  // die Liste mit dem gedrückten Knopf ist jetzt ausgeblendet
 }
 

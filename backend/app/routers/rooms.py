@@ -128,7 +128,8 @@ def _parse_filters(db: Session, raw_filters: list[str]) -> tuple[list, list]:
     defs = {p.name: p for p in db.scalars(select(ParameterDefinition))}
     desk_filters, area_filters = [], []
     for raw in raw_filters:
-        name, _, value = raw.partition("=")
+        # Namen dürfen selbst "=" enthalten
+        name, _, value = (raw, "", "") if raw.strip() in defs else raw.rpartition("=") if "=" in raw else (raw, "", "")
         definition = defs.get(name.strip())
         if definition is None:
             raise HTTPException(status_code=422, detail=tr("Unbekannter Filter-Parameter: '{name}'", name=name))
@@ -175,7 +176,9 @@ def free_rooms(
     validate_date_in_range(db, day, for_booking=False, cfg=cfg)
     desk_filters, area_filters = _parse_filters(db, filters)
 
-    if start_hour is not None and end_hour is not None and end_hour > start_hour:
+    if (start_hour, end_hour) != (None, None):
+        if start_hour is None or end_hour is None or end_hour <= start_hour:
+            raise HTTPException(status_code=422, detail=tr("Das Ende muss nach dem Beginn liegen."))
         interval_start = datetime.combine(day, time(hour=start_hour))
         interval_end = datetime.combine(day, time.min) + timedelta(hours=end_hour)
     else:

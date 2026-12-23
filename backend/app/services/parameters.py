@@ -30,10 +30,6 @@ def params_for_rooms(db: Session, room_ids: Iterable[int]) -> dict[int, dict[str
     return result
 
 
-def desk_params(db: Session, desk_id: int) -> dict[str, str]:
-    return params_for_desks(db, [desk_id])[desk_id]
-
-
 def room_params(db: Session, room_id: int) -> dict[str, str]:
     return params_for_rooms(db, [room_id])[room_id]
 

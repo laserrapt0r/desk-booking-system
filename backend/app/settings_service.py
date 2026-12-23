@@ -30,7 +30,7 @@ DEFAULTS: dict[str, Any] = {
     "legal.privacy_mode": "off",
     "legal.privacy_url": "",
     "legal.privacy_text": dict.fromkeys(LANGUAGES, ""),
-    "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es | it
+    "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es | it | pt
     # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
     # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
     "app.base_url": "",

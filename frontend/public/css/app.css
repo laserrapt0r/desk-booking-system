@@ -379,8 +379,8 @@ dialog h2 { margin-top: 0; }
 /* --px: ein Bildschirmpixel in Planeinheiten, sonst schrumpfte der Rahmen mit dem Plan */
 .desk-shape:focus-visible { outline: calc(3 * var(--px, 1px)) solid var(--focus); outline-offset: calc(2 * var(--px, 1px)); }
 .desk-rect { stroke: #374151; stroke-width: 1.5; }
-.desk-label { font-size: 15px; font-weight: 600; fill: #1f2937; pointer-events: none; }
-.desk-state { font-size: 12px; fill: #374151; pointer-events: none; }
+.desk-label { font-weight: 600; fill: #1f2937; pointer-events: none; }
+.desk-state { fill: #374151; pointer-events: none; }
 
 .legend {
   display: flex;
@@ -393,6 +393,7 @@ dialog h2 { margin-top: 0; }
 }
 .legend .legend-title { font-weight: 600; color: var(--text); }
 .legend .chip {
+  print-color-adjust: exact;  /* sonst fehlen die Farben auf dem Ausdruck */
   display: inline-block;
   width: 0.9rem;
   height: 0.9rem;
