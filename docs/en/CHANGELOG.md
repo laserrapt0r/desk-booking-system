@@ -21,6 +21,8 @@ startup from any older version.
 ### Changed
 - Sites are edited in a form instead of two consecutive prompts.
 - The presence list is cleared at midnight instead of 23:59.
+- The room import tells you when an existing site has a different country or time zone from the one in the file.
+  Existing sites are left unchanged.
 
 ## Version 0.23.2 (23 December 2026)
 

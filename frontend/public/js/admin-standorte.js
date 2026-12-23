@@ -108,7 +108,7 @@ async function load() {
       const item = document.createElement("li");
       item.className = "flex-row floor-row";
       item.innerHTML = `
-        <span>${escapeHtml(floor.name)} <span class="hint">${floor.room_count === 1 ? t("(1 Bereich)") : t("({n} Bereiche)", { n: floor.room_count })}</span></span>
+        <span>${escapeHtml(floor.name)} <span class="hint">${!floor.room_count ? t("(keine Bereiche)") : floor.room_count === 1 ? t("(1 Bereich)") : t("({n} Bereiche)", { n: floor.room_count })}</span></span>
         <span class="flex-spacer"></span>
         <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach oben")}">▲</button>
         <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach unten")}">▼</button>

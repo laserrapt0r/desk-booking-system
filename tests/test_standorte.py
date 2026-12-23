@@ -174,12 +174,13 @@ def test_export_und_import(admin, standort, suffix):
     assert antwort.status_code == 422 and "BY" in antwort.text
     neu["locations"].append({"name": "Unbenutzt", **falsch})  # stört nicht
     try:
-        assert importiere(neu).ok
+        erster = importiere(neu)
+        assert erster.ok and not any("Neu" in w for w in erster.json()["warnings"])
         ort = next(o for o in admin.get(ORT).json() if o["name"] == f"Neu {suffix}")
         assert {k: ort[k] for k in felder} == felder
         # Vorhandene Standorte überschreibt der Import nicht; ältere Dateien ohne Angaben gehen weiterhin
         assert admin.put(f"{ORT}/{ort['id']}", json={"timezone": "Europe/London"}).ok
-        assert importiere(neu).ok
+        assert any(f"Neu {suffix}" in w and "behält" in w for w in importiere(neu).json()["warnings"])
         del neu["locations"]
         assert importiere(neu).ok
         assert next(o for o in admin.get(ORT).json() if o["id"] == ort["id"])["timezone"] == "Europe/London"

@@ -218,6 +218,7 @@
  "Sie können nur Berechtigungen vergeben oder entziehen, die Sie selbst besitzen (fehlend: {names}).": "Solo puede otorgar o retirar permisos que usted mismo tenga (faltan: {names}).",
  "Spind": "Taquilla",
  "Standort": "Sede",
+ "Standort '{location}' ist schon vorhanden und behält sein Land und seine Zeitzone; die Datei nennt andere.": "La sede «{location}» ya existe y conserva su país y su zona horaria; el archivo indica otros.",
  "Standort '{location}': {error}": "Sede «{location}»: {error}",
  "Standort nicht gefunden.": "No se ha encontrado la sede.",
  "Stockwerk": "Planta",

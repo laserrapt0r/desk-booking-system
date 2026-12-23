@@ -46,6 +46,15 @@ def now_in(zone: str, instant: datetime | None = None) -> datetime:
     return (instant or utcnow()).astimezone(_zone(zone or config.TIMEZONE)).replace(tzinfo=None)
 
 
+def same_time(zone: str, candidates: set[str]) -> str | None:
+    """Die Zone aus `candidates`, in der es gerade so spät ist wie in `zone` (Angabe eines Browsers)."""
+    if zone not in _NAMES:
+        return None
+    instant = utcnow()
+    here = now_in(zone, instant)
+    return next((c for c in sorted(candidates, key=lambda c: c != zone) if now_in(c, instant) == here), None)
+
+
 def midnight(moment: datetime) -> datetime:
     return datetime.combine(moment.date(), time.min)
 

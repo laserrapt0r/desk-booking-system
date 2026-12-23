@@ -45,7 +45,7 @@ def all_bookings(
 ):
     """Alle Buchungen aller Personen im gewählten Zeitraum. Rückblick höchstens
     BOOKING_RETENTION_DAYS Tage – ältere Buchungen sind endgültig gelöscht."""
-    earliest = date.today() - timedelta(days=config.BOOKING_RETENTION_DAYS)
+    earliest = min(clock.now_in(zone) for zone in clock.zones(db)).date() - timedelta(days=config.BOOKING_RETENTION_DAYS)
     if start < earliest:
         start = earliest
     if end < start:

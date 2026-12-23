@@ -14,6 +14,7 @@ export const state = {
   me: null,             // Sitzung (/api/me) inkl. Buchungseinstellungen
   rooms: [],            // buchbare Bereiche
   currentRoom: null,    // angezeigter Bereich
+  wantedDate: "",       // gewählter Tag, ehe der Standort ihn begrenzt
   availability: {},     // Buchungen des gewählten Tags je Tisch (ohne "bookings": unbekannt)
   focusKey: null,       // Tisch, der nach dem Neuzeichnen wieder den Fokus erhält
   dialogKey: null,      // Tisch oder Knopf, über den der Dialog geöffnet wurde

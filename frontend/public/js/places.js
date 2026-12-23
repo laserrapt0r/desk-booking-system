@@ -41,7 +41,8 @@ export async function fillRegions(select, field, country, value, emptyLabel) {
   field.hidden = true;
   const regions = await loadRegions(country);
   if (select.dataset.country !== country) return;  // inzwischen anderes Land gewählt
-  select.append(...regions.map((r) => new Option(r.name, r.code)));
+  // ersetzen statt anhängen: Ein zweiter Aufruf für dasselbe Land kann schon fertig sein
+  select.replaceChildren(new Option(emptyLabel, ""), ...regions.map((r) => new Option(r.name, r.code)));
   select.value = regions.some((r) => r.code === value) ? value : "";
   field.hidden = !regions.length;
 }

@@ -218,6 +218,7 @@
  "Sie können nur Berechtigungen vergeben oder entziehen, die Sie selbst besitzen (fehlend: {names}).": "You can only grant or remove permissions that you have yourself (missing: {names}).",
  "Spind": "Locker",
  "Standort": "Site",
+ "Standort '{location}' ist schon vorhanden und behält sein Land und seine Zeitzone; die Datei nennt andere.": "Site '{location}' already exists and keeps its country and time zone; the file specifies different ones.",
  "Standort '{location}': {error}": "Site '{location}': {error}",
  "Standort nicht gefunden.": "Site not found.",
  "Stockwerk": "Floor",

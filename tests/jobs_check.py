@@ -402,6 +402,10 @@ def check_time_zones(db, area, desk, user, day) -> None:
     present = extras_router.PresencePayload(present=True, location_id=far_id)
     extras_router.set_presence(present, db, user)
     assert db.scalar(select(Presence.timezone)) == "Pacific/Auckland"
+    # Wer in Berlin sitzt und nur den fernen Plan ansieht, bleibt bei seinem Tag; Unsinn zählt nicht
+    for browser, expected in (("Europe/Paris", config.TIMEZONE), ("Mars/Olympus", "Pacific/Auckland")):
+        extras_router.set_presence(present.model_copy(update={"timezone": browser}), db, user)
+        assert db.scalar(select(Presence.timezone)) == expected, browser
     at(config.TIMEZONE, day + timedelta(hours=15))
     book(db, desk, user, day + timedelta(hours=8), day + timedelta(hours=9))
     extras_router.set_presence(present, db, user)

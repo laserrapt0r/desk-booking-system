@@ -1,5 +1,5 @@
 """Buchungen: anlegen (auch für Dritte), eigene Übersicht, stornieren, Nutzersuche."""
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
@@ -63,7 +63,7 @@ def my_bookings(
         or_(Booking.user_id == user.id, Booking.booked_by_id == user.id),
     )
     if include_past and cfg["booking.history_enabled"]:
-        q = q.where(Booking.end_at >= datetime.now() - timedelta(days=365))
+        q = q.where(Booking.end_at >= clock.booking_now(db, lambda now: now - timedelta(days=365)))
     else:
         q = q.where(Booking.end_at > clock.booking_now(db))
     q = q.order_by(Booking.start_at)

@@ -3,13 +3,13 @@ from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import clock, geometry, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..i18n import tr
-from ..models import Booking, Desk, ParameterDefinition, Room, User
+from ..models import Booking, Desk, Floor, ParameterDefinition, Room, User
 from ..services.booking_rules import STATUS_ACTIVE, validate_date_in_range
 from ..services.parameters import params_for_desks, params_for_rooms
 from ..services.rooms import layout_or_default, location_floor_names, room_sort_key
@@ -91,6 +91,7 @@ def availability(
             Booking.start_at < day_end,
             Booking.end_at > day_start,
         )
+        .options(selectinload(Booking.desk).selectinload(Desk.room).selectinload(Room.floor).selectinload(Floor.location))
     )
     if room_id is not None:
         q = q.where(Desk.room_id == room_id)

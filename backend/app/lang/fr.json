@@ -218,6 +218,7 @@
  "Sie können nur Berechtigungen vergeben oder entziehen, die Sie selbst besitzen (fehlend: {names}).": "Vous ne pouvez accorder ou retirer que des autorisations que vous possédez vous-même (manquantes : {names}).",
  "Spind": "Casier",
  "Standort": "Site",
+ "Standort '{location}' ist schon vorhanden und behält sein Land und seine Zeitzone; die Datei nennt andere.": "Le site « {location} » existe déjà et conserve son pays et son fuseau horaire ; le fichier en indique d’autres.",
  "Standort '{location}': {error}": "Site « {location} » : {error}",
  "Standort nicht gefunden.": "Site introuvable.",
  "Stockwerk": "Étage",

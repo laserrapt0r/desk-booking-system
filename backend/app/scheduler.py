@@ -69,7 +69,7 @@ def cleanup_old_bookings() -> None:
     BOOKING_RETENTION_DAYS (30 Tage) zurückliegt (Datensparsamkeit)."""
     with SessionLocal() as db:
         try:
-            cutoff = datetime.now() - timedelta(days=config.BOOKING_RETENTION_DAYS)
+            cutoff = clock.booking_now(db, lambda now: now - timedelta(days=config.BOOKING_RETENTION_DAYS))
             result = db.execute(delete(Booking).where(Booking.end_at < cutoff))
             db.commit()
             if result.rowcount:

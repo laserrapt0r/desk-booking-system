@@ -21,6 +21,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 ### Geändert
 - Standorte werden in einem Formular bearbeitet statt in zwei aufeinanderfolgenden Eingabefenstern.
 - Die Anwesenheitsliste leert sich um Mitternacht statt um 23:59 Uhr.
+- Der Raumimport weist darauf hin, wenn ein vorhandener Standort ein anderes Land oder eine andere Zeitzone hat
+  als in der Datei. Vorhandene Standorte bleiben unverändert.
 
 ## Version 0.23.2 (23.12.2026)
 

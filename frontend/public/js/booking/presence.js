@@ -180,6 +180,7 @@ export function setupPresence() {
         body: {
           present: true, room_number: el("presence-room").value.trim(), shown: state.presenceShown,
           location_id: state.currentRoom?.location_id ?? null,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "",
         },
       });
       el("presence-room").value = "";

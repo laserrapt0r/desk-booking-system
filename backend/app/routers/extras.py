@@ -96,24 +96,27 @@ def _existing_room_numbers(db: Session) -> dict[str, list[Room]]:
     return numbers
 
 
-def _presence_zone(db: Session, user: User, areas: list[Room], location_id: int | None) -> str:
+def _presence_zone(db: Session, user: User, areas: list[Room], payload: "PresencePayload") -> str:
     """Zeitzone, deren Mitternacht den Eintrag beendet: die des angegebenen Raums, sonst der
-    heutigen Buchung, sonst des in der Oberfläche angezeigten Standorts."""
+    heutigen Buchung, sonst die des Browsers (wenn es sie an einem Standort gibt), sonst die
+    des angezeigten Standorts. Wer nur einen fremden Plan ansieht, sitzt nicht dort."""
     today = db.scalars(select(Booking).where(
         Booking.user_id == user.id, Booking.status == STATUS_ACTIVE,
         Booking.end_at > clock.booking_now(db, clock.midnight),
         Booking.start_at < clock.booking_now(db, lambda now: clock.midnight(now) + timedelta(days=1)),
     ).order_by(Booking.start_at))
     likely = [clock.zone_name(booking.desk.room) for booking in today]
-    location = db.get(Location, location_id) if location_id else None
+    used = {clock.zone_name(area) for area in areas} or {
+        clock.zone_name(room) for room in db.scalars(select(Room).where(Room.is_active.is_(True)))}
+    if browser := clock.same_time(payload.timezone, used):
+        likely.append(browser)
+    location = db.get(Location, payload.location_id) if payload.location_id else None
     if location is not None:
         likely.append(location.timezone or config.TIMEZONE)
     if not areas:
-        used = {clock.zone_name(room) for room in db.scalars(select(Room).where(Room.is_active.is_(True)))}
         return likely[0] if likely else used.pop() if len(used) == 1 else config.TIMEZONE
     # Dieselbe Raumnummer in mehreren Zeitzonen: im Zweifel die, in der der Tag zuerst endet
-    zones = {clock.zone_name(area) for area in areas}
-    return next((zone for zone in likely if zone in zones), max(zones, key=lambda zone: clock.now_in(zone).time()))
+    return next((zone for zone in likely if zone in used), max(used, key=lambda zone: clock.now_in(zone).time()))
 
 
 @router.get("/room-numbers")
@@ -126,6 +129,7 @@ class PresencePayload(BaseModel):
     present: bool
     room_number: str = Field(default="", max_length=64)
     location_id: int | None = None  # Standort des angezeigten Bereichs
+    timezone: str = Field(default="", max_length=64)  # Zeitzone des Browsers
     shown: PresenceShown | None = None  # Personenkreis, den die Seite angezeigt hat
 
 
@@ -149,7 +153,7 @@ def set_presence(
                 detail=tr("Die Raumnummer '{number}' existiert nicht. Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.", number=room_number),
             )
         # Atomar: parallele Klicks dürfen nicht an der Eindeutigkeit scheitern
-        zone = _presence_zone(db, user, areas, payload.location_id)
+        zone = _presence_zone(db, user, areas, payload)
         entry = {"room_number": room_number, "auto": False, "timezone": zone,
                  "since": clock.midnight(clock.now_in(zone))}
         db.execute(

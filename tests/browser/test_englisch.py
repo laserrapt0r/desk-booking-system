@@ -153,5 +153,6 @@ def test_sprache_nach_kontowechsel(oeffne, neuer_benutzer):
         page.fill("#password", passwort)
         page.click("#login-form button[type=submit]")
         page.get_by_role("heading", name=titel).wait_for()
+        page.wait_for_load_state("networkidle")  # sonst trifft das Abmelden noch laufende Anfragen
         page.click("#logout-btn")
         page.get_by_label("Passwort", exact=True).wait_for()

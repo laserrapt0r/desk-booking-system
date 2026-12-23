@@ -66,6 +66,8 @@ export function applyLocation() {
   const dateInput = el("booking-date");
   dateInput.max = addDaysIso(today, cfg.horizon_days);
   if (!cfg.history_enabled) dateInput.min = today;
+  // Vom gewünschten Tag aus begrenzen: Zurück am ersten Standort gilt er wieder
+  dateInput.value = state.wantedDate;
   if (dateInput.value && dateInput.value < dateInput.min) dateInput.value = dateInput.min;
   if (dateInput.value > dateInput.max) dateInput.value = dateInput.max;
   updateDateHints();
@@ -175,6 +177,7 @@ export function renderRoomTabs() {
 export function setupControls() {
   const dateInput = el("booking-date");
   dateInput.addEventListener("change", () => {
+    state.wantedDate = dateInput.value;
     updateDateHints();
     loadAvailability();
   });
@@ -228,7 +231,7 @@ export async function init() {
   state.rooms = await api("/api/rooms");
   state.currentRoom = state.rooms[0] ?? null;
   // Standard: nächster Arbeitstag (Mo–Fr; Feiertage zählen als Arbeitstag)
-  el("booking-date").value = nextWorkingDayIso();
+  state.wantedDate = nextWorkingDayIso();
   applyLocation();
   loadTodayBookings();
   loadPresence();

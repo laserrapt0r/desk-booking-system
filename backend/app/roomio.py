@@ -397,6 +397,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         select(Room.id).where(Room.room_number.in_([r.room_number for r in parsed.rooms]))
     )))
 
+    differing: set[str] = set()  # vorhandene Standorte mit anderen Angaben als in der Datei
     for r in parsed.rooms:
         # Sperren: ein gleichzeitig gespeicherter Entwurf zählt sonst dieselbe Revision hoch
         room = db.scalar(select(Room).where(Room.room_number == r.room_number)
@@ -419,8 +420,6 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.layout = r.layout.model_dump()
         room.revision = (room.revision or 0) + 1  # offene Editoren erkennen den neuen Stand
         room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
-        if r.location or r.floor:
-            room.floor_id = _get_or_create_floor(db, r.location or "", r.floor or "", locations).id
         db.flush()
 
         imported_names = {d.name for d in r.desks}
@@ -460,6 +459,16 @@ def import_rooms(db: Session, data: dict) -> dict:
                 stats["desks_deactivated"] += 1
 
         apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
+        # Erst nach den Stornierungen umhängen: Was „künftig“ ist, bestimmt die bisherige Ortszeit
+        if r.location or r.floor:
+            floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations)
+            room.floor_id = floor.id
+            here, known = floor.location, locations.get(floor.location.name)
+            if known and (known.country or known.timezone) and (
+                    (here.country, here.region, here.timezone) != (known.country, known.region, known.timezone)):
+                differing.add(here.name)
 
     db.flush()
-    return {"stats": stats, "warnings": cancellations + warnings}
+    places = [tr("Standort '{location}' ist schon vorhanden und behält sein Land und seine Zeitzone; die Datei nennt andere.",
+                 location=name) for name in sorted(differing)]
+    return {"stats": stats, "warnings": cancellations + places + warnings}

@@ -88,6 +88,20 @@ def test_langsame_regionen(oeffne, admin, suffix, aufraeumen):
         (f"A{suffix}", "DE", "BE"), (f"B{suffix}", "CH", "")]
 
 
+def test_regionen_nur_einmal(oeffne, admin):
+    """Dasselbe Land zweimal gewählt, während seine Regionen noch laden."""
+    page = oeffne(admin, "/admin/standorte.html")
+    offen = []
+    page.route("**/api/admin/places/FR", offen.append)
+    form = page.locator("#location-form")
+    for land in ("FR", "", "FR"):
+        form.get_by_label("Land").select_option(land)
+    page.wait_for_timeout(100)
+    offen[0].continue_()
+    form.get_by_label("Region").wait_for()
+    assert form.locator("[name=region] option[value='57']").count() == 1
+
+
 @pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
 def test_buchen_in_ortszeit(oeffne, admin, suffix, aufraeumen, zone):
     ort = admin.post("/api/admin/locations", json={"name": f"Fern {suffix}", "country": "FR", "timezone": zone,
@@ -98,6 +112,13 @@ def test_buchen_in_ortszeit(oeffne, admin, suffix, aufraeumen, zone):
     assert admin.post("/api/admin/import", files={"file": ("r.json", json.dumps({**export, "rooms": [raum]}))}).ok
     page = oeffne(admin, "/", timezone_id="Europe/Berlin")
     assert page.inner_text("#zone-hint") == ""
+    # Ein Abstecher zum fernen Standort (dort ist schon morgen oder noch gestern) verstellt den Tag nicht
+    for grenze in ("min", "max"):
+        tag = page.locator("#booking-date").get_attribute(grenze)
+        page.fill("#booking-date", tag)
+        for ziel in (f"F{suffix}", "(G1)"):
+            page.locator("#room-tabs button", has_text=ziel).click()
+        assert page.input_value("#booking-date") == tag
     page.locator("#room-tabs button", has_text=f"F{suffix}").click()
     page.locator("#zone-hint", has_text="Ortszeit").wait_for()
     heute = datetime.now(ZoneInfo(zone)).date().isoformat()
