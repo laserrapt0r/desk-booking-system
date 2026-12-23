@@ -11,6 +11,7 @@ from ...deps import require_any_admin_perm, require_perms
 from ...i18n import tr
 from ...models import Booking, Desk, Room, User
 from ...services.booking_rules import STATUS_ACTIVE
+from ...services.occupancy import occupancy
 
 router = APIRouter()
 
@@ -36,6 +37,31 @@ def stats(db: Session = Depends(get_db), _: User = Depends(require_any_admin_per
 
 # --- Buchungsübersicht ------------------------------------------------------
 
+def _clip_range(db: Session, start: date, end: date) -> tuple[date, date]:
+    """(Beginn, frühester möglicher Tag); 422 bei unbrauchbarem Zeitraum."""
+    earliest = min(clock.now_in(zone) for zone in clock.zones(db)).date() - timedelta(days=config.BOOKING_RETENTION_DAYS)
+    start = max(start, earliest)
+    if end < start:
+        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt vor dem Beginn."))
+    if end == date.max:  # der Folgetag wäre nicht mehr darstellbar
+        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt zu weit in der Zukunft."))
+    return start, earliest
+
+
+@router.get("/occupancy")
+def occupancy_report(
+    start: date,
+    end: date,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_perms("admin.rooms")),
+):
+    """Auslastung der Bereiche im Zeitraum, ohne jeden Bezug zu Personen."""
+    start, _earliest = _clip_range(db, start, end)
+    if (end - start).days > 400:
+        raise HTTPException(status_code=422, detail=tr("Zeitraum zu groß (max. 400 Tage)."))
+    return occupancy(db, start, end)
+
+
 @router.get("/bookings")
 def all_bookings(
     start: date,
@@ -45,13 +71,7 @@ def all_bookings(
 ):
     """Alle Buchungen aller Personen im gewählten Zeitraum. Rückblick höchstens
     BOOKING_RETENTION_DAYS Tage – ältere Buchungen sind endgültig gelöscht."""
-    earliest = min(clock.now_in(zone) for zone in clock.zones(db)).date() - timedelta(days=config.BOOKING_RETENTION_DAYS)
-    if start < earliest:
-        start = earliest
-    if end < start:
-        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt vor dem Beginn."))
-    if end == date.max:  # der Folgetag wäre nicht mehr darstellbar
-        raise HTTPException(status_code=422, detail=tr("Das Ende der Datumsspanne liegt zu weit in der Zukunft."))
+    start, earliest = _clip_range(db, start, end)
     window_start = datetime.combine(start, time.min)
     window_end = datetime.combine(end, time.min) + timedelta(days=1)
     # Nur die benötigten Spalten statt vollständiger Objekte laden und das Zimmer je

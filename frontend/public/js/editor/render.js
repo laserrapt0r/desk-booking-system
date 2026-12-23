@@ -4,6 +4,7 @@ import { roomCorners, rotatedCorners } from "../geometry.js";
 import { t } from "../i18n.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { SVG_NS, deskVisual, elementShape, keepTextReadable } from "../plan-render.js";
+import { renderGuides, startMarquee } from "./align.js";
 import { baseSurface, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
 import { enableMoveDrag } from "./drag.js";
 import { renderHandles } from "./handles.js";
@@ -44,7 +45,10 @@ export function render() {
   // Der Hand-Cursor (grab) signalisiert die Zieh-Möglichkeit.
   grid.classList.add("pan-surface");
   grid.addEventListener("pointerdown", (event) => {
-    if (event.button === 0) startPan(event, { deselectOnClick: true });
+    if (event.button !== 0) return;
+    // Umschalt: Auswahlrahmen aufziehen statt die Ansicht zu verschieben
+    if (event.shiftKey) startMarquee(event);
+    else startPan(event, { deselectOnClick: true });
   });
   world.appendChild(grid);
 
@@ -67,6 +71,7 @@ export function render() {
     world.appendChild(shape);
   }
   renderHandles(world);
+  renderGuides(world);
 }
 
 /** Tischname auf der Tischplatte, bei langen Namen entsprechend kleiner. */
@@ -115,7 +120,7 @@ export function handleCircle(svg, x, y, title, className = "handle") {
 }
 
 /** Auswahl-Rahmen eines Objekts als SVG in der Weltgruppe zeichnen. */
-export function drawSelOutline(svg, item, invalid = false) {
+export function drawSelOutline(svg, item, invalid = false, reference = false) {
   let outline;
   if (item.type === "room") {
     outline = document.createElementNS(SVG_NS, "polygon");
@@ -136,7 +141,7 @@ export function drawSelOutline(svg, item, invalid = false) {
       outline.setAttribute("transform", `rotate(${item.rotation} ${rcx} ${rcy})`);
     }
   }
-  outline.setAttribute("class", "sel-outline");
+  outline.setAttribute("class", reference ? "sel-outline sel-reference" : "sel-outline");
   svg.appendChild(outline);
   if (invalid) {
     drawMarker(svg, item.type === "room" ? roomCorners(item)

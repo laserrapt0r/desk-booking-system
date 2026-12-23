@@ -1,5 +1,6 @@
 /* Kamera des Raumeditors: Grundfläche, Zoom, Pan, Ansicht-Drehung und
    Koordinatenumrechnung Bildschirm ↔ Anzeige ↔ Welt. */
+import { startMarquee } from "./align.js";
 import { el } from "../common.js";
 import { quadCentroid, rotatedAabb } from "../geometry.js";
 import { t } from "../i18n.js";
@@ -283,7 +284,10 @@ export function setupNavigation() {
   // die linke Taste wie auf der freien Fläche: Ziehen verschiebt, Klick wählt ab
   svg.addEventListener("pointerdown", (event) => {
     if (event.button === 1) startPan(event);
-    else if (event.button === 0 && event.target === svg) startPan(event, { deselectOnClick: true });
+    else if (event.button === 0 && event.target === svg) {
+      if (event.shiftKey) startMarquee(event);
+      else startPan(event, { deselectOnClick: true });
+    }
   });
   // Autoscroll der mittleren Maustaste unterdrücken
   svg.addEventListener("auxclick", (event) => {

@@ -4,6 +4,7 @@ import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showS
 import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
+import { resetSeries, seriesActive, seriesFields, seriesProblem, setupSeries } from "./series.js";
 import { deskState, roomZone, settings, state, status } from "./state.js";
 
 export function dialogInterval() {
@@ -110,6 +111,7 @@ export function openDialog(desk) {
   const modeSelect = el("booking-mode");
   modeSelect.value = settings().allow_daily ? "day" : "hours";
   syncDialogHourFields();
+  resetSeries();
   clearStatus(el("dialog-status"));
 
   const occupancy = deskState(desk);
@@ -214,6 +216,7 @@ export function setupDialog() {
             state.selectedUser = entry;
             el("user-selected").textContent = t("Ausgewählt: {name} ({username})", { name: entry.display_name, username: entry.username });
             clearStatus(el("dialog-status"));  // z. B. "Bitte zuerst einen Benutzer auswählen."
+            el("booking-form").dispatchEvent(new Event("change"));  // Vorschau der Serie
           });
           box.appendChild(option);
         });
@@ -226,46 +229,55 @@ export function setupDialog() {
 
   el("booking-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const interval = dialogInterval();
     const desk = state.selectedDesk;
-    const payload = {
-      desk_id: desk.id,
-      date: el("booking-date").value,
-      full_day: interval.fullDay,
-      auto_presence: el("auto-presence").checked,
-      auto_presence_hour: Number(el("auto-presence-time").value),
-      presence_shown: state.presenceShown,
-    };
-    if (!interval.fullDay) {
-      payload.start_hour = interval.from;
-      payload.end_hour = interval.to;
-    }
-    const mode = document.querySelector('input[name="for-whom"]:checked')?.value || "self";
-    if (mode !== "self") payload.auto_presence = false;  // Anwesenheit nur für sich selbst
-    if (mode === "user") {
-      if (!state.selectedUser) {
-        showStatus(el("dialog-status"), t("Bitte zuerst einen Benutzer auswählen."), "error");
-        return;
-      }
-      payload.for_username = state.selectedUser.username;
-    } else if (mode === "extern") {
-      const name = el("extern-name").value.trim();
-      if (!name) {
-        showStatus(el("dialog-status"), t("Bitte den Namen der externen Person eingeben."), "error");
-        return;
-      }
-      payload.external_name = name;
+    const problem = targetProblem() || (seriesActive() ? seriesProblem() : "");
+    if (problem) {
+      showStatus(el("dialog-status"), problem, "error");
+      return;
     }
     try {
-      await api("/api/bookings", { method: "POST", body: payload });
+      let message = t("Buchung für Schreibtisch {desk} wurde angelegt.", { desk: desk.name });
+      if (seriesActive()) {
+        const { days, booked } = await api("/api/bookings/series", { method: "POST", body: { ...bookingPayload(), ...seriesFields() } });
+        message = t("Serie für Schreibtisch {desk}: {n} von {total} Terminen gebucht.", { desk: desk.name, n: booked, total: days.length });
+      } else {
+        await api("/api/bookings", { method: "POST", body: bookingPayload() });
+      }
       if (isShown(desk)) el("desk-dialog").close();
       // Erst neu laden (loadAvailability leert die Statuszeile), dann melden
       await reloadBookings();
-      showStatus(status(), t("Buchung für Schreibtisch {desk} wurde angelegt.", { desk: desk.name }), "success");
+      showStatus(status(), message, "success");
     } catch (err) {
       await showOutdated(desk, err);
     }
   });
+  setupSeries(() => (targetProblem() ? null : { ...bookingPayload(), ...seriesFields() }));
+}
+
+const targetMode = () => document.querySelector('input[name="for-whom"]:checked')?.value || "self";
+
+/** Fehlt noch die Angabe, für wen gebucht wird? Meldung, sonst "". */
+function targetProblem() {
+  if (targetMode() === "user" && !state.selectedUser) return t("Bitte zuerst einen Benutzer auswählen.");
+  if (targetMode() === "extern" && !el("extern-name").value.trim()) return t("Bitte den Namen der externen Person eingeben.");
+  return "";
+}
+
+/** Eingaben des Dialogs als Buchungsanfrage. */
+function bookingPayload() {
+  const interval = dialogInterval();
+  const mode = targetMode();
+  return {
+    desk_id: state.selectedDesk.id,
+    date: el("booking-date").value,
+    full_day: interval.fullDay,
+    ...(interval.fullDay ? {} : { start_hour: interval.from, end_hour: interval.to }),
+    auto_presence: mode === "self" && el("auto-presence").checked,  // Anwesenheit nur für sich selbst
+    auto_presence_hour: Number(el("auto-presence-time").value),
+    presence_shown: state.presenceShown,
+    ...(mode === "user" ? { for_username: state.selectedUser.username } : {}),
+    ...(mode === "extern" ? { external_name: el("extern-name").value.trim() } : {}),
+  };
 }
 
 export function fillHourSelects() {

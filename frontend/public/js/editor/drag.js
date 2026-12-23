@@ -2,6 +2,7 @@
    einzelner Objekte und der Mehrfachauswahl, Größenänderung mit Anker. */
 import { roomCorners } from "../geometry.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
+import { alignSnap, isAlignable } from "./align.js";
 import { snapToleranceWorld, svgPoint } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
 import { markPlacement, placementValid, roomContents, syncRoomBBox } from "./placement.js";
@@ -45,6 +46,10 @@ export function startDrag(event, onMove, onEnd) {
     window.removeEventListener("pointercancel", finish);
     if (frame) cancelAnimationFrame(frame);
     flush();
+    if (state.guides.length) {
+      state.guides = [];
+      render();
+    }
     if (onEnd) onEnd();
     dropUnchangedUndo();  // bloßer Klick: kein wirkungsloser Schritt für "Rückgängig"
   };
@@ -103,10 +108,21 @@ export function enableMoveDrag(shape, item, kind) {
         new Set(state.multiSelection.map((s) => s.ref)));
       let lastValid = { dx: 0, dy: 0 };
       let dragMoved = false;
-      startDrag(event, (pos) => {
-        const dx = snap(pos.x - origin.x);
-        const dy = snap(pos.y - origin.y);
+      // Die Gruppe richtet sich mit dem angefassten Objekt aus (Zimmer haben eigene Magnete)
+      const magnetic = isAlignable(item) && !carry.length && state.multiSelection.every((s) => s.ref.type !== "room");
+      const itemStart = { x: item.x, y: item.y };
+      const together = new Set(state.multiSelection.map((s) => s.ref));
+      startDrag(event, (pos, evt) => {
+        let dx = snap(pos.x - origin.x);
+        let dy = snap(pos.y - origin.y);
         if (dx || dy) dragMoved = true;
+        const aligned = magnetic && dragMoved && !evt?.shiftKey
+          ? alignSnap(item, itemStart.x + dx, itemStart.y + dy, together) : null;
+        state.guides = aligned?.guides ?? [];
+        if (aligned) {
+          dx = aligned.x - itemStart.x;
+          dy = aligned.y - itemStart.y;
+        }
         if (applyMultiDelta(starts, dx, dy, carry)) lastValid = { dx, dy };
         markDirty(); render(); renderProps(false);
       }, () => {
@@ -115,11 +131,12 @@ export function enableMoveDrag(shape, item, kind) {
           toggleMultiSelect({ kind, ref: item });
           return;
         }
+        if (!dragMoved) state.selected = { kind, ref: item };  // Klick: neues Bezugsobjekt zum Ausrichten
         if (state.multiSelection.some((s) => s.ref._invalid)) {
           applyMultiDelta(starts, lastValid.dx, lastValid.dy, carry);
         }
         for (const s of state.multiSelection) markPlacement(s.ref);
-        render(); renderProps(false);
+        render(); renderProps(!dragMoved);
       });
       return;
     }
@@ -227,7 +244,13 @@ export function enableMoveDrag(shape, item, kind) {
           candidate.y = Math.round(candidate.y + flush.dy);
         }
       }
-      if (candidate.x !== start.x || candidate.y !== start.y) shiftMoved = true;
+      // Möbel: auf gleicher Höhe mit Nachbarn, an der Wand oder mittig im Zimmer
+      const dragged = candidate.x !== start.x || candidate.y !== start.y;
+      const aligned = isAlignable(item) && dragged && !magnetOff
+        ? alignSnap(item, candidate.x, candidate.y, new Set([item])) : null;
+      state.guides = aligned?.guides ?? [];
+      if (aligned) Object.assign(candidate, { x: aligned.x, y: aligned.y });
+      if (dragged) shiftMoved = true;
       const valid = placementValid(candidate, kind, item);
       if (valid) lastValid = { x: candidate.x, y: candidate.y };
       // Auch ungültige Positionen anzeigen (rot markiert), beim Loslassen zurücksetzen

@@ -152,3 +152,41 @@ def test_stats(admin):
     assert stats["rooms"] >= 2
     assert stats["desks"] >= 16
     assert "permissions_catalog" in stats
+
+
+def test_rolle_gibt_sprache_vor(admin):
+    rollen, konto = [], None
+
+    def rolle(name, sprache_):
+        antwort = admin.post("/api/admin/roles", json={"name": name, "permissions": [], "language": sprache_})
+        assert antwort.status_code == 201 and antwort.json()["language"] == sprache_, antwort.text
+        rollen.append(antwort.json()["id"])
+        return antwort.json()["id"]
+
+    try:
+        a, b = rolle("AA Sprachrolle", "fr"), rolle("ZZ Sprachrolle", "es")
+        assert admin.post("/api/admin/roles", json={"name": "Falsch", "language": "nl"}).status_code == 422
+        konto = admin.post("/api/admin/users", json={"username": "sprachrolle", "display_name": "Sprach Rolle",
+                                                     "password": "Sprachrolle-2026!", "role_ids": [b]}).json()["id"]
+        client = Client()
+        assert client.login("sprachrolle", "Sprachrolle-2026!").status_code == 200
+        assert client.session.cookies.get_dict()["sdb_lang"] == "es"
+        assert client.get("/api/me").json()["user"]["forced_language"] == "es"
+        abgelehnt = client.put("/api/me/language", json={"language": "en"})
+        assert abgelehnt.status_code == 403 and "rol" in abgelehnt.json()["detail"]
+        # Mehrere Vorgaben: alphabetisch erste Rolle; Name und Rechte lassen sich ohne Sprachangabe ändern
+        assert admin.put(f"/api/admin/users/{konto}", json={"role_ids": [a, b]}).status_code == 200
+        assert client.get("/auth/language").json()["language"] == "fr"
+        unveraendert = admin.put(f"/api/admin/roles/{a}", json={"name": "AA Sprachrolle", "description": "x"}).json()
+        assert unveraendert["language"] == "fr"
+        # Ohne Vorgabe gilt der Browser, und das Konto darf selbst wählen
+        for kennung, name in ((a, "AA Sprachrolle"), (b, "ZZ Sprachrolle")):
+            assert admin.put(f"/api/admin/roles/{kennung}", json={"name": name, "language": ""}).status_code == 200
+        assert client.get("/auth/language", headers={"Accept-Language": "it"}).json()["language"] == "it"
+        assert client.put("/api/me/language", json={"language": "en"}).status_code == 200
+        assert client.get("/auth/language").json()["language"] == "en"
+    finally:
+        if konto:
+            admin.delete(f"/api/admin/users/{konto}")
+        for kennung in rollen:
+            admin.delete(f"/api/admin/roles/{kennung}")

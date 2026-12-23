@@ -51,6 +51,7 @@ notifications and mobile use. These match the requirements below.
 | RM-11 | **Placement rules:** desks (and cabinets) may **only be placed/moved within rooms** and must **not overlap**; checked on both client and server |
 | RM-12 | The **monitors are shown** on the desks; an **icon (↕)** shows whether or not the desk is **height-adjustable** |
 | RM-13 | **Default dimensions (length/width)** of new objects (desk, cabinet, room) are configurable in the administration |
+| RM-16 | Furniture can be **aligned** in the editor: snapping with guide lines, matching edges/centres, even spacing, matching rotation – in the axes of the reference object, so also in slanted rooms and rotated views |
 
 ## 5. Booking
 
@@ -64,6 +65,9 @@ notifications and mobile use. These match the requirements below.
 | B-06 | **Booking for others**: for AD users (search in AD) and for **external people whose name can be entered freely** (subject to permission) |
 | B-07 | No double bookings: conflict check for overlaps (on the server) |
 | B-08 | **List of free rooms** for a given day (optionally a time window in hours), **which can be filtered by attributes** of the rooms or desks (e.g. height-adjustable, at least two monitors) |
+| B-09 | **Series bookings** by weekday and interval with a preview; days that cannot be booked are left out. Separate permission, can be switched off per role (default: on) |
+| B-10 | Own bookings as a **calendar file** and as a **calendar subscription** via a secret, revocable link; the subscription can be switched off |
+| B-11 | **Occupancy** by area without personal data |
 
 ## 6. Notifications / email
 
@@ -157,7 +161,7 @@ All functions can be managed in the administration, in particular:
 | KA-02 | **Public holidays** of all German federal states are shown in the booking calendar; which ones can be chosen in the administration **by federal state and individually** (default: nationwide holidays); sites in other countries show the holidays of **their country and region**; your own days off and periods can be added; **booking remains possible on every day** |
 | KA-03 | By default, the **next working day (Mon–Fri)** is preselected in the calendar (even if it is a public holiday) |
 | KA-04 | The home page shows **today's reservations** (none, or room number and from–to) with the option to **release** them |
-| KA-05 | The user interface, messages and emails are available in **German and English**, and as beta versions in French and Spanish; each person can choose, with the default set in the administration |
+| KA-05 | The user interface, messages and emails are available in **German and English**, and as beta versions in French, Spanish and Italian; each person can choose unless the language is **enforced by a role**, with the default set in the administration |
 | KA-06 | Each site can have its **own time zone**. Bookings use the site's local time and are not converted; "today", the booking horizon, cancellation, reminders and the clearing of the presence list follow it |
 
 ### 10.6 Feedback & operations

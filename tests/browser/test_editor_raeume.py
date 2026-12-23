@@ -203,6 +203,7 @@ def test_speichern_bleibt_im_raster_und_springt_nicht(oeffne, admin, neuer_berei
     waehle(page, "Zimmer Zimmer R")
     feld(page, "prop-x", -6)
     ecke = stand(page)["l"]["elements"][0]["points"][0]
+    page.locator("#draft-btn").scroll_into_view_if_needed()  # der Klick darauf soll die Seite nicht rollen
     vorher = schirm(page, ecke["x"], ecke["y"])
     assert "Entwurf gespeichert" in speichere_entwurf(page)
     verschoben = stand(page)["l"]["elements"][0]["points"][0]

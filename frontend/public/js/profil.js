@@ -5,6 +5,48 @@ import { LANGUAGES, t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 
+/** Kalender-Abo: Der Link ist nur direkt nach dem Erzeugen sichtbar (der Server speichert nur seinen Hash). */
+async function setupCalendar() {
+  const el = (id) => document.getElementById(id);
+  const { enabled, active } = await api("/api/me/calendar");
+  if (!enabled && !active) return;
+  let current = active;
+  const show = () => {
+    el("calendar-state").textContent = current ? t("Es ist ein Kalenderlink eingerichtet.") : t("Es ist kein Kalenderlink eingerichtet.");
+    el("calendar-create").textContent = current ? t("Neuen Link erzeugen") : t("Link erzeugen");
+    el("calendar-create").hidden = !enabled;
+    el("calendar-delete").hidden = !current;
+  };
+  el("calendar-create").addEventListener("click", guard(async () => {
+    if (current && !confirm(t("Der bisherige Link funktioniert danach nicht mehr. Neuen Link erzeugen?"))) return;
+    const { path } = await api("/api/me/calendar", { method: "POST" });
+    current = true;
+    el("calendar-link").value = location.origin + path;
+    el("calendar-link-box").hidden = false;
+    show();
+    el("calendar-link").select();
+  }, status));
+  el("calendar-delete").addEventListener("click", guard(async () => {
+    if (!confirm(t("Kalender-Abo abschalten? Der Link funktioniert danach nicht mehr."))) return;
+    await api("/api/me/calendar", { method: "DELETE" });
+    current = false;
+    el("calendar-link").value = "";
+    el("calendar-link-box").hidden = true;
+    show();
+  }, status));
+  el("calendar-copy").addEventListener("click", async () => {
+    el("calendar-link").select();
+    try {
+      await navigator.clipboard.writeText(el("calendar-link").value);
+      showStatus(status, t("Link kopiert."), "success");
+    } catch {  // nur über HTTPS erlaubt: Der Link ist markiert
+      showStatus(status, t("Der Link ist markiert, bitte mit Strg+C kopieren."), "info");
+    }
+  });
+  show();
+  el("calendar-card").hidden = false;
+}
+
 async function init() {
   const me = await initShell(null);
   const user = me.user;
@@ -22,12 +64,18 @@ async function init() {
 
   const language = document.getElementById("language");
   for (const [code, name] of Object.entries(LANGUAGES)) language.add(new Option(name, code));
-  language.value = user.language || "";
+  language.value = user.forced_language || user.language || "";
+  if (user.forced_language) {
+    language.disabled = true;
+    document.getElementById("language-hint").textContent = t("Die Sprache ist durch Ihre Rolle vorgegeben. Sie gilt für die Oberfläche und für E-Mails an Sie.");
+  }
   language.addEventListener("change", guard(async () => {
     await api("/api/me/language", { method: "PUT", body: { language: language.value } });
     clearMe();
     location.reload();
   }, status));
+
+  if (!forced) await setupCalendar();
 
   if (user.auth_source === "local") {
     document.getElementById("password-card").hidden = false;

@@ -27,6 +27,22 @@
       </div>
     </div>
 
+    <div class="card" id="calendar-card" hidden>
+      <h2>Kalender-Abo</h2>
+      <p>Mit einem persönlichen Link erscheinen Ihre Buchungen in Outlook, Thunderbird, auf dem Smartphone oder in
+        einem anderen Kalender und bleiben dort aktuell.</p>
+      <p class="hint">Wer den Link kennt, sieht Ihre Buchungen ohne Anmeldung. Geben Sie ihn nicht weiter. Eine
+        Passwortänderung macht ihn ungültig.</p>
+      <p id="calendar-state"></p>
+      <div class="field" id="calendar-link-box" hidden>
+        <label for="calendar-link">Ihr Kalenderlink <span class="hint">(wird nur jetzt angezeigt)</span></label>
+        <input type="text" id="calendar-link" readonly>
+        <button type="button" class="secondary small" id="calendar-copy">Link kopieren</button>
+      </div>
+      <button type="button" id="calendar-create">Link erzeugen</button>
+      <button type="button" class="danger" id="calendar-delete" hidden>Abo abschalten</button>
+    </div>
+
     <div class="card" id="password-card" hidden>
       <h2>Passwort ändern</h2>
       <form id="password-form">

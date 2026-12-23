@@ -284,6 +284,19 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "ALTER TABLE presence ADD COLUMN IF NOT EXISTS timezone VARCHAR(64) NOT NULL DEFAULT ''",
         ],
     ),
+    (
+        "0.25.0",
+        [
+            "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS series_id INTEGER",
+            "CREATE INDEX IF NOT EXISTS ix_bookings_series_id ON bookings (series_id)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS calendar_token VARCHAR(64)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_calendar_token ON users (calendar_token)",
+            "ALTER TABLE roles ADD COLUMN IF NOT EXISTS language VARCHAR(8) NOT NULL DEFAULT ''",
+            # Neues Recht: zunächst für alle Rollen, abwählbar in der Rollenverwaltung
+            "INSERT INTO role_permissions (role_id, permission) SELECT r.id, 'booking.series' FROM roles r "
+            "WHERE NOT EXISTS (SELECT 1 FROM role_permissions p WHERE p.role_id = r.id AND p.permission = 'booking.series')",
+        ],
+    ),
 ]
 
 

@@ -21,7 +21,7 @@ LDAP_ACTIVE_PERSON = ("(!(objectClass=computer))"
 DEFAULTS: dict[str, Any] = {
     # Allgemein
     "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
-    "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es
+    "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es | it
     # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
     # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
     "app.base_url": "",
@@ -35,6 +35,7 @@ DEFAULTS: dict[str, Any] = {
     "booking.limit_self_per_day": 1,     # Tageslimit eigene Buchungen (0 = unbegrenzt)
     "booking.limit_others_per_day": 6,   # Tageslimit Buchungen für andere, intern+extern (0 = unbegrenzt)
     "booking.history_enabled": False,    # Blick in die Vergangenheit
+    "calendar.feed_enabled": True,       # persönlicher Kalenderlink (Abo der eigenen Buchungen)
     # Land und Region der Feiertage für Standorte ohne eigene Angabe
     "holidays.country": GERMANY,
     "holidays.region": "",

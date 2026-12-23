@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from . import config
@@ -23,11 +23,14 @@ _hash_slots = threading.BoundedSemaphore(4)
 PERMISSIONS = {
     "booking.create": "Schreibtische buchen",  # tr
     "booking.others": "Für andere Personen buchen (AD-Nutzer und Externe)",  # tr
+    "booking.series": "Serienbuchungen anlegen (zusätzlich zum Buchen)",  # tr
     "presence.view": "Anwesenheitsliste einsehen (nur nötig, wenn sie auf berechtigte Rollen beschränkt ist)",  # tr
     "admin.rooms": "Räume, Schreibtische und Raumeditor verwalten; alle Buchungen einsehen und stornieren",  # tr
     "admin.users": "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten",  # tr
     "admin.settings": "Systemeinstellungen (Buchung, LDAP, E-Mail, Parameter) verwalten",  # tr
 }
+# Auch Systemrollen entziehbar: Zusatzfunktion, nichts anderes hängt daran
+REVOCABLE_PERMS = {"booking.series"}
 
 
 def permissions_catalog() -> dict[str, str]:
@@ -121,6 +124,8 @@ def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -
     if keep_token:
         stmt = stmt.where(SessionRecord.token_hash != _token_hash(keep_token))
     db.execute(stmt)
+    # Auch der Kalenderlink zeigt Buchungen ohne Anmeldung
+    db.execute(update(User).where(User.id == user.id).values(calendar_token=None))
     db.execute(
         PasswordReset.__table__.update()
         .where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))

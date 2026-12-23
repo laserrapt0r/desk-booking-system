@@ -149,7 +149,7 @@ def process_reminders() -> None:
                     continue
                 if not user.is_active:
                     continue
-                with use_language(mail_language(db, user.language)):
+                with use_language(mail_language(db, user.preferred_language)):
                     subject, body = reminder_text(booking, cfg["app.name"])
                 try:
                     mailer.send_mail(db, user.email, subject, body, patience=300)

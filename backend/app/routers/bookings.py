@@ -13,7 +13,9 @@ from ..models import Booking, User
 from ..services import bookings as booking_service
 from ..services.booking_rules import STATUS_ACTIVE
 from ..services.booking_rules import cancel_booking as cancel
+from ..services import series as series_service
 from ..services.bookings import BookingPayload
+from ..services.series import SeriesPayload
 
 router = APIRouter(prefix="/api")
 
@@ -26,6 +28,19 @@ def create_booking(
 ):
     booking = booking_service.create_booking(db, payload, actor)
     return _booking_dict(booking, actor)
+
+
+@router.post("/bookings/series")
+def create_series(
+    payload: SeriesPayload,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_perms("booking.create", "booking.series")),
+):
+    """Serie buchen; mit `preview` nur prüfen, welche Termine möglich sind."""
+    result = series_service.create_series(db, payload, actor)
+    if payload.preview:
+        db.rollback()  # auch ein dabei aus dem AD übernommenes Konto
+    return result
 
 
 def _booking_dict(b: Booking, viewer: User) -> dict:
@@ -43,6 +58,7 @@ def _booking_dict(b: Booking, viewer: User) -> dict:
         "end": b.end_at.isoformat(),
         "is_full_day": b.is_full_day,
         "status": b.status,
+        "series_id": b.series_id,
         "booked_for": b.booked_for_label(),
         "booked_by": b.booked_by.display_name if b.booked_by else "–",
         "for_me": b.user_id == viewer.id,
@@ -78,7 +94,9 @@ def cancel_booking(
     booking_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    following: bool = False,
 ):
+    """Stornieren; mit `following` samt allen späteren Terminen der Serie."""
     # Sperre: ordnet Stornierung und automatische Anwesenheit (scheduler.py)
     booking = db.scalar(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking))
     if booking is None or booking.status != STATUS_ACTIVE:
@@ -88,8 +106,10 @@ def cancel_booking(
         raise HTTPException(status_code=403, detail=tr("Keine Berechtigung, diese Buchung zu stornieren."))
     if booking.end_at <= clock.room_now(booking.desk.room):
         raise HTTPException(status_code=409, detail=tr("Beendete Buchungen können nicht mehr storniert werden."))
+    if following and booking.series_id is not None:
+        return {"ok": True, "cancelled": series_service.cancel_series_from(db, booking)}
     cancel(db, booking)
-    return {"ok": True}
+    return {"ok": True, "cancelled": 1}
 
 
 @router.get("/users/search")

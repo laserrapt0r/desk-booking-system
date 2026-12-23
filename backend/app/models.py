@@ -40,6 +40,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), default="")
     language: Mapped[str] = mapped_column(String(8), default="", server_default="")  # leer = Voreinstellung
     password_hash: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Hash des geheimen Kalenderlinks (None = kein Abo eingerichtet)
+    calendar_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     auth_source: Mapped[str] = mapped_column(String(16), default="local")  # local | ldap
     # JSON-Liste der Rollennamen, die bei der letzten Anmeldung aus AD-Gruppen
     # gemappt wurden (inkl. Standardrolle als Fallback). Nur diese Rollen werden
@@ -57,6 +59,18 @@ class User(Base):
         for role in self.roles:
             perms.update(p.permission for p in role.permissions)
         return perms
+
+    @property
+    def forced_language(self) -> str:
+        """Von einer Rolle vorgegebene Sprache, sonst leer. Geben mehrere Rollen verschiedene
+        vor, gilt die der alphabetisch ersten Rolle."""
+        forced = [r for r in self.roles if r.language]
+        return min(forced, key=lambda r: r.name.casefold()).language if forced else ""
+
+    @property
+    def preferred_language(self) -> str:
+        """Vorgegebene, sonst selbst gewählte Sprache; leer = Voreinstellung."""
+        return self.forced_language or self.language
 
     def has_perm(self, perm: str) -> bool:
         return perm in self.permissions
@@ -77,6 +91,7 @@ class Role(Base):
     name: Mapped[str] = mapped_column(String(255), unique=True)
     description: Mapped[str] = mapped_column(String(512), default="")
     is_system: Mapped[bool] = mapped_column(Boolean, default=False)
+    language: Mapped[str] = mapped_column(String(8), default="", server_default="")  # leer = nicht vorgeben
 
     permissions: Mapped[list["RolePermission"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin"
@@ -232,6 +247,8 @@ class Booking(Base):
     start_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     end_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     is_full_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Gemeinsam angelegte Serie: ID ihrer ersten Buchung (None = Einzelbuchung)
+    series_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | cancelled
     reminder_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     # Automatische Anwesenheitsanzeige (Privacy by default: aus)

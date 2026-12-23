@@ -53,6 +53,7 @@ Anforderungen.
 | RM-11 | **Platzierungsregeln:** Schreibtische (und Schränke) dürfen **nur innerhalb von Zimmern** platziert/verschoben werden und dürfen sich **nicht überlappen**; Prüfung client- und serverseitig |
 | RM-12 | Auf Schreibtischen werden die **Monitore dargestellt**; ein **Icon (↕)** zeigt, ob der Tisch **höhenverstellbar** ist oder nicht |
 | RM-13 | **Default-Maße (Länge/Breite)** neuer Objekte (Schreibtisch, Schrank, Zimmer) sind in der Administration konfigurierbar |
+| RM-16 | Möbel lassen sich im Editor **aneinander ausrichten**: Einrasten mit Hilfslinien, Kanten/Mitten angleichen, gleiche Abstände, gleiche Drehung – im Achsensystem des Bezugsobjekts, also auch in schrägen Zimmern und bei gedrehter Ansicht |
 
 ## 5. Buchung
 
@@ -66,6 +67,9 @@ Anforderungen.
 | B-06 | **Buchung für Dritte**: für AD-Benutzer (Suche im AD) und für **externe Personen mit frei eingebbarem Namen** (berechtigungsgesteuert) |
 | B-07 | Keine Doppelbuchungen: Konfliktprüfung bei Überschneidung (serverseitig) |
 | B-08 | **Liste freier Zimmer** für einen bestimmten Tag (optional Stundenfenster), **filterbar nach Eigenschaften** der Räume bzw. Schreibtische (z. B. höhenverstellbar, mindestens zwei Monitore) |
+| B-09 | **Serienbuchungen** nach Wochentagen und Rhythmus mit Vorschau; nicht buchbare Tage entfallen. Eigenes Recht, je Rolle abschaltbar (Vorgabe: an) |
+| B-10 | Eigene Buchungen als **Kalenderdatei** und als **Kalender-Abo** über einen geheimen, widerrufbaren Link; Abo abschaltbar |
+| B-11 | **Auslastung** je Bereich ohne Personenbezug |
 
 ## 6. Benachrichtigungen / E-Mail
 
@@ -159,7 +163,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | KA-02 | **Gesetzliche Feiertage** aller Bundesländer werden im Buchungskalender angezeigt; welche, ist in der Administration **je Bundesland und einzeln wählbar** (Voreinstellung: bundesweite); Standorte in anderen Ländern zeigen die Feiertage **ihres Landes und ihrer Region**; eigene freie Tage und Zeiträume sind ergänzbar; **Buchung bleibt an jedem Tag möglich** |
 | KA-03 | Im Kalender ist standardmäßig der **nächste Arbeitstag (Mo–Fr)** vorausgewählt (auch wenn er ein Feiertag ist) |
 | KA-04 | Startseite zeigt die **Reservierungen des heutigen Tages** (keine bzw. Raumnummer und von–bis) mit Möglichkeit zur **Freigabe** |
-| KA-05 | Oberfläche, Meldungen und E-Mails gibt es auf **Deutsch und Englisch** sowie als Beta auf Französisch und Spanisch; wählbar je Person, Voreinstellung in der Administration |
+| KA-05 | Oberfläche, Meldungen und E-Mails gibt es auf **Deutsch und Englisch** sowie als Beta auf Französisch, Spanisch und Italienisch; wählbar je Person oder **je Rolle vorgegeben** (dann nicht änderbar), Voreinstellung in der Administration |
 | KA-06 | Jeder Standort kann eine **eigene Zeitzone** haben. Buchungen gelten in der Ortszeit des Standorts und werden nicht umgerechnet; „heute“, Buchungshorizont, Storno, Erinnerungen und das Leeren der Anwesenheitsliste richten sich danach |
 
 ### 10.6 Feedback & Betrieb

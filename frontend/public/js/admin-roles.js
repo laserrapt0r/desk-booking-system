@@ -2,12 +2,15 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { showStatus, escapeHtml, refocus } from "./common.js";
-import { t, tName } from "./i18n.js";
+import { LANGUAGES, t, tName } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 let catalog = {};
 let roles = [];
 let ownPerms = new Set();  // Rechte des Handelnden: nur diese darf er vergeben/entziehen
+
+const NEW_ROLE = ["booking.series"];  // Vorauswahl neuer Rollen
+const REVOCABLE = new Set(["booking.series"]);  // auch Systemrollen entziehbar (wie security.py)
 
 const LOCKED_REASON = t("Die Rolle enthält Administrationsrechte, die Sie selbst nicht besitzen");
 const isLocked = (role) => Boolean(role?.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p)));
@@ -21,7 +24,7 @@ function renderPermCheckboxes(selected = [], { system = false } = {}) {
       const checked = selected.includes(perm);
       // Wie backend services/authz.py: nur admin.*-Rechte sind geschützt
       const notOwn = perm.startsWith("admin.") && !ownPerms.has(perm);
-      const systemLocked = system && checked;
+      const systemLocked = system && checked && !REVOCABLE.has(perm);
       const why = notOwn ? t("Sie besitzen dieses Administrationsrecht selbst nicht")
         : systemLocked ? t("Systemrollen können keine Rechte entzogen werden") : "";
       return `
@@ -45,7 +48,7 @@ function resetRoleForm() {
   document.getElementById("role-id").value = "";
   document.getElementById("role-form").reset();
   setNameLocked(false);
-  renderPermCheckboxes();
+  renderPermCheckboxes(NEW_ROLE);
   document.getElementById("role-form-title").textContent = t("Neue Rolle anlegen");
   document.getElementById("role-submit").textContent = t("Rolle anlegen");
   document.getElementById("role-reset").hidden = true;
@@ -62,7 +65,7 @@ async function loadRoles() {
     row.innerHTML = `
       <th scope="row">${escapeHtml(tName(role.name))}${role.is_system ? ` <span class="badge gray">${t("System")}</span>` : ""}
         <div class="hint">${escapeHtml(tName(role.description))}</div></th>
-      <td>${role.permissions.map((p) => escapeHtml(catalog[p] || p)).join("<br>") || "–"}</td>
+      <td>${role.permissions.map((p) => escapeHtml(catalog[p] || p)).join("<br>") || "–"}${role.language ? `<div class="hint">${t("Sprache vorgegeben: {name}", { name: LANGUAGES[role.language] })}</div>` : ""}</td>
       <td></td>`;
     const actions = row.lastElementChild;
     const editButton = document.createElement("button");
@@ -72,6 +75,7 @@ async function loadRoles() {
       document.getElementById("role-id").value = role.id;
       document.getElementById("role-name").value = role.name;
       document.getElementById("role-desc").value = role.description;
+      document.getElementById("role-language").value = role.language;
       setNameLocked(role.is_system);
       renderPermCheckboxes(role.permissions, { system: role.is_system });
       document.getElementById("role-form-title").textContent = t("Rolle '{name}' bearbeiten", { name: tName(role.name) });
@@ -142,8 +146,9 @@ async function loadMappings() {
 async function init() {
   const me = await initAdmin("rollen", "admin.users");
   ownPerms = new Set(me.user.permissions);
+  for (const [code, name] of Object.entries(LANGUAGES)) document.getElementById("role-language").add(new Option(name, code));
   await loadRoles();
-  renderPermCheckboxes();
+  renderPermCheckboxes(NEW_ROLE);
   await loadMappings();
 
   document.getElementById("role-form").addEventListener("submit", async (event) => {
@@ -152,6 +157,7 @@ async function init() {
     const body = {
       name: document.getElementById("role-name").value.trim(),
       description: document.getElementById("role-desc").value.trim(),
+      language: document.getElementById("role-language").value,
       permissions: [...document.getElementById("role-perms").querySelectorAll("input:checked")]
         .map((input) => input.value),
     };

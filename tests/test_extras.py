@@ -304,9 +304,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.24.0"
+    assert health["version"] == "0.25.0"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.24.0"
+    assert me["app_version"] == "0.25.0"
 
 
 def test_no_room_scoped_beamer_parameter(admin):

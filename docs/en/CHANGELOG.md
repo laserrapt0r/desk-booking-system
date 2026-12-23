@@ -4,6 +4,26 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.25.0 (23 December 2026)
+
+### New
+- **Series bookings:** book the same desk on several days – weekdays, interval (every week to every four weeks)
+  and last day. A preview lists the days that will be left out, for example because the desk is taken or
+  there is a public holiday. "My bookings" cancels single dates or the series from a given date.
+- New permission **"Create series bookings"**, initially included in all roles and removable from each of them,
+  including the system roles.
+- **Calendar:** download single bookings as a calendar file or subscribe to them with a personal secret link
+  (profile). The subscription can be switched off in the settings.
+- **Occupancy** by area and weekday under Administration → Bookings, without any information about people.
+- **Enforce a language per role:** users with such a role cannot change their language. Without it,
+  everything stays as before.
+- **Italian** as a beta version, not yet checked by native speakers.
+- **Room editor, aligning:** while you drag, furniture snaps to the edges and centres of its neighbours and to
+  room walls, and guide lines show the alignment. A selection can be aligned by edges or centres, spaced
+  evenly and given the same rotation. Everything follows the rotation of the reference object, so it also
+  works in slanted rooms.
+- **Room editor, selection frame:** Shift + drag on empty space selects several objects.
+
 ## Version 0.24.0 (23 December 2026)
 
 ### New

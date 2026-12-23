@@ -95,7 +95,8 @@ export function renderHandles(svg) {
   // (Eigenschaften sind ausgegraut – nur gemeinsames Verschieben ist möglich)
   if (state.multiSelection.length > 1) {
     for (const entry of state.multiSelection) {
-      drawSelOutline(svg, entry.ref, entry.kind === "desk" ? deskInvalid(entry.ref) : entry.ref._invalid);
+      drawSelOutline(svg, entry.ref, entry.kind === "desk" ? deskInvalid(entry.ref) : entry.ref._invalid,
+        entry.ref === state.selected?.ref);
     }
     return;
   }

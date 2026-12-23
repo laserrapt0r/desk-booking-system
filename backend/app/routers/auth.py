@@ -3,7 +3,6 @@ import html
 import logging
 import secrets
 from datetime import datetime, timedelta
-from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -74,20 +73,22 @@ def set_language_cookie(response: Response, db: Session, code: str) -> None:
 def language(request: Request, response: Response, db: Session = Depends(get_db)):
     """Öffentlich: Sprache des angemeldeten Kontos, sonst der Installation, sonst des Browsers."""
     rec = security.get_session(db, request.cookies.get(config.SESSION_COOKIE))
-    own = rec.user.language if rec else ""
+    own = rec.user.preferred_language if rec else ""
     code = own if own in i18n.LANGUAGES else i18n.default_language(db) or i18n.browser_language(request)
     set_language_cookie(response, db, code)
     return {"language": code}
 
 
 class LanguagePayload(BaseModel):
-    language: Literal["", "de", "en", "fr", "es"]
+    language: i18n.LanguageChoice
 
 
 @router.put("/api/me/language")
 def change_language(payload: LanguagePayload, request: Request, response: Response,
                     rec: SessionRecord = Depends(get_current_session), db: Session = Depends(get_db)):
     """Eigene Sprache, auch für E-Mails; leer = Voreinstellung."""
+    if rec.user.forced_language:
+        raise HTTPException(status_code=403, detail=tr("Die Sprache ist durch Ihre Rolle vorgegeben."))
     rec.user.language = payload.language
     set_language_cookie(response, db, payload.language or i18n.default_language(db) or i18n.browser_language(request))
     return {"ok": True}
@@ -104,6 +105,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
             "last_name": user.last_name,
             "email": user.email,
             "language": user.language,
+            "forced_language": user.forced_language,
             "auth_source": user.auth_source,
             "permissions": sorted(user.permissions),
             "is_admin": user.has_any_admin_perm(),
@@ -120,6 +122,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
             "day_end": cfg["booking.day_end"],
             "show_booker": cfg["booking.show_booker"],
             "history_enabled": cfg["booking.history_enabled"],
+            "calendar_feed": cfg["calendar.feed_enabled"],
             "timezone": config.TIMEZONE,
             "presence_visibility": cfg["presence.visibility"],
             # Mouseover-Defaults je Objekttyp für den Buchungsplan
@@ -195,8 +198,8 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
     security.cleanup_expired_sessions(db)
     token, csrf = security.create_session(db, user)
     set_session_cookie(response, db, token)
-    if user.language in i18n.LANGUAGES:
-        set_language_cookie(response, db, user.language)
+    if user.preferred_language in i18n.LANGUAGES:
+        set_language_cookie(response, db, user.preferred_language)
     return _user_payload(db, user, csrf)
 
 
@@ -285,8 +288,8 @@ def _sso_login(request: Request, db: Session) -> Response:
     if out_token:
         redirect.headers["WWW-Authenticate"] = f"Negotiate {out_token}"
     set_session_cookie(redirect, db, token)
-    if user.language in i18n.LANGUAGES:
-        set_language_cookie(redirect, db, user.language)
+    if user.preferred_language in i18n.LANGUAGES:
+        set_language_cookie(redirect, db, user.preferred_language)
     return redirect
 
 
@@ -394,7 +397,7 @@ def _send_reset_mail(value: str) -> None:
             db.commit()
             link = f"{base}/passwort-reset.html#token={token}"
             app_name = settings_service.get(db, "app.name")
-            with i18n.use_language(i18n.mail_language(db, user.language)):
+            with i18n.use_language(i18n.mail_language(db, user.preferred_language)):
                 subject = tr("Passwort zurücksetzen – {app}", app=app_name)
                 body = "\n".join([
                     tr("Guten Tag {name},", name=user.display_name),

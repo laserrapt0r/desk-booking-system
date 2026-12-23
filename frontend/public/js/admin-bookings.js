@@ -2,9 +2,9 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate } from "./common.js";
+import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, fmtNumber, guard } from "./common.js";
 import { initAdmin } from "./admin-common.js";
-import { t } from "./i18n.js";
+import { locale, t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
 const tbody = document.getElementById("bookings-body");
@@ -92,6 +92,43 @@ function showMore(count = PAGE_SIZE) {
   }
 }
 
+const fetchOccupancy = latestOnly((start, end) => api(`/api/admin/occupancy?start=${start}&end=${end}`));
+const percent = (value) => (value == null ? "–" : `${fmtNumber(value, 0)}\u00a0%`);
+
+/** Auslastung je Bereich: Durchschnitt, stärkster Tag und Durchschnitt je Wochentag. */
+async function loadOccupancy() {
+  const start = document.getElementById("occupancy-start").value;
+  const end = document.getElementById("occupancy-end").value;
+  if (!start || !end) return;
+  const response = await fetchOccupancy(start, end);
+  if (response.stale) return;
+  document.getElementById("occupancy-body").innerHTML = response.value.areas.map((area) => `
+    <tr>
+      <th scope="row">${escapeHtml(area.name)} (${escapeHtml(area.number)})
+        <div class="hint">${escapeHtml([area.location, area.floor].filter(Boolean).join(" · "))}</div></th>
+      <td>${area.desks}</td>
+      <td><meter min="0" max="100" value="${area.average ?? 0}" aria-hidden="true"></meter> ${percent(area.average)}</td>
+      <td>${area.peak ? `${percent(area.peak.percent)} <span class="hint">(${fmtDate(area.peak.date)})</span>` : "–"}</td>
+      ${area.weekdays.map((value) => `<td>${percent(value)}</td>`).join("")}
+    </tr>`).join("");
+}
+
+function setupOccupancy(today) {
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  for (let day = 1; day <= 5; day += 1) {  // der 1.1.2024 war ein Montag
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = weekday.format(new Date(Date.UTC(2024, 0, day)));
+    document.getElementById("occupancy-head").appendChild(cell);
+  }
+  const startInput = document.getElementById("occupancy-start");
+  const endInput = document.getElementById("occupancy-end");
+  startInput.min = addDaysIso(today, -30);
+  startInput.value = addDaysIso(today, -30);
+  endInput.value = today;
+  for (const input of [startInput, endInput]) input.addEventListener("change", guard(loadOccupancy, status));
+}
+
 async function init() {
   const me = await initAdmin("buchungen", "admin.rooms");
   const today = todayIso(me.settings.timezone);
@@ -104,7 +141,8 @@ async function init() {
   startInput.addEventListener("change", reload);
   endInput.addEventListener("change", reload);
   moreButton.addEventListener("click", () => showMore());
-  await load();
+  setupOccupancy(today);
+  await Promise.all([load(), loadOccupancy()]);
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

@@ -50,6 +50,36 @@
       <button type="button" class="secondary" id="bookings-more" hidden></button>
       <p id="empty-hint" class="hint" hidden>Keine Buchungen im gewählten Zeitraum.</p>
     </div>
+
+    <div class="card">
+      <h2>Auslastung</h2>
+      <p class="hint">Anteil der frei buchbaren Schreibtische, die an Arbeitstagen (Montag bis Freitag ohne Feiertage) gebucht
+        sind. Ohne Angaben zu Personen.</p>
+      <div class="plan-toolbar">
+        <div class="field">
+          <label for="occupancy-start">Von</label>
+          <input type="date" id="occupancy-start">
+        </div>
+        <div class="field">
+          <label for="occupancy-end">Bis</label>
+          <input type="date" id="occupancy-end">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Auslastung je Bereich</caption>
+          <thead>
+            <tr id="occupancy-head">
+              <th scope="col">Bereich</th>
+              <th scope="col">Schreibtische</th>
+              <th scope="col">Durchschnitt</th>
+              <th scope="col">Höchster Tag</th>
+            </tr>
+          </thead>
+          <tbody id="occupancy-body"></tbody>
+        </table>
+      </div>
+    </div>
   </main>
 
   <footer class="site">Shared-Desk-Buchung</footer>

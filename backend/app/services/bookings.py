@@ -1,5 +1,6 @@
 """Geschäftslogik der Buchung: Zeitfenster, Zielperson, Tageslimits, Konflikte."""
 from datetime import date, datetime, time, timedelta
+from typing import NamedTuple
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -133,11 +134,20 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
                     else tr("Tageslimit erreicht: Es sind höchstens {limit} Buchungen für andere Personen pro Tag möglich.", limit=limit)))
 
 
-def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking:
-    """Legt eine Buchung an (HTTPException bei Regelverstößen)."""
-    cfg = settings_service.get_all(db)
-    start_at, end_at = _time_window(payload, cfg)
+class BookingRequest(NamedTuple):
+    """Geprüfte Angaben, die für jeden Tag einer Buchung oder Serie gleich sind."""
+    cfg: dict
+    desk: Desk
+    actor: User
+    target: User | None
+    external_name: str | None
+    for_self: bool
 
+
+def check_request(db: Session, payload: BookingPayload, actor: User) -> BookingRequest:
+    """Prüft alles, was nicht vom Tag abhängt, und sperrt Tisch und Personen."""
+    cfg = settings_service.get_all(db)
+    _time_window(payload, cfg)
     # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
     # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
     # (z. B. gerade deaktiviert oder fest vergeben)
@@ -148,9 +158,6 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
     ).scalar_one_or_none()
     if desk is None or not desk.is_active or not desk.room.is_active:
         raise HTTPException(status_code=404, detail=tr("Schreibtisch nicht gefunden oder nicht buchbar."))
-    validate_date_in_range(db, payload.date, for_booking=True, room=desk.room, cfg=cfg)
-    if end_at <= clock.room_now(desk.room):
-        raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
     if desk.assigned_user_id is not None:
         raise HTTPException(status_code=409, detail=tr("Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben."))
 
@@ -165,31 +172,48 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
     if payload.auto_presence and for_self:
         ensure_presence_consent(db, payload.presence_shown)
     _lock_people(db, actor, target_user)
-    _check_daily_limit(db, cfg, actor, payload.date, for_self)
+    return BookingRequest(cfg, desk, actor, target_user, external_name, for_self)
 
+
+def free_window(db: Session, req: BookingRequest, payload: BookingPayload) -> tuple[datetime, datetime]:
+    """Zeitraum am Tag `payload.date`; HTTPException, wenn er dort nicht buchbar ist."""
+    start_at, end_at = _time_window(payload, req.cfg)
+    validate_date_in_range(db, payload.date, for_booking=True, room=req.desk.room, cfg=req.cfg)
+    if end_at <= clock.room_now(req.desk.room):
+        raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
+    _check_daily_limit(db, req.cfg, req.actor, payload.date, req.for_self)
     conflict = db.scalar(
-        select(Booking).where(
-            Booking.desk_id == desk.id,
+        select(Booking.id).where(
+            Booking.desk_id == req.desk.id,
             Booking.status == STATUS_ACTIVE,
             Booking.start_at < end_at,
             Booking.end_at > start_at,
-        )
+        ).limit(1)
     )
     if conflict:
         raise HTTPException(status_code=409, detail=tr("Der Schreibtisch ist im gewählten Zeitraum bereits gebucht."))
+    return start_at, end_at
 
+
+def add_booking(db: Session, req: BookingRequest, payload: BookingPayload, window: tuple[datetime, datetime]) -> Booking:
     booking = Booking(
-        desk_id=desk.id,
-        user_id=target_user.id if target_user else None,
-        external_name=external_name,
-        booked_by_id=actor.id,
-        start_at=start_at,
-        end_at=end_at,
+        desk_id=req.desk.id,
+        user_id=req.target.id if req.target else None,
+        external_name=req.external_name,
+        booked_by_id=req.actor.id,
+        start_at=window[0],
+        end_at=window[1],
         is_full_day=payload.full_day,
         # Anwesenheit darf nur die betroffene Person selbst automatisch setzen
-        auto_presence=payload.auto_presence and for_self and cfg["presence.visibility"] != "off",
+        auto_presence=payload.auto_presence and req.for_self and req.cfg["presence.visibility"] != "off",
         auto_presence_hour=payload.auto_presence_hour,
     )
     db.add(booking)
     db.flush()
     return booking
+
+
+def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking:
+    """Legt eine Buchung an (HTTPException bei Regelverstößen)."""
+    req = check_request(db, payload, actor)
+    return add_booking(db, req, payload, free_window(db, req, payload))

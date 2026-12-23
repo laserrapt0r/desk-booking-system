@@ -93,11 +93,27 @@
           <button type="button" class="secondary" id="turn-left" disabled aria-label="Auswahl nach links drehen">↺</button>
           <button type="button" class="secondary" id="turn-right" disabled aria-label="Auswahl nach rechts drehen">↻</button>
         </span>
+        <span role="group" aria-label="Auswahl ausrichten" class="turn-group">
+          <span>Ausrichten</span>
+          <button type="button" class="secondary" data-align="u min" disabled title="Linke Kanten auf eine Linie" aria-label="Linke Kanten auf eine Linie">⇤</button>
+          <button type="button" class="secondary" data-align="u mid" disabled title="Mitten untereinander" aria-label="Mitten untereinander">⇹</button>
+          <button type="button" class="secondary" data-align="u max" disabled title="Rechte Kanten auf eine Linie" aria-label="Rechte Kanten auf eine Linie">⇥</button>
+          <button type="button" class="secondary" data-align="v min" disabled title="Oberkanten auf gleiche Höhe" aria-label="Oberkanten auf gleiche Höhe">⤒</button>
+          <button type="button" class="secondary" data-align="v mid" disabled title="Mitten auf gleiche Höhe" aria-label="Mitten auf gleiche Höhe">⇳</button>
+          <button type="button" class="secondary" data-align="v max" disabled title="Unterkanten auf gleiche Höhe" aria-label="Unterkanten auf gleiche Höhe">⤓</button>
+          <button type="button" class="secondary" data-distribute="u" disabled title="Gleiche Abstände nebeneinander">Abstand ↔</button>
+          <button type="button" class="secondary" data-distribute="v" disabled title="Gleiche Abstände untereinander">Abstand ↕</button>
+          <button type="button" class="secondary" id="match-rotation" disabled title="Drehung an das Bezugsobjekt angleichen, bei einem einzelnen Objekt an die nächste Wand">Drehung angleichen</button>
+        </span>
         <button type="button" class="secondary" id="draft-btn">Entwurf speichern</button>
         <button type="button" id="publish-btn">Entwurf veröffentlichen</button>
         <button type="button" class="secondary" id="restore-btn">Letzten Entwurf wiederherstellen</button>
         <button type="button" class="secondary" id="discard-btn">Verwerfen und zurück zur Bereichsliste</button>
       </div>
+
+      <p class="hint">Beim Ziehen rasten Möbel an Kanten und Mitten ihrer Nachbarn sowie an Zimmerwänden ein (<strong>Shift</strong> schaltet das ab).
+        <strong>Shift + Ziehen</strong> auf freier Fläche wählt mehrere Objekte mit einem Rahmen aus. Ausgerichtet wird an dem
+        durchgehend umrandeten Objekt; ein Klick auf ein anderes der Auswahl macht dieses zum Bezug.</p>
 
       <div class="editor-layout">
         <div class="editor-canvas-wrap">

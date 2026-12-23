@@ -435,6 +435,16 @@ Every story has acceptance criteria (AC). Priority: M = must, S = should.
 
 **US-2539 (M)** – As an *operator*, I want the **libraries used to be checked automatically for supply chain attacks**: builds accept only hash-verified packages, CI scans (pip-audit, Trivy) run on every push and weekly, and dependency updates arrive as reviewed pull requests after a waiting period.
 
+**US-2540 (M)** – As a *user*, I want to book a desk as a **series** for several days and see beforehand which dates will be left out. As an *administrator*, I want to be able to **switch this off per role**.
+
+**US-2541 (S)** – As a *user*, I want to see my bookings in my **calendar application** without typing them in.
+
+**US-2542 (S)** – As an *administrator*, I want to see the **occupancy** of the areas without analysing people.
+
+**US-2543 (M)** – As an *administrator*, I want to bring desks in the editor **level with each other** easily, space them evenly and match their rotation, even in slanted rooms.
+
+**US-2544 (M)** – As an *administrator*, I want to **enforce the language through the role**. Otherwise the browser's language applies and users choose for themselves.
+
 ## Epic 9: Security (cross-cutting)
 
 **US-901 (M)** – As an *operator*, I want the system to prevent **SQL injection, XSS and CSRF** effectively and to set **secure cookies** (HttpOnly, SameSite, Secure) and security headers.

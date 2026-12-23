@@ -1,4 +1,4 @@
-"""Übersetzte Oberfläche (en, fr, es): keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
+"""Übersetzte Oberfläche (en, fr, es, it): keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
 import json
 from datetime import date
 
@@ -7,7 +7,7 @@ import pytest
 from hilfen import BASE, FRONTEND, anmelden, pruefe_seite
 from test_seiten import OHNE_ANMELDUNG, SEITEN, adresse
 
-SPRACHEN = ("en", "fr", "es")
+SPRACHEN = ("en", "fr", "es", "it")
 
 
 def _deutsch(sprache):
@@ -71,7 +71,7 @@ def test_buchen_englisch(englisch, neuer_benutzer):
     nur_uebersetzt(page)
 
 
-@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y")])
+@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y"), ("it", "%d/%m/%Y")])
 def test_buchen_weitere_sprachen(englisch, neuer_benutzer, sprache, datum):
     page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create"])), "/", sprache)
     tag = date.fromisoformat(page.input_value("#booking-date"))
@@ -156,3 +156,37 @@ def test_sprache_nach_kontowechsel(oeffne, neuer_benutzer):
         page.wait_for_load_state("networkidle")  # sonst trifft das Abmelden noch laufende Anfragen
         page.click("#logout-btn")
         page.get_by_label("Passwort", exact=True).wait_for()
+
+
+def test_rolle_gibt_sprache_vor(oeffne, admin, neuer_benutzer):
+    benutzer, passwort = neuer_benutzer(rechte=["booking.create"])
+    rolle = next(r for r in admin.get("/api/admin/roles").json()["roles"] if r["id"] == benutzer["roles"][0]["id"])
+    page = oeffne(anmelden(benutzer, passwort), "/profil.html")
+    assert page.locator("h1").inner_text() == "Mein Profil" and page.locator("#language").is_enabled()
+    # Vorgabe in der Verwaltung setzen
+    verwaltung = oeffne(admin, "/admin/rollen.html")
+    zeile = verwaltung.locator("#roles-body tr", has_text=rolle["name"])
+    zeile.get_by_role("button", name="Bearbeiten").click()
+    verwaltung.get_by_label("Sprache", exact=True).select_option("it")
+    verwaltung.click("#role-submit")
+    verwaltung.locator("#roles-body tr", has_text="Sprache vorgegeben: Italiano").wait_for()
+    # Die laufende Sitzung wechselt beim nächsten Seitenaufruf, die Auswahl ist gesperrt
+    page.goto("/profil.html")
+    page.locator("html[lang=it] #language:disabled").wait_for()
+    page.wait_for_load_state("networkidle")
+    assert page.input_value("#language") == "it"
+    nur_uebersetzt(page, "it")
+    # Ein von Hand geändertes Cookie hilft nicht
+    page.context.add_cookies([{"name": "sdb_lang", "value": "de", "url": BASE}])
+    page.goto("/")
+    page.locator("html[lang=it] .user-box").wait_for()
+    # Vorgabe aufheben: Das Konto darf wieder selbst wählen
+    zeile.get_by_role("button", name="Bearbeiten").click()
+    verwaltung.select_option("#role-language", "")
+    verwaltung.click("#role-submit")
+    verwaltung.locator("#roles-body tr", has_text=rolle["name"]).locator("text=Sprache vorgegeben").wait_for(state="detached")
+    page.goto("/profil.html")
+    page.locator("html[lang=de] #language:enabled").wait_for()  # wieder nach dem Browser, ohne neue Anmeldung
+    page.wait_for_load_state("networkidle")
+    page.select_option("#language", "en")
+    page.get_by_role("heading", name="My profile").wait_for()

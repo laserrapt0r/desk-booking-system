@@ -1,6 +1,6 @@
 /* Gemeinsames Seitengerüst: Kopfzeile, Navigation, Statusmeldungen, Hilfsfunktionen. */
 import { api, requireSession, clearMe } from "./api.js";
-import { lang, locale, t } from "./i18n.js";
+import { lang, locale, syncLanguage, t } from "./i18n.js";
 
 const NAV_ITEMS = [
   { href: "/", label: t("Buchen"), key: "buchen" },
@@ -25,6 +25,7 @@ export function escapeHtml(value) {
 /** Baut Kopfzeile + Navigation auf und liefert die Sitzung zurück. */
 export async function initShell(activeKey, { adminNav = false } = {}) {
   const me = await requireSession();
+  syncLanguage(me.user.forced_language, me.user.language);
   const header = document.getElementById("site-header");
   if (header) {
     const items = NAV_ITEMS.map(

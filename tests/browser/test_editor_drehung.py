@@ -249,7 +249,8 @@ def test_gleiche_handlung_gleiche_daten(oeffne, admin, neuer_bereich):
             auswahl_aufheben(page)
         soll = soll or ergebnis
         assert ergebnis == soll, f"Ansicht {grad}°"
-    assert soll["_schrank_ziehen"] == {"x": 1430, "y": 270} and soll["_drehen"] == {"rotation": 45}
+    # Magnet: linke Kante an der rechten des Spinds (1420), Oberkante auf der Unterkante von T1 (260)
+    assert soll["_schrank_ziehen"] == {"x": 1420, "y": 260} and soll["_drehen"] == {"rotation": 45}
     assert soll["_zimmerecke_rastet"]["points"][2] == {"x": 650, "y": 500}
     # Die Gangecke folgt dem Zeiger (kein Hängenbleiben an der eigenen alten Lage) …
     assert soll["_gangecke"]["corners"][2] == {"x": 930, "y": 730}

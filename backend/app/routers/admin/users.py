@@ -11,7 +11,7 @@ from ... import config, security, settings_service
 from ...db import get_db
 from ...deps import require_perms
 from ...fields import Name
-from ...i18n import tr
+from ...i18n import LanguageChoice, tr
 from ...models import AdGroupMapping, Presence, Role, RolePermission, User
 from ...services.authz import (
     FULL_ADMIN_PERMS,
@@ -188,6 +188,7 @@ class RolePayload(BaseModel):
     name: Name
     description: str = Field(default="", max_length=512)
     permissions: list[str] = []
+    language: LanguageChoice | None = None  # vorgegebene Sprache, leer = keine; None = unverändert
 
 
 def _role_dict(r: Role) -> dict:
@@ -196,6 +197,7 @@ def _role_dict(r: Role) -> dict:
         "name": r.name,
         "description": r.description,
         "is_system": r.is_system,
+        "language": r.language,
         "permissions": sorted(p.permission for p in r.permissions),
     }
 
@@ -223,7 +225,7 @@ def create_role(payload: RolePayload, db: Session = Depends(get_db),
         raise HTTPException(status_code=409, detail=tr("Eine Rolle mit diesem Namen existiert bereits."))
     perms = _validate_perms(payload.permissions)
     ensure_can_grant(actor, set(perms))
-    role = Role(name=payload.name, description=payload.description)
+    role = Role(name=payload.name, description=payload.description, language=payload.language or "")
     role.permissions = [RolePermission(permission=p) for p in perms]
     db.add(role)
     db.flush()
@@ -252,7 +254,7 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
         # Systemrollen werden per Name referenziert (z. B. ldap.default_role)
         if payload.name != role.name:
             raise HTTPException(status_code=400, detail=tr("Systemrollen können nicht umbenannt werden."))
-        if old_perms - perms:
+        if old_perms - perms - security.REVOCABLE_PERMS:
             raise HTTPException(status_code=400,
                                 detail=tr("Systemrollen können keine Berechtigungen entzogen werden."))
     if payload.name != role.name:
@@ -267,6 +269,8 @@ def update_role(role_id: int, payload: RolePayload, db: Session = Depends(get_db
     ensure_can_grant(actor, perms ^ old_perms)
     role.name = payload.name
     role.description = payload.description
+    if payload.language is not None:
+        role.language = payload.language
     # Nur die Differenz anwenden: Ein komplettes Neusetzen der Liste fügt die
     # neuen Zeilen VOR dem Löschen der alten ein → Unique-Verletzung
     for entry in [p for p in role.permissions if p.permission not in perms]:

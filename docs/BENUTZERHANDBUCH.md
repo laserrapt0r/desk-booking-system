@@ -14,8 +14,8 @@ unter **Hilfe** abrufbar.
 - **Windows-Anmeldung (SSO)**: Falls die Schaltfläche angezeigt wird, werden Sie ohne
   Passworteingabe angemeldet (nur an Windows-Arbeitsplätzen in der Firmendomäne).
 
-Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch, Englisch, Französisch
-oder Spanisch) wählen.
+Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch, Englisch, Französisch,
+Spanisch oder Italienisch) wählen.
 
 Oben rechts sehen Sie nach der Anmeldung Ihren Namen. Über **Abmelden** beenden Sie
 die Sitzung.
@@ -64,6 +64,14 @@ die Sitzung.
   Erste-Hilfe-Koffer, Kopierer, Server oder Spind-Schrank), zeigt ein kleines
   Mouseover den Objektnamen (welche Objekte das tun, legt Ihre Administration fest).
 - Alle Farben und Symbole sind in der **Legende** unter dem Raumplan erklärt.
+
+### Serie buchen
+
+Wenn Sie die Berechtigung haben, können Sie einen Tisch gleich für mehrere Tage buchen: Haken Sie im
+Buchungsdialog **Termin wiederholen** an und wählen Sie Wochentage, Rhythmus und den letzten Tag.
+Die Vorschau zeigt, welche Termine gebucht werden und welche warum entfallen, etwa weil der Tisch schon
+vergeben ist. **Feiertage** bleiben ausgelassen, solange der Haken gesetzt ist. Eine Serie reicht höchstens so weit
+wie der Buchungshorizont, und die Tageslimits gelten für jeden Termin.
 
 ### Für andere Personen buchen
 
@@ -134,15 +142,27 @@ dort **stornieren**. Falls freigeschaltet, blenden Sie mit „Vergangene Buchung
 auch frühere Buchungen ein. Buchungen werden **30 Tage nach ihrem Ende automatisch
 gelöscht** – weiter zurück reicht kein Verlauf.
 
+Termine einer Serie sind mit **Serie** gekennzeichnet. **Stornieren** hebt nur den einen Termin auf,
+**Serie ab hier stornieren** diesen und alle späteren.
+
+**Kalender** lädt eine Buchung als Datei für Ihr Kalenderprogramm. Eine spätere Stornierung kommt dort nicht an –
+dafür gibt es das Kalender-Abo in Ihrem Profil.
+
 ## 4. Mein Profil
 
 Über Ihren Namen (oben rechts) erreichen Sie **Mein Profil**:
 
 - Ihre Kontodaten und Berechtigungen im Überblick.
-- **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch, Englisch, Französisch oder
-  Spanisch angezeigt wird. Französisch und Spanisch sind noch nicht von Muttersprachlern geprüft (Beta);
+- **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch, Englisch, Französisch,
+  Spanisch oder Italienisch angezeigt wird. Französisch, Spanisch und Italienisch sind noch nicht von Muttersprachlern geprüft (Beta);
   Handbücher erscheinen dort auf Englisch. Die
-  Sprache lässt sich auch auf der Anmeldeseite wählen.
+  Sprache lässt sich auch auf der Anmeldeseite wählen. Hat Ihre Administration die Sprache für Ihre
+  Rolle vorgegeben, ist die Auswahl gesperrt.
+- **Kalender-Abo**: **Link erzeugen** liefert eine Adresse, die Sie in Outlook, Thunderbird oder auf dem Smartphone
+  als Kalender abonnieren. Er zeigt die für Sie gebuchten Plätze und aktualisiert sich selbst; wie oft, bestimmt
+  Ihr Kalenderprogramm. **Behandeln Sie den Link wie ein Passwort:** Wer ihn kennt, sieht Ihre
+  Buchungen ohne Anmeldung. Er wird nur einmal angezeigt; ein neuer Link oder ein Passwortwechsel macht den alten
+  ungültig. Ihre Administration kann das Abo abschalten.
 - **Passwort ändern** (nur lokale Konten): aktuelles Passwort eingeben, neues Passwort
   zweimal eingeben (mindestens 10 Zeichen, anders als das bisherige). AD-Passwörter verwaltet Ihre Windows-Anmeldung.
 

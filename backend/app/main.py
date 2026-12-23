@@ -17,7 +17,7 @@ from . import config, kerberos_auth, migrations, scheduler, security, settings_s
 from .db import Base, SessionLocal, engine
 from .fields import UNSAFE_DETAIL, german_message, reject_unsafe_json
 from .i18n import request_language, set_language, tr
-from .routers import admin, auth, bookings, extras, help as help_router, rooms
+from .routers import admin, auth, bookings, calendar, extras, help as help_router, rooms
 from .seed import seed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -107,7 +107,10 @@ def error_response(request: Request, exc: Exception) -> JSONResponse:
     else:
         status, detail = 422, tr("Ungültige Eingabe (unzulässige Zeichen oder Werte).")
     constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
-    log.warning("%s %s -> %s: %s%s", request.method, request.url.path, status,
+    path = request.url.path
+    if path.startswith("/api/calendar/"):
+        path = "/api/calendar/…"  # der Link ist geheim
+    log.warning("%s %s -> %s: %s%s", request.method, path, status,
                 type(cause).__name__, f" ({constraint})" if constraint else "")
     return JSONResponse(status_code=status, content={"detail": detail})
 
@@ -219,6 +222,7 @@ async def _handle(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(rooms.router)
 app.include_router(bookings.router)
+app.include_router(calendar.router)
 app.include_router(extras.router)
 app.include_router(help_router.router)
 app.include_router(admin.router)

@@ -57,7 +57,7 @@ def anlegen() -> None:
 def pruefen() -> None:
     admin, user = Client("admin", PASSWORD), Client("altnutzer", USER_PASSWORD)
     me = user.call("GET", "/api/me")["user"]
-    assert set(me["permissions"]) == {"booking.create", "admin.rooms"}, me
+    assert set(me["permissions"]) == {"booking.create", "booking.series", "admin.rooms"}, me
     bookings = user.call("GET", "/api/bookings/mine")["bookings"]
     assert [b["start"][:10] for b in bookings] == [DAY], bookings
     rooms = user.call("GET", "/api/rooms")

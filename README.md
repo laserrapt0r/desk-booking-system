@@ -6,7 +6,7 @@
 staff book their desk on an interactive floor plan, and administrators draw the floor plans in a
 graphical editor. It runs on your own server with Docker Compose and offers sign-in via Active
 Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a voluntary presence
-list and reminder emails. The user interface is available in German and English, with French and Spanish as beta versions. Management
+list and reminder emails. The user interface is available in German and English, with French, Spanish and Italian as beta versions. Management
 summary: [feature overview](docs/en/FEATURES.md).
 
 ![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
@@ -58,13 +58,15 @@ by default). You can change them in the graphical editor under *Administration*.
 - The floor plan shows the rooms along the corridor, the **monitors on the desks** and a
   **↕ icon** for height-adjustable desks
 - "My bookings" with cancellation; booking for others (AD users or external people)
+- **Series bookings** with a preview (permission per role); bookings as a **calendar file or subscription**;
+  **occupancy** by area without personal data
 - Graphical floor plan editor: **canvas that extends in all directions** (adapts
   automatically), **mouse wheel zoom and panning with the middle mouse button**, rooms with
   **wall lengths in metres** (typed in or set by **dragging the walls, with snapping**),
   corridors that **go round corners** (polyline), drag and drop, **rotation and resize
   handles**, **Delete key and undo (Ctrl+Z)**, stairwells/doors/windows/cupboards/**lockers** in
   any colour, **configurable default dimensions**, placement rules (desks only in rooms, no
-  overlaps); JSON export/import
+  overlaps), **aligning with guide lines** and even spacing, also in slanted rooms; JSON export/import
 - Administration of every feature: users, roles/permissions, AD group mapping, LDAP/Kerberos,
   equipment catalogue, booking rules, mail server (including client certificates), reminder
   emails

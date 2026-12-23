@@ -55,6 +55,11 @@ def same_time(zone: str, candidates: set[str]) -> str | None:
     return next((c for c in sorted(candidates, key=lambda c: c != zone) if now_in(c, instant) == here), None)
 
 
+def to_utc(local: datetime, zone: str) -> datetime:
+    """Zeitpunkt einer Ortszeit ohne Zonenangabe (wie Booking.start_at)."""
+    return local.replace(tzinfo=_zone(zone or config.TIMEZONE)).astimezone(UTC)
+
+
 def midnight(moment: datetime) -> datetime:
     return datetime.combine(moment.date(), time.min)
 

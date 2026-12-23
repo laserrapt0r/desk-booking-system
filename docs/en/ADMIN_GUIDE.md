@@ -42,17 +42,28 @@ Permissions are granted through **roles**:
 |------------|---------|
 | Book desks | Create bookings for yourself |
 | Book for other people (AD users and external guests) | Create bookings for AD users and external people (only effective together with "Book desks") |
+| Create series bookings (in addition to booking) | Book several dates at once (only effective together with "Book desks"). Initially included in all roles |
 | View the presence list (only needed if it is restricted to authorised roles) | Only relevant if the list is restricted to authorised roles (section 6) |
 | Manage rooms, desks and the room editor; view and cancel all bookings | Maintain corridors/areas, rooms and desks; **also view all bookings with names** (even if "Show who has booked a desk" is switched off) **and cancel them** |
 | Manage users, roles and AD group mappings | User and permission management |
 | Manage system settings (booking, LDAP, email, parameters) | Booking rules, LDAP, email, parameters; also bug reports and feature requests |
 
 The built-in roles are **Administrator**, **Booking manager** and **User** (system roles: they
-cannot be deleted or renamed, and permissions can only be added, not removed – they are
+cannot be deleted or renamed, and permissions other than "Create series bookings" can only be added, not removed – they are
 referenced by name, for example as the default role for AD users). You can define your own roles
 freely. A role can only be renamed by someone who has all of its administration permissions
 themselves; the role currently set as the default role for AD users can be neither deleted nor
 renamed (choose a different default role first).
+
+**Switching off series bookings:** untick "Create series bookings" in the roles concerned; it is the only
+permission that can also be removed from system roles. Permissions from several roles add up: anyone who has the
+permission through any of their roles can book series. Dates already booked are kept.
+
+**Enforcing a language:** the role form lets you set a language for all users with the role. It applies to the
+interface, emails and the calendar subscription, and the choice in the profile is locked. People who are
+signed in switch the next time they open a page. With *Do not enforce*, the person's own choice in the profile applies,
+otherwise the default from section 6 (as delivered, the browser's language). If a person's roles enforce different
+languages, the alphabetically first role takes precedence. The setting cannot take effect before sign-in.
 
 **Security-critical settings for full administrators only:** all LDAP and Kerberos settings
 (including the keytab), the mail server, port, encryption, credentials and client certificate,
@@ -162,7 +173,19 @@ Women’s/Men’s/Accessible toilet); you maintain the default dimensions of new
   selects several objects (click again to deselect).
   The selection is moved together (drag any object in the selection or use the arrow keys) and
   deleted together with **Del** (after confirmation); the properties are greyed out while
-  several objects are selected.
+  several objects are selected. The **selection frame** is quicker: **Shift + drag** on empty space adds all
+  objects inside the frame to the selection – furniture if its centre is inside, rooms, corridors and walls only
+  if they are completely inside.
+- **Aligning while dragging:** furniture snaps to the edges and centres of neighbouring furniture and to the walls
+  and the centre of its room; coloured **guide lines** show what it is aligned with. This follows the rotation of
+  the object you are dragging: in a slanted room, "the same height" means parallel to its walls. With
+  neighbours at a different rotation, only the centres snap. **Shift** turns snapping off.
+- **Aligning a selection:** select two or more pieces of furniture and click an edge or centre under **Align**. The
+  object with the **solid outline** is the reference and stays where it is; click another object in the selection to
+  make it the reference. Left, right, top and bottom are as you see them on the screen, even in a rotated view.
+  **Spacing ↔/↕** evens out the gaps between three or more objects. **Match rotation** applies the rotation
+  of the reference, or that of the nearest wall for a single object, by the shortest turn – so desks facing each
+  other keep facing each other. If objects would overlap or desks would be outside a room, nothing is changed.
 - **Duplicating and copying:** **"Duplicate"** (Ctrl+D) places a copy of the selection in the
   nearest free space, to the right of it if possible; **"Copy"** (Ctrl+C) and **"Paste"**
   (Ctrl+V) do the same in two steps. With **right-click → "Paste copy here"** you choose the
@@ -359,6 +382,12 @@ as "cancelled"); bookings that have ended can no longer be changed.
 (nightly background job, and also when the backend starts). The overview can therefore go back
 no more than 30 days.
 
+**Occupancy:** below the list you can see, for each area, what share of the freely bookable desks is booked: on
+average, by weekday and on the busiest day. Monday to Friday are counted, without the site's public holidays;
+assigned desks and deactivated desks are left out. A desk counts as booked even if it is only taken for a few
+hours. The figures are based on the desks that exist today. They contain no information about people; in areas with
+only one or two desks, however, conclusions may still be possible.
+
 ### Note on file uploads (PEM, keytab)
 
 If your browser runs in a sandbox (Snap/Flatpak, e.g. Firefox on Ubuntu), it is not allowed to
@@ -392,6 +421,11 @@ and "Height-adjustable".
   entries and the setting to appear automatically when booking. If only managers can see the
   list, it can easily come across as monitoring – if in doubt, consult your data protection
   officer and staff representatives first.
+- **Calendar subscriptions to one's own bookings** (default: on): in their profile, everyone can create a secret link
+  that lets calendar applications fetch their bookings without signing in. Only a hash of the link is stored. Switching
+  this off blocks all links immediately; they work again once it is switched back on. A link ends when the person
+  replaces or deletes it, when their password is changed or when the account is deactivated here. **If an account
+  is only disabled in AD, the link remains valid** – deactivate the account in the user management as well.
 - **Public holidays:** the **country** here applies to all sites without one of their own. For Germany, you
   can choose from all statutory public holidays, with the nationwide ones preselected; for other countries you
   only choose the region. Choosing a **German state** ticks the matching boxes, after which you can change
@@ -401,9 +435,9 @@ and "Height-adjustable".
   can enter further days or periods with a name of your own, recurring every year if you wish –
   for example company holidays. They apply to all sites; mention the place in the name if only one is
   meant.
-- **Language** ("General" card): *Use browser language*, *Deutsch*, *English*, *Français* or
-  *Español*. French and Spanish have not yet been checked by native speakers (beta). Applies to
-  everyone who has not chosen a language in their profile, and to emails sent to them (with
+- **Language** ("General" card): *Use browser language*, *Deutsch*, *English*, *Français*,
+  *Español* or *Italiano*. French, Spanish and Italian have not yet been checked by native speakers (beta). Applies to
+  everyone who has not chosen a language in their profile and whose role does not enforce one (section 3), and to emails sent to them (with
   *Use browser language*, emails are in German). Browsers that other people already have open
   pick up a change after they sign out or the next time the browser is started. Built-in roles
   and features are shown translated; names you have assigned yourself, rooms and custom holidays

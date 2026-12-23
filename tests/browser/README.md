@@ -36,6 +36,8 @@ läuft damit unverändert in GitHub Actions.
 | `test_gleichzeitig.py` | Doppelklicks legen nichts doppelt an; zwei offene Editoren überschreiben sich nur nach Rückfrage |
 | `test_rechenregeln.py` | Geometrie im Browser wie im Server; Uhrzeiten und „heute“ in fremden Zeitzonen |
 | `test_standorte.py` | Standorte mit Land, Region und Zeitzone, Buchen in Ortszeit, Land der Installation |
+| `test_serien.py` | Serie buchen und stornieren, Kalenderdatei, Kalender-Abo, Auslastung |
+| `test_ausrichten.py` | Hilfslinien, Ausrichten, Verteilen, Drehung angleichen, Auswahlrahmen – auch in schrägen Zimmern und gedrehter Ansicht |
 | `test_mobil.py` | Handy: keine Seite breiter als das Display, Plan mit einem Finger verschieben und mit zweien zoomen, Uhrzeitfelder im buchbaren Fenster |
 | `test_texte.py` | HTML in Namen, Räumen, Buchungen, Meldungen … erscheint nur als Text; Fehlermeldung mit Screenshot |
 | `test_konto.py` | Anmeldung, Abmeldung, erzwungener Passwortwechsel |

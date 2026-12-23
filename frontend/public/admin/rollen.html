@@ -38,6 +38,13 @@
             <label for="role-desc">Beschreibung</label>
             <input type="text" id="role-desc">
           </div>
+          <div class="field">
+            <label for="role-language">Sprache</label>
+            <select id="role-language" aria-describedby="role-language-hint">
+              <option value="">Nicht vorgeben</option>
+            </select>
+            <p class="hint" id="role-language-hint">Eine vorgegebene Sprache gilt für die Oberfläche und für E-Mails, die Benutzer dieser Rolle können sie nicht ändern. Geben mehrere Rollen verschiedene Sprachen vor, gilt die der alphabetisch ersten Rolle.</p>
+          </div>
           <fieldset>
             <legend>Berechtigungen</legend>
             <div id="role-perms"></div>

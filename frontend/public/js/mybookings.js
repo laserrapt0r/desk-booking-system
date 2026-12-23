@@ -8,6 +8,29 @@ const tbody = document.getElementById("bookings-body");
 
 const fetchBookings = latestOnly((includePast) => api(`/api/bookings/mine?include_past=${includePast}`));
 
+/** Bei einer Serie mit späteren Terminen: alle ab diesem gemeinsam stornieren. */
+function seriesButton(b, bookings) {
+  const count = b.series_id ? bookings.filter((o) => o.series_id === b.series_id && o.start >= b.start && o.can_cancel).length : 0;
+  if (count < 2) return [];
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "small danger";
+  button.textContent = t("Serie ab hier stornieren");
+  button.setAttribute("aria-label", t("Serie {desk} ab {date} stornieren", { desk: b.desk_name, date: fmtBookingLabel(b) }));
+  button.addEventListener("click", async () => {
+    if (!confirm(t("Diesen und alle späteren Termine der Serie stornieren ({n} Buchungen)?", { n: count }))) return;
+    try {
+      const { cancelled } = await api(`/api/bookings/${b.id}?following=true`, { method: "DELETE" });
+      showStatus(status, t("Stornierte Buchungen: {n}.", { n: cancelled }), "success");
+      await load();
+      refocus();
+    } catch (err) {
+      showStatus(status, err.message, "error");
+    }
+  });
+  return [button];
+}
+
 async function load() {
   const includePast = document.getElementById("include-past").checked;
   const response = await fetchBookings(includePast);
@@ -20,7 +43,7 @@ async function load() {
   for (const b of data.bookings) {
     const row = document.createElement("tr");
     row.innerHTML = `
-      <td>${fmtBookingLabel(b)}</td>
+      <td>${fmtBookingLabel(b)}${b.series_id ? ` <span class="badge blue">${t("Serie")}</span>` : ""}</td>
       <th scope="row">${escapeHtml(b.desk_name)}</th>
       <td>${escapeHtml(b.zimmer || "–")}</td>
       <td>${escapeHtml(b.room_name)} (${escapeHtml(b.room_number)})</td>
@@ -44,7 +67,14 @@ async function load() {
           showStatus(status, err.message, "error");
         }
       });
-      row.lastElementChild.appendChild(button);
+      const calendar = document.createElement("a");
+      calendar.className = "btn small secondary";
+      calendar.href = `/api/bookings/${b.id}/calendar`;
+      calendar.download = "";
+      calendar.textContent = t("Kalender");
+      calendar.setAttribute("aria-label", t("Buchung {desk} am {date} als Kalenderdatei laden", { desk: b.desk_name, date: fmtBookingLabel(b) }));
+      row.lastElementChild.className = "row-actions";
+      row.lastElementChild.append(button, ...seriesButton(b, data.bookings), calendar);
     }
     tbody.appendChild(row);
   }

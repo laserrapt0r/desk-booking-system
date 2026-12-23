@@ -43,18 +43,29 @@ Berechtigungen werden über **Rollen** vergeben:
 |--------------|-----------|
 | Schreibtische buchen | Buchungen für sich selbst anlegen |
 | Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen (nur zusammen mit „Schreibtische buchen" wirksam) |
+| Serienbuchungen anlegen | Mehrere Termine auf einmal buchen (nur zusammen mit „Schreibtische buchen" wirksam). Zunächst in allen Rollen enthalten |
 | Anwesenheitsliste einsehen | Nur von Bedeutung, wenn die Liste auf berechtigte Rollen beschränkt ist (Abschnitt 6) |
 | Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer gebucht hat" ausgeschaltet ist) **und stornieren** |
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
 | Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter; außerdem Fehlermeldungen und Featurewünsche |
 
 Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Systemrollen:
-nicht löschbar, nicht umbenennbar, Berechtigungen lassen sich nur ergänzen, nicht
-entziehen – sie werden z. B. als Standardrolle für AD-Benutzer per Name referenziert).
+nicht löschbar, nicht umbenennbar, Berechtigungen lassen sich außer „Serienbuchungen
+anlegen“ nur ergänzen, nicht entziehen – sie werden z. B. als Standardrolle für AD-Benutzer per Name referenziert).
 Eigene Rollen lassen sich frei definieren. Umbenennen darf eine Rolle nur, wer alle
 ihre Administrationsrechte selbst besitzt; die aktuell eingestellte Standardrolle für
 AD-Benutzer kann weder gelöscht noch umbenannt werden (erst eine andere Standardrolle
 wählen).
+
+**Serienbuchungen abschalten:** Entfernen Sie den Haken bei „Serienbuchungen anlegen“ in den betreffenden Rollen;
+das geht als einziges Recht auch bei Systemrollen. Rechte mehrerer Rollen addieren sich: Wer
+das Recht über irgendeine Rolle hat, darf Serien buchen. Bereits gebuchte Termine bleiben bestehen.
+
+**Sprache vorgeben:** Im Rollenformular lässt sich eine Sprache für alle Benutzer der Rolle festlegen. Sie gilt
+für Oberfläche, E-Mails und Kalender-Abo, und die Auswahl im Profil ist gesperrt. Angemeldete wechseln beim
+nächsten Seitenaufruf. Bei *Nicht vorgeben* gilt die eigene Wahl im Profil, sonst die Voreinstellung aus
+Abschnitt 6 (im Auslieferungszustand die Sprache des Browsers). Geben mehrere Rollen einer Person verschiedene Sprachen vor,
+gilt die der alphabetisch ersten Rolle. Vor der Anmeldung kann die Vorgabe nicht greifen.
 
 **Sicherheitskritische Einstellungen nur für Volladministratoren:** Alle LDAP- und
 Kerberos-Einstellungen (inkl. Keytab), Mailserver, Port, Verschlüsselung,
@@ -177,7 +188,20 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
   wählt mehrere Objekte an (erneut = abwählen).
   Die Auswahl wird gemeinsam verschoben (Maus-Drag auf ein Objekt der Auswahl oder
   Pfeiltasten) und mit **Entf** gemeinsam gelöscht (Rückfrage); die Eigenschaften
-  sind dabei ausgegraut.
+  sind dabei ausgegraut. Schneller geht es mit dem **Auswahlrahmen**: **Umschalt + Ziehen** auf freier Fläche
+  fügt alle Objekte im Rahmen der Auswahl hinzu – Möbel, wenn ihre Mitte darin liegt, Zimmer, Gänge
+  und Wände nur vollständig.
+- **Ausrichten beim Ziehen:** Möbel rasten an Kanten und Mitten benachbarter Möbel sowie an den Wänden und in der
+  Mitte ihres Zimmers ein; farbige **Hilfslinien** zeigen, woran. Gerechnet wird in der Drehung des gezogenen
+  Objekts: In einem schrägen Zimmer heißt „gleiche Höhe“ parallel zu dessen Wänden. An Nachbarn mit anderer
+  Drehung rastet nur die Mitte ein. **Umschalt** schaltet das Einrasten ab.
+- **Auswahl ausrichten:** Zwei oder mehr Möbel auswählen und unter **Ausrichten** eine Kante oder Mitte
+  anklicken. Das **durchgehend umrandete** Objekt ist der Bezug und bleibt stehen; ein Klick auf ein anderes der Auswahl
+  macht dieses zum Bezug. Links, rechts, oben und unten gelten so, wie Sie es auf dem Bildschirm sehen, auch bei gedrehter
+  Ansicht. **Abstand ↔/↕** verteilt ab drei Objekten die Zwischenräume gleichmäßig. **Drehung
+  angleichen** übernimmt die Drehung des Bezugs, bei einem einzelnen Objekt die der nächsten Wand, jeweils auf dem
+  kürzesten Weg – gegenüberstehende Tische bleiben also gegenüber. Würden sich Objekte
+  überlappen oder Tische außerhalb eines Zimmers liegen, wird nichts verändert.
 - **Duplizieren und Kopieren:** **„Duplizieren"** (Strg+D) legt eine Kopie der Auswahl auf den
   nächsten freien Platz, möglichst rechts daneben; **„Kopieren"** (Strg+C) und
   **„Einfügen"** (Strg+V) tun dasselbe in zwei Schritten. Per **Rechtsklick → „Kopie hier
@@ -388,6 +412,12 @@ Laufende und künftige Buchungen können Sie dort **aufheben** (Rückfrage, dana
 gelöscht** (nächtlicher Hintergrundjob, zusätzlich beim Start des Backends). Die Übersicht
 kann deshalb höchstens 30 Tage in die Vergangenheit blicken.
 
+**Auslastung:** Darunter steht je Bereich, welcher Anteil der frei buchbaren Schreibtische gebucht ist: im
+Durchschnitt, je Wochentag und am stärksten Tag. Gezählt werden Montag bis Freitag ohne die Feiertage des Standorts;
+feste Arbeitsplätze und deaktivierte Tische bleiben außen vor. Ein Tisch zählt als gebucht, auch wenn er nur
+stundenweise vergeben ist. Grundlage ist der heutige Bestand an Tischen. Die Auswertung enthält keine Personen;
+in Bereichen mit nur ein oder zwei Tischen lassen sich trotzdem Rückschlüsse ziehen.
+
 ### Hinweis zu Datei-Uploads (PEM, Keytab)
 
 Läuft Ihr Browser in einer Sandbox (Snap/Flatpak, z. B. Firefox unter Ubuntu),
@@ -423,6 +453,11 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   Einträge und die automatische Anzeige bei Buchungen gelöscht. Sehen nur Vorgesetzte die
   Liste, wirkt sie leicht wie eine Kontrolle – im Zweifel vorher mit Datenschutz und
   Personalvertretung abstimmen.
+- **Kalender-Abo der eigenen Buchungen** (Standard: ein): Jede Person kann in ihrem Profil einen geheimen Link
+  erzeugen, über den Kalenderprogramme ihre Buchungen ohne Anmeldung abrufen. Gespeichert wird nur ein Hash
+  des Links. Ausschalten sperrt alle Links sofort; nach dem Einschalten gelten sie wieder. Ein Link endet, wenn die Person ihn
+  ersetzt oder löscht, ihr Passwort geändert oder das Konto hier deaktiviert wird. **Wird ein Konto nur im AD
+  gesperrt, bleibt der Link gültig** – deaktivieren Sie es dann auch in der Benutzerverwaltung.
 - **Feiertage:** Das **Land** hier gilt für alle Standorte ohne eigene Angabe. Bei Deutschland stehen alle
   gesetzlichen Feiertage zur Wahl, voreingestellt sind die bundesweiten; bei anderen Ländern
   wählen Sie nur die Region. Die Auswahl eines **Bundeslands** setzt die passenden Häkchen, danach lässt sich
@@ -433,8 +468,8 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   etwa Betriebsferien. Sie gelten an allen Standorten; nennen Sie im Namen den Ort, wenn nur einer
   gemeint ist.
 - **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch*, *English*,
-  *Français* oder *Español*. Französisch und Spanisch sind noch nicht von Muttersprachlern geprüft (Beta). Gilt für alle, die
-  in ihrem Profil keine eigene Sprache gewählt haben, und für E-Mails an sie (bei *Nach dem
+  *Français*, *Español* oder *Italiano*. Französisch, Spanisch und Italienisch sind noch nicht von Muttersprachlern geprüft (Beta). Gilt für alle, die
+  in ihrem Profil keine eigene Sprache gewählt haben und deren Rolle keine vorgibt (Abschnitt 3), und für E-Mails an sie (bei *Nach dem
   Browser* sind E-Mails deutsch). Bereits geöffnete Browser anderer Personen übernehmen eine
   Änderung nach dem Abmelden oder dem nächsten Browserstart. Mitgelieferte Rollen und Merkmale erscheinen übersetzt; selbst
   vergebene Namen, Räume und eigene Feiertage bleiben, wie sie eingegeben wurden.

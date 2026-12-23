@@ -30,6 +30,7 @@ export const state = {
   worldTransform: new DOMMatrix(),       // Drehung der Ansicht (Welt→Anzeige)
   view: { x: 0, y: 0, w: 1000, h: 600 }, // Kamera (viewBox)
   undoStack: [],
+  guides: [],       // Hilfslinien des laufenden Zugs: [[a, b], …] (align.js)
 };
 
 export const status = () => el("page-status");

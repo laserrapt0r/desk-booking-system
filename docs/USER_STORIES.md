@@ -435,6 +435,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-2539 (M)** – Als *Betreiber* möchte ich, dass die verwendeten **Bibliotheken automatisch auf Supply-Chain-Angriffe untersucht** werden: Builds akzeptieren nur per Hash verifizierte Pakete, CI-Scans (pip-audit, Trivy) laufen bei jedem Push und wöchentlich, und Abhängigkeits-Updates kommen mit Karenzzeit als geprüfte Pull Requests.
 
+**US-2540 (M)** – Als *Benutzer* möchte ich einen Tisch als **Serie** für mehrere Tage buchen und vorher sehen, welche Termine entfallen. Als *Administrator* möchte ich das **je Rolle abschalten** können.
+
+**US-2541 (S)** – Als *Benutzer* möchte ich meine Buchungen in meinem **Kalenderprogramm** sehen, ohne sie abzutippen.
+
+**US-2542 (S)** – Als *Administrator* möchte ich die **Auslastung** der Bereiche sehen, ohne Personen auszuwerten.
+
+**US-2543 (M)** – Als *Administrator* möchte ich Tische im Editor leicht **auf gleiche Höhe** bringen, gleichmäßig verteilen und in der Drehung angleichen, auch in schräg stehenden Räumen.
+
+**US-2544 (M)** – Als *Administrator* möchte ich die **Sprache über die Rolle vorgeben**. Ohne Vorgabe gilt die Browsersprache, und Benutzer wählen selbst.
+
 ## Epic 9: Sicherheit (Querschnitt)
 
 **US-901 (M)** – Als *Betreiber* möchte ich, dass das System **SQL-Injection, XSS und CSRF** wirksam verhindert und **sichere Cookies** (HttpOnly, SameSite, Secure) sowie Security-Header setzt.

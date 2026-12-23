@@ -12,12 +12,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Request
 from sqlalchemy.orm import Session
 
 SOURCE = "de"
-LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "Français (bêta)", "es": "Español (beta)"}
+LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "Français (bêta)", "es": "Español (beta)", "it": "Italiano (beta)"}
+LanguageChoice = Literal["", "de", "en", "fr", "es", "it"]  # leer = nicht festgelegt
 COOKIE = "sdb_lang"
 
 _CATALOGS: dict[str, dict[str, str]] = {code: json.loads((Path(__file__).parent / "lang" / f"{code}.json").read_text("utf-8"))

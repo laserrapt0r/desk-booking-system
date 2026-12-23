@@ -7,7 +7,7 @@
    Das Modul lädt sein Wörterbuch vor allen Modulen, die es importieren – t() darf also auch
    auf Modulebene stehen. Texte der HTML-Seiten übersetzt translateTree() beim Laden. */
 
-export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français (bêta)", es: "Español (beta)" };
+export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français (bêta)", es: "Español (beta)", it: "Italiano (beta)" };
 const COOKIE = "sdb_lang";
 
 function cookieLanguage() {
@@ -36,7 +36,7 @@ async function loadDictionary(code) {
 }
 
 export const lang = cookieLanguage() ?? await resolveLanguage();
-export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", es: "es-ES" }[lang];
+export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", es: "es-ES", it: "it-IT" }[lang];
 const dictionary = await loadDictionary(lang);
 
 /** Texte ohne Übersetzung (für die Browser-Tests: globalThis.i18nMissing). */
@@ -56,8 +56,37 @@ export const tName = (name) => dictionary[`name:${name}`] ?? name;
 
 /** Sprache bis zum Ende der Browser-Sitzung merken (Anmeldeseite). */
 export function chooseLanguage(code) {
+  forcedMark(false);
   document.cookie = `${COOKIE}=${code}; path=/; samesite=lax`;
   location.reload();
+}
+
+/** Merker: Die gemerkte Sprache stammt aus einer Rollenvorgabe. Endet die Vorgabe, gilt sie nicht weiter. */
+const FORCED = "sdb_lang_forced";
+function forcedMark(value) {
+  try {
+    const before = localStorage.getItem(FORCED);
+    if (value) localStorage.setItem(FORCED, "1");
+    else localStorage.removeItem(FORCED);
+    return Boolean(before);
+  } catch {
+    return false;  // Speicher gesperrt
+  }
+}
+
+/** Seite an das Konto anpassen, falls sie in einer anderen Sprache geladen wurde (Rolle eben
+ *  geändert, Cookie von Hand gesetzt): vorgegebene Sprache, sonst die eigene Wahl. Neu geladen
+ *  wird nur, wenn der Browser das Cookie annimmt – sonst liefe die Seite im Kreis. */
+export function syncLanguage(forced, own) {
+  const wasForced = forcedMark(forced);
+  const code = forced || own;
+  if (code in LANGUAGES) {
+    if (code === lang) return;
+    document.cookie = `${COOKIE}=${code}; path=/; samesite=lax`;
+    if (cookieLanguage() === code) location.reload();
+  } else if (wasForced) {
+    resetLanguage();
+  }
 }
 
 /** Gemerkte Sprache vergessen und neu ermitteln (Voreinstellung wurde geändert). */

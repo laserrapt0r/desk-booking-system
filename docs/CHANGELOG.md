@@ -4,6 +4,25 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.25.0 (23.12.2026)
+
+### Neu
+- **Serienbuchungen:** denselben Tisch an mehreren Tagen buchen – Wochentage, Rhythmus (jede bis alle vier
+  Wochen) und letzter Tag. Eine Vorschau nennt vorab die Tage, die entfallen, etwa weil der Tisch belegt ist
+  oder ein Feiertag dazwischenliegt. „Meine Buchungen“ storniert einzelne Termine oder die Serie ab einem Termin.
+- Neues Recht **„Serienbuchungen anlegen“**, zunächst in allen Rollen enthalten und in jeder abwählbar, auch in
+  den Systemrollen.
+- **Kalender:** Buchungen lassen sich einzeln als Kalenderdatei laden oder über einen persönlichen geheimen Link
+  abonnieren (Profil). Das Abo ist in den Einstellungen abschaltbar.
+- **Auslastung** je Bereich und Wochentag unter Administration → Buchungen, ohne Angaben zu Personen.
+- **Sprache je Rolle vorgeben:** Benutzer einer solchen Rolle können ihre Sprache nicht ändern. Ohne Vorgabe
+  bleibt alles wie bisher.
+- **Italienisch** als Beta, noch nicht von Muttersprachlern geprüft.
+- **Raumeditor, Ausrichten:** Beim Ziehen rasten Möbel an Kanten und Mitten ihrer Nachbarn und an Zimmerwänden ein,
+  Hilfslinien zeigen die Flucht. Eine Auswahl lässt sich an Kanten oder Mitten ausrichten, gleichmäßig verteilen
+  und in der Drehung angleichen. Alles rechnet in der Drehung des Bezugsobjekts, also auch in schrägen Zimmern.
+- **Raumeditor, Auswahlrahmen:** Umschalt + Ziehen auf freier Fläche wählt mehrere Objekte aus.
+
 ## Version 0.24.0 (23.12.2026)
 
 ### Neu

@@ -7,6 +7,7 @@ import { ELEMENT_COLORS, FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.
 import { roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
 import { applyCarry, carriedContents, resizeKeepingAnchor } from "./drag.js";
+import { updateAlignActions } from "./align.js";
 import { updateGroupActions } from "./group.js";
 import { deskCrossesWall, placementValid } from "./placement.js";
 import { render } from "./render.js";
@@ -35,7 +36,10 @@ function colorInputValue(color, fallback = "#e5e7eb") {
 }
 
 export function renderProps(rebuild = true) {
-  if (rebuild) updateGroupActions();
+  if (rebuild) {
+    updateGroupActions();
+    updateAlignActions();
+  }
   const form = el("props-form");
   el("props-empty").hidden = Boolean(state.selected);
   if (!state.selected) { form.innerHTML = ""; return; }

@@ -185,6 +185,12 @@ legend { font-weight: 700; padding: 0 0.4rem; }
 }
 .checkbox-row label { margin: 0; font-weight: 500; }
 .checkbox-row input { width: auto; }
+.inline-check { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; font-weight: 500; }
+.inline-check input { width: auto; }
+.series-skipped { color: var(--text-muted); }
+#series-preview ul { max-height: 11rem; overflow-y: auto; margin: 0.3rem 0; }
+.row-actions > * { margin: 0.15rem 0.3rem 0.15rem 0; }
+td meter { width: 5rem; }
 .holiday-row { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1rem; margin-bottom: 0.8rem; }
 .holiday-row label:first-child { flex: 1 1 14rem; }
 .holiday-row input[type="date"] { width: 11rem; }
@@ -215,7 +221,7 @@ button.secondary, .btn.secondary {
 button.secondary:hover, .btn.secondary:hover { background: var(--primary-light); }
 button.danger { background: var(--danger); }
 button.danger:hover { background: #7f1d1d; }
-button.small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+button.small, .btn.small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Tabellen */
@@ -583,6 +589,10 @@ button.vote-active { background: var(--primary-light); border-color: var(--prima
 /* Auswahl-Hervorhebung wird als SVG (.sel-outline) in der Weltgruppe gezeichnet,
    damit sie bei gedrehter Ansicht korrekt mitrotiert. */
 .sel-outline { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+
+.sel-outline.sel-reference { stroke-dasharray: none; stroke-width: 3; }
+.align-guide { stroke: #db2777; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.marquee { fill: rgba(37, 99, 235, 0.1); stroke: var(--primary); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 
 /* Editor-Griffe: Drehen, Größe, Wände, Gang-Eckpunkte */
 .handle { fill: #ffffff; stroke: var(--primary); stroke-width: 2; cursor: grab; }

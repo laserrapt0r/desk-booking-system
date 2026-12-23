@@ -26,7 +26,8 @@ def test_sprache_nach_browser():
     assert sprache(headers={"Accept-Language": "de-AT,en;q=0.8"}) == "de"
     assert sprache(headers={"Accept-Language": "fr-FR,fr;q=0.9"}) == "fr"
     assert sprache(headers={"Accept-Language": "es-MX"}) == "es"
-    assert sprache(headers={"Accept-Language": "it-IT,it;q=0.9"}) == "en"
+    assert sprache(headers={"Accept-Language": "it-IT,it;q=0.9"}) == "it"
+    assert sprache(headers={"Accept-Language": "nl-NL,nl;q=0.9"}) == "en"
 
 
 def meldung(**kwargs):
@@ -65,7 +66,7 @@ def test_eigene_sprache(admin):
 
 
 def test_voreinstellung(admin):
-    assert admin.put("/api/admin/settings", json={"app.language": "it"}).status_code == 422
+    assert admin.put("/api/admin/settings", json={"app.language": "nl"}).status_code == 422
     try:
         assert admin.put("/api/admin/settings", json={"app.language": "en"}).status_code == 200
         assert sprache(headers={"Accept-Language": "de"}) == "en"
@@ -150,7 +151,7 @@ def test_hilfe_englisch(admin):
                          ("userstories", True), ("changelog", True), ("quellcode", False)):
         html = admin.get(f"/api/help/docs/{key}", headers=EN).json()["html"]
         assert ("only available in German" in html) != fassung, key
-        # Französisch und Spanisch: englische Fassung mit Hinweis
-        for sprache_, hinweis in (("fr", "qu’en allemand"), ("es", "solo está disponible en alemán")):
+        # Weitere Sprachen: englische Fassung mit Hinweis
+        for sprache_, hinweis in (("fr", "qu’en allemand"), ("es", "solo está disponible en alemán"), ("it", "in tedesco")):
             andere = admin.get(f"/api/help/docs/{key}", headers={"Accept-Language": sprache_}).json()["html"]
             assert hinweis in andere and (html in andere) == fassung, (key, sprache_)

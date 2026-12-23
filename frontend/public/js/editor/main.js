@@ -15,12 +15,14 @@
 
    Module: state (Zustand), undo, placement (Platzierungsregeln), camera,
    snapping (Magnet), corridors, rooms, popups, render, handles, drag,
-   selection, group (Duplizieren, Kopieren, Drehen), props-panel, objects (Hinzufügen), persistence (Laden/Speichern).
+   selection, group (Duplizieren, Kopieren, Drehen),
+   align (Hilfslinien, Ausrichten, Verteilen, Auswahlrahmen), props-panel, objects (Hinzufügen), persistence (Laden/Speichern).
    Maßstab: 1 m = 100 px. Eigenschaften-Panel arbeitet in Metern. */
 import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
 import { el, showStatus } from "../common.js";
 import { t } from "../i18n.js";
+import { setupAlignActions } from "./align.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
@@ -112,6 +114,7 @@ export async function init() {
 
   setupNavigation();
   setupGroupActions();
+  setupAlignActions();
   trackPropEdits(el("props-panel"));
   applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
 

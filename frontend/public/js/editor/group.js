@@ -154,7 +154,7 @@ function insertCopies(copies, { dx, dy }) {
         cleared ||= Boolean(ref.room_number);
         ref.room_number = "";
         // Vorgabenamen beider Sprachen: der Plan kann in der anderen angelegt sein
-        if (/^(Zimmer|Room|Salle|Sala) \d+$/.test(ref.text || "")) ref.text = nextRoomText();
+        if (/^(Zimmer|Room|Salle|Sala|Stanza) \d+$/.test(ref.text || "")) ref.text = nextRoomText();
       }
       state.layout.elements.push(ref);
     }

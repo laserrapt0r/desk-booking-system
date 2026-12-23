@@ -8,7 +8,7 @@ Verwaltung zeichnet Grundrisse im grafischen Editor. Läuft per Docker Compose a
 eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder lokale Konten,
 Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche gibt
 es auf Deutsch und Englisch, dazu
-Französisch und Spanisch als Beta. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+Französisch, Spanisch und Italienisch als Beta. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 
 ![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
 
@@ -61,13 +61,16 @@ im grafischen Editor der Administration.
 - Raumplan zeigt Zimmer entlang des Flurs, **Monitore auf den Tischen** und ein
   **↕-Icon** für Höhenverstellbarkeit
 - „Meine Buchungen" mit Stornierung; Buchung für Dritte (AD-Nutzer oder Externe)
+- **Serienbuchungen** mit Vorschau (Recht je Rolle); Buchungen als **Kalenderdatei oder Abo**;
+  **Auslastung** je Bereich ohne Personenbezug
 - Grafischer Raumeditor: **freie Grundfläche in alle Richtungen** (Fläche passt sich
   automatisch an), **Mausrad-Zoom + Pan per mittlerer Maustaste**, Zimmer mit
   **Wandmaßen in Metern** (numerisch oder durch **Ziehen der Wände mit Snap-in**),
   Flure **ums Eck** (Polylinie), Drag & Drop, **Rotations- und Größen-Griffe**,
   **Entf-Taste und Undo (Strg+Z)**, Treppenhäuser/Türen/Fenster/Schränke/**Spinde**
   mit frei wählbaren Farben, **Default-Maße konfigurierbar**, Platzierungsregeln
-  (Tische nur in Zimmern, keine Überlappung); JSON-Export/-Import
+  (Tische nur in Zimmern, keine Überlappung), **Ausrichten mit Hilfslinien** und gleichen Abständen, auch in
+  schrägen Räumen; JSON-Export/-Import
 - Administration für sämtliche Funktionen: Benutzer, Rollen/Rechte, AD-Gruppen-Mapping,
   LDAP/Kerberos, Parameterkatalog, Buchungsregeln, Mailserver (inkl. Client-Zertifikat),
   Erinnerungsmails

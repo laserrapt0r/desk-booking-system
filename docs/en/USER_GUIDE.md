@@ -14,7 +14,7 @@ Open the sign-in page and sign in:
 - **Windows sign-in (SSO)**: if this button is shown, you are signed in without entering a
   password (only on Windows workstations in the company domain).
 
-You can also choose the **language** (German, English, French or Spanish) on the sign-in page.
+You can also choose the **language** (German, English, French, Spanish or Italian) on the sign-in page.
 
 Once you are signed in, your name appears at the top right. Use **Sign out** to end your
 session.
@@ -59,6 +59,14 @@ session.
   first-aid kit, copier, server or locker), a small tooltip shows its name (your
   administrators decide which objects do this).
 - All colours and symbols are explained in the **legend** below the floor plan.
+
+### Booking a series
+
+If you have the necessary permission, you can book a desk for several days at once: tick **Repeat booking**
+in the booking dialog and choose the weekdays, the interval and the last day. The preview shows which dates will
+be booked and which will be left out and why, for example because the desk is already taken. **Public
+holidays** are skipped as long as the box is ticked. A series can extend no further than the booking horizon, and
+the daily limits apply to each date.
 
 ### Booking for other people
 
@@ -119,15 +127,27 @@ room the desk is in) and area. You can **cancel** current and future bookings th
 enabled, "Show past bookings" also displays earlier bookings. Bookings are **deleted
 automatically 30 days after they end** – there is no history beyond that.
 
+Dates that belong to a series are marked **Series**. **Cancel booking** cancels just that date, **Cancel series
+from here** cancels it and all later ones.
+
+**Calendar** downloads a booking as a file for your calendar application. If you cancel later, the calendar will not
+know about it – use the calendar subscription in your profile for that.
+
 ## 4. My profile
 
 Click your name (top right) to open **My profile**:
 
 - An overview of your account details and permissions.
-- **Language**: choose whether the application is shown in German, English, French or Spanish.
-  French and Spanish have not yet been checked by native speakers (beta); the guides are shown in
+- **Language**: choose whether the application is shown in German, English, French, Spanish or Italian.
+  French, Spanish and Italian have not yet been checked by native speakers (beta); the guides are shown in
   English there. You can also
-  choose the language on the sign-in page.
+  choose the language on the sign-in page. If your administrators have set the language for your role, you
+  cannot change it.
+- **Calendar subscription**: **Create link** gives you an address that you can subscribe to as a calendar in
+  Outlook, Thunderbird or on your phone. It shows the desks booked for you and updates itself; how often
+  depends on your calendar application. **Treat the link like a password:** anyone who knows it can see your
+  bookings without signing in. It is shown only once; creating a new link or changing your password makes the
+  old one invalid. Your administrators can switch the subscription off.
 - **Change password** (local accounts only): enter your current password, then the new one
   twice (at least 10 characters, different from the current one). AD passwords are managed by
   your Windows sign-in.

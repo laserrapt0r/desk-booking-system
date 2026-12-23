@@ -89,9 +89,9 @@ def _seed_roles(db: Session) -> dict[str, Role]:
         "Administrator": (tr("Vollzugriff auf alle Funktionen"), list(security.PERMISSIONS)),
         "Buchungsverwalter": (
             tr("Darf buchen und Buchungen für Dritte anlegen"),
-            ["booking.create", "booking.others"],
+            ["booking.create", "booking.others", "booking.series"],
         ),
-        "Benutzer": (tr("Darf Schreibtische buchen"), ["booking.create"]),
+        "Benutzer": (tr("Darf Schreibtische buchen"), ["booking.create", "booking.series"]),
     }
     result = {}
     for name, (desc, perms) in roles.items():
