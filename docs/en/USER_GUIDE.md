@@ -1,4 +1,4 @@
-# User guide – Shared desk booking
+# User guide – Shared Desk Booking
 
 This guide explains how to use the booking system. You can open it at any time in the
 application under **Help**.

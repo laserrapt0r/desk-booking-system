@@ -24,7 +24,7 @@ Die Anwendung ist danach unter **http://localhost:8080** erreichbar.
 | `POSTGRES_PASSWORD` | Passwort der PostgreSQL-Datenbank (z. B. `openssl rand -hex 24`) – **Pflicht**. Die Datenbank übernimmt es nur beim allerersten Start; spätere Änderung siehe unten |
 | `SECRET_KEY` | Geheimer Anwendungsschlüssel (z. B. `openssl rand -hex 32`); wird von `docker-compose.yml` erwartet, vom Backend derzeit aber nicht verwendet (Reserve) |
 | `INITIAL_ADMIN_PASSWORD` | Startpasswort des Kontos `admin` – **Pflicht beim ersten Start** (leere Datenbank); ohne Wert startet das Backend nicht. Danach wirkungslos |
-| `APP_LANGUAGE` | Optional: `de` oder `en` – Sprache der Beispieldaten und Voreinstellung bei der Erstinstallation; leer = nach dem Browser |
+| `APP_LANGUAGE` | Optional: `de` oder `en` – Sprache der Beispieldaten und Voreinstellung bei der Erstinstallation; leer = Beispieldaten deutsch, Oberfläche nach dem Browser |
 | `PUBLIC_BASE_URL` | Optional: öffentliche Adresse der Anwendung, z. B. `https://buchung.firma.de` – Fallback, falls in der Administration keine **Basis-URL** (`app.base_url`) eingetragen ist. Nötig für Links in E-Mails (Passwort vergessen) |
 | `TRUSTED_PROXY` | Optional: Adresse eines vorgelagerten HTTPS-Proxys (siehe 3.2); leer = keiner |
 | `HTTP_BIND` | Optional: Port oder Adresse und Port auf dem Server, z. B. `127.0.0.1:8080`; leer = `8080` |
@@ -254,6 +254,26 @@ cp firmen-ca.pem ./data/app/ldap-ca.pem
 Ein Neustart ist nicht nötig. Liegt die Datei vor, vertraut die LDAP-Anbindung **nur**
 diesen Zertifikaten, sonst den öffentlichen CAs des Containers. Als Server den Hostnamen
 aus dem Zertifikat eintragen, nicht die IP-Adresse.
+
+### 3.5 Fehlersuche
+
+Das Backend-Log steht in `docker compose logs backend` und in `./data/app/logs/backend.log`.
+
+| Anzeichen | Ursache und Lösung |
+|-----------|--------------------|
+| Compose bricht mit „bitte in der Datei .env setzen" ab | In der `.env` fehlt `POSTGRES_PASSWORD` |
+| „INITIAL_ADMIN_PASSWORD ist nicht gesetzt" oder „… ist ein öffentlich bekannter Vorlagenwert" im Backend-Log | Neuinstallation ohne eigenes Startpasswort: `INITIAL_ADMIN_PASSWORD` setzen ([1.2](#12-erstanmeldung)) |
+| „password authentication failed" im Backend-Log | Das Passwort in der `.env` weicht von dem in der Datenbank ab: übernehmen ([1.1](#11-umgebungsvariablen-env)) |
+| „Datenbank-Upgrade auf Version … fehlgeschlagen" im Backend-Log | Ein Migrationsschritt ist gescheitert. Die Datenbank ist unverändert auf dem vorigen Stand; die Ursache steht im Log |
+| Frontend-Container startet nicht; sein Log zeigt „FEHLER: TRUSTED_PROXY …" mit „ungültigen Wert" oder „ein zu weites Netz" | `TRUSTED_PROXY` berichtigen ([3.2](#32-https--produktion)) |
+| Anmeldung scheint zu klappen, man ist aber sofort wieder abgemeldet | Secure-Flag ohne HTTPS eingeschaltet: ausschalten ([3.3a](#33a-administration-ausgesperrt)) |
+| Anmeldung gesperrt | Zu viele Fehlversuche ([3.2](#32-https--produktion)): warten oder Notzugang nutzen ([3.3a](#33a-administration-ausgesperrt)) |
+| Alle sind gleichzeitig gesperrt | `TRUSTED_PROXY` fehlt oder ist falsch, alle teilen sich dadurch eine Adresse ([3.2](#32-https--produktion)) |
+| Keine Mails zum Zurücksetzen des Passworts; „Passwort-Reset für … nicht versendet: Basis-URL fehlt" im Backend-Log | Basis-URL setzen ([3.2](#32-https--produktion)). Ohne diesen Eintrag prüfen, ob der Mailserver eingerichtet ist |
+| SSO antwortet mit 403; „SSO abgelehnt: …" im Backend-Log | Realm unbekannt oder nicht zugelassen ([3.3](#33-kerberos-sso-serverseite)) |
+| SSO antwortet bei einzelnen Personen mit „400 Bad Request" | Großes Kerberos-Ticket: Header-Puffer des vorgelagerten Proxys vergrößern ([3.3](#33-kerberos-sso-serverseite)) |
+| AD „nicht erreichbar" (503) | Der AD-Server hat nicht rechtzeitig geantwortet ([3.2](#32-https--produktion)) |
+| „Das Datenverzeichnis /data ist NICHT beschreibbar" oder „WARNUNG: /data konnte nicht angepasst werden" im Backend-Log | Dateirechte berichtigen ([5a](#5a-dateirechte-des-datenverzeichnisses)) |
 
 ## 3a. Lieferketten-Sicherheit (Abhängigkeiten)
 

@@ -1,6 +1,6 @@
 # Lizenzen der Fremdbestandteile
 
-Stand: Version 0.23.1. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
+Stand: Version 0.23.2. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
 Übersicht ist keine Rechtsberatung. Der eigene Quellcode steht unter der
 [MIT-Lizenz](../LICENSE).
 

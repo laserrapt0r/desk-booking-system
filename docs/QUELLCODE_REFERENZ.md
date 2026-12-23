@@ -33,7 +33,7 @@ raumbuchungssystem/
 ├── docker-compose.yml        # Orchestrierung der drei Container
 ├── .env / .env.example       # Secrets (DB-Passwort, Secret-Key, Admin-Startpasswort)
 ├── README.md / README.de.md  # Projektseite auf Englisch / Deutsch
-├── docs/                     # Anforderungen, User Stories, Anleitung, diese Referenz
+├── docs/                     # Anforderungen, User Stories, Handbücher, diese Referenz; englische Fassungen in docs/en/
 ├── .github/
 │   ├── workflows/supply-chain.yml # CI: pip-audit (OSV) + Trivy-Image-Scans, wöchentlich + je Push
 │   └── dependabot.yml        # Update-PRs (pip/Docker/Actions) mit 7 Tagen Karenzzeit

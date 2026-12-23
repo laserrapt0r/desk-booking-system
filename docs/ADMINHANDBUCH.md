@@ -201,7 +201,7 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Zimmer-Schriftbild:** Für die drei Textausgaben eines Zimmers (**Beschriftung,
   Raumnummer, Fläche**) sind Schriftgröße, Schriftfarbe, Fett und Kursiv je Zimmer
   einstellbar (Abschnitt „Schriftbild" in den Zimmer-Eigenschaften). Standardwerte:
-  **Administration → Objekte**, Zeile „Zimmer (Raum)". Dort lässt sich das
+  **Administration → Objekte**, Zeile „Zimmer". Dort lässt sich das
   gespeicherte Standard-Schriftbild auch auf **alle Zimmer eines Bereichs**
   anwenden (Bereich wählen, Sicherheitsabfrage bestätigen; wirkt auf das
   veröffentlichte Layout und einen gespeicherten Entwurf).
@@ -479,7 +479,8 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
   **lokalem** Konto gibt; sonst käme niemand mehr in die Administration.
 - **Interne Zertifizierungsstelle:** siehe Betriebshandbuch, Abschnitt 3.4. Die
   Zertifikatsprüfung sollte dafür nicht abgeschaltet werden.
-- Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung (muss existieren).
+- Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung (muss existieren; mitgelieferte Rollen
+  auch in der englischen Oberfläche mit ihrem deutschen Namen eintragen, z. B. `Benutzer`).
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**
   hochladen. Eine unlesbare Datei wird abgelehnt (die bisherige bleibt aktiv); passt die
   Keytab nicht zum eingestellten Service-Principal, erscheint ein Hinweis. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".

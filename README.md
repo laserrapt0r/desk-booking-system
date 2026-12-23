@@ -1,4 +1,4 @@
-# Shared desk booking – self-hosted desk booking for hot desking
+# Shared Desk Booking – self-hosted desk booking for hot desking
 
 **English** · [Deutsch](README.de.md)
 
@@ -7,7 +7,7 @@ staff book their desk on an interactive floor plan, and administrators draw the 
 graphical editor. It runs on your own server with Docker Compose and offers sign-in via Active
 Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a voluntary presence
 list and reminder emails. The user interface is available in German and English. Management
-summary: [feature overview](docs/FEATUREUEBERSICHT.md) (German).
+summary: [feature overview](docs/en/FEATURES.md).
 
 ![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
 
@@ -31,10 +31,11 @@ docker compose up -d --build
 ```
 
 Application: **http://localhost:8080** – for the first sign-in and day-to-day operation, see
-[docs/en/INSTALLATION.md](docs/en/INSTALLATION.md) (initial password, backup, HTTPS, Kerberos).
+[docs/en/OPERATIONS.md](docs/en/OPERATIONS.md) (initial password, backup, HTTPS, Kerberos).
 
 Set `APP_LANGUAGE=en` in `.env` before the first start to get English sample data and English as
-the default language. The time zone is currently fixed to `Europe/Berlin`.
+the default language; without it, the sample data is in German. The time zone is currently fixed
+to `Europe/Berlin`.
 
 On first start, two sample corridors are created – each with 14 rooms along the corridor
 (7 facing 7) and 2 or 4 desks per room facing each other on the left and right (without lockers
@@ -43,11 +44,10 @@ by default). You can change them in the graphical editor under *Administration*.
 ## Documentation
 
 - [User guide](docs/en/USER_GUIDE.md) – everyday use (in the application under "Help", for everyone)
-- [Installation and operation](docs/en/INSTALLATION.md) – the essentials for running the system
-- [Administrator guide](docs/ADMINHANDBUCH.md) (German) – administration within the application (visible there to administrators only)
-- [Operations manual](docs/BETRIEB.md) (German) – full technical details (deliberately **not** available in the application)
-- [Requirements](docs/ANFORDERUNGEN.md) · [User stories](docs/USER_STORIES.md) · [Source code reference](docs/QUELLCODE_REFERENZ.md) (all German)
-- [Changelog](docs/CHANGELOG.md) · [Third-party licences](docs/LIZENZEN.md) (both German)
+- [Administrator guide](docs/en/ADMIN_GUIDE.md) – administration within the application (visible there to administrators only)
+- [Operations manual](docs/en/OPERATIONS.md) – installing and running the system (deliberately **not** available in the application)
+- [Requirements](docs/en/REQUIREMENTS.md) · [User stories](docs/en/USER_STORIES.md) · [Source code reference](docs/QUELLCODE_REFERENZ.md) (German)
+- [Changelog](docs/en/CHANGELOG.md) · [Third-party licences](docs/en/LICENCES.md)
 - [Tests](tests/README.md) (German) – more than 300 automated tests (API, LDAP/Kerberos sign-in, browser)
 
 ## Key features
@@ -78,7 +78,7 @@ by default). You can change them in the graphical editor under *Administration*.
   local/AD users), servers/copiers/stationery cupboards and fire extinguisher/defibrillator/
   first-aid icons in the editor
 - **Accounts**: password reset by email, enforced password change at next sign-in, configurable
-  LDAP attributes (UID, first/last name, display name, email)
+  LDAP attributes (UUID, UPN, first/last name, display name, email)
 - **Feedback**: feature requests with 👍 voting; bug reports with screenshots and a status
   workflow for administrators; settings can be exported and imported as JSON
 - Security: Argon2 password hashes, server-side sessions (HttpOnly/SameSite), CSRF tokens, ORM
@@ -117,9 +117,8 @@ warranty.
 
 Emergency and fire safety signs according to ISO 7010: Wikimedia Commons, by MaxxL, AnonMoos,
 M!dgard and Clemenspool (public domain or CC0), see
-[pictograms](docs/LIZENZEN.md#piktogramme) (German).
+[pictograms](docs/en/LICENCES.md#pictograms).
 
 The third-party components used are subject to their own, mostly permissive licences (MIT, BSD,
 Apache-2.0, ISC, PostgreSQL License); `ldap3` and `psycopg` are under the **LGPL-3.0**. For the
-full list and what to consider when redistributing, see [docs/LIZENZEN.md](docs/LIZENZEN.md)
-(German).
+full list and what to consider when redistributing, see [docs/en/LICENCES.md](docs/en/LICENCES.md).

@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.23.2 (23.12.2026)
+
+### Neu
+- **Englische Dokumentation:** Adminhandbuch, Betriebshandbuch, Featureübersicht, Anforderungen,
+  User Stories und Lizenzübersicht gibt es jetzt auch auf Englisch (`docs/en/`). Bei englischer
+  Oberfläche zeigt die Hilfe die englischen Fassungen. Quellcode-Referenz und Test-Anleitungen
+  bleiben deutsch. Das Betriebshandbuch ersetzt die englische Kurzanleitung `INSTALLATION.md`.
+- Neue Changelog-Einträge erscheinen auch auf Englisch (`docs/en/CHANGELOG.md`, ab 0.23.0).
+
 ## Version 0.23.1 (23.12.2026)
 
 ### Behoben

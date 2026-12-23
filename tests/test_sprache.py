@@ -1,5 +1,6 @@
 """Mehrsprachigkeit: Sprachdateien vollständig, Sprachwahl und englische Meldungen."""
 import json
+import re
 import subprocess
 import sys
 
@@ -104,3 +105,46 @@ def test_raumimport_nach_sprachwechsel(admin, test_room):
         assert orte() == vorher
     finally:
         assert admin.put("/api/admin/settings", json={"app.language": "auto"}).ok
+
+
+ENGLISCH = {"BENUTZERHANDBUCH": "USER_GUIDE", "ADMINHANDBUCH": "ADMIN_GUIDE", "BETRIEB": "OPERATIONS",
+            "FEATUREUEBERSICHT": "FEATURES", "ANFORDERUNGEN": "REQUIREMENTS", "USER_STORIES": "USER_STORIES",
+            "LIZENZEN": "LICENCES"}
+
+
+def test_dokumente_in_beiden_sprachen():
+    """Beide Fassungen sind gleich gegliedert und enthalten dieselben Kennungen (KA-01, US-101 …)."""
+    def aufbau(datei):
+        text = re.sub(r"```.*?```", "", datei.read_text("utf-8"), flags=re.S)
+        return ([len(m) for m in re.findall(r"^(#+) ", text, re.M)],
+                sorted(set(re.findall(r"\b[A-Z]{1,3}-\d{2,4}\b", text))), len(re.findall(r"^\|", text, re.M)))
+
+    docs = REPO_ROOT / "docs"
+    for deutsch, englisch in ENGLISCH.items():
+        assert aufbau(docs / f"{deutsch}.md") == aufbau(docs / f"en/{englisch}.md"), englisch
+    version = re.search(r"^## Version (\S+)", (docs / "CHANGELOG.md").read_text("utf-8"), re.M)[1]
+    assert f"## Version {version} (" in (docs / "en/CHANGELOG.md").read_text("utf-8")
+
+
+def test_verweise_der_dokumente():
+    """Relative Verweise zeigen auf vorhandene Dateien und Überschriften."""
+    def anker(datei):
+        titel = re.findall(r"^#+ (.+)$", datei.read_text("utf-8"), re.M)
+        return {re.sub(r"[^\w\- ]", "", x.lower()).strip().replace(" ", "-") for x in titel}
+
+    dateien = [*REPO_ROOT.glob("README*.md"), *(REPO_ROOT / "docs").rglob("*.md"), *(REPO_ROOT / "tests").rglob("*.md")]
+    kaputt = []
+    for datei in dateien:
+        for ziel in re.findall(r"\]\((?!https?:|mailto:)([^)\s]+)\)", datei.read_text("utf-8")):
+            pfad, _, stelle = ziel.partition("#")
+            andere = (datei.parent / pfad) if pfad else datei
+            if not andere.exists() or (stelle and stelle not in anker(andere)):
+                kaputt.append(f"{datei.name}: {ziel}")
+    assert kaputt == []
+
+
+def test_hilfe_englisch(admin):
+    for key, fassung in (("adminhandbuch", True), ("features", True), ("anforderungen", True),
+                         ("userstories", True), ("changelog", True), ("quellcode", False)):
+        html = admin.get(f"/api/help/docs/{key}", headers=EN).json()["html"]
+        assert ("only available in German" in html) != fassung, key

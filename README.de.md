@@ -46,7 +46,7 @@ im grafischen Editor der Administration.
 - [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md) – normale Benutzung (im System unter „Hilfe" für alle)
 - [Adminhandbuch](docs/ADMINHANDBUCH.md) – Administration in der Anwendung (im System nur für Admins)
 - [Betriebshandbuch](docs/BETRIEB.md) – technischer Betrieb (bewusst **nicht** in der Anwendung abrufbar)
-- Auf Englisch: [User guide](docs/en/USER_GUIDE.md) · [Installation and operation](docs/en/INSTALLATION.md)
+- Englische Fassungen: [docs/en/](docs/en/)
 - [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
 - [Changelog](docs/CHANGELOG.md) · [Lizenzen der Fremdbestandteile](docs/LIZENZEN.md)
 - [Tests](tests/README.md) – über 300 automatische Tests (API, Anmeldung per LDAP/Kerberos, Browser)
@@ -79,7 +79,7 @@ im grafischen Editor der Administration.
   (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie
   Feuerlöscher/Defi/Erste-Hilfe-Icons im Editor
 - **Konten**: Passwort-vergessen per E-Mail, erzwungener Passwortwechsel beim nächsten
-  Login, konfigurierbare LDAP-Attribute (UID, Vor-/Nachname, Anzeigename, E-Mail)
+  Login, konfigurierbare LDAP-Attribute (UUID, UPN, Vor-/Nachname, Anzeigename, E-Mail)
 - **Feedback**: Featurewünsche mit 👍-Voting; Fehlermeldungen mit Screenshots und
   Status-Workflow für Admins; Einstellungen als JSON exportier-/importierbar
 - Sicherheit: Argon2-Passworthashes, serverseitige Sessions (HttpOnly/SameSite), CSRF-Token,

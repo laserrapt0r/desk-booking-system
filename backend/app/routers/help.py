@@ -9,7 +9,7 @@ Rollenbasierte Sichtbarkeit in drei Stufen:
                Entwicklungsdokumente: Anforderungen, User Stories, Quellcode-Referenz – nicht für normale Benutzer und Fachadmins)
 
 Technische Betriebsdokumentation (Docker, Startpasswörter) ist bewusst NICHT über
-die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md).
+die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md, docs/en/OPERATIONS.md).
 """
 import os
 
@@ -35,7 +35,14 @@ DOCUMENTS = {
     "quellcode": ("Quellcode-Referenz", "QUELLCODE_REFERENZ.md", "fulladmin"),  # tr
 }
 # Übersetzte Fassungen; alle übrigen Dokumente gibt es nur auf Deutsch
-TRANSLATIONS = {("en", "benutzerhandbuch"): "en/USER_GUIDE.md"}
+TRANSLATIONS = {
+    ("en", "benutzerhandbuch"): "en/USER_GUIDE.md",
+    ("en", "adminhandbuch"): "en/ADMIN_GUIDE.md",
+    ("en", "features"): "en/FEATURES.md",
+    ("en", "changelog"): "en/CHANGELOG.md",
+    ("en", "anforderungen"): "en/REQUIREMENTS.md",
+    ("en", "userstories"): "en/USER_STORIES.md",
+}
 
 
 def _allowed(user: User, level: str) -> bool:
