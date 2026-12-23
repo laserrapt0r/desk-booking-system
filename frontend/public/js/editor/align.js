@@ -2,7 +2,7 @@
    Gerechnet wird im Achsensystem des Bezugsobjekts: In einem schräg stehenden Zimmer heißt
    „gleiche Höhe“ also parallel zu dessen Wänden, unabhängig von der Drehung der Ansicht. */
 import { el, showStatus } from "../common.js";
-import { itemCenter, polygonWinding, roomCorners } from "../geometry.js";
+import { itemCenter, polygonWinding, roomCorners, rotatedCorners } from "../geometry.js";
 import { t } from "../i18n.js";
 import { ROOM_WALL_STROKE, SVG_NS } from "../plan-render.js";
 import { currentViewAngle, displayPoint, snapToleranceWorld } from "./camera.js";
@@ -26,17 +26,6 @@ const frameOf = (degrees) => {
   return { u: { x: Math.cos(rad), y: Math.sin(rad) }, v: { x: -Math.sin(rad), y: Math.cos(rad) } };
 };
 const along = (p, axis) => p.x * axis.x + p.y * axis.y;
-
-/** Ecken eines gedrehten Rechtecks. Anders als rotatedCorners() ohne Rundung auf ganze
- *  Zentimeter, sonst lägen schräge Kanten nicht genau auf einer Linie. */
-function exactCorners(item) {
-  const { u, v } = frameOf(item.rotation || 0);
-  const c = itemCenter(item);
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({
-    x: c.x + (a * item.w * u.x + b * item.h * v.x) / 2,
-    y: c.y + (a * item.w * u.y + b * item.h * v.y) / 2,
-  }));
-}
 
 /** Abweichung zweier Drehungen, wenn Vierteldrehungen gleich zählen (−45…45°). */
 const quarterDelta = (from, to) => {
@@ -92,7 +81,7 @@ function targetLines(item, exclude, rotation, axis, other) {
     const c = itemCenter(target);
     if (Math.hypot(c.x - center.x, c.y - center.y) > NEIGHBOUR_RANGE) continue;
     const penalty = ownerRoom(target) === room ? 0 : OTHER_ROOM_PENALTY;
-    const corners = exactCorners(target);
+    const corners = rotatedCorners(target);
     const { min: from, max: to } = extent(corners, other);
     const across = extent(corners, axis);
     lines.push({ value: across.mid, edge: "mid", from, to, penalty });
@@ -116,7 +105,7 @@ export function alignSnap(item, x, y, exclude) {
   const offset = { x: 0, y: 0 };
   const found = [];
   for (const [axis, other] of [[u, v], [v, u]]) {
-    const own = extent(exactCorners(moved), axis);
+    const own = extent(rotatedCorners(moved), axis);
     const lines = targetLines(moved, exclude, rotation, axis, other);
     let best = null;
     for (const line of lines) {
@@ -133,7 +122,7 @@ export function alignSnap(item, x, y, exclude) {
   }
   if (!found.length) return null;
   const result = { x: fine(x + offset.x), y: fine(y + offset.y), guides: [] };
-  const corners = exactCorners({ ...item, x: result.x, y: result.y });
+  const corners = rotatedCorners({ ...item, x: result.x, y: result.y });
   for (const { axis, other, own, delta, lines } of found) {
     const mine = extent(corners, other);
     const spans = new Map();  // je Linie eine Hilfslinie über alle Objekte, die auf ihr liegen
@@ -217,10 +206,10 @@ function alignSelection(direction, edge) {
   const reference = alignReference();
   if (!reference) return;
   const axis = screenFrame(reference)[direction];
-  const goal = extent(exactCorners(reference), axis)[edge];
+  const goal = extent(rotatedCorners(reference), axis)[edge];
   applyChecked(entries, () => {
     for (const { ref } of entries) {
-      if (ref !== reference) shift(ref, axis, goal - extent(exactCorners(ref), axis)[edge]);
+      if (ref !== reference) shift(ref, axis, goal - extent(rotatedCorners(ref), axis)[edge]);
     }
   });
 }
@@ -230,7 +219,7 @@ function distributeSelection(direction) {
   const entries = alignableSelection();
   if (entries.length < 3) return;
   const axis = screenFrame(alignReference())[direction];
-  const row = entries.map(({ ref }) => ({ ref, ...extent(exactCorners(ref), axis) })).sort((a, b) => a.mid - b.mid);
+  const row = entries.map(({ ref }) => ({ ref, ...extent(rotatedCorners(ref), axis) })).sort((a, b) => a.mid - b.mid);
   const last = row.at(-1);
   const gap = (last.max - row[0].min - row.reduce((sum, o) => sum + o.max - o.min, 0)) / (row.length - 1);
   applyChecked(entries, () => {
@@ -293,7 +282,7 @@ function entriesInside(x0, y0, x1, y1) {
     return q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1;
   };
   const outline = (e) => (e.type === "room" ? roomCorners(e) : e.corners?.length ? e.corners
-    : e.points?.length ? e.points : exactCorners(e));
+    : e.points?.length ? e.points : rotatedCorners(e));
   return [
     ...state.desks.filter((d) => inside(itemCenter(d))).map((ref) => ({ kind: "desk", ref })),
     ...state.layout.elements.filter((e) => (isAlignable(e) ? inside(itemCenter(e)) : outline(e).every(inside)))

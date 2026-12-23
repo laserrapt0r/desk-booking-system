@@ -299,7 +299,7 @@ def mail_test(payload: TestMailPayload, db: Session = Depends(get_db),
     except mailer.MailConfigError as exc:
         return {"ok": False, "message": tr("Fehler: {error}", error=exc)}
     except Exception as exc:  # noqa: BLE001 - Details nur ins Log (keine rohen Netzwerkfehler)
-        log.warning("Testmail fehlgeschlagen: %r", exc)
+        log.warning("Testmail fehlgeschlagen: %s", mailer.log_text(exc))
         return {"ok": False, "message": tr("Fehler: {error} Details im Backend-Log.", error=mailer.describe_error(exc))}
 
 

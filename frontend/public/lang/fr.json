@@ -328,6 +328,7 @@
  "Diesen und alle späteren Termine der Serie stornieren ({n} Buchungen)?": "Annuler cette date et toutes les suivantes de la série ({n} réservations) ?",
  "Dieser Bereich wurde inzwischen an anderer Stelle geändert (andere Person oder anderer Tab).": "Cette zone a entre-temps été modifiée ailleurs (par une autre personne ou dans un autre onglet).",
  "Dieser Schreibtisch ist nicht buchbar.": "Ce bureau n’est pas réservable.",
+ "Dieser Tag ist vorbei: Buchen ist nicht mehr möglich.": "Cette journée est passée : la réservation n’est plus possible.",
  "Dieser Winkel ist nicht möglich, solange die Winkel anderer Ecken fest vorgegeben sind. Bitte erst eine davon auf „Automatisch“ stellen.": "Cet angle est impossible tant que les angles d’autres coins sont fixés. Veuillez d’abord remettre l’un d’eux sur « Automatique ».",
  "Dieses Konto hat Administrationsrechte, die Sie selbst nicht besitzen": "Ce compte possède des autorisations d’administration que vous ne possédez pas vous-même",
  "Dockingstation": "Station d’accueil",

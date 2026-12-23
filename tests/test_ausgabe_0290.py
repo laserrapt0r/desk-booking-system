@@ -3,6 +3,7 @@ import base64
 import json
 import struct
 import zlib
+from html import unescape
 
 import pytest
 import requests
@@ -112,7 +113,7 @@ def test_impressum_und_datenschutz(admin):
         for adresse in ("", "javascript:alert(1)", "//fremd.example", "firma.de", "https://", "data:text/html,x"):
             assert setze(legal__imprint_mode="link", legal__imprint_url=adresse).status_code == 422, adresse
         assert setze(legal__privacy_mode="text", legal__privacy_text={"de": " "}).status_code == 422
-        text = "## Anbieter\n\nFirma <script>alert(1)</script>\nStraße 1\n\n[Post](mailto:a@example.com) [böse](javascript:alert(1))"
+        text = "## Anbieter\n\nFirma <script>alert(1)</script>\nStraße 1\n\n[Post](mailto:a@example.com) <b@example.com> [böse](javascript:alert(1))"
         assert setze(legal__imprint_mode="link", legal__imprint_url="https://www.example.com/impressum",
                      legal__privacy_mode="text", legal__privacy_text={"de": text, "fr": "Texte"}).ok
         assert oeffentlich("en")["legal"] == [
@@ -123,7 +124,7 @@ def test_impressum_und_datenschutz(admin):
             return requests.get(f"{BASE}/api/legal/{name}", headers={"Accept-Language": sprache}, timeout=10)
         html = seite("de").json()["html"]
         assert "<script" not in html and 'href="javascript' not in html.lower()
-        assert "mailto:a@example.com" in html and "<br" in html
+        assert "mailto:a@example.com" in html and "mailto:b@example.com" in unescape(html) and "<br" in html
         assert seite("fr").json()["lang"] == "fr"
         assert seite("it").json()["lang"] == "de"  # nicht übersetzt
         assert seite("de", "impressum").status_code == 404  # verweist nach außen

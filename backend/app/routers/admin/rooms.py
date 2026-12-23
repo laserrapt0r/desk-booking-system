@@ -112,8 +112,9 @@ def editor_config(db: Session = Depends(get_db), _: User = Depends(require_perms
 
 @router.get("/rooms")
 def admin_list_rooms(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.rooms"))):
-    return [_room_dict(db, r, include_desks=False)
-            for r in db.scalars(select(Room).order_by(Room.room_number))]
+    # Hier umwandeln, nicht von FastAPI: Das liefe im Event-Loop und hielte alle auf
+    return JSONResponse([_room_dict(db, r, include_desks=False)
+                         for r in db.scalars(select(Room).order_by(Room.room_number))])
 
 
 @router.get("/rooms/{room_id}")

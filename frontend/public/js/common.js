@@ -17,9 +17,12 @@ export function escapeHtml(value) {
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
+let shownUser = null;  // Konto, dessen Daten die Seite zeigt
+
 /** Baut Kopfzeile + Navigation auf und liefert die Sitzung zurück. */
 export async function initShell(activeKey, { adminNav = false } = {}) {
   const me = await requireSession();
+  shownUser = me.user.id;
   syncLanguage(me.user.forced_language, me.user.language);
   const header = document.getElementById("site-header");
   if (header) {
@@ -60,6 +63,16 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
   watchSession(me);
   return me;
 }
+
+// „Zurück“ holt eine Seite fertig aus dem Speicher des Browsers. Hat sich inzwischen jemand
+// abgemeldet, darf die nächste Person am selben Rechner sie nicht lesen
+window.addEventListener("pageshow", async (event) => {
+  if (!event.persisted || !shownUser) return;
+  document.documentElement.style.visibility = "hidden";
+  const response = await fetch("/api/me").catch(() => null);
+  if (response?.ok && (await response.json()).user.id === shownUser) document.documentElement.style.visibility = "";
+  else location.reload();
+});
 
 // Alle Formulare sendet JavaScript. Ist eine Seite noch nicht fertig geladen, würde der Browser
 // sie sonst beim Absenden selbst neu laden – und die Eingaben wären weg

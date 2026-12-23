@@ -10,7 +10,7 @@ import { currentViewAngle, handleRadius, snapToleranceWorld, svgPoint } from "./
 import { corridorQuad, dragCorridorCorner, syncCorridorBBox } from "./corridors.js";
 import { resizeKeepingAnchor, startDrag } from "./drag.js";
 import { clearSolvedPlacement, deskCrossesWall, deskOutsideRooms, placementValid, syncRoomBBox } from "./placement.js";
-import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
+import { cornerEditorInUse, hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { drawMarker, drawSelOutline, handleCircle, render } from "./render.js";
 import { applyFixedCornerAngles, dragRoomCorner, fixedCornerAngle, removeCorner } from "./rooms.js";
@@ -353,7 +353,7 @@ export function renderHandles(svg) {
         fixedAngle != null ? "handle corner fixed-angle" : "handle corner",
       );
       // In der Nähe der Ecke öffnet sich das Winkel-Fensterchen
-      handle.addEventListener("pointerenter", () => showCornerEditor(item, index));
+      handle.addEventListener("pointerenter", () => { if (!cornerEditorInUse()) showCornerEditor(item, index); });
       handle.addEventListener("pointerleave", scheduleCornerEditorHide);
       handle.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;

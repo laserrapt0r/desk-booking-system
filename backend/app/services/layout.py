@@ -16,7 +16,7 @@ from ..models import Booking, Desk, Room, User
 from .assignments import assign_desk
 from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
 from .parameters import apply_param_values, definitions_by_name
-from .users import get_or_fetch_user
+from .users import get_or_fetch_user, look_up_unknown
 
 
 class DeskPayload(BaseModel):
@@ -118,8 +118,9 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     if duplicates:
         raise HTTPException(status_code=422, detail=tr("Doppelter Schreibtischname: '{name}'", name=duplicates[0]))
     # Vor dem Sperren der Objektarten und Tische: das Nachschlagen im AD kann dauern
-    people = {name: get_or_fetch_user(db, name, for_assignment=True)
-              for name in sorted({d.assigned_username.strip() for d in payload.desks} - {""})}
+    assigned = sorted({d.assigned_username.strip() for d in payload.desks} - {""})
+    entries = look_up_unknown(db, assigned)
+    people = {name: get_or_fetch_user(db, name, for_assignment=True, entries=entries) for name in assigned}
     layout, _desks = _validated(db, payload)
     lock_desks_of_rooms(db, [room.id])
     advance_revision(db, room, payload.base_revision)

@@ -155,6 +155,12 @@ export function hideWallEditor() {
   hideCornerEditor();
 }
 
+/** Die Wände eines Zimmers sind neu nummeriert: gewählte Wand vergessen, sonst gälte das Feld einer anderen. */
+export function closeWallEditor() {
+  state.selectedWallIndex = null;
+  hideWallEditor();
+}
+
 /** Kleines schwebendes Feld an der angeklickten Wand: Länge in Metern eingeben.
  *  Verschwindet, sobald die Wand abgewählt wird. */
 export function showWallEditor(item, index, { focus = true } = {}) {
@@ -178,7 +184,7 @@ export function showWallEditor(item, index, { focus = true } = {}) {
     if (!wallEditorEl.hidden) showWallEditor(item, index, { focus: false });  // neu positionieren
   };
   input.onkeydown = (event) => {
-    if (event.key === "Escape") { state.selectedWallIndex = null; hideWallEditor(); render(); }
+    if (event.key === "Escape") { closeWallEditor(); render(); }
   };
   const mid = worldToScreen(midPt(a, b));
   wallEditorEl.style.left = `${Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
@@ -218,13 +224,22 @@ export function hideCornerEditor() {
   if (cornerEditorEl) cornerEditorEl.hidden = true;
 }
 
+/** Solange der Fokus im Fenster steht, bleibt es, wohin der Mauszeiger auch wandert:
+ *  Verschwände es, ginge die Eingabe verloren, und Entf beträfe das Zimmer. */
+const cornerEditorFocused = () => Boolean(cornerEditorEl && !cornerEditorEl.hidden
+  && cornerEditorEl.contains(document.activeElement));
+
+/** Steht ein getippter, noch nicht übernommener Winkel im Fenster? Dann gilt es weiter seiner Ecke. */
+export const cornerEditorInUse = () => cornerEditorFocused()
+  && cornerEditorEl.querySelector("#corner-editor-input").value !== cornerEditorEl.dataset.shown;
+
 /** Verzögertes Ausblenden: lässt dem Mauszeiger Zeit, vom Eckgriff in das
  *  Fensterchen zu wechseln (dort wird der Timer wieder abgebrochen). */
 export function scheduleCornerEditorHide() {
   if (cornerEditorHideTimer) clearTimeout(cornerEditorHideTimer);
   cornerEditorHideTimer = setTimeout(() => {
     cornerEditorHideTimer = null;
-    if (cornerEditorEl) cornerEditorEl.hidden = true;
+    if (cornerEditorEl && !cornerEditorFocused()) cornerEditorEl.hidden = true;
   }, 350);
 }
 
@@ -246,6 +261,9 @@ export function showCornerEditor(item, index) {
       if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
     });
     cornerEditorEl.addEventListener("pointerleave", scheduleCornerEditorHide);
+    cornerEditorEl.addEventListener("focusout", () => {
+      if (!cornerEditorEl.matches(":hover")) scheduleCornerEditorHide();
+    });
   }
   if (cornerEditorHideTimer) { clearTimeout(cornerEditorHideTimer); cornerEditorHideTimer = null; }
   const points = roomPolygon(item) ? item.points : roomCorners(item);
@@ -257,6 +275,7 @@ export function showCornerEditor(item, index) {
   input.value = fixedValue != null
     ? fixedValue
     : Math.round(cornerInteriorAngle(points, index) * 10) / 10;
+  cornerEditorEl.dataset.shown = input.value;
   stateLabel.textContent = fixedValue != null ? t("fest") : t("automatisch");
   // Zustand und Position auffrischen; ein inzwischen geschlossenes Fenster bleibt zu
   const refresh = () => { if (!cornerEditorEl.hidden) showCornerEditor(item, index); };

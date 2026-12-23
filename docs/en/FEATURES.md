@@ -1,6 +1,6 @@
 # Feature overview – Shared Desk Booking
 
-*Management overview of the range of functions. As of version 0.29.0 (December 2026).*
+*Management overview of the range of functions. As of version 0.29.1 (December 2026).*
 
 ## What is the application?
 

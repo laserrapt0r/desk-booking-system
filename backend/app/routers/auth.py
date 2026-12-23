@@ -2,6 +2,7 @@
 import html
 import ipaddress
 import logging
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -250,6 +251,11 @@ def _sso_page(status: int, message: str, negotiate: str | None = None) -> HTMLRe
     )
 
 
+def _local_target(target: str) -> str:
+    """Seite dieser Anwendung, sonst die Startseite. "//host" und "/\\host" deutet der Browser als fremden Server."""
+    return target if re.fullmatch(r"/(?![/\\])[^\\\s\x00-\x1f]*", target) else "/"
+
+
 @router.get("/auth/sso")
 def sso(request: Request, db: Session = Depends(get_db)):
     """Kerberos-SSO per HTTP Negotiate (SPNEGO)."""
@@ -300,7 +306,7 @@ def _sso_login(request: Request, db: Session) -> Response:
         raise HTTPException(status_code=403, detail=tr("Das Konto ist deaktiviert."))
 
     token, _ = security.create_session(db, user)
-    redirect = RedirectResponse("/", status_code=303)
+    redirect = RedirectResponse(_local_target(request.query_params.get("next", "")), status_code=303)
     if out_token:
         redirect.headers["WWW-Authenticate"] = f"Negotiate {out_token}"
     set_session_cookie(redirect, db, token)
@@ -380,7 +386,7 @@ def password_reset_request(payload: ResetRequestPayload, request: Request,
     if security.reset_request_allowed(db, value, _client_ip(request)):
         background.add_task(_send_reset_mail, value)
     else:
-        log.warning("Passwort-Reset-Anfrage gedrosselt (%r).", value)
+        log.warning("Passwort-Reset-Anfrage gedrosselt.")
     return generic
 
 
@@ -442,7 +448,7 @@ def _send_reset_link(user_id: int) -> None:
                 ])
             mailer.send_mail(db, user.email, subject, body)
         except Exception as exc:  # noqa: BLE001 - Hintergrundaufgabe darf nicht abbrechen
-            log.warning("Passwort-Reset-Mail fehlgeschlagen: %s", exc)
+            log.warning("Passwort-Reset-Mail fehlgeschlagen: %s", mailer.log_text(exc))
             db.rollback()
 
 

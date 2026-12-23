@@ -11,6 +11,7 @@ import { updateAlignActions } from "./align.js";
 import { updateGroupActions } from "./group.js";
 import { moveRoomCorner } from "./handles.js";
 import { deskCrossesWall, isMisplaced, placementValid } from "./placement.js";
+import { closeWallEditor } from "./popups.js";
 import { focusItem, render } from "./render.js";
 import { applyWallLength, fixCornerAngle, fixedCornerAngle, insertCorner, releaseCornerAngle, removeCorner, shiftRoomLabel } from "./rooms.js";
 import { deleteSelected, select } from "./selection.js";
@@ -577,6 +578,7 @@ export function renderProps(rebuild = true) {
     // Mit dem Zimmer gedrehte Beschriftung (in gedrehter Ansicht eingefügt)
     // steht im Rechteck wieder gerade
     delete item.label_rotation;
+    closeWallEditor();
     markDirty();
     select({ kind: "element", ref: item });
   });

@@ -123,7 +123,7 @@ def _pause_mail(exc: Exception) -> None:
     global _mail_paused_until
     _mail_paused_until = datetime.now() + MAIL_PAUSE
     log.warning("Mailversand gestört, Erinnerungen pausieren %d Minuten: %s",
-                MAIL_PAUSE.total_seconds() // 60, exc)
+                MAIL_PAUSE.total_seconds() // 60, mailer.log_text(exc))
 
 
 def process_reminders() -> None:
@@ -173,12 +173,12 @@ def process_reminders() -> None:
                     elif mailer.is_rejected(exc):
                         db.execute(update(Booking).where(Booking.id == booking_id).values(reminder_sent=True))
                         db.commit()
-                        log.warning("Erinnerung für Buchung %s abgelehnt, kein neuer Versuch: %s", booking_id, exc)
+                        log.warning("Erinnerung für Buchung %s abgelehnt, kein neuer Versuch: %s", booking_id, mailer.log_text(exc))
                     elif mailer.is_outage(exc):
                         _pause_mail(exc)
                         return
                     else:
-                        log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, exc)
+                        log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, mailer.log_text(exc))
             db.commit()
             if relay_refused:
                 _pause_mail(relay_refused)

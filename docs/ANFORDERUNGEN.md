@@ -1,6 +1,6 @@
 # Anforderungsspezifikation – „Shared-Desk-Buchung"
 
-**Stand:** Version 0.29.0 (Dezember 2026) · erste Fassung vom 03.07.2026, seither mit jeder Version fortgeschrieben
+**Stand:** Version 0.29.1 (Dezember 2026) · erste Fassung vom 03.07.2026, seither mit jeder Version fortgeschrieben
 
 ## 1. Zielsetzung
 

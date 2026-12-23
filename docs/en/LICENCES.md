@@ -1,6 +1,6 @@
 # Licences of third-party components
 
-As of version 0.29.0. The licence texts of the respective projects are authoritative. This
+As of version 0.29.1. The licence texts of the respective projects are authoritative. This
 overview is not legal advice. The project's own source code is licensed under the
 [MIT License](../../LICENSE).
 

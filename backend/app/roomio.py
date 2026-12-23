@@ -20,6 +20,7 @@ from .i18n import SOURCE, default_language, tr, use_language
 from .locks import OBJECT_TYPES, ROOM_IMPORT, advisory_lock
 from .models import Desk, Floor, Location, ObjectType, ParameterDefinition, Room, User
 from .services.assignments import assign_desk, find_assignee
+from .services.users import look_up_unknown
 from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
 from .services.parameters import (
     apply_param_values,
@@ -316,12 +317,12 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
     Import ab – sonst würden ihre Plätze unbemerkt frei buchbar."""
     found: dict[str, User] = {}
     problems: list[str] = []
-    for name in sorted({d.assigned_username.strip() for r in rooms for d in r.desks} - {""}):
+    names = sorted({d.assigned_username.strip() for r in rooms for d in r.desks} - {""})
+    entries = look_up_unknown(db, names)  # AD nicht erreichbar: bricht hier mit 503 ab
+    for name in names:
         try:
-            found[name] = find_assignee(db, name)
+            found[name] = find_assignee(db, name, entries)
         except HTTPException as exc:
-            if exc.status_code == 503:
-                raise  # AD nicht erreichbar: nicht für jede Person erneut auf die Zeitgrenze warten
             problems.append(str(exc.detail))
     if problems:
         shown = " ".join(problems[:5])
@@ -396,13 +397,22 @@ def _decoded(entry: ExportObjectType) -> bytes:
         raise ImportError_(tr("Das Bild der Objektart '{name}' ist beschädigt.", name=entry.name)) from exc
 
 
-def _twin_location(db: Session, known: ExportLocation, taken: set[int]) -> Location:
-    """Standort für einen Eintrag, dessen Namen die Datei mehrfach enthält: der mit genau diesen Angaben, sonst ein neuer."""
-    for location in db.scalars(select(Location).where(Location.name == known.name).order_by(Location.id)):
-        if location.id not in taken and (location.address, location.country, location.region, location.timezone) == (
-                known.address, known.country, known.region, known.timezone):
-            return location
-    return _create_location(db, known)
+def _match_twins(db: Session, locations: list[ExportLocation], twins: set[str]) -> dict[int, Location]:
+    """Vorhandene Standorte zu den Einträgen, deren Namen die Datei mehrfach enthält. Zuerst mit genau
+    denselben Angaben, dann mit gleichem Land und gleicher Zeitzone (Adresse geändert), dann irgendeiner
+    des Namens – wie bei eindeutigen Namen behält er seine Angaben. Reihenfolge wie im Export."""
+    free = list(db.scalars(select(Location).where(Location.name.in_(twins))
+                           .order_by(Location.sort_order, Location.name, Location.id)))
+    matched: dict[int, Location] = {}
+    for fields in (("name", "address", "country", "region", "timezone"), ("name", "country", "region", "timezone"), ("name",)):
+        for index, known in enumerate(locations):
+            if known.name not in twins or index in matched:
+                continue
+            fitting = next((loc for loc in free if all(getattr(loc, f) == getattr(known, f) for f in fields)), None)
+            if fitting:
+                matched[index] = fitting
+                free.remove(fitting)
+    return matched
 
 
 def _create_location(db: Session, known: ExportLocation) -> Location:
@@ -505,11 +515,11 @@ def import_rooms(db: Session, data: dict) -> dict:
         places_by_name.setdefault(loc.name, set()).add((loc.country, loc.region, loc.timezone))
     # Mehrfach vergebene Namen: nach der Stelle in der Datei zuordnen
     twins = {name for name in locations if sum(loc.name == name for loc in parsed.locations) > 1}
-    resolved: dict[int, Location] = {}
+    resolved = _match_twins(db, parsed.locations, twins)
 
     def twin(index: int) -> Location:
         if index not in resolved:
-            resolved[index] = _twin_location(db, parsed.locations[index], {loc.id for loc in resolved.values()})
+            resolved[index] = _create_location(db, parsed.locations[index])
         return resolved[index]
 
     # Vor dem Sperren der Tische und Objektarten: das Nachschlagen im AD kann dauern
@@ -607,12 +617,12 @@ def import_rooms(db: Session, data: dict) -> dict:
         # Erst nach den Stornierungen umhängen: Was „künftig“ ist, bestimmt die bisherige Ortszeit
         if r.location or r.floor:
             floor = room.floor
+            own = None
+            if r.location in twins and r.location_ref is not None and r.location_ref < len(parsed.locations) \
+                    and parsed.locations[r.location_ref].name == r.location:
+                own = twin(r.location_ref)
             # Liegt der Bereich schon dort, bleibt er: Namen von Standorten sind nicht eindeutig
-            if floor is None or (floor.location.name, floor.name) != (r.location, r.floor):
-                own = None
-                if r.location in twins and r.location_ref is not None and r.location_ref < len(parsed.locations) \
-                        and parsed.locations[r.location_ref].name == r.location:
-                    own = twin(r.location_ref)
+            if floor is None or (floor.location.name, floor.name) != (r.location, r.floor) or (own and floor.location_id != own.id):
                 floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations, own)
                 room.floor_id = floor.id
             here, known = floor.location, locations.get(floor.location.name)

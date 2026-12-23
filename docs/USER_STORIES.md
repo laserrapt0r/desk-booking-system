@@ -1,6 +1,6 @@
 # User Stories – „Shared-Desk-Buchung"
 
-**Stand:** Version 0.29.0 (Dezember 2026)
+**Stand:** Version 0.29.1 (Dezember 2026)
 
 Rollen: **Besucher** (nicht angemeldet), **Benutzer** (angemeldet, lokal oder AD),
 **Buchungsverwalter** (darf für Dritte buchen), **Administrator**.

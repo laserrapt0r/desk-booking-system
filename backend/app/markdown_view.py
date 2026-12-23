@@ -1,5 +1,6 @@
 """Markdown → HTML für Hilfe, Impressum und Datenschutzerklärung."""
 import re
+from html import unescape
 
 import markdown
 from markdown.preprocessors import Preprocessor
@@ -35,5 +36,11 @@ def render_markdown(text: str, line_breaks: bool = False) -> str:
     md.preprocessors.register(_ListAfterParagraph(md), "list_after_paragraph", 20)
     md.preprocessors.deregister("html_block")
     md.inlinePatterns.deregister("html")
-    # Verweise auf andere Dateien des Projekts führen in der Anwendung ins Leere: nur der Text bleibt
-    return re.sub(r'<a href="(?!https?:|mailto:|tel:|[#/])[^"]*"[^>]*>(.*?)</a>', r"\1", md.convert(text), flags=re.S)
+    return re.sub(r'<a href="([^"]*)"[^>]*>(.*?)</a>', _usable_link, md.convert(text), flags=re.S)
+
+
+def _usable_link(link: re.Match) -> str:
+    """Verweise auf andere Dateien des Projekts führen in der Anwendung ins Leere: nur der Text bleibt.
+    <name@example.org> liefert das Paket als Zeichenreferenzen (&#109;…)."""
+    usable = re.match(r"https?:|mailto:|tel:|[#/]", unescape(link[1]))
+    return link[0] if usable else link[2]

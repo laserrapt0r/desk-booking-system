@@ -201,12 +201,12 @@ async function init() {
   setupLegalPage("imprint");
   setupLegalPage("privacy");
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
-    onSaved: (fresh) => {
+    onSaved: async (fresh) => {
       refreshBranding(me.app_version).catch(() => { /* erscheint mit der nächsten Seite */ });
-      uploadLogo().catch((err) => showStatus(status, err.message, "error"));
       document.getElementById("holiday-state").value = "";
       const hint = document.getElementById("holiday-state-hint");
       hint.textContent = hint.dataset.initial;
+      await uploadLogo();  // vor dem Neuladen; ein Fehler erscheint statt der Erfolgsmeldung
       if (fresh["app.language"] !== settings["app.language"]) resetLanguage();
     },
   });

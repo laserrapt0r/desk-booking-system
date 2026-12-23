@@ -1,6 +1,6 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
-import { clearFieldError, clearStatus, el, escapeHtml, fieldError, fmtBookingTime, fmtDate, latestOnly, setText, showStatus, zoneNote } from "../common.js";
+import { clearFieldError, clearStatus, el, escapeHtml, fieldError, fmtBookingTime, fmtDate, latestOnly, setText, showStatus, todayIso, zoneNote } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
@@ -36,12 +36,15 @@ export function bookingListHtml(deskId) {
 /** Vorschau der Serie und Knopf "Buchen" an die Eingaben anpassen. */
 const formChanged = () => el("booking-form").dispatchEvent(new Event("change"));
 
+/** Vergangenheitsansicht: Dort lässt sich nachsehen, aber nichts mehr buchen. */
+const isPast = () => el("booking-date").value < todayIso(roomZone());
+
 /** "Buchen" nur, wenn noch etwas frei ist – bei einer Serie können andere Tage frei sein. */
 function syncBookButton() {
   const occupancy = deskState(state.selectedDesk);
   el("dialog-book").disabled = ["assigned", "inactive", "unknown"].includes(occupancy)
     || (occupancy === "booked" && !seriesActive())
-    || !state.me.user.permissions.includes("booking.create");
+    || isPast() || !state.me.user.permissions.includes("booking.create");
 }
 
 /** Buchungen des Tischs samt Storno-Knöpfen. */
@@ -133,6 +136,8 @@ export function openDialog(desk) {
   modeSelect.value = settings().allow_daily ? "day" : "hours";
   syncDialogHourFields();
   resetSeries();
+  el("timeframe-box").hidden = isPast();
+  if (isPast()) for (const id of ["series-box", "for-whom-box", "auto-presence-box"]) el(id).hidden = true;
   syncBookButton();
   clearStatus(el("dialog-status"));
 
@@ -142,6 +147,8 @@ export function openDialog(desk) {
       desk.assigned_to
       ? t("Fester Arbeitsplatz von {name} – nicht frei buchbar.", { name: desk.assigned_to })
       : t("Fester Arbeitsplatz – nicht frei buchbar."), "info");
+  } else if (isPast()) {
+    showStatus(el("dialog-status"), t("Dieser Tag ist vorbei: Buchen ist nicht mehr möglich."), "info");
   }
   if (!dialog.open) dialog.showModal();
 }

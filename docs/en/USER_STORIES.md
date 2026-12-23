@@ -1,6 +1,6 @@
 # User stories – "Shared Desk Booking"
 
-**As of** version 0.29.0 (December 2026)
+**As of** version 0.29.1 (December 2026)
 
 Roles: **visitor** (not signed in), **user** (signed in, local or AD),
 **booking manager** (may book for others), **administrator**.

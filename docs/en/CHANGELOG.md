@@ -4,6 +4,30 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.29.1 (23 December 2026)
+
+### Security and privacy
+- **Image processing (Pillow 13):** closes several newly reported vulnerabilities, including some in reading GIF and PNG
+  files.
+- **After signing out**, the browser's "Back" button no longer shows the previous person's pages.
+- **Logs** no longer contain email addresses when the mail server rejects a message or a new password is requested too
+  often.
+
+### Fixed
+- **Room import with many new AD people** no longer holds up sign-ins at the same time.
+- **Sites with the same name:** the room import brings back areas that were moved and no longer creates an extra site
+  after an address was changed.
+- **Floor plan editor:** desks standing flush can be rotated by 45° and saved afterwards. The wall length field closes
+  when corners are added or removed. The angle field stays open while you type.
+- **History view:** the booking dialog no longer offers booking for past days.
+- **Windows sign-in (SSO)** leads to the page that was originally opened.
+- **Logo:** a selected logo is no longer lost if the language is changed in the same save.
+- **Home page:** two reservations released in quick succession no longer reappear in the list.
+- **Legal notice and privacy policy:** email addresses written as `<name@example.com>` become links.
+- **Access log** of the frontend container follows the configured time zone.
+- **Operations manual:** settings for large uploads behind your own proxy (3.2) and complete restoration of `data/app`
+  (3.1).
+
 ## Version 0.29.0 (23 December 2026)
 
 ### New

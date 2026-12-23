@@ -17,10 +17,10 @@ def _ensure_active(user: User) -> None:
         )
 
 
-def find_assignee(db: Session, username: str) -> User:
+def find_assignee(db: Session, username: str, entries: dict[str, dict | None] | None = None) -> User:
     """Person für eine feste Zuweisung: lokal, sonst aus dem AD. HTTPException, wenn
-    es sie nicht gibt oder das Konto deaktiviert ist."""
-    user = get_or_fetch_user(db, username, for_assignment=True)
+    es sie nicht gibt oder das Konto deaktiviert ist. entries: aus look_up_unknown."""
+    user = get_or_fetch_user(db, username, for_assignment=True, entries=entries)
     _ensure_active(user)
     return user
 

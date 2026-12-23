@@ -75,21 +75,29 @@ export function rotatedAabb(item) {
   return [cx - hw, cy - hh, cx + hw, cy + hh];
 }
 
-/** Eck-Punkte eines (ggf. rotierten) Rechteck-Objekts (Tisch, Schrank …). */
+/** Eck-Punkte eines (ggf. rotierten) Rechteck-Objekts (Tisch, Schrank …), ungerundet:
+ *  Gerundet überlappten sich bündig stehende Tische schräg scheinbar. */
 export function rotatedCorners(item) {
-  const center = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
+  const center = itemCenter(item);
+  const rad = ((item.rotation || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
   return [
     { x: item.x, y: item.y },
     { x: item.x + item.w, y: item.y },
     { x: item.x + item.w, y: item.y + item.h },
     { x: item.x, y: item.y + item.h },
-  ].map((p) => rotatePointAround(p, center, item.rotation || 0));
+  ].map(({ x, y }) => ({
+    x: center.x + (x - center.x) * cos - (y - center.y) * sin,
+    y: center.y + (x - center.x) * sin + (y - center.y) * cos,
+  }));
 }
 
 /** Exakte Überlappungsprüfung zweier (rotierter) Rechtecke über die
  *  Trennachsen (SAT) – Hüllrechtecke wären bei gedrehten Tischen zu grob
- *  und melden Kollisionen, wo gar keine sind. 1 px Toleranz, damit bündig
- *  anliegende Kanten nicht als Überlappung zählen. */
+ *  und melden Kollisionen, wo gar keine sind. 1,6 px Toleranz, damit bündig anliegende
+ *  Kanten auch bei auf ganze px gerundeter Lage nicht als Überlappung zählen (bewusst kein
+ *  Vielfaches von 0,5: Sonst entschiede bei Gleichstand das Rechenrauschen). */
 export function rotatedRectsOverlap(cornersA, cornersB) {
   for (const poly of [cornersA, cornersB]) {
     for (let i = 0; i < poly.length; i += 1) {
@@ -108,7 +116,7 @@ export function rotatedRectsOverlap(cornersA, cornersB) {
         const v = p.x * ax + p.y * ay;
         minB = Math.min(minB, v); maxB = Math.max(maxB, v);
       }
-      if (maxA <= minB + 1 || maxB <= minA + 1) return false;
+      if (maxA <= minB + 1.6 || maxB <= minA + 1.6) return false;
     }
   }
   return true;

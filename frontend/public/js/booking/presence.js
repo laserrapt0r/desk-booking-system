@@ -1,7 +1,7 @@
 /* Startseite: heutige Reservierungen, Anwesenheit und
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, nameAction, refocus, setText, showStatus, todayIso } from "../common.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, latestOnly, nameAction, refocus, setText, showStatus, todayIso } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
@@ -12,10 +12,15 @@ export async function reloadBookings() {
   await Promise.all([loadAvailability(), loadTodayBookings(), loadPresence()]);
 }
 
+// Zwei Freigaben kurz nacheinander: Die ältere Antwort darf die neuere nicht überschreiben
+const fetchMine = latestOnly(() => api("/api/bookings/mine"));
+const fetchPresence = latestOnly(() => api("/api/presence"));
+
 export async function loadTodayBookings() {
   const box = el("today-bookings");
   try {
-    const data = await api("/api/bookings/mine");
+    const { stale, value: data } = await fetchMine();
+    if (stale) return;
     const todays = data.bookings.filter((b) => b.start.slice(0, 10) === todayIso(b.timezone));
     if (!todays.length) {
       box.innerHTML = `<p class="hint">${t("Keine Reservierungen für heute.")}</p>`;
@@ -64,7 +69,8 @@ export async function loadTodayBookings() {
 
 export async function loadPresence() {
   try {
-    const data = await api("/api/presence");
+    const { stale, value: data } = await fetchPresence();
+    if (stale) return;
     // Zwischenzeitlich in der Administration umgestellt: Dialog zieht mit
     state.me.settings.presence_visibility = data.visibility;
     state.presenceShown = { visibility: data.visibility, audience: data.audience };

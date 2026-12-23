@@ -115,6 +115,8 @@ Backend gestoppt sein; das Einspielen in eine laufende Anwendung vermischt alte 
 Daten:
 
 ```bash
+docker compose down
+sudo mv data/app data/app.alt                  # sonst blieben später hinzugekommene Dateien wirksam (Logo, Zertifikate)
 sudo tar xzf backup-app.tar.gz                 # data/app und .env
 docker compose up -d --wait db
 docker compose stop backend
@@ -124,6 +126,8 @@ docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U deskbooking -d deskbooki
 docker compose exec -T db passwort-uebernehmen  # Datenbankpasswort aus der eingespielten .env
 docker compose up -d
 ```
+
+`data/app.alt` kann danach weg.
 
 Die Sicherung darf aus einer älteren Version stammen: Das Backend hebt sie beim Start an.
 Eine Sicherung aus einer **neueren** Version nicht in eine ältere Anwendung einspielen.
@@ -135,6 +139,15 @@ den Frontend-Container schalten und anschließend in der Administration unter
 *Buchung & System* das **Secure-Flag** für Session-Cookies aktivieren. Erst einschalten, wenn
 HTTPS funktioniert: Über reines `http://` verwirft der Browser jede Anmeldung (siehe
 [3.3a](#33a-administration-ausgesperrt)).
+
+**Große Uploads und lange Importe:** Der mitgelieferte nginx nimmt 27 MB je Vorgang an und wartet
+bei Importen bis zu 5 Minuten. Der vorgeschaltete Proxy muss das auch tun; ein nginx lässt ab Werk
+nur 1 MB und 60 Sekunden zu. In seinem `server`-Block:
+
+```nginx
+client_max_body_size 27m;
+proxy_read_timeout 300s;
+```
 
 **Basis-URL:** Links in E-Mails (Passwort vergessen) werden ausschließlich aus der
 konfigurierten Basis-URL gebaut – Einstellung `app.base_url` in der Administration,
@@ -285,6 +298,7 @@ Das Backend-Log steht in `docker compose logs backend` und in `./data/app/logs/b
 | Keine Mails zum Zurücksetzen des Passworts; „Passwort-Reset für … nicht versendet: Basis-URL fehlt" im Backend-Log | Basis-URL setzen ([3.2](#32-https--produktion)). Ohne diesen Eintrag prüfen, ob der Mailserver eingerichtet ist |
 | SSO antwortet mit 403; „SSO abgelehnt: …" im Backend-Log | Realm unbekannt oder nicht zugelassen ([3.3](#33-kerberos-sso-serverseite)) |
 | SSO antwortet bei einzelnen Personen mit „400 Bad Request" | Großes Kerberos-Ticket: Header-Puffer des vorgelagerten Proxys vergrößern ([3.3](#33-kerberos-sso-serverseite)) |
+| Hochladen meldet „zu groß", obwohl die Datei klein genug ist, oder ein langer Import endet mit „Server nicht erreichbar" | Grenzen des vorgelagerten Proxys anheben ([3.2](#32-https--produktion)) |
 | AD „nicht erreichbar" (503) | Der AD-Server hat nicht rechtzeitig geantwortet ([3.2](#32-https--produktion)) |
 | „Das Datenverzeichnis /data ist NICHT beschreibbar" oder „WARNUNG: /data konnte nicht angepasst werden" im Backend-Log | Dateirechte berichtigen ([5a](#5a-dateirechte-des-datenverzeichnisses)) |
 | Hochladen eines Bildes meldet „Der Virenscanner ist nicht erreichbar" | Der Scanner lädt nach dem ersten Start noch Signaturen, läuft nicht oder `CLAMAV_HOST` ist falsch ([3.6](#36-virenscanner-für-hochgeladene-bilder)) |

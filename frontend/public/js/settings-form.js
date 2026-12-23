@@ -97,7 +97,7 @@ export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}
       // werden dabei geleert (leer = unverändert)
       const fresh = await api("/api/admin/settings");
       fillSettings(form, fresh, values);
-      if (onSaved) onSaved(fresh);
+      await onSaved?.(fresh);
     } catch (err) {
       showStatus(statusElement, err.message, "error");
     }

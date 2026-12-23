@@ -4,6 +4,7 @@ Unterstützt STARTTLS/SSL und optional ein Client-Zertifikat zur Authentifizieru
 """
 import logging
 import os
+import re
 import smtplib
 import ssl
 import tempfile
@@ -40,6 +41,15 @@ def describe_error(exc: Exception) -> str:
     if isinstance(exc, OSError):
         return tr("Mailserver nicht erreichbar.")
     return tr("Versand fehlgeschlagen.")
+
+
+def log_text(exc: Exception) -> str:
+    """Fehlertext ohne E-Mail-Adressen: Protokolle überdauern Buchung und Konto."""
+    text = f"{type(exc).__name__}: {exc}"
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):  # manche Server nennen nur den Teil vor dem @
+        for address in exc.recipients:
+            text = text.replace(address, "(Adresse)").replace(address.partition("@")[0], "(Adresse)")
+    return re.sub(r"[^\s<>()'\",;:]+@[^\s<>()'\",;:]+", "(Adresse)", text)
 
 
 def is_rejected(exc: Exception) -> bool:

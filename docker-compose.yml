@@ -68,6 +68,7 @@ services:
     environment:
       # Adresse eines vorgelagerten HTTPS-Proxys (IP/CIDR); leer = keiner
       TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+      TZ: ${TIMEZONE:-Europe/Berlin}
     ports:
       # Hinter einem Proxy auf demselben Rechner: HTTP_BIND=127.0.0.1:8080
       - "${HTTP_BIND:-8080}:80"

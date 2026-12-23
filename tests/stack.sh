@@ -10,8 +10,9 @@ export TEST_PORT=${TEST_PORT:-18080} TEST_ADMIN_PASSWORD=${TEST_ADMIN_PASSWORD:-
 # Sonderzeichen: das Datenbankpasswort darf die Verbindungs-URL nicht zerlegen
 export POSTGRES_PASSWORD=${POSTGRES_PASSWORD-'te@st/%41:x'} SECRET_KEY=test INITIAL_ADMIN_PASSWORD=$TEST_ADMIN_PASSWORD
 export PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-} TRUSTED_PROXY=${TRUSTED_PROXY:-} APP_LANGUAGE=${APP_LANGUAGE:-} CLAMAV_HOST=${CLAMAV_HOST:-}
+export COMPOSE_PROFILES= TIMEZONE=  # nicht aus der .env übernehmen: Der Virenscanner nutzte sonst ./data/clamav
 DOCKER=(docker)
-docker info >/dev/null 2>&1 || DOCKER=(sudo -n --preserve-env=TEST_PORT,POSTGRES_PASSWORD,SECRET_KEY,INITIAL_ADMIN_PASSWORD,PUBLIC_BASE_URL,TRUSTED_PROXY,APP_LANGUAGE,CLAMAV_HOST docker)
+docker info >/dev/null 2>&1 || DOCKER=(sudo -n --preserve-env=TEST_PORT,POSTGRES_PASSWORD,SECRET_KEY,INITIAL_ADMIN_PASSWORD,PUBLIC_BASE_URL,TRUSTED_PROXY,APP_LANGUAGE,CLAMAV_HOST,COMPOSE_PROFILES,TIMEZONE docker)
 dc() { "${DOCKER[@]}" compose -p "${TEST_PROJECT:-rbtest}" -f docker-compose.yml -f tests/docker-compose.test.yml "$@"; }
 up() {
     dc up -d --build --quiet-pull >/dev/null

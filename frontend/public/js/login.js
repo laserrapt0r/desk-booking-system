@@ -33,6 +33,8 @@ async function init() {
     applyBranding(methods);
     applyLoginLogo(methods);
     if (methods.kerberos) document.getElementById("sso-box").hidden = false;
+    const target = new URL(nextTarget(), location.origin);
+    document.getElementById("sso-link").href = `/auth/sso?next=${encodeURIComponent(target.pathname + target.search)}`;
   } catch { /* Standardtitel behalten */ }
 }
 

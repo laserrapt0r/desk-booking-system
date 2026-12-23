@@ -1,6 +1,6 @@
 # Requirements specification – "Shared Desk Booking"
 
-**As of** version 0.29.0 (December 2026) · first issued on 3 July 2026 and updated with each version since
+**As of** version 0.29.1 (December 2026) · first issued on 3 July 2026 and updated with each version since
 
 ## 1. Objective
 

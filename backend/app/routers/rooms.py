@@ -2,6 +2,7 @@
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -61,7 +62,7 @@ def list_rooms(db: Session = Depends(get_db), user: User = Depends(get_current_u
                 for d in sorted(r.desks, key=lambda d: d.name)
             ],
         })
-    return result
+    return JSONResponse(result)  # hier umwandeln, nicht von FastAPI: Das liefe im Event-Loop und hielte alle auf
 
 
 @router.get("/availability")

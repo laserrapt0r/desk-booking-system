@@ -20,7 +20,7 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: 
 from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, seed, settings_service, virus_scan  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Location, Presence, Role, Room, Setting, User  # noqa: E402
-from app.routers import bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
+from app.routers import auth as auth_routes, bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
 from app.routers.admin import dashboard, users as users_router  # noqa: E402
 from app.routers.admin.feedback import delete_bugreport  # noqa: E402
 from app.routers.admin.users import _rename_ad_role  # noqa: E402
@@ -378,6 +378,14 @@ def check_reminder_failures(db, desk, other_desk, user, day) -> None:
         assert len(attempts) == expected, (code, attempts)
     db.expire_all()
     assert first.reminder_sent
+    # Protokolle überdauern Buchung und Konto: keine Adressen
+    for refused in (error, smtplib.SMTPRecipientsRefused({"max.muster@firma.de": (550, b"User max.muster unknown")}),
+                    smtplib.SMTPDataError(554, b"rejected for <max.muster@firma.de>")):
+        line = mailer.log_text(refused)
+        assert "@" not in line and "muster" not in line and "55" in line, line
+    for target, expected in (("/meine-buchungen.html?x=1", None), ("//evil.example", "/"), ("/\\evil.example", "/"),
+                             ("https://evil.example", "/"), ("/a\r\nX: 1", "/"), ("", "/")):
+        assert auth_routes._local_target(target) == (expected or target), target
 
 
 def check_presence_during_cancel(db, desk, user, day) -> None:

@@ -113,17 +113,15 @@ def rotated_aabb(x: float, y: float, w: float, h: float, rotation: float) -> tup
     return cx - half_w, cy - half_h, cx + half_w, cy + half_h
 
 
-def rotated_corners(x: float, y: float, w: float, h: float, rotation: float) -> list[tuple[int, int]]:
-    """Eckpunkte des gedrehten Rechtecks, wie im Editor auf ganze px gerundet
-    (floor(v + 0.5) entspricht Math.round in JavaScript)."""
+def rotated_corners(x: float, y: float, w: float, h: float, rotation: float) -> list[tuple[float, float]]:
+    """Eckpunkte des gedrehten Rechtecks, ungerundet (wie rotatedCorners im Editor)."""
     cx, cy = center(x, y, w, h)
     rad = math.radians(rotation or 0)
     cos, sin = math.cos(rad), math.sin(rad)
     corners = []
     for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
         dx, dy = px - cx, py - cy
-        corners.append((math.floor(cx + dx * cos - dy * sin + 0.5),
-                        math.floor(cy + dx * sin + dy * cos + 0.5)))
+        corners.append((cx + dx * cos - dy * sin, cy + dx * sin + dy * cos))
     return corners
 
 
@@ -134,9 +132,9 @@ def _aabb_overlap(a: tuple, b: tuple, tolerance: float = 1.0) -> bool:
     )
 
 
-def rects_overlap(corners_a: list[tuple], corners_b: list[tuple], tolerance: float = 1.0) -> bool:
-    """Exakte Überlappung zweier gedrehter Rechtecke über die Trennachsen;
-    1 px Toleranz, damit bündig anliegende Kanten nicht als Überlappung zählen."""
+def rects_overlap(corners_a: list[tuple], corners_b: list[tuple], tolerance: float = 1.6) -> bool:
+    """Exakte Überlappung zweier gedrehter Rechtecke über die Trennachsen; 1,6 px Toleranz, damit
+    bündig anliegende Kanten auch bei auf ganze px gerundeter Lage nicht als Überlappung zählen."""
     for poly in (corners_a, corners_b):
         for i, (x1, y1) in enumerate(poly):
             x2, y2 = poly[(i + 1) % len(poly)]

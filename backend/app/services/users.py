@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+from collections.abc import Iterable
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
@@ -17,18 +18,29 @@ log = logging.getLogger(__name__)
 DIRECTORY_DOWN = "Das Benutzerverzeichnis (Active Directory) ist derzeit nicht erreichbar. Bitte versuchen Sie es in einigen Minuten erneut."  # tr
 
 
-def get_or_fetch_user(db: Session, username: str, *, for_assignment: bool = False) -> User:
+def look_up_unknown(db: Session, names: Iterable[str]) -> dict[str, dict | None]:
+    """AD-Einträge der noch unbekannten Namen für get_or_fetch_user – für viele Personen auf einmal.
+    Erst alle nachschlagen, dann anlegen: Jede angelegte, noch nicht festgeschriebene Person hält ihre
+    eigene erste Anmeldung auf, und die wiederum alle anderen."""
+    wanted = {name.strip().lower() for name in names}
+    known = set(db.scalars(select(User.username).where(User.username.in_(wanted))))
+    return {name: _directory_entry(db, name) for name in sorted(wanted - known)}
+
+
+def get_or_fetch_user(db: Session, username: str, *, for_assignment: bool = False,
+                      entries: dict[str, dict | None] | None = None) -> User:
     """Liefert einen Benutzer anhand des Anmeldenamens. Unbekannte Namen werden
     im AD nachgeschlagen und als AD-Konto angelegt (z. B. Buchung für eine
     Person, die sich noch nie angemeldet hat). 404, wenn es niemanden gibt;
     409, wenn das AD-Konto mit einem lokalen Konto kollidiert; 503, wenn das AD nicht
     verfügbar ist. Im AD deaktivierte Personen gelten als unbekannt; in der Anwendung
     deaktivierte Konten werden zurückgegeben – ob das zulässig ist, prüft der Aufrufer
-    (eine bestehende feste Zuweisung darf z. B. stehen bleiben)."""
+    (eine bestehende feste Zuweisung darf z. B. stehen bleiben). entries: aus look_up_unknown."""
     uname = username.strip().lower()
     user = db.scalar(select(User).where(User.username == uname))
     if user is None:
-        user = _import_from_directory(db, uname, for_assignment)
+        info = entries[uname] if entries and uname in entries else _directory_entry(db, uname)
+        user = _import_from_directory(db, uname, info, for_assignment)
     return user
 
 
@@ -51,11 +63,14 @@ def _adopt_kerberos_account(db: Session, info: dict) -> None:
         db.flush()
 
 
-def _import_from_directory(db: Session, uname: str, for_assignment: bool) -> User:
+def _directory_entry(db: Session, uname: str) -> dict | None:
     try:
-        info = ldap_auth.fetch_user(db, uname)
+        return ldap_auth.fetch_user(db, uname)
     except ldap_auth.DirectoryUnavailable as exc:
         raise HTTPException(status_code=503, detail=tr(DIRECTORY_DOWN)) from exc
+
+
+def _import_from_directory(db: Session, uname: str, info: dict | None, for_assignment: bool) -> User:
     if info is None:
         raise HTTPException(status_code=404, detail=(
             tr("Benutzer '{name}' für feste Zuweisung nicht gefunden.", name=uname) if for_assignment

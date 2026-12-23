@@ -5,6 +5,7 @@ import { showStatus } from "../common.js";
 import { lineIntersection, midPt, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
 import { t } from "../i18n.js";
 import { syncRoomBBox } from "./placement.js";
+import { closeWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
 import { snapPointToAxes } from "./snapping.js";
@@ -172,6 +173,7 @@ export function removeCorner(item, index) {
   pushUndo();
   if (!roomPolygon(item)) item.points = roomCorners(item);  // Rechteck: vier Ecken
   item.points.splice(index, 1);
+  closeWallEditor();
   shiftCornerAngles(item, { removed: index });
   syncRoomBBox(item);
   markDirty(); render(); renderProps();
@@ -190,6 +192,7 @@ export function insertCorner(item, index, vertex = null) {
   pushUndo();
   if (!roomPolygon(item)) item.points = corners;
   item.points.splice(index + 1, 0, corner);
+  closeWallEditor();
   shiftCornerAngles(item, { inserted: index + 1 });
   syncRoomBBox(item);
   markDirty();

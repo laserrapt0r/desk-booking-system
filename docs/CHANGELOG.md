@@ -4,6 +4,30 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.29.1 (23.12.2026)
+
+### Sicherheit und Datenschutz
+- **Bildverarbeitung (Pillow 13):** schließt mehrere neu gemeldete Lücken, darunter solche beim Lesen von GIF- und
+  PNG-Dateien.
+- **Nach dem Abmelden** zeigt „Zurück“ im Browser die Seiten der vorigen Person nicht mehr.
+- **Protokolle** enthalten keine E-Mail-Adressen mehr, wenn der Mailserver eine Nachricht ablehnt oder zu oft ein neues
+  Passwort angefordert wird.
+
+### Behoben
+- **Raumimport mit vielen neuen AD-Personen** hält gleichzeitige Anmeldungen nicht mehr auf.
+- **Gleichnamige Standorte:** Der Raumimport holt verschobene Bereiche zurück und legt nach einer geänderten Adresse
+  keinen zusätzlichen Standort an.
+- **Raumeditor:** Bündig stehende Tische lassen sich um 45° drehen und danach speichern. Das Feld für die Wandlänge
+  schließt sich, wenn Ecken hinzukommen oder wegfallen. Das Winkelfeld bleibt beim Tippen offen.
+- **Vergangenheitsansicht:** Der Buchungsdialog bietet für vergangene Tage kein Buchen mehr an.
+- **Windows-Anmeldung (SSO)** führt zu der Seite, die ursprünglich aufgerufen wurde.
+- **Logo:** Ein ausgewähltes Logo geht nicht mehr verloren, wenn beim Speichern zugleich die Sprache geändert wird.
+- **Startseite:** Zwei schnell nacheinander freigegebene Reservierungen erscheinen nicht wieder in der Liste.
+- **Impressum und Datenschutzerklärung:** Mailadressen in der Form `<name@firma.de>` werden zu Links.
+- **Zugriffsprotokoll** des Frontend-Containers folgt der eingestellten Zeitzone.
+- **Betriebshandbuch:** Angaben für große Uploads hinter einem eigenen Proxy (3.2) und vollständige Wiederherstellung
+  von `data/app` (3.1).
+
 ## Version 0.29.0 (23.12.2026)
 
 ### Neu

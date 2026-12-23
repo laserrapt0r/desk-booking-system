@@ -116,6 +116,8 @@ first (`docker compose down`) and start it again afterwards.
 restoring into a running application mixes old and new data:
 
 ```bash
+docker compose down
+sudo mv data/app data/app.old                  # otherwise files added later would stay in effect (logo, certificates)
 sudo tar xzf backup-app.tar.gz                 # data/app and .env
 docker compose up -d --wait db
 docker compose stop backend
@@ -126,6 +128,8 @@ docker compose exec -T db passwort-uebernehmen  # apply the database password fr
 docker compose up -d
 ```
 
+You can delete `data/app.old` afterwards.
+
 The backup may come from an older version: the backend upgrades it on start. Do not restore a
 backup from a **newer** version into an older application.
 
@@ -135,6 +139,15 @@ For production use, put an HTTPS reverse proxy (e.g. nginx or Traefik with TLS) 
 frontend container, then enable the **Secure flag** for session cookies under *Administration* →
 *Booking & system*. Only do this once HTTPS works: over plain `http://`, the browser discards
 every sign-in (see [3.3a](#33a-locked-out-of-administration)).
+
+**Large uploads and long imports:** the bundled nginx accepts 27 MB per request and waits up to
+5 minutes for imports. The upstream proxy must do the same; by default, nginx allows only 1 MB and
+60 seconds. In its `server` block:
+
+```nginx
+client_max_body_size 27m;
+proxy_read_timeout 300s;
+```
 
 **Base URL:** links in emails (forgotten password) are built exclusively from the configured base
 URL – the `app.base_url` setting under *Administration* or, failing that, the `PUBLIC_BASE_URL`
@@ -286,6 +299,7 @@ The backend log is available through `docker compose logs backend` and in
 | No password reset emails; "Passwort-Reset für … nicht versendet: Basis-URL fehlt" ("password reset for … not sent: base URL missing") in the backend log | Set the base URL ([3.2](#32-https--production)). Without this log entry, check whether the mail server is configured |
 | SSO returns 403; "SSO abgelehnt: …" ("SSO rejected") in the backend log | Realm unknown or not allowed ([3.3](#33-kerberos-sso-server-side)) |
 | SSO returns "400 Bad Request" for some people | Large Kerberos ticket: increase the upstream proxy's header buffers ([3.3](#33-kerberos-sso-server-side)) |
+| Uploads are reported as too large although the file is small enough, or a long import ends with "server unavailable" | Raise the limits of the upstream proxy ([3.2](#32-https--production)) |
 | AD "unavailable" (503) | The AD server did not respond in time ([3.2](#32-https--production)) |
 | "Das Datenverzeichnis /data ist NICHT beschreibbar" ("the data directory /data is NOT writable") or "WARNUNG: /data konnte nicht angepasst werden" ("WARNING: /data could not be adjusted") in the backend log | Fix the file permissions ([5a](#5a-file-permissions-of-the-data-directory)) |
 | Uploading an image reports "The virus scanner cannot be reached" | The scanner is still downloading signatures after its first start, is not running, or `CLAMAV_HOST` is wrong ([3.6](#36-virus-scanner-for-uploaded-images)) |

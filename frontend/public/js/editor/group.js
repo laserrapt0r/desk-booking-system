@@ -43,7 +43,8 @@ const cloneEntries = (entries) => entries.map(({ kind, ref }) => {
 function cornersOf(item) {
   if (item.type === "room") return roomCorners(item);
   return item.corners?.length ? item.corners
-    : item.type === "corridor" && item.points?.length ? item.points : rotatedCorners(item);
+    : item.type === "corridor" && item.points?.length ? item.points
+      : rotatedCorners(item).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
 }
 
 const isFurniture = ({ kind, ref }) => (kind === "desk" ? ref.is_active !== false : FURNITURE_TYPES.has(ref.type));
