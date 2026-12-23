@@ -45,21 +45,27 @@ Berechtigungen werden über **Rollen** vergeben:
 | Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen (nur zusammen mit „Schreibtische buchen" wirksam) |
 | Serienbuchungen anlegen | Mehrere Termine auf einmal buchen (nur zusammen mit „Schreibtische buchen" wirksam). Zunächst in allen Rollen enthalten |
 | Anwesenheitsliste einsehen | Nur von Bedeutung, wenn die Liste auf berechtigte Rollen beschränkt ist (Abschnitt 6) |
+| Featurewünsche einsehen, einreichen und darüber abstimmen | Blendet den Bereich „Featurewünsche“ auf der Feedback-Seite ein. **Zunächst in keiner Rolle enthalten** |
 | Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer einen Schreibtisch gebucht hat" ausgeschaltet ist) **und stornieren** |
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
 | Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter; außerdem Fehlermeldungen und Featurewünsche |
 
 Vordefiniert sind **Administrator**, **Buchungsverwalter** und **Benutzer** (Systemrollen:
 nicht löschbar, nicht umbenennbar, Berechtigungen lassen sich außer „Serienbuchungen
-anlegen“ nur ergänzen, nicht entziehen – sie werden z. B. als Standardrolle für AD-Benutzer per Name referenziert).
+anlegen“ und „Featurewünsche“ nur ergänzen, nicht entziehen – sie werden z. B. als Standardrolle für AD-Benutzer per Name referenziert).
 Eigene Rollen lassen sich frei definieren. Umbenennen darf eine Rolle nur, wer alle
 ihre Administrationsrechte selbst besitzt; die aktuell eingestellte Standardrolle für
 AD-Benutzer kann weder gelöscht noch umbenannt werden (erst eine andere Standardrolle
 wählen).
 
 **Serienbuchungen abschalten:** Entfernen Sie den Haken bei „Serienbuchungen anlegen“ in den betreffenden Rollen;
-das geht als einziges Recht auch bei Systemrollen. Rechte mehrerer Rollen addieren sich: Wer
+das geht auch bei Systemrollen. Rechte mehrerer Rollen addieren sich: Wer
 das Recht über irgendeine Rolle hat, darf Serien buchen. Bereits gebuchte Termine bleiben bestehen.
+
+**Featurewünsche freischalten:** Die Featurewünsche sind anfangs ausgeschaltet, auch nach einem Update von einer
+älteren Version. Setzen Sie den Haken bei „Featurewünsche einsehen, einreichen und darüber abstimmen“ in den Rollen,
+die sie nutzen sollen. Auch die Rolle Administrator braucht ihn, um Wünsche zu verwalten. Ohne das Recht ist auf der
+Feedback-Seite nur „Fehler melden“ zu sehen. Vorhandene Wünsche und Stimmen bleiben gespeichert.
 
 **Sprache vorgeben:** Im Rollenformular lässt sich eine Sprache für alle Benutzer der Rolle festlegen. Sie gilt
 für Oberfläche, E-Mails und Kalender-Abo, und die Auswahl im Profil ist gesperrt. Angemeldete wechseln beim
@@ -326,6 +332,12 @@ Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 - **Tastatur:** Ausgewählte Objekte lassen sich mit den Pfeiltasten um **0,1 m**
   verschieben, mit **Shift um 0,01 m** (Feinjustage); alle Werte sind auch als
   Zahlen editierbar.
+  **Tab** steuert die Objekte im Plan an, **Eingabe** wählt aus (mit **Strg** mehrere), nochmals Eingabe
+  führt zu den Eigenschaften und **Esc** zurück zum Objekt; Esc im Plan hebt die Auswahl auf. Den Ausschnitt
+  verschieben auch die Pfeilknöpfe am Plan.
+- **Ohne Maus:** Unter **Ecken** in den Eigenschaften eines Zimmers stellen Sie je Ecke Lage und Winkel ein
+  („Automatisch“ löst einen festen Winkel), fügen Ecken ein und entfernen sie. **Lage der Beschriftung** und die
+  **Ecke für den Abzweig** eines Gangabschnitts sind dort ebenfalls Felder.
 - **Ansicht drehen** (nur die Darstellung; Beschriftungen bleiben lesbar): Über die Schaltflächen **↺/↻** dreht sich die Ansicht in
   15°-Schritten; der Winkel ist auch **als Zahl frei eingebbar** („Zurücksetzen"
   stellt 0° her). Bei gedrehter Ansicht werden **neue Objekte passend zum Drehwinkel
@@ -504,7 +516,7 @@ Schritten zum Nachvollziehen und angehängten Screenshots. Zusätzlich können S
 Meldung **Kommentare hinzufügen** (Verlauf mit Zeitstempel und Autor) – die meldende
 Person sieht diese Rückmeldungen unter Feedback → „Meine Meldungen". Den **Status**
 stellen Sie je Meldung um: **neu → in Bearbeitung → behoben**. Featurewünsche verwalten Sie direkt auf
-der *Feedback*-Seite (als umgesetzt markieren bzw. löschen).
+der *Feedback*-Seite (als umgesetzt markieren bzw. löschen), sofern Ihre Rolle das Recht für Featurewünsche enthält.
 
 ## 7. LDAP / Active Directory & SSO
 

@@ -1,6 +1,6 @@
 /* Serienbuchung im Buchungsdialog: Wochentage, Rhythmus, letzter Tag und Vorschau der Termine. */
 import { api } from "../api.js";
-import { el, escapeHtml, fmtDate, latestOnly, weekdayIso } from "../common.js";
+import { el, escapeHtml, fmtDate, latestOnly, weekdayIso, setText } from "../common.js";
 import { locale, t } from "../i18n.js";
 import { state } from "./state.js";
 
@@ -70,27 +70,27 @@ export function seriesListHtml(days) {
 function updatePreview(targetProblem, payload) {
   clearTimeout(timer);
   fetchPreview.invalidate();
-  const box = el("series-preview");
-  if (!seriesActive()) {
-    box.innerHTML = "";
-    return;
-  }
+  /** Vorgelesen wird nur die Zusammenfassung, nicht bei jeder Eingabe die ganze Terminliste. */
+  const show = (summary, list = "") => {
+    if (el("series-summary").innerHTML !== summary) el("series-summary").innerHTML = summary;
+    el("series-list").innerHTML = list;
+  };
+  const note = (text) => show(`<span class="hint">${escapeHtml(text)}</span>`);
+  if (!seriesActive()) return show("");
   const problem = seriesProblem() || targetProblem();
-  if (problem) {
-    box.innerHTML = `<p class="hint">${escapeHtml(problem)}</p>`;
-    return;
-  }
+  if (problem) return note(problem);
   const body = payload();
   timer = setTimeout(async () => {
     try {
       const response = await fetchPreview({ ...body, preview: true });
       if (response.stale) return;
       const { days, booked } = response.value;
-      box.innerHTML = `<p><strong>${t("{n} von {total} Terminen buchbar", { n: booked, total: days.length })}</strong></p>${seriesListHtml(days)}`;
+      show(`<strong>${t("{n} von {total} Terminen buchbar", { n: booked, total: days.length })}</strong>`, seriesListHtml(days));
     } catch (err) {
-      box.innerHTML = `<p class="hint">${escapeHtml(err.message)}</p>`;
+      note(err.message);
     }
   }, 250);
+  return undefined;
 }
 
 export function setupSeries(targetProblem, payload) {
@@ -104,6 +104,7 @@ export function setupSeries(targetProblem, payload) {
   el("desk-dialog").addEventListener("close", () => {
     clearTimeout(timer);
     fetchPreview.invalidate();
-    el("series-preview").innerHTML = "";
+    setText(el("series-summary"), "");
+    el("series-list").innerHTML = "";
   });
 }

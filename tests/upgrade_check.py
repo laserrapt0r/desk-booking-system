@@ -64,7 +64,9 @@ def pruefen() -> None:
     assert [len(r["desks"]) for r in rooms] == [42, 42], [len(r["desks"]) for r in rooms]
     settings = admin.call("GET", "/api/admin/settings")
     assert settings["app.name"] == "Altbestand" and settings["booking.horizon_days"] == 365
-    assert "presence.view" in admin.call("GET", "/api/me")["user"]["permissions"]  # 0.21.0
+    own = admin.call("GET", "/api/me")["user"]["permissions"]
+    assert "presence.view" in own  # 0.21.0
+    assert "feedback.features" not in own  # 0.28.0: Featurewünsche sind aus, bis eine Rolle sie bekommt
     # 0.22.0: bisherige Feiertage bleiben, neu hinzugekommene sind aus
     names = {h["name"] for h in user.call("GET", "/api/holidays?start=2026-01-01&end=2026-12-31")}
     assert len(names) == 16 and "Augsburger Friedensfest" in names and "Reformationstag" not in names, names

@@ -1,7 +1,7 @@
 /* Admin: Rollen mit Berechtigungen sowie AD-Gruppen-Zuordnungen. */
 import { api } from "./api.js";
-import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, refocus } from "./common.js";
+import { initAdmin, showReason } from "./admin-common.js";
+import { showStatus, escapeHtml, nameAction, refocus } from "./common.js";
 import { LANGUAGES, t, tName } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -11,7 +11,7 @@ let editRole = null;  // bearbeitete Rolle, wie sie beim Öffnen des Formulars w
 let ownPerms = new Set();  // Rechte des Handelnden: nur diese darf er vergeben/entziehen
 
 const NEW_ROLE = ["booking.series"];  // Vorauswahl neuer Rollen
-const REVOCABLE = new Set(["booking.series"]);  // auch Systemrollen entziehbar (wie security.py)
+const REVOCABLE = new Set(["booking.series", "feedback.features"]);  // auch Systemrollen entziehbar (wie security.py)
 
 const LOCKED_REASON = t("Die Rolle enthält Administrationsrechte, die Sie selbst nicht besitzen");
 const isLocked = (role) => Boolean(role?.permissions.some((p) => p.startsWith("admin.") && !ownPerms.has(p)));
@@ -73,6 +73,7 @@ async function loadRoles() {
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
     editButton.textContent = t("Bearbeiten");
+    nameAction(editButton, tName(role.name));
     editButton.addEventListener("click", () => {
       editRole = role;
       document.getElementById("role-id").value = role.id;
@@ -92,6 +93,7 @@ async function loadRoles() {
       deleteButton.className = "small danger";
       deleteButton.style.marginLeft = "0.4rem";
       deleteButton.textContent = t("Löschen");
+      nameAction(deleteButton, tName(role.name));
       deleteButton.disabled = isLocked(role);
       deleteButton.title = isLocked(role) ? LOCKED_REASON : "";
       deleteButton.addEventListener("click", async () => {
@@ -108,6 +110,7 @@ async function loadRoles() {
         }
       });
       actions.appendChild(deleteButton);
+      showReason(actions, deleteButton.title);
     }
     tbody.appendChild(row);
   }
@@ -129,6 +132,7 @@ async function loadMappings() {
     const deleteButton = document.createElement("button");
     deleteButton.className = "small danger";
     deleteButton.textContent = t("Löschen");
+    nameAction(deleteButton, mapping.group_dn);
     const locked = isLocked(roles.find((r) => r.id === mapping.role?.id));
     deleteButton.disabled = locked;
     deleteButton.title = locked ? LOCKED_REASON : "";
@@ -143,6 +147,7 @@ async function loadMappings() {
       }
     });
     row.lastElementChild.appendChild(deleteButton);
+    showReason(row.lastElementChild, deleteButton.title);
     tbody.appendChild(row);
   }
 }

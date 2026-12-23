@@ -40,6 +40,7 @@ def schraeg(name, x, y, grad, **felder):
 
 
 def markiere(page, *punkte):
+    page.locator("#editor-svg").evaluate("(n) => n.scrollIntoView({ block: 'center' })")
     page.keyboard.down("Control")
     for punkt in punkte:
         page.mouse.click(*schirm(page, *punkt))

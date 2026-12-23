@@ -1,6 +1,6 @@
 # Requirements specification – "Shared Desk Booking"
 
-**Version:** 2.0 · **Date:** 2026-07-03 · **Status:** Agreed (including addenda)
+**As of** version 0.28.0 (December 2026) · first issued on 3 July 2026 and updated with each version since
 
 ## 1. Objective
 
@@ -95,7 +95,7 @@ notifications and mobile use. These match the requirements below.
 |-----|-------------|
 | U-01 | **Modern, intuitive** design; system name **"Shared Desk Booking"** |
 | U-02 | **Responsive** booking interface (desktop browser and smartphone/iOS); administration without special mobile optimisation |
-| U-03 | **Accessibility in line with German requirements** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantic HTML, keyboard operation, sufficient contrast, ARIA, visible focus, `lang` matching the language, alternatives to purely graphical booking (list view) |
+| U-03 | **Accessibility in line with German requirements** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantic HTML, keyboard operation, sufficient contrast, ARIA, visible focus, `lang` matching the language, alternatives to purely graphical booking (list view); the room editor can also be operated entirely by keyboard, and every dragging gesture has an alternative without dragging (since 0.28.0) |
 | U-04 | **Instructions in Markdown format**, available **in the system through an integrated Markdown viewer**; **role-based**: non-administrators see only the user guide (normal use), administrators also see the administrator guide (only functions within the application). **Technical operations content** (Docker, initial admin password) does not appear in the application, only in the operations documentation in the repository |
 
 ## 9. Administration (complete overview)
@@ -169,7 +169,7 @@ All functions can be managed in the administration, in particular:
 | No. | Requirement |
 |-----|-------------|
 | FB-01 | **Bug reports** by users: text fields for a description and the steps to reproduce; **image files (screenshots)** can be attached; admins can view them and change their **status (new, in progress, fixed)** |
-| FB-02 | **Feature requests** with **voting**: one vote per user and request (👍 can be selected/deselected, votes can be withdrawn); sorted by votes; admins mark requests as **done** (green, at the very bottom) and can **delete** requests |
+| FB-02 | **Feature requests** with **voting**: one vote per user and request (👍 can be selected/deselected, votes can be withdrawn); sorted by votes; admins mark requests as **done** (green, at the very bottom) and can **delete** requests. Off by default; enabled per role through the `feedback.features` permission (since 0.28.0) |
 | BE-01 | The **settings** in the administration can be **exported and imported as JSON** (without passwords) |
 | BE-02 | **Dependencies are kept up to date during the image build** (system packages; Python packages since 0.15 through the hashed lockfile, see V15-01; front end deliberately without external JS libraries/NPM) |
 | BE-03 | The **application name** is configurable (default: "Shared Desk Booking") |
@@ -354,6 +354,42 @@ All functions can be managed in the administration, in particular:
 | No. | Requirement |
 |-----|-------------|
 | V15-01 | The libraries used are **automatically checked for supply chain attacks**: back-end packages only from a **hashed lockfile** (`--require-hashes`), CI scans with **pip-audit** (OSV: vulnerabilities + known malicious packages) and **Trivy** (container images including OS layers) on every push and weekly, **Dependabot** updates with a 7-day waiting period |
+
+## 25. Extensions in version 0.16
+
+| No. | Requirement |
+|-----|-------------|
+| V16-01 | **Granting permissions without escalation**: anyone managing users and roles can only grant or remove administration permissions they hold themselves. System roles cannot be renamed |
+| V16-02 | **Security-critical settings** (LDAP, Kerberos, mail server, base URL, cookie protection) can be changed by **full administrators only**. If the connection target changes, the stored password must be entered again |
+| V16-03 | The **last active full administrator** cannot be deleted, deactivated or demoted |
+| V16-04 | **Password reset links** are built only from the configured **base URL**. Password changes end all other sessions and invalidate open links |
+| V16-05 | **Deactivating** an account ends its sessions and cancels its future bookings; deactivating an area with future bookings requires confirmation |
+| V16-06 | A **private certificate authority** can be provided for LDAPS/StartTLS |
+
+## 26. Extensions in version 0.19 and 0.20
+
+| No. | Requirement |
+|-----|-------------|
+| V19-01 | In the editor, rooms (including their contents), groups and single objects can be **duplicated, copied and pasted**, and **rotated** by any angle. Desks receive new names; room numbers and permanent assignments are not copied |
+| V19-02 | **Entering a wall length** keeps all angles of the room |
+| V20-01 | New object **lift**; **desk names** are shown on the desks in the editor |
+| V20-02 | A desk that extends through a wall is **highlighted**; saving remains possible as long as its centre is inside the room |
+| V20-03 | **Moving a room** also moves its desks, furnishings, doors and windows |
+
+## 27. Extensions in version 0.21
+
+| No. | Requirement |
+|-----|-------------|
+| V21-01 | The **presence list** is configurable: for everyone signed in, only for roles with the permission to view it, or switched off. The home page states who can see your entry |
+| V21-02 | **Emergency access** on the server in case no administrator can sign in any more |
+| V21-03 | The **pictograms** used are in the public domain, CC0-licensed or original drawings; the project is under the **MIT licence** |
+
+## 28. Extensions in version 0.27 and 0.28
+
+| No. | Requirement |
+|-----|-------------|
+| V27-01 | **Large requests without a session** are rejected before they are processed; more than 1 MB only for bug reports and in the administration area |
+| V28-01 | **Optional functions** such as feature requests are **switched off** after installation and updates and are enabled per role (see FB-02) |
 
 ## 11. Out of scope (not required)
 

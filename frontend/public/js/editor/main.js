@@ -20,20 +20,20 @@
    Maßstab: 1 m = 100 px. Eigenschaften-Panel arbeitet in Metern. */
 import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
-import { el, showStatus } from "../common.js";
+import { clearStatus, el, showStatus } from "../common.js";
 import { t } from "../i18n.js";
 import { setupAlignActions } from "./align.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
 import { addObject } from "./objects.js";
-import { markPlacement } from "./placement.js";
+import { isMisplaced, markPlacement } from "./placement.js";
 import { hideWallEditor } from "./popups.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
-import { render } from "./render.js";
-import { deleteSelected, hasPendingPropEdit, trackPropEdits } from "./selection.js";
-import { GRID, markDirty, state, status } from "./state.js";
+import { focusItem, focusedItem, itemPosition, render } from "./render.js";
+import { deleteSelected, hasPendingPropEdit, select, trackPropEdits } from "./selection.js";
+import { GRID, announce, markDirty, state, status } from "./state.js";
 import { pushUndo, snapshotState, undo } from "./undo.js";
 
 export function isEditingText() {
@@ -45,6 +45,7 @@ export function isEditingText() {
 // Undo-Schritt; Tastendrücke ohne Wirkung (ungültige Lage) keinen.
 const NUDGE_UNDO_WINDOW_MS = 500;
 let lastNudgeAt = 0;
+let nudgeBlocked = false;  // Hinweis auf einen abgelehnten Schritt steht noch da
 let lastNudgeUndo = null;  // Undo-Eintrag der laufenden Pfeiltasten-Serie
 let nudgeSeries = null;    // { refs, contents }: mitgenommener Zimmerinhalt, einmal je Serie bestimmt
 
@@ -90,13 +91,22 @@ function nudgeSelection(stepX, stepY) {
   const after = snapshotState();
   // Abgelehnter Schritt (ungültige Lage): bisherigen Rest behalten
   if (after !== before || (!dx && !dy)) nudgeRest = { refs, angle, after, x: exactX - dx, y: exactY - dy };
-  if (after === before) return;  // nichts bewegt: kein Undo-Eintrag
+  if (after === before) {  // nichts bewegt: kein Undo-Eintrag
+    if (dx || dy) {
+      showStatus(status(), t("Hier geht es nicht weiter: Tische müssen in einem Zimmer liegen und dürfen andere Einrichtung nicht überlappen."), "error");
+      nudgeBlocked = true;
+    }
+    return;
+  }
+  if (nudgeBlocked) clearStatus(status());
+  nudgeBlocked = false;
   if (!continuing) {
     pushUndo(before);
     lastNudgeUndo = state.undoStack.at(-1);
   }
   lastNudgeAt = now;
   markDirty(); render(); renderProps(false);
+  announce(itemPosition(state.selected.ref) + (refs.some(isMisplaced) ? `, ${t("ungültige Lage")}` : ""));
 }
 
 export async function init() {
@@ -134,6 +144,13 @@ export async function init() {
     location.href = "/admin/raeume.html";
   });
 
+  // Esc in den Eigenschaften führt zurück zum gewählten Objekt
+  el("props-panel").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !state.selected) return;
+    event.stopPropagation();
+    focusItem(state.selected.ref);  // übernimmt dabei die Eingabe im Feld
+  });
+
   // Ein Klick in den Plan beendet die Eingabe in einem Feld (und übernimmt sie) – sonst
   // gingen Entf und Pfeiltasten weiter an das Feld statt an das gewählte Objekt
   const svg = el("editor-svg");
@@ -157,10 +174,17 @@ export async function init() {
       return;
     }
     if (state.saving || isEditingText()) return;
+    if (event.key === "Escape" && state.selected) {
+      select(null);
+      return;
+    }
+    // Ein anderes als das gewählte Objekt ist angesteuert: Tasten träfen sonst eines, das man nicht meint
+    const focused = focusedItem();
+    const foreign = focused && focused !== state.selected?.ref && !state.multiSelection.some((s) => s.ref === focused);
     // Pfeiltasten verschieben das ausgewählte Objekt (0,1 m; Shift: 0,01 m) –
     // unabhängig vom Fokus, damit die Seite nicht scrollt
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (arrows[event.key] && state.selected) {
+    if (arrows[event.key] && state.selected && !foreign) {
       event.preventDefault();
       const step = event.shiftKey ? 1 : GRID;
       // Bildschirm-Richtung in Welt-Koordinaten drehen: bei gedrehter Ansicht
@@ -174,7 +198,7 @@ export async function init() {
     }
     if (event.key === "Delete") {
       event.preventDefault();
-      deleteSelected();
+      if (!foreign) deleteSelected();
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       undo();

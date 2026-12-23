@@ -42,6 +42,7 @@ läuft damit unverändert in GitHub Actions.
 | `test_editor_zufall.py` | zufällige, wiederholbare Bedienfolgen im Editor (`ZUFALL=von-bis`): Client und Server urteilen gleich, „Rückgängig“ führt exakt zurück |
 | `test_runden_0210.py` | verspätete Antworten, veraltete Formulare, Kontowechsel, Fokus, Sonderfälle im Editor |
 | `test_mobil.py` | Handy: keine Seite breiter als das Display, Plan mit einem Finger verschieben und mit zweien zoomen, Uhrzeitfelder im buchbaren Fenster |
+| `test_barrierefreiheit.py` | jede Seite mit axe-core (WCAG 2.2 AA), Umfluss bei schmalem Fenster, Tastaturbedienung von Plan, Reitern und Editor |
 | `test_texte.py` | HTML in Namen, Räumen, Buchungen, Meldungen … erscheint nur als Text; Fehlermeldung mit Screenshot |
 | `test_konto.py` | Anmeldung, Abmeldung, erzwungener Passwortwechsel |
 | `test_einrasten.py` | bindet `snap_tests.py` ein (magnetisches Einrasten, siehe unten) |

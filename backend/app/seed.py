@@ -86,7 +86,7 @@ def _corridor_layout(prefix: str, room_number: str) -> tuple[dict, list[dict]]:
 
 def _seed_roles(db: Session) -> dict[str, Role]:
     roles = {
-        "Administrator": (tr("Vollzugriff auf alle Funktionen"), list(security.PERMISSIONS)),
+        "Administrator": (tr("Vollzugriff auf alle Funktionen"), [p for p in security.PERMISSIONS if p not in security.OPT_IN_PERMS]),
         "Buchungsverwalter": (
             tr("Darf buchen und Buchungen für Dritte anlegen"),
             ["booking.create", "booking.others", "booking.series"],

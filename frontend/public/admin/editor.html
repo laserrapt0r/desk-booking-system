@@ -9,6 +9,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <a class="skip-link" href="#editor-svg">Zum Raumplan springen</a>
   <header class="site" id="site-header"></header>
 
   <main id="main">
@@ -17,7 +18,7 @@
     <p id="page-status" class="alert" role="status" aria-live="polite"></p>
 
     <div class="card" id="editor-card">
-      <div class="editor-toolbar" role="toolbar" aria-label="Objekte hinzufügen">
+      <div class="editor-toolbar" role="group" aria-label="Objekte hinzufügen">
         <button type="button" data-add="room">+ Zimmer (Raum)</button>
         <button type="button" data-add="desk">+ Schreibtisch</button>
         <button type="button" data-add="meeting">+ Besprechungstisch</button>
@@ -63,6 +64,15 @@
           </div>
         </div>
         <div class="field">
+          <span class="block-label" id="pan-label">Ansicht verschieben</span>
+          <div role="group" aria-labelledby="pan-label">
+            <button type="button" class="secondary small" data-pan="-1,0" aria-label="Nach links">←</button>
+            <button type="button" class="secondary small" data-pan="0,-1" aria-label="Nach oben">↑</button>
+            <button type="button" class="secondary small" data-pan="0,1" aria-label="Nach unten">↓</button>
+            <button type="button" class="secondary small" data-pan="1,0" aria-label="Nach rechts">→</button>
+          </div>
+        </div>
+        <div class="field">
           <span class="block-label">Drehung</span>
           <div role="group" aria-label="Ansicht drehen">
             <button type="button" class="secondary small" id="rotate-left" aria-label="Ansicht nach links drehen">↺</button>
@@ -82,7 +92,7 @@
           Tische nur in Zimmern; Tische, Schränke und Spinde ohne Überlappung.</p>
       </div>
 
-      <div class="editor-toolbar" role="toolbar" aria-label="Editor-Aktionen">
+      <div class="editor-toolbar" role="group" aria-label="Editor-Aktionen">
         <button type="button" class="secondary" id="undo-btn" disabled>↶ Rückgängig (Strg+Z)</button>
         <button type="button" class="secondary" id="duplicate-btn" disabled title="Strg+D">Duplizieren</button>
         <button type="button" class="secondary" id="copy-btn" disabled title="Strg+C">Kopieren</button>
@@ -114,13 +124,20 @@
       <p class="hint">Beim Ziehen rasten Möbel an Kanten und Mitten ihrer Nachbarn sowie an Zimmerwänden ein (<strong>Shift</strong> schaltet das ab).
         <strong>Shift + Ziehen</strong> auf freier Fläche wählt mehrere Objekte mit einem Rahmen aus. Ausgerichtet wird an dem
         durchgehend umrandeten Objekt; ein Klick auf ein anderes der Auswahl macht dieses zum Bezug.</p>
+      <details class="hint">
+        <summary>Bedienung mit der Tastatur</summary>
+        <p id="keyboard-hint">Tab steuert die Objekte im Plan an, Eingabe wählt aus
+        (mit Strg mehrere), nochmals Eingabe führt zu den Eigenschaften und Esc zurück zum Objekt.
+        Esc im Plan hebt die Auswahl auf. Ecken, Winkel und Beschriftungen haben Felder in den Eigenschaften.</p>
+      </details>
+      <p id="editor-live" class="visually-hidden" role="status"></p>
 
       <div class="editor-layout">
         <div class="editor-canvas-wrap">
-          <svg id="editor-svg" class="editor-svg" role="application"
-               aria-label="Raumplan-Bearbeitungsfläche"></svg>
+          <svg id="editor-svg" class="editor-svg" role="application" tabindex="-1"
+               aria-label="Raumplan-Bearbeitungsfläche" aria-describedby="keyboard-hint"></svg>
         </div>
-        <div class="editor-props card" id="props-panel" aria-live="polite">
+        <div class="editor-props card" id="props-panel">
           <h2>Eigenschaften</h2>
           <p class="hint" id="props-empty">Kein Objekt ausgewählt. Klicken Sie ein Objekt im Plan an
             oder fügen Sie über die Werkzeugleiste ein neues hinzu.</p>

@@ -1,6 +1,6 @@
 # Reserva de Mesas – sistema auto-hospedado para hot desking
 
-[English](README.md) · [Deutsch](README.de.md) · **Português (Brasil)**
+[English](README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · **Português (Brasil)**
 
 **Sistema de código aberto para reserva de mesas em escritórios com estações de trabalho
 compartilhadas** (hot desking, desk sharing): a equipe reserva sua mesa em uma planta interativa, e
@@ -13,6 +13,51 @@ alemão, inglês, francês, espanhol, italiano e português (Brasil). Resumo par
 ![Planta com mesas livres, parcialmente ocupadas e ocupadas o dia inteiro](docs/bilder/floor-plan.png)
 
 ![Editor gráfico de plantas com uma sala selecionada e suas propriedades](docs/bilder/floor-plan-editor.png)
+
+## Recursos
+
+### Reservas
+
+- **Planta interativa** com zoom; cada mesa mostra seu status em cor e texto
+- **Visualização em lista** com busca e filtros: dois monitores, dock station, altura regulável, webcam, projetor, sala individual
+- Reserva por dia ou por hora – para si, para colegas ou para visitantes externos
+- **Reservas em série** nos dias da semana escolhidos, a cada uma a quatro semanas, com prévia
+- “Minhas reservas” com cancelamento, **arquivo ou assinatura de calendário**, e-mails de lembrete
+- **Lista de presença** voluntária com número da sala, apagada toda noite
+
+### Editor de plantas
+
+- Desenhe escritórios **em escala**: salas com qualquer número de cantos, corredores, paredes, portas, janelas, móveis – mais de 30 tipos de objeto
+- Arrastar e soltar com **encaixe, linhas-guia, alinhamento e espaçamento uniforme**, também em salas inclinadas
+- Valores exatos em metros e graus, seleção múltipla, copiar e colar, desfazer
+- Verifica a planta: mesas somente dentro de salas, sem móveis sobrepostos
+- **Rascunhos** que só entram no ar ao serem publicados; importação e exportação em JSON
+
+### Unidades e calendário
+
+- Unidades, andares e áreas; cada unidade tem **país, região e fuso horário** próprios
+- **Feriados** de mais de 200 países, além de dias de folga próprios
+- Horários reserváveis, antecedência máxima e limites diários configuráveis
+
+### Administração
+
+- Usuários, **funções com permissões individuais** e mapeamento de grupos do Active Directory
+- **Mesas fixas** para pessoas específicas, catálogo de equipamentos, mesas de reunião
+- **Ocupação** por área e dia da semana, sem dados pessoais
+- Sugestões com votação (opcional, ativável por função), relatos de erro com capturas de tela
+- Servidor de e-mail, inclusive com certificado de cliente; configurações exportáveis e importáveis
+
+### Login
+
+- Contas locais com redefinição de senha por e-mail
+- **Active Directory** via LDAP/LDAPS e **login único do Windows** (Kerberos)
+
+### Segurança, privacidade e acessibilidade
+
+- Hashes de senha com Argon2, sessões no servidor, proteção CSRF, política de segurança de conteúdo restritiva, bloqueio após tentativas malsucedidas
+- Privacidade por padrão: nomes podem ser ocultados, reservas são excluídas 30 dias após o término, nada é carregado de servidores de terceiros
+- Projetado para as **WCAG 2.1 AA** e a BITV 2.0 (a norma alemã de acessibilidade); funciona no computador e no smartphone
+- **Seis idiomas**: português (Brasil), inglês, alemão, francês, espanhol, italiano – selecionáveis por pessoa, função ou instalação
 
 ## Arquitetura
 
@@ -52,49 +97,6 @@ escaninhos por padrão). Você pode alterá-los no editor gráfico, em *Administ
 - Guias do usuário e do administrador em outros idiomas: [inglês](docs/en/), [alemão](docs/), [francês](docs/fr/), [espanhol](docs/es/), [italiano](docs/it/)
 - [Registro de alterações](docs/en/CHANGELOG.md) (em inglês) · [Licenças de terceiros](docs/en/LICENCES.md) (em inglês)
 - [Testes](tests/README.md) (em alemão) – mais de 300 testes automatizados (API, login via LDAP/Kerberos, navegador)
-
-## Principais recursos
-
-- Reserva por dia ou por hora em uma planta interativa com **zoom** (SVG), em uma visualização em
-  lista acessível ou por meio de uma **lista filtrável de salas livres** (ex.: altura regulável, pelo
-  menos 2 monitores)
-- A planta mostra as salas ao longo do corredor, os **monitores sobre as mesas** e um **ícone ↕**
-  para mesas com altura regulável
-- “Minhas reservas” com cancelamento; reserva para outras pessoas (usuários do AD ou pessoas externas)
-- **Reservas em série** com prévia (permissão por função); reservas como **arquivo ou assinatura de
-  calendário**; **ocupação** por área sem dados pessoais
-- Editor gráfico de plantas: **área de desenho que se estende em todas as direções** (ajusta-se
-  automaticamente), **zoom com a roda do mouse e deslocamento com o botão do meio**, salas com
-  **comprimento das paredes em metros** (digitado ou definido **arrastando as paredes, com encaixe**),
-  corredores que **fazem curvas em ângulo** (polilinha), arrastar e soltar, **alças de rotação e de
-  tamanho**, **tecla Del e desfazer (Ctrl+Z)**, escadas/portas/janelas/armários/**escaninhos** em
-  qualquer cor, **dimensões padrão configuráveis**, regras de posicionamento (mesas somente em salas,
-  sem sobreposição), **alinhamento com linhas-guia** e espaçamento uniforme, também em salas
-  inclinadas; exportação/importação em JSON
-- Administração de todos os recursos: usuários, funções/permissões, mapeamento de grupos do AD,
-  LDAP/Kerberos, catálogo de parâmetros, regras de reserva, servidor de e-mail (inclusive com
-  certificado de cliente), e-mails de lembrete
-- **Página inicial**: reservas de hoje com opção de liberar; **lista de presença** para registrar
-  presença ou ausência (opcionalmente com o número da sala); presença automática opcional por reserva
-  (desativada por padrão, horário ajustável, zerada no fim do dia – sem histórico)
-- **Calendário**: o dia de hoje vem pré-selecionado (no fim de semana, a segunda-feira); feriados de
-  mais de 200 países e suas regiões, definidos por unidade; para a Alemanha, também selecionáveis
-  individualmente; é possível cadastrar dias de folga próprios; antecedência máxima padrão de 4 semanas
-- **Várias unidades em países diferentes**: cada unidade tem país, região e fuso horário próprios; as
-  reservas sempre valem no horário local da unidade
-- **Estrutura predial**: unidades (com endereço) → andares ordenáveis → corredores ordenáveis; mesas de
-  reunião (reserváveis ou não), projetores por sala, **mesas fixas** (atribuídas permanentemente a
-  usuários locais/do AD), servidores/copiadoras/armários de material de escritório e ícones de
-  extintor/desfibrilador/primeiros socorros no editor
-- **Contas**: redefinição de senha por e-mail, troca de senha obrigatória no próximo login, atributos
-  LDAP configuráveis (UUID, UPN, nome/sobrenome, nome de exibição, e-mail)
-- **Feedback**: sugestões com votação por 👍; relatos de erro com capturas de tela e acompanhamento de
-  status para administradores; configurações exportáveis e importáveis em JSON
-- Segurança: hashes de senha com Argon2, sessões no servidor (HttpOnly/SameSite), tokens CSRF,
-  parametrização via ORM contra injeção de SQL, CSP restritiva, proteção contra força bruta;
-  **privacidade e segurança por padrão**
-- Projetado para acessibilidade conforme a BITV 2.0 (a norma alemã de acessibilidade) e as WCAG 2.1 AA;
-  responsivo (computadores e smartphones iOS)
 
 ## Desenvolvimento
 

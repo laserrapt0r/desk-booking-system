@@ -1,7 +1,7 @@
 /* Startseite: heutige Reservierungen, Anwesenheit und
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, refocus, showStatus, todayIso } from "../common.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, nameAction, refocus, setText, showStatus, todayIso } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
@@ -23,20 +23,23 @@ export async function loadTodayBookings() {
     }
     box.innerHTML = "";
     const list = document.createElement("ul");
-    list.style.paddingLeft = "1.2rem";
+    list.className = "today-list";
+    list.setAttribute("role", "list"); // ohne Aufzählungspunkte sagt Safari sonst keine Liste an
     for (const b of todays) {
       const item = document.createElement("li");
       const time = fmtBookingTime(b, t("ganzer Tag"));
-      const forWhom = b.for_me ? "" : ` – ${t("für {name}", { name: escapeHtml(b.booked_for) })}`;
+      const forWhom = b.for_me ? "" : ` · ${t("für {name}", { name: escapeHtml(b.booked_for) })}`;
       const place = b.zimmer ? t("Raum {room}", { room: escapeHtml(b.zimmer) })
         : t("Bereich {area}", { area: escapeHtml(b.room_number) });
-      item.innerHTML = `${place}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
+      item.innerHTML = `<div class="today-text"><strong>${escapeHtml(b.desk_name)}</strong> <span>${place}</span>
+        <div class="hint">${escapeHtml(time)}${forWhom}</div></div>`;
       list.appendChild(item);
       if (!b.can_cancel) continue;
       const release = document.createElement("button");
       release.type = "button";
-      release.className = "small danger";
+      release.className = "small danger outline";
       release.textContent = t("Freigeben");
+      nameAction(release, `${b.desk_name}, ${time}`);
       release.addEventListener("click", async () => {
         if (!confirm(t("Reservierung für {desk} ({time}) freigeben?", { desk: b.desk_name, time }))) return;
         try {
@@ -77,7 +80,7 @@ export async function loadPresence() {
         ? t("Sie sind als anwesend gebucht (Raum {room}).", { room: data.me.room_number })
         : t("Sie sind als anwesend gebucht.");
     }
-    el("presence-me").textContent = mine;
+    setText(el("presence-me"), mine);
     // Nur die jeweils sinnvolle Aktion anbieten:
     // anwesend buchen nur wenn abwesend, abwesend buchen nur wenn anwesend
     el("presence-in").hidden = present;
@@ -105,6 +108,7 @@ export function setupRoomAutocomplete() {
 
   function close() {
     listEl.hidden = true;
+    setText(el("room-ac-status"), "");
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
   }
@@ -121,23 +125,28 @@ export function setupRoomAutocomplete() {
     input.setAttribute("aria-activedescendant", options[next].id);
   }
 
+  /** Hinweis statt Vorschlägen: in der Liste zu sehen, vorgelesen aus der Statuszeile. */
+  function showNote(text) {
+    listEl.innerHTML = `<li class="ac-empty" aria-hidden="true">${text}</li>`;
+    listEl.hidden = false;
+    input.setAttribute("aria-expanded", "false");
+    setText(el("room-ac-status"), text);
+  }
+
   function renderOptions() {
     input.removeAttribute("aria-activedescendant");
     const query = input.value.trim().toLowerCase();
     if (!state.roomNumbers.length) {
       // Keine Datenbasis: erklären statt schweigen
-      listEl.innerHTML = `<li class="ac-empty" aria-disabled="true">${t("Keine Raumnummern vorhanden – im Raumeditor je Zimmer eine Raumnummer vergeben.")}</li>`;
-      listEl.hidden = false;
-      input.setAttribute("aria-expanded", "true");
+      showNote(t("Keine Raumnummern vorhanden – im Raumeditor je Zimmer eine Raumnummer vergeben."));
       return;
     }
     const matches = state.roomNumbers.filter((n) => n.toLowerCase().includes(query));
     if (!matches.length) {
-      listEl.innerHTML = `<li class="ac-empty" aria-disabled="true">${t("Keine passende Raumnummer.")}</li>`;
-      listEl.hidden = false;
-      input.setAttribute("aria-expanded", "true");
+      showNote(t("Keine passende Raumnummer."));
       return;
     }
+    setText(el("room-ac-status"), "");
     listEl.innerHTML = matches
       .map((n, i) => `<li role="option" id="room-ac-${i}" aria-selected="false">${escapeHtml(n)}</li>`)
       .join("");

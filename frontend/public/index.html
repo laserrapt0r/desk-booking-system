@@ -28,7 +28,7 @@
           anwesend ist (für Smalltalk oder gemeinsame Pausen). Die Anwesenheit wird
           nicht dauerhaft gespeichert und ist nicht auswertbar.</p>
         <p id="presence-audience" class="hint"></p>
-        <p id="presence-me" class="hint"></p>
+        <p id="presence-me" class="hint" role="status"></p>
         <p id="presence-status" class="alert" role="alert" aria-live="assertive"></p>
         <div class="presence-controls">
           <div class="field autocomplete" id="presence-room-field">
@@ -36,7 +36,8 @@
             <input type="text" id="presence-room" maxlength="64" class="w-65"
                    autocomplete="off" role="combobox" aria-expanded="false"
                    aria-autocomplete="list" aria-controls="room-ac-list">
-            <ul id="room-ac-list" class="ac-list" role="listbox" hidden></ul>
+            <ul id="room-ac-list" class="ac-list" role="listbox" aria-label="Raumnummern" hidden></ul>
+            <p id="room-ac-status" class="visually-hidden" role="status"></p>
           </div>
           <button type="button" id="presence-in" hidden>Als anwesend buchen</button>
           <button type="button" class="secondary" id="presence-out" hidden>Als abwesend buchen</button>
@@ -57,6 +58,7 @@
     </div>
 
     <div class="card">
+      <h2 class="mt-0">Schreibtisch auswählen</h2>
       <div class="plan-toolbar">
         <div class="field">
           <label for="booking-date">Datum</label>
@@ -75,6 +77,7 @@
 
       <div class="room-tabs" id="room-tabs" role="tablist" aria-label="Räume"></div>
 
+      <div id="room-panel" role="tabpanel">
       <div id="plan-view">
         <p id="room-info" class="hint"></p>
         <div class="plan-toolbar">
@@ -85,6 +88,15 @@
               <span id="zoom-level" aria-live="polite">100 %</span>
               <button type="button" class="secondary small" id="zoom-in" aria-label="Vergrößern">+</button>
               <button type="button" class="secondary small" id="zoom-reset">100 %</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="block-label" id="pan-label">Ansicht verschieben</span>
+            <div role="group" aria-labelledby="pan-label">
+              <button type="button" class="secondary small" data-pan="-1,0" aria-label="Nach links">←</button>
+              <button type="button" class="secondary small" data-pan="0,-1" aria-label="Nach oben">↑</button>
+              <button type="button" class="secondary small" data-pan="0,1" aria-label="Nach unten">↓</button>
+              <button type="button" class="secondary small" data-pan="1,0" aria-label="Nach rechts">→</button>
             </div>
           </div>
         </div>
@@ -143,6 +155,7 @@
             <label for="filter-webcam">Webcam</label>
           </div>
         </div>
+        <p id="desk-search-empty" class="hint" role="status"></p>
         <div class="table-wrap">
           <table id="desk-table">
             <caption class="visually-hidden">Alle Schreibtische im gewählten Bereich</caption>
@@ -158,7 +171,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <p id="desk-search-empty" class="hint" hidden>Keine Schreibtische passen zur Suche.</p>
+      </div>
       </div>
     </div>
   </main>
@@ -215,7 +228,7 @@
             <input type="checkbox" id="series-skip" checked>
             <label for="series-skip">Feiertage auslassen</label>
           </div>
-          <div id="series-preview" aria-live="polite"></div>
+          <div id="series-preview"><p id="series-summary" role="status"></p><div id="series-list"></div></div>
         </div>
       </fieldset>
       <fieldset id="for-whom-box" hidden>
@@ -233,8 +246,9 @@
           <input type="search" id="user-search" autocomplete="off"
                  aria-describedby="user-search-hint">
           <span class="hint" id="user-search-hint">Mindestens 2 Zeichen eingeben</span>
-          <div id="user-results" role="listbox" aria-label="Suchergebnisse"></div>
-          <p id="user-selected" class="hint"></p>
+          <p id="user-count" class="hint" role="status"></p>
+          <div id="user-results" role="group" aria-label="Suchergebnisse"></div>
+          <p id="user-selected" class="hint" role="status"></p>
         </div>
         <div class="checkbox-row">
           <input type="radio" name="for-whom" id="for-extern" value="extern">
@@ -242,7 +256,7 @@
         </div>
         <div class="field" id="extern-box" hidden>
           <label for="extern-name">Name der externen Person</label>
-          <input type="text" id="extern-name" maxlength="255">
+          <input type="text" id="extern-name" maxlength="255" aria-required="true">
         </div>
       </fieldset>
       <fieldset id="auto-presence-box">

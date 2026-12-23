@@ -2,7 +2,7 @@
  *  Objekts (Büromittelschrank, Spind) mit, wenn das Element selbst
  *  verschoben wird. */
 import { showStatus } from "../common.js";
-import { lineIntersection, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
+import { lineIntersection, midPt, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
 import { t } from "../i18n.js";
 import { FREE_LABEL_TYPES } from "../object-types.js";
 import { syncRoomBBox } from "./placement.js";
@@ -61,7 +61,8 @@ export function applyWallLength(item, index, meters) {
     item.w = points[2].x - points[0].x;
     item.h = points[2].y - points[0].y;
   }
-  markDirty(); render(); renderProps();
+  markDirty(); render();
+  renderProps(false);  // Zahl der Wände bleibt: Felder nicht neu aufbauen, der Fokus ginge verloren
 }
 
 /** Fehlende Drehung (Grad) der auslaufenden Wand bis zum gewünschten Innenwinkel. */
@@ -162,4 +163,55 @@ export function dragRoomCorner(item, index, pos, magnetOff = false) {
     ? { x: snap(pos.x), y: snap(pos.y) }
     : snapPointToAxes(pos, item.points, index, item);
   syncRoomBBox(item);
+}
+
+/** Ecke entfernen; das Zimmer bleibt geschlossen. */
+export function removeCorner(item, index) {
+  if (roomCorners(item).length <= 3) {
+    showStatus(status(), t("Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen."), "error");
+    return;
+  }
+  pushUndo();
+  if (!roomPolygon(item)) item.points = roomCorners(item);  // Rechteck: vier Ecken
+  item.points.splice(index, 1);
+  shiftCornerAngles(item, { removed: index });
+  syncRoomBBox(item);
+  markDirty(); render(); renderProps();
+}
+
+/** Neue Ecke auf der Wand nach Ecke `index`, ohne Angabe in ihrer Mitte. */
+export function insertCorner(item, index, vertex = null) {
+  const corners = roomCorners(item);
+  const mid = midPt(corners[index], corners[(index + 1) % corners.length]);
+  pushUndo();
+  if (!roomPolygon(item)) item.points = corners;
+  item.points.splice(index + 1, 0, vertex || { x: snap(mid.x), y: snap(mid.y) });
+  shiftCornerAngles(item, { inserted: index + 1 });
+  syncRoomBBox(item);
+  markDirty();
+}
+
+/** Innenwinkel einer Ecke fest vorgeben. Rückgabe: false, wenn er nicht möglich ist (mit Meldung). */
+export function fixCornerAngle(item, index, value) {
+  const trial = structuredClone(item);
+  const possible = applyCornerAngle(trial, index, value);
+  if (!possible || (roomPolygon(trial) && polygonSelfIntersects(trial.points))) {
+    showStatus(status(), possible ? t("Mit diesem Winkel würden sich die Wände des Zimmers überschneiden.")
+      : t("Dieser Winkel ist nicht möglich, solange die Winkel anderer Ecken fest vorgegeben sind. Bitte erst eine davon auf „Automatisch“ stellen."), "error");
+    return false;
+  }
+  pushUndo();
+  if (!item.corner_angles) item.corner_angles = {};
+  item.corner_angles[index] = value;
+  applyCornerAngle(item, index, value);
+  markDirty(); render(); renderProps();  // Rechteck wird zur freien Form
+  return true;
+}
+
+/** Vorgabe des Eckwinkels aufheben. */
+export function releaseCornerAngle(item, index) {
+  if (item.corner_angles?.[index] == null) return;
+  pushUndo();
+  delete item.corner_angles[index];
+  markDirty(); render(); renderProps();
 }

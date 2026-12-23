@@ -6,11 +6,11 @@
    Module: state (Zustand), plan (Raumplan & Tooltips), list (Liste),
    dialog (Buchungsdialog), presence (heutige Reservierungen, Anwesenheit). */
 import { api } from "../api.js";
-import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso, zoneNote } from "../common.js";
+import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso, zoneNote, setupTabs } from "../common.js";
 import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
-import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updateSymbolLegend, zoomPlanAt } from "./plan.js";
+import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updateSymbolLegend, zoomPlanAt, panPlan } from "./plan.js";
 import { loadPresence, loadRoomNumbers, loadTodayBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
 import { roomZone, settings, state, status } from "./state.js";
 
@@ -172,6 +172,7 @@ export function renderRoomTabs() {
     });
     tabs.appendChild(button);
   });
+  setupTabs(tabs, el("room-panel"));
 }
 
 export function setupControls() {
@@ -200,6 +201,9 @@ export function setupControls() {
   el("zoom-in").addEventListener("click", () => zoomCenter(1 / 1.25));
   el("zoom-out").addEventListener("click", () => zoomCenter(1.25));
   el("zoom-reset").addEventListener("click", fitPlanView);
+  for (const button of document.querySelectorAll("[data-pan]")) {
+    button.addEventListener("click", () => panPlan(...button.dataset.pan.split(",").map(Number)));
+  }
   // Zoom nur mit Strg (bzw. Cmd) + Mausrad: ohne Taste scrollt die Seite normal
   el("plan-svg").addEventListener("wheel", (event) => {
     if (!event.ctrlKey && !event.metaKey) return;

@@ -43,21 +43,27 @@ Los permisos se conceden mediante **roles**:
 | Reservar para otras personas (usuarios de AD y externos) | Crear reservas para usuarios de AD y personas externas (solo tiene efecto junto con «Reservar escritorios») |
 | Crear reservas en serie (además de reservar) | Reservar varias fechas a la vez (solo tiene efecto junto con «Reservar escritorios»). Inicialmente incluido en todos los roles |
 | Ver la lista de presencia (solo necesario si está limitada a roles autorizados) | Solo es relevante si la lista está limitada a roles autorizados (sección 6) |
+| Ver y enviar sugerencias y votar sobre ellas | Muestra el apartado «Sugerencias» en la página Feedback. **Inicialmente no está incluido en ningún rol** |
 | Gestionar zonas, escritorios y el editor de salas; ver y anular todas las reservas | Mantener pasillos/zonas, salas y escritorios; **además, ver todas las reservas con nombres** (aunque «Mostrar quién ha reservado un escritorio» esté desactivado) **y anularlas** |
 | Gestionar usuarios, roles y asignaciones de grupos de AD | Gestión de usuarios y permisos |
 | Gestionar la configuración del sistema (reservas, LDAP, correo, parámetros) | Reglas de reserva, LDAP, correo, parámetros; además, informes de errores y sugerencias |
 
 Los roles predefinidos son **Administrador**, **Gestor de reservas** y **Usuario** (roles del sistema: no se
-pueden eliminar ni renombrar y, salvo «Crear reservas en serie», sus permisos solo se pueden ampliar, no
+pueden eliminar ni renombrar y, salvo «Crear reservas en serie» y el permiso para sugerencias, sus permisos solo se pueden ampliar, no
 retirar, ya que se hace referencia a ellos por su nombre, p. ej., como rol predeterminado para usuarios de AD).
 Se pueden definir roles propios libremente. Solo puede renombrar un rol quien tenga a su vez todos los permisos
 de administración de ese rol; el rol configurado como predeterminado para usuarios de AD no se puede eliminar ni
 renombrar (elija antes otro rol predeterminado).
 
 **Desactivar las reservas en serie:** quite la marca de «Crear reservas en serie» en los roles correspondientes;
-es el único permiso que también se puede retirar a los roles del sistema. Los permisos de varios roles se suman:
+también es posible en los roles del sistema. Los permisos de varios roles se suman:
 quien tenga el permiso a través de cualquiera de sus roles puede reservar series. Las fechas ya reservadas se
 mantienen.
+
+**Activar las sugerencias:** las sugerencias están desactivadas al principio, también tras actualizar desde una versión
+anterior. Marque «Ver y enviar sugerencias y votar sobre ellas» en los roles que deban utilizarlas. El rol
+Administrador también lo necesita para gestionarlas. Sin este permiso, la página Feedback solo muestra el apartado
+para informar de errores. Las sugerencias y los votos existentes se conservan.
 
 **Fijar el idioma:** en el formulario del rol se puede establecer un idioma para todos los usuarios del rol. Se
 aplica a la interfaz, a los correos y a la suscripción al calendario, y la selección en el perfil queda bloqueada.
@@ -283,6 +289,12 @@ definen en la opción de menú *Objetos*.
 - **Deshacer:** **Ctrl+Z** o el botón «↶ Deshacer» (hasta 60 pasos).
 - **Teclado:** los objetos seleccionados se mueven **0,1 m** con las teclas de flecha y **0,01 m con Mayús** (ajuste
   fino); todos los valores se pueden editar también como números.
+  **Tab** recorre los objetos del plano, **Intro** selecciona (varios con **Ctrl**), otra pulsación de Intro lleva a
+  las propiedades y **Esc** devuelve al objeto; en el plano, Esc anula la selección. Los botones de flecha del plano
+  también desplazan el encuadre.
+- **Sin ratón:** en **Esquinas**, dentro de las propiedades de una sala, se ajustan la posición y el ángulo de cada
+  esquina («Automático» libera un ángulo fijo), se insertan esquinas y se quitan. La **posición del rótulo** y la
+  **esquina para el ramal** de un tramo de pasillo también son campos.
 - **Girar la vista** (solo la representación; los rótulos siguen siendo legibles): con los botones **↺/↻**, la vista
   gira en pasos de 15°; el ángulo también se puede **introducir libremente como número** («Restablecer» vuelve a 0°).
   Con la vista girada, los **objetos nuevos se insertan según el ángulo de giro**, el **zoom se aplica correctamente en
@@ -437,7 +449,7 @@ la página de reservas.
 En *Informes de errores* se ven todos los informes de los usuarios con descripción, pasos para reproducir el error y capturas de
 pantalla adjuntas. Además, puede **añadir comentarios** a cada informe (historial con fecha, hora y autor); quien informó del error ve
 estas respuestas en Feedback → «Mis informes». El **estado** se cambia en cada informe: **nuevo → en curso → resuelto**. Las sugerencias
-se gestionan directamente en la página *Feedback* (marcar como implementada o eliminar).
+se gestionan directamente en la página *Feedback* (marcar como implementada o eliminar), siempre que su rol incluya el permiso para sugerencias.
 
 ## 7. LDAP / Active Directory y SSO
 

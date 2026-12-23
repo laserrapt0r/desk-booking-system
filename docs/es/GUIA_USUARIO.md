@@ -176,6 +176,7 @@ En **Feedback** puede:
 
 - Enviar **sugerencias** y votar con **👍** por las de otras personas (un voto por sugerencia; con otro
   clic se retira el voto). Las sugerencias implementadas aparecen en verde al final de la lista.
+  Este apartado solo se ve si la administración lo ha activado para su rol.
 - **Informar de un error** con una descripción, los pasos para reproducirlo y **capturas de pantalla**
   adjuntas; debajo verá el estado de sus informes. Con un **clic en la fila de un informe** se muestra u
   oculta la descripción enviada junto con los pasos; ahí aparecen también las **respuestas de la
@@ -187,10 +188,14 @@ El sistema está diseñado para ser accesible (BITV 2.0, la normativa alemana de
 WCAG 2.1 AA):
 
 - Todas las funciones se pueden utilizar **con el teclado**; en el plano, se llega a los escritorios con
-  la tecla Tab y se seleccionan con Intro o la barra espaciadora.
+  la tecla Tab y se seleccionan con Intro o la barra espaciadora. El plano se desplaza hasta el escritorio
+  enfocado y muestra sus datos; **Esc** los oculta.
+- El plano ampliado también se puede desplazar **sin arrastrar**, con los botones de flecha del plano.
 - La **vista de lista** es una alternativa completa al plano gráfico.
 - El estado de ocupación nunca se transmite solo mediante el color, sino siempre también como **texto**;
   los lectores de pantalla leen los mensajes automáticamente.
+- Si un dato no es válido, el cursor pasa al campo afectado. Los campos obligatorios llevan un **asterisco (*)**.
+- En el perfil, el idioma solo cambia con **«Aplicar idioma»**, no al recorrer las opciones.
 
 ## 6. Preguntas frecuentes
 

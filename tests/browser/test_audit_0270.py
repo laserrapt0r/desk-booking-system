@@ -117,7 +117,7 @@ def test_neue_suche_hebt_auswahl_auf(oeffne, neuer_benutzer):
 @pytest.mark.parametrize("sprache", ["it", "pt"])
 def test_erneut_speichern_nach_neuer_anmeldung(oeffne, neuer_benutzer, sprache):
     """Die Oberfläche erkannte den Fehler am Wortanfang „CSRF“, der in diesen Sprachen anders lautet."""
-    konto = neuer_benutzer(rechte=["booking.create"])
+    konto = neuer_benutzer(rechte=["booking.create", "feedback.features"])
     client = anmelden(*konto)
     assert client.put("/api/me/language", json={"language": sprache}).ok
     page = oeffne(client, "/feedback.html")

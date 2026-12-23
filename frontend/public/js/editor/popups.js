@@ -1,19 +1,16 @@
 /* Schwebende Bedienelemente: Kontextmenü, Wandlängen-Feld,
    Eckwinkel-Feld und Grad-Anzeige beim Drehen. */
-import { compareNames, showStatus } from "../common.js";
+import { compareNames } from "../common.js";
 import { t } from "../i18n.js";
-import { cornerInteriorAngle, midPt, polygonSelfIntersects, roomCorners, roomPolygon } from "../geometry.js";
+import { cornerInteriorAngle, midPt, roomCorners, roomPolygon } from "../geometry.js";
 import { hasClipboard, pasteClipboard } from "./group.js";
 import { svgPoint, worldToScreen } from "./camera.js";
 import { addObject } from "./objects.js";
-import { syncRoomBBox } from "./placement.js";
-import { renderProps } from "./props-panel.js";
-import { render } from "./render.js";
-import { applyCornerAngle, applyWallLength, fixedCornerAngle, shiftCornerAngles } from "./rooms.js";
+import { focusItem, focusedItem, render } from "./render.js";
+import { applyWallLength, fixCornerAngle, fixedCornerAngle, insertCorner, releaseCornerAngle } from "./rooms.js";
 import { select } from "./selection.js";
 import { nearestRoomEdge } from "./snapping.js";
-import { GRID, markDirty, snap, state, status, toM } from "./state.js";
-import { pushUndo } from "./undo.js";
+import { GRID, snap, state, toM } from "./state.js";
 
 let contextMenuEl = null;
 
@@ -59,12 +56,7 @@ export function setupContextMenu(svg) {
     const { room: roomEl, index } = edgeTarget;
     const vertex = newVertex(edgeTarget);
     if (!vertex) return;
-    pushUndo();
-    if (!roomPolygon(roomEl)) roomEl.points = roomCorners(roomEl);
-    roomEl.points.splice(index + 1, 0, vertex);
-    shiftCornerAngles(roomEl, { inserted: index + 1 });
-    syncRoomBBox(roomEl);
-    markDirty();
+    insertCorner(roomEl, index, vertex);
     select({ kind: "element", ref: roomEl });
   });
   menu.appendChild(vertexItem);
@@ -81,6 +73,7 @@ export function setupContextMenu(svg) {
 
   const title = document.createElement("div");
   title.className = "context-title";
+  title.setAttribute("role", "presentation");
   title.textContent = t("Hier hinzufügen:");
   menu.appendChild(title);
   // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent),
@@ -100,7 +93,24 @@ export function setupContextMenu(svg) {
   }
 
   const hide = () => { menu.hidden = true; };
+  // Tastatur: Pfeile, Pos1 und Ende wandern durch das Menü, Esc und Tab schließen es
+  let returnTo = null;
+  menu.addEventListener("keydown", (event) => {
+    event.stopPropagation();  // sonst verschöben die Pfeiltasten das gewählte Objekt
+    const items = [...menu.querySelectorAll('[role="menuitem"]:not([hidden])')];
+    const index = items.indexOf(document.activeElement);
+    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      items[(next + items.length) % items.length].focus();
+    } else if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      hide();
+      focusItem(returnTo);
+    }
+  });
   svg.addEventListener("contextmenu", (event) => {
+    returnTo = focusedItem();
     event.preventDefault();
     target = svgPoint(event);
     // Nahe einer Zimmerwand? Dann "Eckpunkt hinzufügen" anbieten
@@ -120,6 +130,7 @@ export function setupContextMenu(svg) {
     const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
     menu.style.left = `${Math.max(4, x)}px`;
     menu.style.top = `${Math.max(4, y)}px`;
+    menu.querySelector('[role="menuitem"]:not([hidden])').focus({ preventScroll: true });
   });
   document.addEventListener("click", hide);
   // Klicks in den Plan zeichnen ihn neu – dann kommt oben kein „click“ an
@@ -246,20 +257,8 @@ export function showCornerEditor(item, index) {
     const value = Number(input.value);
     if (!Number.isFinite(value) || value < 1 || value > 359) return;
     if (index >= roomCorners(item).length || fixedCornerAngle(item, index) === value) return;
-    const trial = structuredClone(item);
-    const possible = applyCornerAngle(trial, index, value);
-    if (!possible || (roomPolygon(trial) && polygonSelfIntersects(trial.points))) {
-      showStatus(status(), possible ? t("Mit diesem Winkel würden sich die Wände des Zimmers überschneiden.")
-        : t("Dieser Winkel ist nicht möglich, solange die Winkel anderer Ecken fest vorgegeben sind. Bitte erst eine davon auf „Automatisch“ stellen."), "error");
-      refresh();  // bisherigen Wert wieder anzeigen
-      return;
-    }
-    pushUndo();
-    if (!item.corner_angles) item.corner_angles = {};
-    item.corner_angles[index] = value;
-    applyCornerAngle(item, index, value);
-    markDirty(); render(); renderProps();  // Rechteck wird zur freien Form
-    refresh();
+    fixCornerAngle(item, index, value);
+    refresh();  // abgelehnt: bisherigen Wert wieder anzeigen
   };
   input.onkeydown = (event) => {
     if (event.key === "Escape") hideCornerEditor();
@@ -270,10 +269,7 @@ export function showCornerEditor(item, index) {
     }
   };
   cornerEditorEl.querySelector("#corner-editor-auto").onclick = () => {
-    if (item.corner_angles?.[index] == null) return;
-    pushUndo();
-    delete item.corner_angles[index];
-    markDirty(); render(); renderProps(false);
+    releaseCornerAngle(item, index);
     refresh();
   };
   const screen = worldToScreen(points[index]);

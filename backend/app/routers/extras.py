@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .. import clock, config, geometry, holidays as holidays_mod, settings_service
 from ..db import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, require_perms
 from ..fields import Title
 from ..i18n import fmt_date, fmt_datetime, tr
 from ..models import Booking, BugReport, BugReportImage, FeatureRequest, FeatureVote, Location, Presence, Room, User
@@ -166,6 +166,7 @@ def set_presence(
 
 
 # --- Featurewünsche mit Voting -------------------------------------------------
+# Aus, solange keine Rolle das Recht feedback.features hat
 
 class FeaturePayload(BaseModel):
     title: Title
@@ -186,7 +187,7 @@ def _feature_dict(f: FeatureRequest, user: User) -> dict:
 
 
 @router.get("/features")
-def list_features(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def list_features(db: Session = Depends(get_db), user: User = Depends(require_perms("feedback.features"))):
     features = db.scalars(select(FeatureRequest)).all()
     # Offene Wünsche nach Stimmen sortiert; umgesetzte ganz unten
     features.sort(key=lambda f: (f.done, -len(f.votes), f.created_at))
@@ -197,7 +198,7 @@ def list_features(db: Session = Depends(get_db), user: User = Depends(get_curren
 def create_feature(
     payload: FeaturePayload,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_perms("feedback.features")),
 ):
     feature = FeatureRequest(user_id=user.id, title=payload.title,
                              description=payload.description.strip())
@@ -208,7 +209,7 @@ def create_feature(
 
 @router.post("/features/{feature_id}/vote")
 def vote_feature(feature_id: int, db: Session = Depends(get_db),
-                 user: User = Depends(get_current_user)):
+                 user: User = Depends(require_perms("feedback.features"))):
     feature = db.get(FeatureRequest, feature_id)
     if feature is None:
         raise HTTPException(status_code=404, detail=tr("Featurewunsch nicht gefunden."))
@@ -225,7 +226,7 @@ def vote_feature(feature_id: int, db: Session = Depends(get_db),
 
 @router.delete("/features/{feature_id}/vote")
 def unvote_feature(feature_id: int, db: Session = Depends(get_db),
-                   user: User = Depends(get_current_user)):
+                   user: User = Depends(require_perms("feedback.features"))):
     feature = db.get(FeatureRequest, feature_id)
     if feature is None:
         raise HTTPException(status_code=404, detail=tr("Featurewunsch nicht gefunden."))

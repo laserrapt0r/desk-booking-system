@@ -165,7 +165,7 @@ Under **Feedback** you can:
 
 - Submit **feature requests** and use **👍** to vote for other people's requests (one vote per
   request; click again to withdraw it). Completed requests appear in green at the end of the
-  list.
+  list. You only see this section if your administrators have enabled it for your role.
 - **Report a bug** with a description, steps to reproduce it and attached **screenshots**. The
   status of your reports is shown below. **Click a report's row** to show or hide the
   description and steps you submitted – this is also where you will find the
@@ -177,10 +177,14 @@ The system is designed to be accessible (BITV 2.0, the German accessibility regu
 WCAG 2.1 AA):
 
 - Everything can be operated **by keyboard**; on the floor plan, use the Tab key to reach the
-  desks and Enter or Space to select one.
+  desks and Enter or Space to select one. The plan moves the focused desk into view and shows
+  its details; **Esc** hides them.
+- You can move an enlarged plan **without dragging**, using the arrow buttons on the plan.
 - The **list view** is a full alternative to the graphical plan.
 - Availability is never conveyed by colour alone, but always as **text** too; messages are
   announced to screen readers.
+- If an entry is invalid, the focus moves to the field concerned. Required fields are marked with an **asterisk (*)**.
+- The language in your profile only changes when you select **"Apply language"**, not while you browse the options.
 
 ## 6. Frequently asked questions
 

@@ -1,6 +1,6 @@
 /* Feedback-Seite: Featurewünsche mit Voting (👍) und Fehlermeldungen mit Screenshots. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, guard, appendUpload, clearStatus, refocus } from "./common.js";
+import { initShell, showStatus, escapeHtml, guard, appendUpload, clearStatus, nameAction, refocus } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -23,8 +23,8 @@ async function loadFeatures() {
       <div class="flex-start-row">
         <div>
           <button type="button" class="secondary${feature.my_vote ? " vote-active" : ""}" aria-pressed="${feature.my_vote}"
-                  aria-label="${t("Für '{title}' stimmen (aktuell {n} Stimmen)", { title: escapeHtml(feature.title), n: feature.votes })}"
-                  data-vote="${feature.id}" data-voted="${feature.my_vote}">👍 ${feature.votes}</button>
+                  data-vote="${feature.id}" data-voted="${feature.my_vote}"><span aria-hidden="true">👍 ${feature.votes}</span><span
+                  class="visually-hidden">${t("Für '{title}' stimmen (aktuell {n} Stimmen)", { title: escapeHtml(feature.title), n: feature.votes })}</span></button>
         </div>
         <div class="flex-spacer">
           <strong>${escapeHtml(feature.title)}</strong>
@@ -32,7 +32,7 @@ async function loadFeatures() {
           <div class="keep-lines">${escapeHtml(feature.description)}</div>
           <div class="hint">${t("von {name} am {date}", { name: escapeHtml(feature.created_by), date: escapeHtml(feature.created_at) })}</div>
         </div>
-        <div data-admin-actions="${feature.id}" data-done="${feature.done}"></div>
+        <div data-admin-actions="${feature.id}" data-done="${feature.done}" data-title="${escapeHtml(feature.title)}"></div>
       </div>`;
     list.appendChild(item);
   }
@@ -55,6 +55,8 @@ async function loadFeatures() {
       deleteButton.style.marginLeft = "0.3rem";
       deleteButton.dataset.deleteFeature = id;
       deleteButton.textContent = t("Löschen");
+      nameAction(doneButton, box.dataset.title);
+      nameAction(deleteButton, box.dataset.title);
       box.append(doneButton, deleteButton);
     });
   }
@@ -181,7 +183,9 @@ async function init() {
   setupForms();
   me = await initShell("feedback");
   setupFeatureActions(document.getElementById("feature-list"));
-  await Promise.all([loadFeatures(), loadMyBugs()]);
+  const features = me.user.permissions.includes("feedback.features");
+  document.getElementById("feature-card").hidden = !features;
+  await Promise.all([features && loadFeatures(), loadMyBugs()]);
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

@@ -32,7 +32,7 @@ API-Endpunkte, Datenmodell, Einstellungsschlüssel und Austauschformate.
 raumbuchungssystem/
 ├── docker-compose.yml        # Orchestrierung der drei Container
 ├── .env / .env.example       # Secrets (DB-Passwort, Secret-Key, Admin-Startpasswort)
-├── README.md / README.de.md  # Projektseite auf Englisch / Deutsch
+├── README.md               # Projektseite (Englisch); README.de|fr|es|it|pt-BR.md: weitere Sprachen
 ├── docs/                     # Anforderungen, User Stories, Handbücher, diese Referenz; Fassungen in docs/en/, fr/, es/, it/, pt/
 ├── .github/
 │   ├── workflows/tests.yml        # CI: API-, Browser-, Upgrade- und LDAP-/Kerberos-Tests
@@ -147,7 +147,9 @@ Konstanten: `APP_NAME`, `APP_VERSION`, `DATABASE_URL`, `DATABASE_PASSWORD`, `INI
 
 ### 3.4 `security.py`
 - `PERMISSIONS` – Berechtigungskatalog:
-  `booking.create`, `booking.others`, `booking.series`, `presence.view`, `admin.rooms`, `admin.users`, `admin.settings`.
+  `booking.create`, `booking.others`, `booking.series`, `presence.view`, `admin.rooms`, `admin.users`, `admin.settings`,
+  `feedback.features`. `REVOCABLE_PERMS`: auch Systemrollen entziehbar (`booking.series`, `feedback.features`);
+  `OPT_IN_PERMS`: in keiner Rolle vorgegeben, auch nicht beim Administrator (`feedback.features`).
 - `hash_password()` / `verify_password()` – Argon2id, höchstens 4 gleichzeitig
   (Semaphore gegen Speicherspitzen); `burn_verify()` prüft bei unbekannten bzw.
   nicht lokalen Konten gegen einen Wegwerf-Hash (gleiche Laufzeit).
@@ -609,7 +611,7 @@ vergebenen Zimmer-Raumnummern → 422 mit Fehlermeldung bei unbekannter Nummer;
 leer = ohne Raumangabe), `GET /api/room-numbers` (sortierte Liste der vergebenen
 Zimmer-Raumnummern, speist das Autocomplete-`datalist` der Anwesenheitsbuchung;
 UI zeigt zustandsabhängig nur die passende Schaltfläche an), `GET|POST /api/features`,
-`POST|DELETE /api/features/{id}/vote`, `POST /api/bugreports` (multipart, max.
+`POST|DELETE /api/features/{id}/vote` (Recht `feedback.features`), `POST /api/bugreports` (multipart, max.
 5 Bilder à 5 MB), `GET /api/bugreports/mine` (inkl. `description`/`steps`/`comments`
 für die aufklappbaren Meldungszeilen der Feedback-Seite; Kommentare stammen von
 `POST /api/admin/bugreports/{id}/comments`). — `routers/auth.py`: `POST /auth/password-reset/request`
@@ -747,7 +749,7 @@ End-to-End-Tests (pytest + requests) gegen das laufende System – Details in
 - `test_extras.py` – Standorte und Stockwerke, Anwesenheit, Feiertage, feste Plätze, Besprechungstische,
   Einstellungs-Export/-Import, Feedback; `test_regression_fuzz.py` – unspeicherbare Zeichen, Wettläufe, Randwerte.
 - `browser/` – die Oberfläche in Chromium (Playwright): Buchen, Serien, Standorte, Konto, Handy, alle Seiten,
-  Übersetzungen und der Raumeditor (`test_editor*.py`, `test_ausrichten.py`, `test_einrasten.py`).
+  Übersetzungen, Barrierefreiheit (axe-core) und der Raumeditor (`test_editor*.py`, `test_ausrichten.py`, `test_einrasten.py`).
 - `integration/` – LDAP gegen OpenLDAP, Anmeldung gegen Samba-AD, Kerberos-SSO mit echten Tickets.
 - `test_free_rooms.py` – Liste freier Zimmer: Grundfunktion, Stundenfenster,
   Bool-/Zahlen-Filter, unbekannter Filter → 422.

@@ -44,20 +44,26 @@ Permissions are granted through **roles**:
 | Book for other people (AD users and external guests) | Create bookings for AD users and external people (only effective together with "Book desks") |
 | Create series bookings (in addition to booking) | Book several dates at once (only effective together with "Book desks"). Initially included in all roles |
 | View the presence list (only needed if it is restricted to authorised roles) | Only relevant if the list is restricted to authorised roles (section 6) |
+| View, submit and vote on feature requests | Shows the "Feature requests" section on the feedback page. **Initially not included in any role** |
 | Manage rooms, desks and the room editor; view and cancel all bookings | Maintain corridors/areas, rooms and desks; **also view all bookings with names** (even if "Show who has booked a desk" is switched off) **and cancel them** |
 | Manage users, roles and AD group mappings | User and permission management |
 | Manage system settings (booking, LDAP, email, parameters) | Booking rules, LDAP, email, parameters; also bug reports and feature requests |
 
 The built-in roles are **Administrator**, **Booking manager** and **User** (system roles: they
-cannot be deleted or renamed, and permissions other than "Create series bookings" can only be added, not removed – they are
+cannot be deleted or renamed, and permissions other than "Create series bookings" and the one for feature requests can only be added, not removed – they are
 referenced by name, for example as the default role for AD users). You can define your own roles
 freely. A role can only be renamed by someone who has all of its administration permissions
 themselves; the role currently set as the default role for AD users can be neither deleted nor
 renamed (choose a different default role first).
 
-**Switching off series bookings:** untick "Create series bookings" in the roles concerned; it is the only
-permission that can also be removed from system roles. Permissions from several roles add up: anyone who has the
+**Switching off series bookings:** untick "Create series bookings" in the roles concerned; this also
+works for system roles. Permissions from several roles add up: anyone who has the
 permission through any of their roles can book series. Dates already booked are kept.
+
+**Enabling feature requests:** feature requests are switched off initially, including after an update from an older
+version. Tick "View, submit and vote on feature requests" in the roles that should use them. The Administrator role
+needs it too in order to manage requests. Without the permission, the feedback page only shows the bug report section.
+Existing requests and votes are kept.
 
 **Enforcing a language:** the role form lets you set a language for all users with the role. It applies to the
 interface, emails and the calendar subscription, and the choice in the profile is locked. People who are
@@ -303,6 +309,12 @@ Women’s/Men’s/Accessible toilet); you maintain the default dimensions of new
 - **Undo:** **Ctrl+Z** or the "↶ Undo" button (up to 60 steps).
 - **Keyboard:** you can move selected objects with the arrow keys by **0.1 m**, or with
   **Shift by 0.01 m** (fine adjustment); all values can also be edited as numbers.
+  **Tab** moves through the objects on the plan, **Enter** selects one (with **Ctrl**, several), Enter again
+  goes to the properties and **Esc** back to the object; Esc on the plan clears the selection. The arrow buttons on
+  the plan also move the visible section.
+- **Without a mouse:** under **Corners** in a room's properties you set the position and angle of each corner
+  ("Automatic" releases a fixed angle), insert corners and remove them. The **label position** and the **corner for
+  the branch** of a corridor section are fields there too.
 - **Rotating the view** (display only; labels remain readable): the **↺/↻** buttons rotate the
   view in 15° steps; you can also **enter any angle as a number** ("Reset" returns to 0°). When
   the view is rotated, **new objects are inserted to match the rotation angle**, **zooming
@@ -470,7 +482,7 @@ Under *Bug reports* you can see all reports from users with a description, steps
 and attached screenshots. You can also **add comments** to each report (history with timestamp
 and author) – the person who reported it sees these replies under Feedback → "My reports". You
 change the **status** of each report: **new → in progress → fixed**. You manage feature requests
-directly on the *Feedback* page (mark as done or delete).
+directly on the *Feedback* page (mark as done or delete), provided your role includes the feature request permission.
 
 ## 7. LDAP / Active Directory & SSO
 

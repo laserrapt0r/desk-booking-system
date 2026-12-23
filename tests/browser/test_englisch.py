@@ -122,8 +122,10 @@ def test_sprachwahl(oeffne, neuer_benutzer):
     page.goto("/profil.html", wait_until="networkidle")
     nur_uebersetzt(page)
     page.select_option("#language", "de")
+    page.click("#language-save")
     page.get_by_role("heading", name="Mein Profil").wait_for()
     page.select_option("#language", "en")
+    page.click("#language-save")
     page.get_by_role("heading", name="My profile").wait_for()
     # anderer (deutscher) Browser: das Konto bestimmt die Sprache
     page = oeffne(anmelden(benutzer, passwort), "/profil.html")
@@ -195,4 +197,5 @@ def test_rolle_gibt_sprache_vor(oeffne, admin, neuer_benutzer):
     page.locator("html[lang=de] #language:enabled").wait_for()  # wieder nach dem Browser, ohne neue Anmeldung
     page.wait_for_load_state("networkidle")
     page.select_option("#language", "en")
+    page.click("#language-save")
     page.get_by_role("heading", name="My profile").wait_for()

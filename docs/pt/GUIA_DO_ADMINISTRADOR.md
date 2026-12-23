@@ -45,21 +45,27 @@ As permissões são concedidas por meio de **funções**:
 | Reservar para outras pessoas | Criar reservas para usuários do AD e pessoas externas (só tem efeito junto com “Reservar mesas”) |
 | Criar reservas em série | Reservar várias datas de uma só vez (só tem efeito junto com “Reservar mesas”). Inicialmente incluída em todas as funções |
 | Ver a lista de presença | Só é relevante se a lista estiver restrita a funções autorizadas (seção 6) |
+| Ver, enviar e votar em sugestões | Mostra a parte “Sugestões” na página Feedback. **Inicialmente não incluída em nenhuma função** |
 | Gerenciar salas, mesas e o editor de plantas | Gerenciar corredores/áreas, salas e mesas; **além disso, ver todas as reservas com nomes** (mesmo que “Mostrar quem reservou cada mesa” esteja desativado) **e cancelá-las** |
 | Gerenciar usuários, funções e mapeamentos de grupos do AD | Gerenciamento de usuários e permissões |
 | Gerenciar configurações do sistema | Regras de reserva, LDAP, e-mail, parâmetros; além disso, relatos de erro e sugestões |
 
 Estão predefinidas as funções **Administrador**, **Gestor de reservas** e **Usuário** (funções do sistema:
 não podem ser excluídas nem renomeadas; suas permissões, exceto “Criar reservas em
-série”, só podem ser ampliadas, não retiradas – elas são referenciadas pelo nome, por exemplo, como função padrão para usuários do AD).
+série” e a de sugestões, só podem ser ampliadas, não retiradas – elas são referenciadas pelo nome, por exemplo, como função padrão para usuários do AD).
 Você pode definir livremente suas próprias funções. Só pode renomear uma função quem tem
 todas as permissões de administração contidas nela; a função atualmente definida como padrão para
 usuários do AD não pode ser excluída nem renomeada (selecione antes outra função
 padrão).
 
 **Desativar reservas em série:** desmarque a caixa “Criar reservas em série” nas funções em questão;
-esta é a única permissão que também pode ser retirada das funções do sistema. As permissões de várias funções se somam: quem
+isso também é possível nas funções do sistema. As permissões de várias funções se somam: quem
 tiver a permissão por qualquer uma das funções pode reservar séries. As datas já reservadas são mantidas.
+
+**Ativar as sugestões:** no início, as sugestões ficam desativadas, também após a atualização de uma versão anterior.
+Marque “Ver, enviar e votar em sugestões” nas funções que devem usá-las. A função Administrador também precisa dela
+para gerenciar as sugestões. Sem essa permissão, a página Feedback mostra apenas a parte para relatar erros. As
+sugestões e os votos existentes são mantidos.
 
 **Definir o idioma:** no formulário da função, é possível definir um idioma para todos os usuários da função. Ele vale
 para a interface, os e-mails e a assinatura do calendário, e a seleção no perfil fica bloqueada. Quem já está conectado muda de idioma ao
@@ -326,6 +332,12 @@ objetos são definidas no item de menu *Objetos*.
 - **Teclado:** os objetos selecionados podem ser movidos com as teclas de seta em **0,1 m**
   e, com **Shift, em 0,01 m** (ajuste fino); todos os valores também podem ser editados
   como números.
+  **Tab** percorre os objetos da planta, **Enter** seleciona (vários com **Ctrl**), Enter novamente leva às
+  propriedades e **Esc** volta ao objeto; na planta, Esc desfaz a seleção. Os botões de seta na planta também movem o
+  enquadramento.
+- **Sem mouse:** em **Cantos**, nas propriedades de uma sala, você define a posição e o ângulo de cada canto
+  (“Automático” libera um ângulo fixo), insere cantos e os remove. A **posição do rótulo** e o **canto para a
+  ramificação** de um trecho de corredor também são campos.
 - **Girar visualização** (apenas a exibição; os rótulos continuam legíveis): os botões **↺/↻** giram a visualização em
   passos de 15°; o ângulo também pode ser **digitado livremente como número** (“Redefinir”
   volta a 0°). Com a visualização girada, **novos objetos são inseridos de acordo com o ângulo de
@@ -504,7 +516,7 @@ passos para reproduzir e capturas de tela anexadas. Além disso, em cada
 relato você pode **adicionar comentários** (histórico com data, hora e autor) – a pessoa que fez o
 relato vê essas respostas em Feedback → “Meus relatos”. O **Status**
 é alterado em cada relato: **novo → em andamento → corrigido**. As sugestões são gerenciadas diretamente na
-página *Feedback* (marcar como implementada ou excluir).
+página *Feedback* (marcar como implementada ou excluir), desde que a sua função inclua a permissão para sugestões.
 
 ## 7. LDAP / Active Directory e SSO
 

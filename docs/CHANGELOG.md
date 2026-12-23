@@ -4,6 +4,33 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.28.0 (23.12.2026)
+
+### Geändert
+- **Featurewünsche** sind standardmäßig ausgeschaltet, auch nach dem Update. Das neue Recht „Featurewünsche einsehen,
+  einreichen und darüber abstimmen“ schaltet sie je Rolle frei, auch für Administratoren. Vorhandene Wünsche und
+  Stimmen bleiben gespeichert.
+- **Sprache im Profil:** Sie wechselt erst mit „Sprache übernehmen“ statt schon bei der Auswahl.
+- **Meine Reservierungen heute** ist übersichtlicher: Tisch und Raum oben, Uhrzeit und Person darunter, die Knöpfe
+  „Freigeben“ bündig am rechten Rand.
+- **README** auf Englisch als Hauptfassung mit Funktionsübersicht, dazu Fassungen auf Deutsch, Französisch, Spanisch,
+  Italienisch und Portugiesisch.
+
+### Barrierefreiheit
+Alle Seiten wurden gegen WCAG 2.1 AA (BITV 2.0) und die neuen Kriterien aus WCAG 2.2 AA geprüft, automatisch mit
+axe-core und von Hand am Code. Ein Test mit Screenreader-Nutzern steht aus.
+
+- **Raumeditor per Tastatur:** Objekte ansteuern, auswählen und bearbeiten. Ecken, Winkel, Lage der Beschriftung und
+  Abzweige haben Felder in den Eigenschaften und brauchen keine Maus mehr.
+- **Pläne ohne Ziehen verschieben:** Pfeilknöpfe an Buchungsplan und Editor. Der angesteuerte Tisch rückt ins Bild,
+  seine Angaben erscheinen auch bei Tastaturbedienung.
+- **Formulare:** Bei Fehlern springt der Fokus ins betroffene Feld, das den Fehler auch Screenreadern nennt.
+  Pflichtfelder sind gekennzeichnet.
+- **Screenreader:** Knöpfe in Listen nennen ihren Bezug, etwa „Stornieren“ mit Tisch und Tag. Trefferzahlen und
+  Statuswechsel werden angesagt, Überschriften und Reiter sind richtig ausgezeichnet.
+- **Darstellung:** kräftigere Rahmen und Fokusmarkierungen, kein seitliches Scrollen bei starker Vergrößerung,
+  Unterstützung für den Kontrastmodus des Betriebssystems. Breite Tabellen lassen sich per Tastatur scrollen.
+
 ## Version 0.27.0 (23.12.2026)
 
 ### Neu

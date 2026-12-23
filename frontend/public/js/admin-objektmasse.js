@@ -3,7 +3,7 @@
    Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard, compareNames, refocus } from "./common.js";
+import { showStatus, escapeHtml, guard, compareNames, refocus, nameAction } from "./common.js";
 import { t, tName } from "./i18n.js";
 import {
   CONFIGURABLE_TYPES, TYPE_LABELS, NO_HOVER_TYPES, FACTORY_SIZES, HOVER_DEFAULTS,
@@ -70,6 +70,7 @@ async function loadParams() {
     deleteButton.type = "button";
     deleteButton.className = "small danger";
     deleteButton.textContent = t("Löschen");
+    nameAction(deleteButton, tName(param.name));
     deleteButton.dataset.paramDelete = param.id;
     deleteButton.dataset.paramName = tName(param.name);
     row.lastElementChild.appendChild(deleteButton);

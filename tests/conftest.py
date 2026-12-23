@@ -112,6 +112,10 @@ def admin(unlock_logins) -> Client:
                                   json={"current_password": old, "new_password": new})
             assert changed.status_code == 200, changed.text
     assert client.put("/api/admin/settings", json=BASE_SETTINGS).status_code == 200
+    # Featurewünsche sind ab Werk aus (geprüft in jobs_check.py und test_admin.py): für die Suite einschalten
+    for role in client.get("/api/admin/roles").json()["roles"]:
+        if role["name"] in ("Administrator", "Benutzer"):
+            assert client.put(f"/api/admin/roles/{role['id']}", json={"grant": ["feedback.features"]}).status_code == 200
     return client
 
 

@@ -58,6 +58,8 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
       location.href = "/login.html";
     });
   }
+  markRequired();
+  document.querySelectorAll(".table-wrap").forEach(makeScrollable);
   document.title = `${document.querySelector("h1")?.textContent || t("Seite")} – ${me.app_name}`;
   const footer = document.querySelector("footer.site");
   if (footer) footer.textContent = `${me.app_name} · ${t("Version")} ${me.app_version || ""}`;
@@ -83,6 +85,83 @@ export function clearStatus(element) {
 
 /** Kurzform für document.getElementById. */
 export const el = (id) => document.getElementById(id);
+
+/** Text einer Live-Region setzen: nur bei Änderung, sonst läse der Screenreader ihn erneut vor. */
+export function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** Eingabefehler: Meldung zeigen, mit dem Feld verknüpfen und das Feld ansteuern. */
+export function fieldError(input, statusElement, message) {
+  showStatus(statusElement, message, "error");
+  const before = input.getAttribute("aria-describedby");
+  if (input.getAttribute("aria-invalid") !== "true") {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", [before, statusElement.id].filter(Boolean).join(" "));
+    input.addEventListener("input", () => {
+      input.removeAttribute("aria-invalid");
+      if (before) input.setAttribute("aria-describedby", before);
+      else input.removeAttribute("aria-describedby");
+    }, { once: true });
+  }
+  input.focus();
+}
+
+/** Gleichlautende Knöpfe einer Liste unterscheidbar benennen. Der sichtbare Text steht vorn,
+ *  damit die Sprachsteuerung den Knopf findet. */
+export function nameAction(button, subject) {
+  button.setAttribute("aria-label", `${button.textContent}: ${subject}`);
+}
+
+/** Breite Tabellen auf schmalen Bildschirmen: mit der Tastatur ansteuern und mit den Pfeiltasten scrollen. */
+function makeScrollable(wrap) {
+  const table = wrap.querySelector("table");
+  const name = table?.caption || wrap.closest(".card")?.querySelector("h2") || document.querySelector("h1");
+  const observer = new ResizeObserver(() => {
+    if (wrap.scrollWidth > wrap.clientWidth) {
+      wrap.tabIndex = 0;
+      wrap.setAttribute("role", "group");
+      wrap.setAttribute("aria-label", name.textContent.trim());
+    } else {
+      for (const attribute of ["tabindex", "role", "aria-label"]) wrap.removeAttribute(attribute);
+    }
+  });
+  observer.observe(wrap);
+  if (table) observer.observe(table);
+}
+
+/** Pflichtfelder tragen einen Stern (app.css); hier steht, was er bedeutet. */
+function markRequired() {
+  for (const form of document.querySelectorAll("form")) {
+    if (!form.querySelector(":required")) continue;
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = t("* Pflichtfeld");
+    form.before(hint);
+  }
+}
+
+/** Reiter mit der Tastatur bedienen: Pfeiltasten, Pos1 und Ende wechseln zwischen ihnen,
+ *  Eingabe- oder Leertaste wählt aus. Nur der gewählte Reiter ist mit Tab erreichbar. */
+export function setupTabs(list, panel) {
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  const sync = () => tabs.forEach((tab, index) => {
+    const selected = tab.getAttribute("aria-selected") === "true";
+    tab.id ||= `${list.id}-${index}`;
+    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute("aria-controls", panel.id);
+    if (selected) panel.setAttribute("aria-labelledby", tab.id);
+  });
+  sync();
+  list.onclick = sync;  // läuft nach dem Klick-Handler des Reiters
+  list.onkeydown = (event) => {
+    const index = tabs.indexOf(event.target);
+    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (index < 0 || next === undefined) return;
+    event.preventDefault();
+    tabs[(next + tabs.length) % tabs.length].focus();
+  };
+}
 
 /** Nach dem Neuzeichnen einer Liste: Fokus auf das gleiche (bzw. neue) Element, sonst auf
  *  die Überschrift – der bisher fokussierte Knopf existiert nicht mehr. */

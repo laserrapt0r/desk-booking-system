@@ -28,7 +28,7 @@ def nur_text(page, *stellen):
 
 
 def test_html_nur_als_text(oeffne, admin, neuer_benutzer, neuer_bereich, suffix):
-    benutzer, passwort = neuer_benutzer(rechte=["booking.create", "booking.others"],
+    benutzer, passwort = neuer_benutzer(rechte=["booking.create", "booking.others", "feedback.features"],
                                         display_name=boese("person"))
     client = anmelden(benutzer, passwort)
     param = admin.post("/api/admin/parameters", json={

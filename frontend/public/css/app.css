@@ -15,7 +15,8 @@
   --success-bg: #dcfce7;
   --warning: #92400e;
   --warning-bg: #fef3c7;
-  --focus: #f59e0b;
+  --control-border: #7b8494; /* Rahmen von Eingabefeldern: mindestens 3:1 */
+  --focus: #9a3412; /* Fokusrahmen: mindestens 3:1 auf allen Flächen */
   --radius: 10px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
@@ -37,6 +38,17 @@ body {
   min-height: 100vh;
   overflow-wrap: break-word; /* lange Wörter und Links umbrechen statt die Seite zu verbreitern */
 }
+
+/* Nur für Screenreader */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+/* Die feststehende Statusmeldung verdeckt beim Zurückspringen nicht das angesteuerte Element */
+html { scroll-padding-top: 5rem; }
+/* Pflichtfelder; der zweite Wert lässt Screenreader den Stern übergehen (sie melden „erforderlich“) */
+.field:has(> :required) > label::after { content: " *"; content: " *" / ""; }
+[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Barrierefreiheit: sichtbarer Fokus überall */
 :focus-visible {
@@ -138,8 +150,8 @@ h2 { font-size: 1.2rem; margin: 1.4rem 0 0.6rem; }
   display: grid;
   gap: 1rem;
 }
-.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 
 .i18n-wait body { visibility: hidden; }
 
@@ -153,7 +165,7 @@ input[type="date"], input[type="url"], input[type="search"], input[type="file"],
   width: 100%;
   max-width: 28rem;
   padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   font: inherit;
   background: #fff;
@@ -163,7 +175,7 @@ input[type="color"] {
   padding: 0;
   width: 3rem;
   height: 2.2rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: #fff;
 }
@@ -216,11 +228,17 @@ button:hover, .btn:hover { background: var(--primary-dark); }
 button.secondary, .btn.secondary {
   background: var(--surface);
   color: var(--primary-dark);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 button.secondary:hover, .btn.secondary:hover { background: var(--primary-light); }
+/* Gewählte von mehreren Schaltflächen (z. B. Ansicht) */
+button[aria-pressed="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+button[aria-pressed="true"]:hover { background: var(--primary-dark); }
 button.danger { background: var(--danger); }
 button.danger:hover { background: #7f1d1d; }
+/* Zurückhaltend für Listen, in denen sich der Knopf je Zeile wiederholt */
+button.danger.outline { background: var(--surface); color: var(--danger); border: 1px solid var(--danger); }
+button.danger.outline:hover { background: var(--danger-bg); }
 button.small, .btn.small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -308,7 +326,7 @@ dialog h2 { margin-top: 0; }
 .room-tabs button {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
 }
 .room-tabs button[aria-selected="true"] {
   background: var(--primary);
@@ -346,7 +364,8 @@ dialog h2 { margin-top: 0; }
 
 .desk-shape { cursor: pointer; }
 .desk-shape:hover .desk-rect { stroke-width: 3; }
-.desk-shape:focus-visible { outline: 3px solid var(--focus); }
+/* --px: ein Bildschirmpixel in Planeinheiten, sonst schrumpfte der Rahmen mit dem Plan */
+.desk-shape:focus-visible { outline: calc(3 * var(--px, 1px)) solid var(--focus); outline-offset: calc(2 * var(--px, 1px)); }
 .desk-rect { stroke: #374151; stroke-width: 1.5; }
 .desk-label { font-size: 15px; font-weight: 600; fill: #1f2937; pointer-events: none; }
 .desk-state { font-size: 12px; fill: #374151; pointer-events: none; }
@@ -368,7 +387,7 @@ dialog h2 { margin-top: 0; }
   border-radius: 4px;
   margin-right: 0.3rem;
   vertical-align: -2px;
-  border: 1px solid #37415155;
+  border: 1px solid #374151;
 }
 /* Zustandsfarben der Schreibtische (Plan + Legende) */
 .chip.chip-free { background: #bbf7d0; }
@@ -384,10 +403,12 @@ dialog h2 { margin-top: 0; }
 /* Live-Grad-Anzeige beim Drehen (Objekt-, Gang- und Beschriftungs-Rotation) */
 /* Schriftbild-Bedienelemente in der Objekte-Tabelle (Administration) */
 .style-inline { display: inline-flex; align-items: center; gap: 0.35rem; }
-.style-inline input[type="color"] { width: 2.2rem; height: 1.6rem; padding: 0; }
+.style-inline input[type="color"] { flex: none; width: 2.2rem; height: 1.6rem; padding: 0; }
+/* mit dem Rand mindestens 24 px Klickfläche je Kästchen */
+.style-inline input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin: 0.25rem; }
 .style-flag { display: inline-flex; align-items: center; gap: 0.15rem; margin: 0; }
-.style-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }
-.style-row-label { min-width: 6.5rem; font-size: 0.85rem; color: #64748b; }
+.style-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
+.style-row-label { min-width: 6.5rem; font-size: 0.85rem; color: var(--text-muted); }
 .w-4 { width: 4rem; }
 
 /* Zwischenüberschrift im Eigenschaften-Panel (z. B. Schriftbild) */
@@ -486,7 +507,7 @@ dialog h2 { margin-top: 0; }
   font-size: 0.9rem;
 }
 #editor-context-menu button:hover,
-#editor-context-menu button:focus-visible { background: var(--primary-light); }
+#editor-context-menu button:focus-visible { background: var(--primary-light); outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* Schreibtisch-Liste: Gruppenzeilen je Raum */
 .desk-group th {
@@ -553,11 +574,21 @@ dialog h2 { margin-top: 0; }
 .text-center { text-align: center; }
 .block-label { display: block; font-weight: 600; }
 .flex-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.today-list { list-style: none; margin: 0; padding: 0; }
+.today-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.6rem 0; border-top: 1px solid var(--border);
+}
+.today-list li:first-child { border-top: 0; padding-top: 0; }
+.today-text { min-width: 0; overflow-wrap: anywhere; }
+.today-text strong { margin-right: 0.4rem; }
+.today-text .hint { margin: 0; }
+.today-list button { flex: none; }
 .floor-row { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 .flex-start-row { display: flex; gap: 0.8rem; align-items: flex-start; }
 .flex-spacer { flex: 1; min-width: 0; }
 /* Freie Texte in Flex-Zeilen und Bereichs-Reitern dürfen auch innerhalb langer Wörter umbrechen */
-.flex-row > strong, .flex-row > span, .room-tabs button { overflow-wrap: anywhere; }
+.flex-row > strong, .flex-row > span, .loc-title, .room-tabs button { overflow-wrap: anywhere; }
 .plain-list { list-style: none; padding: 0; }
 .self-center { align-self: center; }
 .stat-value { font-size: 2rem; font-weight: 700; }
@@ -654,6 +685,21 @@ footer.site {
   th, td { padding: 0.45rem 0.5rem; }
   input[type="text"], input[type="password"], input[type="email"], input[type="number"],
   input[type="date"], input[type="search"], select, textarea { max-width: 100%; }
+}
+
+/* Kontrastmodus (Windows): Der Browser ersetzt Hintergrundfarben. Was nur an der
+   Fläche zu erkennen wäre, bekommt Systemfarben oder behält seine eigene. */
+@media (forced-colors: active) {
+  nav.main a[aria-current="page"], .room-tabs button[aria-selected="true"], button[aria-pressed="true"],
+  .ac-list li[aria-selected="true"], button.vote-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .badge, .desk-tooltip, #rotate-indicator { border: 1px solid CanvasText; }
+  .legend .chip, .plan-svg, .editor-svg { forced-color-adjust: none; }
+  .plan-svg, .editor-svg { color: #1f2937; background: #ffffff; }
 }
 
 @media (prefers-reduced-motion: reduce) {

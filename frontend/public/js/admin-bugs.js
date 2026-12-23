@@ -1,7 +1,7 @@
 /* Admin: Fehlermeldungen einsehen, Status pflegen und Kommentare hinzufügen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard, refocus } from "./common.js";
+import { showStatus, escapeHtml, fieldError, guard, refocus } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -23,7 +23,7 @@ async function load() {
       .join("");
     card.innerHTML = `
       <div class="flex-row">
-        <strong>#${report.id} ${escapeHtml(report.title)}</strong>
+        <h2 class="loc-title mt-0">#${report.id} ${escapeHtml(report.title)}</h2>
         <span class="hint">${t("von {name} am {date}", { name: escapeHtml(report.created_by), date: escapeHtml(report.created_at) })}</span>
         <span class="flex-spacer"></span>
         <label for="status-${report.id}" class="hint">${t("Status")}</label>
@@ -31,7 +31,7 @@ async function load() {
           ${STATUSES.map(([value, label]) =>
             `<option value="${value}" ${report.status === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
-        <button type="button" class="small danger" data-delete="${report.id}">${t("Löschen")}</button>
+        <button type="button" class="small danger" data-delete="${report.id}" aria-label="${t("Löschen")}: #${report.id} ${escapeHtml(report.title)}">${t("Löschen")}</button>
       </div>
       ${report.description ? `<p><strong>${t("Beschreibung:")}</strong><br>${escapeHtml(report.description).replaceAll("\n", "<br>")}</p>` : ""}
       ${report.steps ? `<p><strong>${t("Schritte zum Nachvollziehen:")}</strong><br>${escapeHtml(report.steps).replaceAll("\n", "<br>")}</p>` : ""}
@@ -44,7 +44,7 @@ async function load() {
         <label for="comment-${report.id}">${t("Kommentar hinzufügen")} <span class="hint">${t("(auch für die meldende Person sichtbar)")}</span></label>
         <textarea id="comment-${report.id}" rows="2" maxlength="8000"></textarea>
       </div>
-      <button type="button" class="small secondary" data-comment="${report.id}">${t("Kommentar speichern")}</button>`;
+      <button type="button" class="small secondary" data-comment="${report.id}" aria-label="${t("Kommentar speichern")}: #${report.id}">${t("Kommentar speichern")}</button>`;
     box.appendChild(card);
   }
   for (const [id, text] of drafts) {
@@ -77,7 +77,7 @@ function setupDelegation(box) {
       const textarea = document.getElementById(`comment-${commentButton.dataset.comment}`);
       const text = textarea.value.trim();
       if (!text) {
-        showStatus(status, t("Bitte zuerst einen Kommentartext eingeben."), "error");
+        fieldError(textarea, status, t("Bitte zuerst einen Kommentartext eingeben."));
         return;
       }
       await api(`/api/admin/bugreports/${commentButton.dataset.comment}/comments`, {

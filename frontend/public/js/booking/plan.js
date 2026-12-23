@@ -1,5 +1,5 @@
 /* Raumplan: Kamera (Pan + Zoom), Zeichnen, Tooltips und Symbol-Legende. */
-import { el, escapeHtml, fmtBookingTime } from "../common.js";
+import { el, escapeHtml, fmtBookingTime, setText } from "../common.js";
 import { t } from "../i18n.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { RESCUE_SIGNS, SVG_NS, deskFeatureText, keepTextReadable, deskVisual, elementShape } from "../plan-render.js";
@@ -14,8 +14,10 @@ export function updatePlanView() {
   const svg = el("plan-svg");
   if (!state.planView) return;
   svg.setAttribute("viewBox", `${state.planView.x} ${state.planView.y} ${state.planView.w} ${state.planView.h}`);
+  const matrix = svg.getScreenCTM();
+  if (matrix?.a) svg.style.setProperty("--px", `${1 / matrix.a}px`);
   const layout = planLayout();
-  el("zoom-level").textContent = `${Math.round((layout.width / state.planView.w) * 100)} %`;
+  setText(el("zoom-level"), `${Math.round((layout.width / state.planView.w) * 100)} %`);
 }
 
 export function fitPlanView() {
@@ -53,6 +55,26 @@ export function centerPlanOnZimmer(zimmer) {
   state.planView.x = cx - state.planView.w / 2;
   state.planView.y = cy - state.planView.h / 2;
   updatePlanView();
+}
+
+/** Ausschnitt um ein Viertel verschieben (Knöpfe): Ziehen mit der Maus ist nicht jedem möglich. */
+export function panPlan(stepX, stepY) {
+  if (!state.currentRoom) return;
+  if (!state.planView) fitPlanView();
+  state.planView.x += stepX * state.planView.w * 0.25;
+  state.planView.y += stepY * state.planView.h * 0.25;
+  updatePlanView();
+}
+
+/** Mit der Tastatur angesteuerter Tisch: in den Ausschnitt holen und seinen Tooltip zeigen. */
+function showFocusedDesk(shape, desk) {
+  if (!shape.matches(":focus-visible")) return;  // ein Mausklick soll den Plan nicht bewegen
+  const view = state.planView;
+  const cx = desk.x + desk.w / 2;
+  const cy = desk.y + desk.h / 2;
+  if (cx < view.x || cy < view.y || cx > view.x + view.w || cy > view.y + view.h) centerPlanOnZimmer(desk);
+  const box = shape.getBoundingClientRect();
+  showTooltip(deskTooltipHtml(desk), { clientX: box.left, clientY: box.bottom });
 }
 
 /* Tooltip beim Überfahren eines Schreibtischs: wer hat wann gebucht */
@@ -106,6 +128,15 @@ export function moveDeskTooltip(event) {
   tip.style.top = `${y}px`;
 }
 
+function showTooltip(html, position) {
+  const tip = deskTooltip();
+  tip.innerHTML = html;
+  tip.hidden = false;
+  moveDeskTooltip(position);
+}
+
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideDeskTooltip(); });
+
 export function hideDeskTooltip() {
   if (tooltipEl) tooltipEl.hidden = true;
 }
@@ -123,14 +154,17 @@ export function attachElementTooltip(shape, element) {
   const text = element.text && element.text !== label
     ? `${escapeHtml(label)} – ${escapeHtml(element.text)}`
     : escapeHtml(label);
-  shape.addEventListener("pointerenter", (event) => {
-    const tip = deskTooltip();
-    tip.innerHTML = text;
-    tip.hidden = false;
-    moveDeskTooltip(event);
-  });
+  shape.addEventListener("pointerenter", (event) => showTooltip(text, event));
   shape.addEventListener("pointermove", moveDeskTooltip);
   shape.addEventListener("pointerleave", hideDeskTooltip);
+}
+
+/** Textalternative für Angaben, die der Plan nur als Symbol zeigt (Rettungszeichen, Raumtechnik); sonst "". */
+function elementLabel(element) {
+  if (["first_aid", "fire_extinguisher", "defibrillator"].includes(element.type)) return TYPE_LABELS[element.type];
+  if (element.type !== "room" || !(element.viko || element.beamer)) return "";
+  return [element.text, element.room_number && t("Raum {number}", { number: element.room_number }),
+    element.viko && t("Viko-Anlage vorhanden"), element.beamer && t("Beamer vorhanden")].filter(Boolean).join(", ");
 }
 
 export function renderPlan() {
@@ -161,6 +195,11 @@ export function renderPlan() {
   const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sorted) {
     const shape = elementShape(element, state.currentRoom.desks);
+    const label = elementLabel(element);
+    if (label) {
+      shape.setAttribute("role", "img");
+      shape.setAttribute("aria-label", label);
+    }
     if (elementHoverEnabled(element)) attachElementTooltip(shape, element);
     svg.appendChild(shape);
   }
@@ -212,6 +251,8 @@ export function renderPlan() {
     keepTextReadable(shape, 0, true);
 
     if (selectable) {
+      shape.addEventListener("focus", () => showFocusedDesk(shape, desk));
+      shape.addEventListener("blur", hideDeskTooltip);
       const open = () => { hideDeskTooltip(); openDialog(desk); };
       shape.addEventListener("click", open);
       shape.addEventListener("keydown", (event) => {
@@ -222,12 +263,7 @@ export function renderPlan() {
       });
     }
     // Tooltip: Buchungen (wer, wann) beim Überfahren mit der Maus
-    shape.addEventListener("pointerenter", (event) => {
-      const tip = deskTooltip();
-      tip.innerHTML = deskTooltipHtml(desk);
-      tip.hidden = false;
-      moveDeskTooltip(event);
-    });
+    shape.addEventListener("pointerenter", (event) => showTooltip(deskTooltipHtml(desk), event));
     shape.addEventListener("pointermove", moveDeskTooltip);
     shape.addEventListener("pointerleave", hideDeskTooltip);
     svg.appendChild(shape);

@@ -2,7 +2,7 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, fmtNumber, guard } from "./common.js";
+import { clearStatus, latestOnly, nameAction, refocus, setText, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, fmtNumber, guard } from "./common.js";
 import { initAdmin } from "./admin-common.js";
 import { locale, t } from "./i18n.js";
 
@@ -40,7 +40,7 @@ async function load({ keepShown = false } = {}) {
   document.getElementById("retention-hint").textContent =
     t("Buchungen werden {days} Tage nach ihrem Ende automatisch endgültig gelöscht. Frühester anzeigbarer Tag: {date}.", { days: data.retention_days, date: fmtDate(data.earliest) });
 
-  document.getElementById("empty-hint").hidden = data.bookings.length > 0;
+  setText(document.getElementById("empty-hint"), data.bookings.length ? "" : t("Keine Buchungen im gewählten Zeitraum."));
   // Nach einem Storno gleich viele Zeilen zeigen wie zuvor
   const visible = keepShown ? shown : 0;
   bookings = data.bookings;
@@ -73,8 +73,7 @@ function showMore(count = PAGE_SIZE) {
       button.type = "button";
       button.className = "small danger";
       button.textContent = t("Aufheben");
-      button.setAttribute("aria-label",
-        t("Buchung von {person} ({desk}, {time}) aufheben", { person: b.booked_for, desk: b.desk_name, time: fmtBookingLabel(b) }));
+      nameAction(button, `${b.booked_for}, ${b.desk_name}, ${fmtBookingLabel(b)}`);
       button.addEventListener("click", async () => {
         if (!confirm(t("Buchung von {person} für {desk} ({time}) wirklich aufheben?", { person: b.booked_for, desk: b.desk_name, time: fmtBookingLabel(b) }))) return;
         try {
@@ -143,7 +142,14 @@ async function init() {
   document.getElementById("range-apply").addEventListener("click", reload);
   startInput.addEventListener("change", reload);
   endInput.addEventListener("change", reload);
-  moreButton.addEventListener("click", () => showMore());
+  moreButton.addEventListener("click", () => {
+    const first = shown;
+    showMore();
+    if (!moreButton.hidden) return;
+    const row = tbody.rows[first];  // der gedrückte Knopf ist jetzt ausgeblendet
+    row.tabIndex = -1;
+    row.focus();
+  });
   setupOccupancy(today);
   await Promise.all([load(), loadOccupancy()]);
 }

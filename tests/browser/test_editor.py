@@ -27,10 +27,11 @@ def oeffne_editor(oeffne, admin, bereich):
 
 def waehle(page, name):
     """Objekt über die Tastatur auswählen (Fokus + Enter), unabhängig von Überdeckungen."""
-    form = page.locator(f'#editor-svg [role=button][aria-label="{name}"]')
+    form = page.locator(f'#editor-svg [role=button]:is([aria-label="{name}"], [aria-label^="{name}, "])').first
     form.focus()
     form.press("Enter")
     page.locator("#prop-delete").wait_for()
+    page.evaluate("document.querySelector('#prop-corners')?.setAttribute('open', '')")
 
 
 def neuer_wert(feld, durchgang, benutzer):
@@ -44,7 +45,7 @@ def neuer_wert(feld, durchgang, benutzer):
     if art == "color":
         return ["#12ab34", "#c0ffee"][durchgang]
     if art == "number":
-        if kennung == "prop-rotation":
+        if kennung in ("prop-rotation", "prop-label-rotation"):
             return ["15", "47"][durchgang]
         if "size" in kennung:
             return ["21", "33"][durchgang]
@@ -75,6 +76,8 @@ def alles_setzen(page, wurzel, durchgang, benutzer):
     """Setzt jedes Feld einzeln und prüft die Anzeige unmittelbar danach."""
     ids = page.locator(f"{wurzel} :is(input, select):enabled").evaluate_all("(f) => f.map((x) => x.id)")
     assert ids and all(ids)
+    # Felder je Ecke hängen voneinander ab: test_barrierefreiheit.py
+    ids = [i for i in ids if not i.startswith("prop-corner-")]
     for kennung in ids:
         feld = page.locator(f'[id="{kennung}"]')
         wert = neuer_wert(feld, durchgang, benutzer)
@@ -121,6 +124,8 @@ def test_rundlauf(oeffne, admin, neuer_bereich, neuer_benutzer, suffix, typ):
         waehle(page, name)
         geladen = page.evaluate(WERTE, "#props-panel")
         # Parallel laufende Tests können inzwischen weitere Parameter angelegt haben
+        # Die Abzweig-Ecke ist nur eine Auswahl fürs Bearbeiten und wird nicht gespeichert
+        gespeichert.pop("prop-branch-corner", None)
         assert {k: geladen.get(k) for k in gespeichert} == gespeichert
 
         # Öffnen, jedes Feld fokussieren und wieder verlassen ändert nichts

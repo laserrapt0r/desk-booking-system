@@ -181,7 +181,8 @@ In **Feedback** è possibile:
 
 - inviare **richieste di funzionalità** e votare con **👍** quelle di altri (un voto
   per richiesta; un nuovo clic ritira il voto). Le richieste realizzate compaiono
-  in verde in fondo all’elenco.
+  in verde in fondo all’elenco. Questa parte è visibile solo se l’amministrazione l’ha
+  attivata per il proprio ruolo.
 - **segnalare un errore** con una descrizione, i passaggi per riprodurlo e
   **screenshot** allegati; lo stato di lavorazione delle proprie segnalazioni è visibile più in basso.
   Con un **clic sulla riga di una segnalazione** si mostra o si nasconde la descrizione inviata con i relativi
@@ -193,11 +194,15 @@ In **Feedback** è possibile:
 Il sistema è progettato per essere accessibile (BITV 2.0 / WCAG 2.1 AA):
 
 - Tutte le funzioni sono utilizzabili **da tastiera**; nella planimetria si raggiungono le
-  scrivanie con il tasto Tab e si selezionano con Invio o con la barra spaziatrice.
+  scrivanie con il tasto Tab e si selezionano con Invio o con la barra spaziatrice. La planimetria
+  porta in vista la scrivania raggiunta e ne mostra i dati; **Esc** li nasconde.
+- La planimetria ingrandita si sposta anche **senza trascinare**, con i pulsanti freccia sulla planimetria.
 - La **vista elenco** è un’alternativa completa alla
   planimetria grafica.
 - Lo stato di occupazione non è indicato solo dal colore, ma sempre anche come **testo**;
   i messaggi vengono letti attivamente dagli screen reader.
+- In caso di dati non validi il cursore passa al campo interessato. I campi obbligatori sono contrassegnati da un **asterisco (*)**.
+- Nel profilo la lingua cambia solo con **«Applica lingua»**, non mentre si scorrono le opzioni.
 
 ## 6. Domande frequenti
 

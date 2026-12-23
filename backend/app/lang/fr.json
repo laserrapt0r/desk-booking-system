@@ -133,6 +133,7 @@
  "Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail.": "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.",
  "Falls ein passendes lokales Konto mit E-Mail-Adresse existiert, wurde eine E-Mail versendet.": "Si un compte local correspondant avec adresse e-mail existe, un e-mail a été envoyé.",
  "Featurewunsch nicht gefunden.": "Suggestion introuvable.",
+ "Featurewünsche einsehen, einreichen und darüber abstimmen": "Consulter et proposer des suggestions, voter",
  "Featureübersicht": "Aperçu des fonctionnalités",
  "Fehler: {error}": "Erreur : {error}",
  "Fehler: {error} Details im Backend-Log.": "Erreur : {error} Détails dans le journal du backend.",

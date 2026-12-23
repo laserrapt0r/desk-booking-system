@@ -1,5 +1,7 @@
 # User Stories – „Shared-Desk-Buchung"
 
+**Stand:** Version 0.28.0 (Dezember 2026)
+
 Rollen: **Besucher** (nicht angemeldet), **Benutzer** (angemeldet, lokal oder AD),
 **Buchungsverwalter** (darf für Dritte buchen), **Administrator**.
 
@@ -219,7 +221,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1402 (M)** – Als *Administrator* möchte ich Fehlermeldungen einsehen und den **Status ändern** (neu, in Bearbeitung, behoben).
 
-**US-1403 (M)** – Als *Benutzer* möchte ich **Featurewünsche** einbringen und mit **👍 abstimmen** (eine Stimme je Wunsch, zurücknehmbar); die Liste ist nach Stimmen sortiert.
+**US-1403 (M)** – Als *Benutzer* möchte ich **Featurewünsche** einbringen und mit **👍 abstimmen** (eine Stimme je Wunsch, zurücknehmbar); die Liste ist nach Stimmen sortiert. Die Funktion ist standardmäßig aus und wird je Rolle freigeschaltet (seit 0.28.0).
 
 **US-1404 (M)** – Als *Administrator* möchte ich Wünsche als **umgesetzt markieren** (grün, ganz unten einsortiert) oder **löschen**.
 
@@ -444,6 +446,16 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-2543 (M)** – Als *Administrator* möchte ich Tische im Editor leicht **auf gleiche Höhe** bringen, gleichmäßig verteilen und in der Drehung angleichen, auch in schräg stehenden Räumen.
 
 **US-2544 (M)** – Als *Administrator* möchte ich die **Sprache über die Rolle vorgeben**. Ohne Vorgabe gilt die Browsersprache, und Benutzer wählen selbst.
+
+**US-2545 (M)** – Als *Administrator* möchte ich Zimmer samt Inhalt **duplizieren, kopieren und drehen**, um gleichartige Räume nicht mehrfach zu zeichnen.
+
+**US-2546 (M)** – Als *Administrator* möchte ich festlegen, **wer die Anwesenheitsliste sieht** (alle, nur berechtigte Rollen, niemand). Als *Benutzer* möchte ich vor dem Eintragen wissen, wer meine Angabe sieht.
+
+**US-2547 (M)** – Als *Betreiber* möchte ich auf dem Server einen **Notzugang** haben, falls sich kein Administrator mehr anmelden kann.
+
+**US-2548 (M)** – Als *Administrator* möchte ich den **Raumeditor vollständig per Tastatur** bedienen und Pläne ohne Ziehen verschieben.
+
+**US-2549 (M)** – Als *Administrator* möchte ich **Featurewünsche je Rolle freischalten**; ohne Freischaltung sind sie ausgeblendet.
 
 ## Epic 9: Sicherheit (Querschnitt)
 

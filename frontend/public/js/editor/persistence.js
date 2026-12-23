@@ -1,6 +1,6 @@
 /* Laden, Entwurf speichern, Veröffentlichen und Wiederherstellen. */
 import { api } from "../api.js";
-import { el, fmtNumber, showStatus } from "../common.js";
+import { el, fmtNumber, refocus, showStatus } from "../common.js";
 import { t } from "../i18n.js";
 import { contentBBox, fitView, moveOrigin, updateRotationLabel } from "./camera.js";
 import { upgradeCorridors } from "./corridors.js";
@@ -115,6 +115,7 @@ export async function saveDraft(overwrite = false) {
   } finally {
     setSaving(false);
     button.disabled = false;
+    refocus("#draft-btn");  // das Sperren hat den Fokus verworfen
   }
 }
 
@@ -163,6 +164,7 @@ export async function publish(options = {}) {
   } finally {
     setSaving(false);
     button.disabled = false;
+    refocus("#publish-btn");
   }
 }
 
@@ -189,6 +191,7 @@ export async function restorePublished(overwrite = false) {
     showStatus(status(), message(err), "error");
   } finally {
     setSaving(false);
+    refocus("#restore-btn");
   }
 }
 

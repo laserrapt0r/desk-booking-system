@@ -181,7 +181,8 @@ Em **Feedback**, você pode:
 
 - Enviar **Sugestões** e votar com **👍** nas sugestões de outras pessoas (um voto
   por sugestão; clicar novamente retira o voto). As sugestões implementadas aparecem
-  em verde no fim da lista.
+  em verde no fim da lista. Esta parte só aparece se a administração a tiver ativado para a
+  sua função.
 - **Relatar erro** com descrição, passos para reproduzir e
   **capturas de tela** anexadas; abaixo, você acompanha o status dos seus relatos.
   Um **clique na linha de um relato** mostra ou oculta a descrição enviada com os
@@ -193,11 +194,15 @@ Em **Feedback**, você pode:
 O sistema foi projetado para ser acessível (BITV 2.0, a norma alemã de acessibilidade / WCAG 2.1 AA):
 
 - Todas as funções podem ser usadas **pelo teclado**; na planta, você chega às
-  mesas com a tecla Tab e as seleciona com Enter ou a barra de espaço.
+  mesas com a tecla Tab e as seleciona com Enter ou a barra de espaço. A planta traz a mesa
+  em foco para a área visível e mostra seus dados; **Esc** os oculta.
+- A planta ampliada também pode ser movida **sem arrastar**, com os botões de seta na planta.
 - A **visualização em lista** é uma alternativa completa à
   planta gráfica.
 - O status de ocupação nunca é transmitido apenas por cores, mas sempre também como **texto**;
   as mensagens são lidas ativamente pelos leitores de tela.
+- Se um dado for inválido, o cursor vai para o campo em questão. Os campos obrigatórios têm um **asterisco (*)**.
+- No perfil, o idioma só muda com **“Aplicar idioma”**, não ao percorrer as opções.
 
 ## 6. Perguntas frequentes
 

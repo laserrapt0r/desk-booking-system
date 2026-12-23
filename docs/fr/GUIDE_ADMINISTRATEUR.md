@@ -46,13 +46,14 @@ Les autorisations sont accordées au moyen de **rôles** :
 | Réserver pour d’autres personnes (utilisateurs AD et externes) | Créer des réservations pour des utilisateurs AD et des personnes externes (n’a d’effet qu’avec « Réserver des bureaux ») |
 | Créer des réservations en série (en plus du droit de réserver) | Réserver plusieurs dates à la fois (n’a d’effet qu’avec « Réserver des bureaux »). Incluse au départ dans tous les rôles |
 | Consulter la liste de présence (nécessaire uniquement si elle est réservée aux rôles autorisés) | N’a d’importance que si la liste est réservée aux rôles autorisés (section 6) |
+| Consulter et proposer des suggestions, voter | Affiche la partie « Suggestions » sur la page Feedback. **Incluse au départ dans aucun rôle** |
 | Gérer les zones, les bureaux et l’éditeur de plan ; consulter et annuler toutes les réservations | Gérer les couloirs/zones, les salles et les bureaux ; **en outre, consulter toutes les réservations avec les noms** (même si « Afficher qui a réservé un bureau » est désactivé) **et les annuler** |
 | Gérer les utilisateurs, les rôles et les correspondances de groupes AD | Gestion des utilisateurs et des autorisations |
 | Gérer les paramètres système (réservation, LDAP, e-mail, caractéristiques) | Règles de réservation, LDAP, e-mail, caractéristiques ; en outre signalements et suggestions |
 
 Les rôles prédéfinis sont **Administrateur**, **Gestionnaire des réservations** et **Utilisateur** (rôles
 système : ils ne peuvent être ni supprimés ni renommés et, à l’exception de « Créer des réservations en
-série », leurs autorisations peuvent seulement être complétées, pas retirées – ces rôles sont référencés
+série » et de l’autorisation relative aux suggestions, leurs autorisations peuvent seulement être complétées, pas retirées – ces rôles sont référencés
 par leur nom, par exemple comme rôle par défaut des utilisateurs AD).
 Vous pouvez définir librement vos propres rôles. Un rôle ne peut être renommé que par une personne
 possédant elle-même toutes les autorisations d’administration de ce rôle ; le rôle actuellement défini
@@ -60,9 +61,14 @@ comme rôle par défaut des utilisateurs AD ne peut être ni supprimé ni renomm
 autre rôle par défaut).
 
 **Désactiver les réservations en série :** décochez « Créer des réservations en série » dans les rôles concernés ;
-c’est la seule autorisation qui puisse aussi être retirée aux rôles système. Les autorisations de plusieurs rôles
+cela est aussi possible pour les rôles système. Les autorisations de plusieurs rôles
 s’additionnent : toute personne qui possède cette autorisation par l’un de ses rôles peut réserver des séries. Les
 dates déjà réservées sont conservées.
+
+**Activer les suggestions :** les suggestions sont désactivées au départ, y compris après une mise à jour depuis une
+version antérieure. Cochez « Consulter et proposer des suggestions, voter » dans les rôles concernés. Le rôle
+Administrateur en a aussi besoin pour gérer les suggestions. Sans cette autorisation, la page Feedback n’affiche que
+la partie consacrée aux signalements. Les suggestions et les votes existants sont conservés.
 
 **Imposer une langue :** dans le formulaire du rôle, vous pouvez définir une langue pour tous les utilisateurs du
 rôle. Elle s’applique à l’interface, aux e-mails et à l’abonnement au calendrier, et le choix dans le profil est
@@ -329,6 +335,12 @@ sous l’entrée de menu *Objets*.
 - **Clavier :** les touches fléchées déplacent les objets sélectionnés de **0,1 m**,
   avec **Maj de 0,01 m** (réglage fin) ; toutes les valeurs peuvent aussi être saisies
   sous forme de nombres.
+  **Tab** parcourt les objets du plan, **Entrée** sélectionne (plusieurs avec **Ctrl**), une nouvelle pression sur
+  Entrée mène aux propriétés et **Échap** ramène à l’objet ; sur le plan, Échap annule la sélection. Les boutons
+  fléchés du plan déplacent aussi la partie visible.
+- **Sans souris :** sous **Coins**, dans les propriétés d’une salle, vous réglez la position et l’angle de chaque coin
+  (« Automatique » libère un angle fixe), insérez des coins et en supprimez. La **position du libellé** et le **coin de
+  départ de l’embranchement** d’une section de couloir s’y règlent aussi dans des champs.
 - **Faire pivoter la vue** (affichage uniquement ; les textes restent lisibles) : les boutons **↺/↻** font
   pivoter la vue par pas de 15° ; l’angle peut aussi être **saisi librement sous forme de nombre**
   (« Réinitialiser » rétablit 0°). Lorsque la vue est pivotée, les **nouveaux objets sont insérés selon l’angle
@@ -511,7 +523,7 @@ les étapes pour reproduire le problème et les captures d’écran jointes. Vou
 commentaires** à chaque signalement (historique avec horodatage et auteur) – l’auteur du signalement
 voit ces réponses sous Feedback → « Mes signalements ». Vous modifiez le **statut** de chaque
 signalement : **nouveau → en cours → résolu**. Les suggestions se gèrent directement sur la page
-*Feedback* (marquer comme réalisée ou supprimer).
+*Feedback* (marquer comme réalisée ou supprimer), à condition que votre rôle comporte l’autorisation relative aux suggestions.
 
 ## 7. LDAP / Active Directory et SSO
 

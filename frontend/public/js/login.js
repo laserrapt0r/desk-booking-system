@@ -1,6 +1,6 @@
 /* Login-Seite: lokale/LDAP-Anmeldung und optional Kerberos-SSO. */
 import { api, clearMe } from "./api.js";
-import { showStatus, clearStatus } from "./common.js";
+import { showStatus, clearStatus, fieldError } from "./common.js";
 import { LANGUAGES, chooseLanguage, lang, t } from "./i18n.js";
 
 const form = document.getElementById("login-form");
@@ -36,6 +36,10 @@ async function init() {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearStatus(status);
+  const username = document.getElementById("username");
+  const password = document.getElementById("password");
+  if (!username.value.trim()) return fieldError(username, status, t("Bitte den Benutzernamen eingeben."));
+  if (!password.value) return fieldError(password, status, t("Bitte das Passwort eingeben."));
   const button = form.querySelector("button");
   button.disabled = true;
   try {
@@ -52,7 +56,9 @@ form.addEventListener("submit", async (event) => {
   } catch (err) {
     showStatus(status, err.message, "error");
     button.disabled = false;
+    password.focus();  // der gesperrte Knopf hat den Fokus verloren
   }
+  return undefined;
 });
 
 // Mit „Zurück“ holt der Browser die Seite samt gesperrtem Knopf aus dem Speicher

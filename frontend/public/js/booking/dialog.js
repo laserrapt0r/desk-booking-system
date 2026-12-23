@@ -1,6 +1,6 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus, zoneNote } from "../common.js";
+import { clearStatus, el, escapeHtml, fieldError, fmtBookingTime, fmtDate, latestOnly, setText, showStatus, zoneNote } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
@@ -25,7 +25,7 @@ export function bookingListHtml(deskId) {
       const who = b.booked_for ? ` – ${escapeHtml(b.booked_for)}` : "";
       const mine = b.mine ? ` <span class="badge blue">${t("eigene")}</span>` : "";
       const cancel = b.can_cancel && b.id
-        ? ` <button type="button" class="small danger" data-cancel="${b.id}">${t("Stornieren")}</button>`
+        ? ` <button type="button" class="small danger" data-cancel="${b.id}" aria-label="${t("Stornieren")}: ${time}${who}">${t("Stornieren")}</button>`
         : "";
       return `<li>${time}${who}${mine}${cancel}</li>`;
     })
@@ -121,6 +121,7 @@ export function openDialog(desk) {
   el("extern-box").hidden = true;
   el("user-results").innerHTML = "";
   el("user-selected").textContent = "";
+  el("user-count").textContent = "";
   el("user-search").value = "";
   el("extern-name").value = "";
   el("auto-presence").checked = false;  // Privacy by default
@@ -222,6 +223,7 @@ export function setupDialog() {
     if (query.length < 2) {
       searchUsers.invalidate();  // noch laufende Suche darf die Liste nicht füllen
       el("user-results").innerHTML = "";
+      setText(el("user-count"), "");
       return;
     }
     searchTimer = setTimeout(async () => {
@@ -236,7 +238,6 @@ export function setupDialog() {
           const option = document.createElement("button");
           option.type = "button";
           option.className = "secondary small";
-          option.setAttribute("role", "option");
           option.style.margin = "0.15rem 0.15rem 0 0";
           option.textContent = `${entry.display_name} (${entry.username}, ${entry.source === "ldap" ? "AD" : t("lokal")})`;
           option.addEventListener("click", () => {
@@ -247,7 +248,7 @@ export function setupDialog() {
           });
           box.appendChild(option);
         });
-        if (!results.length) box.textContent = t("Keine Treffer.");
+        setText(el("user-count"), results.length ? t("Treffer: {n}", { n: results.length }) : t("Keine Treffer."));
       } catch (err) {
         showStatus(el("dialog-status"), err.message, "error");
       }
@@ -259,7 +260,8 @@ export function setupDialog() {
     const desk = state.selectedDesk;
     const problem = targetProblem() || (seriesActive() ? seriesProblem() : "");
     if (problem) {
-      showStatus(el("dialog-status"), problem, "error");
+      const field = targetProblem() ? el(targetMode() === "user" ? "user-search" : "extern-name") : el("series-until");
+      fieldError(field, el("dialog-status"), problem);
       return;
     }
     try {

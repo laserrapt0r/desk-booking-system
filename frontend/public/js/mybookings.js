@@ -1,6 +1,6 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, fmtBookingLabel, guard, latestOnly, refocus } from "./common.js";
+import { initShell, showStatus, escapeHtml, fmtBookingLabel, guard, latestOnly, nameAction, refocus } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -16,7 +16,7 @@ function seriesButton(b, bookings) {
   button.type = "button";
   button.className = "small danger";
   button.textContent = t("Serie ab hier stornieren");
-  button.setAttribute("aria-label", t("Serie {desk} ab {date} stornieren", { desk: b.desk_name, date: fmtBookingLabel(b) }));
+  nameAction(button, `${b.desk_name}, ${fmtBookingLabel(b)}`);
   button.addEventListener("click", async () => {
     if (!confirm(t("Diesen und alle späteren Termine der Serie stornieren ({n} Buchungen)?", { n: count }))) return;
     try {
@@ -62,7 +62,7 @@ async function load() {
       button.type = "button";
       button.className = "small danger";
       button.textContent = t("Stornieren");
-      button.setAttribute("aria-label", t("Buchung {desk} am {date} stornieren", { desk: b.desk_name, date: fmtBookingLabel(b) }));
+      nameAction(button, `${b.desk_name}, ${fmtBookingLabel(b)}`);
       button.addEventListener("click", async () => {
         if (!confirm(t("Buchung für {desk} ({date}) wirklich stornieren?", { desk: b.desk_name, date: fmtBookingLabel(b) }))) return;
         try {
@@ -79,7 +79,7 @@ async function load() {
       calendar.href = `/api/bookings/${b.id}/calendar`;
       calendar.download = "";
       calendar.textContent = t("Kalender");
-      calendar.setAttribute("aria-label", t("Buchung {desk} am {date} als Kalenderdatei laden", { desk: b.desk_name, date: fmtBookingLabel(b) }));
+      nameAction(calendar, `${b.desk_name}, ${fmtBookingLabel(b)}`);
       row.lastElementChild.className = "row-actions";
       row.lastElementChild.append(button, ...seriesButton(b, data.bookings), calendar);
     }

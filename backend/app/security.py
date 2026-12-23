@@ -25,12 +25,15 @@ PERMISSIONS = {
     "booking.others": "Für andere Personen buchen (AD-Nutzer und Externe)",  # tr
     "booking.series": "Serienbuchungen anlegen (zusätzlich zum Buchen)",  # tr
     "presence.view": "Anwesenheitsliste einsehen (nur nötig, wenn sie auf berechtigte Rollen beschränkt ist)",  # tr
+    "feedback.features": "Featurewünsche einsehen, einreichen und darüber abstimmen",  # tr
     "admin.rooms": "Räume, Schreibtische und Raumeditor verwalten; alle Buchungen einsehen und stornieren",  # tr
     "admin.users": "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten",  # tr
     "admin.settings": "Systemeinstellungen (Buchung, LDAP, E-Mail, Parameter) verwalten",  # tr
 }
 # Auch Systemrollen entziehbar: Zusatzfunktion, nichts anderes hängt daran
-REVOCABLE_PERMS = {"booking.series"}
+REVOCABLE_PERMS = {"booking.series", "feedback.features"}
+# Zunächst bei keiner Rolle: Die Funktion ist aus, bis die Administration sie einer Rolle gibt
+OPT_IN_PERMS = {"feedback.features"}
 
 
 def permissions_catalog() -> dict[str, str]:

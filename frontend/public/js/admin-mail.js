@@ -1,7 +1,7 @@
 /* Admin: Mailserver, Client-Zertifikat und Erinnerungs-Einstellungen. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, appendUpload } from "./common.js";
+import { showStatus, appendUpload, fieldError } from "./common.js";
 import { t } from "./i18n.js";
 import { bindSettingsForm, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
@@ -37,7 +37,7 @@ async function init() {
     const cert = document.getElementById("cert-file");
     const key = document.getElementById("key-file");
     if (!cert.files.length || !key.files.length) {
-      showStatus(status, t("Bitte Zertifikat und privaten Schlüssel auswählen."), "error");
+      fieldError(cert.files.length ? key : cert, status, t("Bitte Zertifikat und privaten Schlüssel auswählen."));
       return;
     }
     try {
@@ -69,7 +69,7 @@ async function init() {
     const result = document.getElementById("mail-test-result");
     const to = document.getElementById("test-to").value.trim();
     if (!to) {
-      showStatus(result, t("Bitte eine Empfängeradresse eingeben."), "error");
+      fieldError(document.getElementById("test-to"), result, t("Bitte eine Empfängeradresse eingeben."));
       return;
     }
     showStatus(result, t("Sende Testmail…"), "info");

@@ -45,21 +45,27 @@ Le autorizzazioni vengono concesse tramite i **ruoli**:
 | Prenotare per altre persone | Creare prenotazioni per utenti AD ed esterni (efficace solo insieme a «Prenotare scrivanie») |
 | Creare prenotazioni in serie | Prenotare più date in una sola volta (efficace solo insieme a «Prenotare scrivanie»). Inizialmente inclusa in tutti i ruoli |
 | Consultare l’elenco presenze | Rilevante solo se l’elenco è limitato ai ruoli autorizzati (sezione 6) |
+| Vedere e inviare richieste di funzionalità e votarle | Mostra la parte «Richieste di funzionalità» nella pagina Feedback. **Inizialmente non inclusa in alcun ruolo** |
 | Gestire aree, scrivanie ed editor delle stanze | Gestire corridoi/aree, stanze e scrivanie; **inoltre consultare tutte le prenotazioni con i nomi** (anche se «Mostra chi ha prenotato una scrivania» è disattivato) **e annullarle** |
 | Gestire utenti, ruoli e associazioni ai gruppi AD | Gestione di utenti e autorizzazioni |
 | Gestire le impostazioni di sistema | Regole di prenotazione, LDAP, e-mail, parametri; inoltre segnalazioni di errori e richieste di funzionalità |
 
 Sono predefiniti **Amministratore**, **Gestore delle prenotazioni** e **Utente** (ruoli di sistema:
 non eliminabili, non rinominabili; le loro autorizzazioni, tranne «Creare prenotazioni in
-serie», possono solo essere integrate, non revocate, perché ad esempio il ruolo predefinito per gli utenti AD fa riferimento al loro nome).
+serie» e quella per le richieste di funzionalità, possono solo essere integrate, non revocate, perché ad esempio il ruolo predefinito per gli utenti AD fa riferimento al loro nome).
 È possibile definire liberamente ruoli propri. Può rinominare un ruolo solo chi possiede
 tutte le autorizzazioni di amministrazione in esso contenute; il ruolo attualmente impostato come predefinito per gli
 utenti AD non può essere né eliminato né rinominato (occorre prima scegliere un altro ruolo
 predefinito).
 
 **Disattivare le prenotazioni in serie:** togliere la spunta a «Creare prenotazioni in serie» nei ruoli interessati;
-è l’unica autorizzazione che può essere tolta anche ai ruoli di sistema. Le autorizzazioni di più ruoli si sommano: chi
+è possibile anche nei ruoli di sistema. Le autorizzazioni di più ruoli si sommano: chi
 possiede l’autorizzazione tramite un ruolo qualsiasi può prenotare serie. Le date già prenotate restano valide.
+
+**Attivare le richieste di funzionalità:** all’inizio sono disattivate, anche dopo l’aggiornamento da una versione
+precedente. Mettere la spunta a «Vedere e inviare richieste di funzionalità e votarle» nei ruoli che devono
+utilizzarle. Serve anche al ruolo Amministratore per gestirle. Senza questa autorizzazione la pagina Feedback mostra
+solo la parte per segnalare errori. Le richieste e i voti già presenti restano salvati.
 
 **Imporre una lingua:** nel modulo del ruolo è possibile stabilire una lingua per tutti gli utenti con quel ruolo. La lingua vale
 per l’interfaccia, le e-mail e l’abbonamento al calendario, e la scelta nel profilo è bloccata. Per chi ha già effettuato l’accesso
@@ -326,6 +332,12 @@ oggetti si gestiscono alla voce di menu *Oggetti*.
 - **Tastiera:** gli oggetti selezionati si possono spostare con i tasti freccia di **0,1 m**
   e, con **Maiusc, di 0,01 m** (regolazione fine); tutti i valori sono modificabili anche
   come numeri.
+  **Tab** scorre gli oggetti della planimetria, **Invio** seleziona (più oggetti con **Ctrl**), un altro Invio porta
+  alle proprietà ed **Esc** riporta all’oggetto; nella planimetria Esc annulla la selezione. Anche i pulsanti freccia
+  sulla planimetria spostano la porzione visualizzata.
+- **Senza mouse:** in **Vertici**, nelle proprietà di una stanza, si impostano posizione e angolo di ogni vertice
+  («Automatico» libera un angolo fisso), si inseriscono vertici e si rimuovono. Anche la **posizione dell’etichetta**
+  e il **vertice per la diramazione** di un tratto di corridoio sono campi.
 - **Ruota vista** (solo la visualizzazione; le etichette restano leggibili): con i pulsanti **↺/↻** la vista ruota a
   passi di 15°; l’angolo può anche essere **inserito liberamente come numero** («Ripristina»
   riporta a 0°). Con la vista ruotata, i **nuovi oggetti vengono inseriti in base all’angolo di
@@ -504,7 +516,7 @@ passaggi per riprodurre l’errore e screenshot allegati. Per ogni segnalazione 
 **aggiungere commenti** (cronologia con data, ora e autore); chi ha inviato la
 segnalazione vede questi riscontri in Feedback → «Le mie segnalazioni». Lo **stato**
 si modifica per ogni segnalazione: **nuova → in lavorazione → risolta**. Le richieste di funzionalità si gestiscono direttamente nella
-pagina *Feedback* (segnandole come realizzate o eliminandole).
+pagina *Feedback* (segnandole come realizzate o eliminandole), purché il proprio ruolo includa la relativa autorizzazione.
 
 ## 7. LDAP / Active Directory e SSO
 

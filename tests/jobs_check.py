@@ -14,7 +14,7 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
+from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, seed, settings_service  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Location, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
@@ -750,6 +750,12 @@ def main() -> None:
             settings_service.set_value(db, key, False)
         db.execute(text("DELETE FROM users WHERE username = 'jobtest'"))
         db.commit()
+        # Neue Installation: Featurewünsche hat keine Rolle, alles andere der Administrator
+        with db.no_autoflush:
+            grants = {name: {p.permission for p in role.permissions} for name, role in seed._seed_roles(db).items()}
+        db.rollback()
+        assert not any("feedback.features" in perms for perms in grants.values()), grants
+        assert grants["Administrator"] == set(security.PERMISSIONS) - {"feedback.features"}
     print("jobs_check: alles in Ordnung")
 
 

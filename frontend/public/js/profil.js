@@ -1,6 +1,6 @@
 /* Profilseite: Kontodaten anzeigen, Passwort ändern (nur lokale Konten). */
 import { api, clearMe } from "./api.js";
-import { initShell, showStatus, escapeHtml, guard, refocus } from "./common.js";
+import { initShell, showStatus, escapeHtml, fieldError, guard, refocus } from "./common.js";
 import { LANGUAGES, t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -74,9 +74,11 @@ async function init() {
   language.value = user.forced_language || user.language || "";
   if (user.forced_language) {
     language.disabled = true;
+    document.getElementById("language-save").hidden = true;
     document.getElementById("language-hint").textContent = t("Die Sprache ist durch Ihre Rolle vorgegeben. Sie gilt für die Oberfläche und für E-Mails an Sie.");
   }
-  language.addEventListener("change", guard(async () => {
+  // Erst auf Knopfdruck: Beim Blättern mit den Pfeiltasten lüde die Seite sonst nach jeder Sprache neu
+  document.getElementById("language-save").addEventListener("click", guard(async () => {
     await api("/api/me/language", { method: "PUT", body: { language: language.value } });
     clearMe();
     location.reload();
@@ -90,7 +92,7 @@ async function init() {
       event.preventDefault();
       const newPassword = document.getElementById("new-password").value;
       if (newPassword !== document.getElementById("new-password2").value) {
-        showStatus(status, t("Die neuen Passwörter stimmen nicht überein."), "error");
+        fieldError(document.getElementById("new-password2"), status, t("Die neuen Passwörter stimmen nicht überein."));
         return;
       }
       try {

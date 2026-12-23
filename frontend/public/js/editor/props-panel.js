@@ -1,17 +1,18 @@
 /* Eigenschaften-Panel (rechts) und Bereichs-Parameter. */
 import { api } from "../api.js";
-import { el, escapeHtml, latestOnly, showStatus } from "../common.js";
-import { roomCorners, roomPolygon } from "../geometry.js";
+import { el, escapeHtml, latestOnly, setText, showStatus } from "../common.js";
+import { cornerInteriorAngle, movePt, roomCorners, roomPolygon, unitVec } from "../geometry.js";
 import { t, tName } from "../i18n.js";
-import { ELEMENT_COLORS, FIXED_COLOR_TYPES, TYPE_LABELS } from "../object-types.js";
-import { roomTextStyle } from "../plan-render.js";
-import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, setCorridorWidth } from "./corridors.js";
+import { ELEMENT_COLORS, FIXED_COLOR_TYPES, FREE_LABEL_TYPES, TYPE_LABELS } from "../object-types.js";
+import { elementLabelAnchor, roomLabelAnchor, roomTextStyle } from "../plan-render.js";
+import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, dragCorridorCorner, setCorridorWidth, syncCorridorBBox } from "./corridors.js";
 import { applyCarry, carriedContents, resizeKeepingAnchor } from "./drag.js";
 import { updateAlignActions } from "./align.js";
 import { updateGroupActions } from "./group.js";
-import { deskCrossesWall, placementValid } from "./placement.js";
-import { render } from "./render.js";
-import { applyWallLength, shiftRoomLabel } from "./rooms.js";
+import { moveRoomCorner } from "./handles.js";
+import { deskCrossesWall, isMisplaced, placementValid } from "./placement.js";
+import { focusItem, render } from "./render.js";
+import { applyWallLength, fixCornerAngle, fixedCornerAngle, insertCorner, releaseCornerAngle, removeCorner, shiftRoomLabel } from "./rooms.js";
 import { deleteSelected, select } from "./selection.js";
 import { GRID, markDirty, state, status, toM, toPx } from "./state.js";
 import { pushUndo } from "./undo.js";
@@ -35,6 +36,59 @@ function colorInputValue(color, fallback = "#e5e7eb") {
   return fallback;
 }
 
+/** Vom Objekt im Plan zu seinem ersten Eigenschaftsfeld. */
+export function focusProps() {
+  el("props-form").querySelector("input:not(:disabled), select:not(:disabled)")?.focus();
+}
+
+let cornersOpen = false;  // Abschnitt „Ecken“ bleibt beim Neuaufbau aufgeklappt
+
+/** Lage der Ecken und der Beschriftung als [Feld-ID, Wert]: Was sich im Plan ziehen lässt, geht auch über Felder. */
+function shapeValues(item) {
+  const values = [];
+  const corners = item.type === "room" ? roomCorners(item) : item.type === "corridor" ? corridorQuad(item) || [] : [];
+  corners.forEach((corner, i) => {
+    values.push([`prop-corner-${i}-x`, toM(corner.x)], [`prop-corner-${i}-y`, toM(corner.y)]);
+    if (item.type === "room") {
+      values.push([`prop-corner-${i}-angle`, fixedCornerAngle(item, i) ?? Math.round(cornerInteriorAngle(corners, i) * 10) / 10]);
+    }
+  });
+  if (corners.length && item.type === "corridor") values.push(["prop-length", toM(Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y))]);
+  if (hasLabelPosition(item)) {
+    const anchor = labelAnchor(item);
+    values.push(["prop-label-x", toM(anchor.x)], ["prop-label-y", toM(anchor.y)]);
+    if (item.type !== "room") values.push(["prop-label-rotation", item.label_rotation || 0]);
+  }
+  return values;
+}
+
+const hasLabelPosition = (item) => item.type === "room" || (FREE_LABEL_TYPES.has(item.type) && Boolean(item.text));
+const labelAnchor = (item) => (item.type === "room" ? roomLabelAnchor(item) : elementLabelAnchor(item));
+
+/** Felder je Ecke, bei Zimmern auch Winkel, Entfernen und Einfügen. */
+function cornersHtml(item) {
+  const value = Object.fromEntries(shapeValues(item));
+  const isRoom = item.type === "room";
+  const corners = isRoom ? roomCorners(item) : corridorQuad(item) || [];
+  return `<details id="prop-corners"${cornersOpen ? " open" : ""}><summary>${t("Ecken")}</summary>${corners.map((_, i) => {
+    const id = `prop-corner-${i}`;
+    const name = t("Ecke {n}", { n: i + 1 });
+    return `<fieldset><legend>${name}</legend>
+      ${numField(`${id}-x`, t("X-Position (m)"), value[`${id}-x`])}
+      ${numField(`${id}-y`, t("Y-Position (m)"), value[`${id}-y`])}
+      ${isRoom ? `${numField(`${id}-angle`, `${t("Winkel (°)")} <span class="hint">(${fixedCornerAngle(item, i) != null ? t("fest") : t("automatisch")})</span>`, value[`${id}-angle`])}
+      ${fixedCornerAngle(item, i) != null ? `<button type="button" class="secondary small" id="${id}-auto" aria-label="${t("Automatisch")}: ${name}">${t("Automatisch")}</button>` : ""}
+      <button type="button" class="secondary small" id="${id}-insert" aria-label="${t("Ecke danach einfügen")}: ${name}">${t("Ecke danach einfügen")}</button>
+      <button type="button" class="secondary small" id="${id}-remove" aria-label="${t("Ecke entfernen")}: ${name}">${t("Ecke entfernen")}</button>` : ""}
+    </fieldset>`;
+  }).join("")}</details>`;
+}
+
+/** Hinweis im Panel, solange das Objekt ungültig liegt (im Plan rot). */
+function showMisplaced(item) {
+  setText(el("prop-misplaced"), isMisplaced(item) ? t("⚠ Ungültige Lage (im Plan rot): So lässt sich der Plan nicht speichern.") : "");
+}
+
 export function renderProps(rebuild = true) {
   if (rebuild) {
     updateGroupActions();
@@ -42,7 +96,12 @@ export function renderProps(rebuild = true) {
   }
   const form = el("props-form");
   el("props-empty").hidden = Boolean(state.selected);
-  if (!state.selected) { form.innerHTML = ""; return; }
+  const focusId = rebuild && form.contains(document.activeElement) ? document.activeElement.id : "";
+  if (!state.selected) {
+    form.innerHTML = "";
+    if (focusId) focusItem(null);
+    return;
+  }
   const isMulti = state.multiSelection.length > 1;
   const item = state.selected.ref;
   const isDesk = state.selected.kind === "desk";
@@ -60,6 +119,9 @@ export function renderProps(rebuild = true) {
     if (hInput) hInput.value = toM(item.type === "corridor" ? corridorWidth(item) : item.h);
     const rotInput = el("prop-rotation");
     if (rotInput) rotInput.value = item.rotation || 0;
+    if (el("prop-active")) el("prop-active").checked = item.is_active !== false;
+    for (const [id, value] of shapeValues(item)) if (el(id)) el(id).value = value;
+    showMisplaced(item);
     if (item.type === "room") {
       const corners = roomCorners(item);
       corners.forEach((a, i) => {
@@ -71,7 +133,8 @@ export function renderProps(rebuild = true) {
     return;
   }
 
-  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? t("Besprechungstisch") : t("Schreibtisch")) : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>`;
+  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? t("Besprechungstisch") : t("Schreibtisch")) : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>
+    <p class="hint" id="prop-misplaced"></p>`;
   if (isDesk) {
     html += `<div class="field"><label for="prop-name">${t("Name")}</label>
       <input type="text" id="prop-name" value="${escapeHtml(item.name)}" maxlength="255" required></div>`;
@@ -94,9 +157,14 @@ export function renderProps(rebuild = true) {
   const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
   if (isCorridor) {
     html += numField("prop-h", t("Gangbreite (m)"), toM(corridorWidth(item)));
+    html += numField("prop-length", t("Länge (m)"), Object.fromEntries(shapeValues(item))["prop-length"] ?? "");
+    html += cornersHtml(item);
     html += `<p class="hint">${t("Jeder Gangabschnitt ist ein <strong>eigenes Element</strong>: einzeln löschbar (Entf), an- und abkoppelbar, mit <strong>eigener Breite</strong>. <strong>Eckgriffe</strong> formen den Abschnitt frei (auch trapezförmig) und rasten magnetisch an den Ecken anderer Gangabschnitte ein; <strong>Kantengriffe</strong> verschieben jede Seite einzeln (wie bei Zimmern); der <strong>Rotationsgriff</strong> (Kreis im Abschnitt, bei schmalen darüber) dreht den Abschnitt in 15°-Schritten.")}</p>
       <button type="button" class="secondary small" id="prop-add-start">${t("Gangabschnitt anfügen (Anfang)")}</button>
       <button type="button" class="secondary small" id="prop-add-end">${t("Gangabschnitt anfügen (Ende)")}</button>
+      <div class="field"><label for="prop-branch-corner">${t("Ecke für den Abzweig")}</label>
+        <select id="prop-branch-corner">${[0, 1, 2, 3].map((i) =>
+          `<option value="${i}"${i === (state.selectedCorridorVertex ?? 0) ? " selected" : ""}>${t("Ecke {n}", { n: i + 1 })}</option>`).join("")}</select></div>
       <button type="button" class="secondary small" id="prop-branch">${t("Abzweig ab gewählter Ecke")}</button>
       <button type="button" class="secondary small" id="prop-couple">${t("Ankoppeln an nächsten Gangabschnitt")}</button>
       <button type="button" class="secondary small" id="prop-decouple">${t("Abkoppeln (freistellen)")}</button>
@@ -113,6 +181,7 @@ export function renderProps(rebuild = true) {
       const len = toM(Math.hypot(b.x - a.x, b.y - a.y));
       html += numField(`prop-wall-${i}`, t("Wand {n} (m)", { n: i + 1 }), len);
     }
+    html += cornersHtml(item);
     if (isPolygonRoom) {
       html += `<button type="button" class="secondary small" id="prop-rectify">${t("In Rechteckform umwandeln")}</button>`;
     }
@@ -122,6 +191,15 @@ export function renderProps(rebuild = true) {
     html += numField("prop-w", t("Länge (m)"), toM(item.w));
     html += numField("prop-h", t("Tiefe (m)"), toM(item.h));
     html += numField("prop-rotation", t("Drehung (Grad)"), item.rotation || 0, 1);
+  }
+  if (!isDesk && hasLabelPosition(item)) {
+    const anchor = labelAnchor(item);
+    html += `<fieldset><legend>${t("Lage der Beschriftung")}</legend>
+      ${numField("prop-label-x", t("X-Position (m)"), toM(anchor.x))}
+      ${numField("prop-label-y", t("Y-Position (m)"), toM(anchor.y))}
+      ${isRoom ? "" : numField("prop-label-rotation", t("Drehung (Grad)"), item.label_rotation || 0, 1)}
+      ${item.label_x != null ? `<button type="button" class="secondary small" id="prop-label-reset" aria-label="${t("Zurücksetzen")}: ${t("Lage der Beschriftung")}">${t("Zurücksetzen")}</button>` : ""}
+    </fieldset>`;
   }
   // Genormte Schilder (Rettungszeichen, Fluchtwege, WC) haben feste Farben –
   // keine Farbwahl (Katalog: object-types.js, fixedColor)
@@ -181,7 +259,7 @@ export function renderProps(rebuild = true) {
         <label for="prop-show-area">${t("Raumgröße (m²) anzeigen")}</label>
       </div>`;
     // Schriftbild der drei Textausgaben (Beschriftung/Raumnummer/Fläche)
-    html += `<h4 class="props-subheading">${t("Schriftbild")}</h4>`;
+    html += `<h3 class="props-subheading">${t("Schriftbild")}</h3>`;
     for (const [key, label] of [["name", t("Beschriftung")], ["number", t("Raumnummer")], ["area", t("Fläche")]]) {
       const style = roomTextStyle(item, key);
       html += `
@@ -238,6 +316,13 @@ export function renderProps(rebuild = true) {
     html = `<p class="hint" id="multi-hint">${t("<strong>{n} Objekte ausgewählt</strong> (Strg/Umschalt+Klick wählt an und ab). Gemeinsames Verschieben mit Maus oder Pfeiltasten; <strong>Duplizieren</strong> und <strong>Drehen</strong> über die Schaltflächen über dem Plan; Entf löscht alle. Eigenschaften sind bei Mehrfachauswahl nicht bearbeitbar.", { n: state.multiSelection.length })}</p>` + html;
   }
   form.innerHTML = html;
+  showMisplaced(item);
+  // Der Neuaufbau hat das bediente Feld ersetzt; gibt es keines mehr dafür, weiter beim Objekt
+  if (focusId) {
+    const field = el(focusId);
+    if (field && !field.disabled && !isMulti) field.focus({ preventScroll: true });
+    else focusItem(item);
+  }
   if (isMulti) {
     for (const control of form.querySelectorAll("input, select, button")) {
       control.disabled = true;
@@ -251,7 +336,7 @@ export function renderProps(rebuild = true) {
     // ungültig liegt, bleiben änderbar
     if (PLACEMENT_KEYS.some((key) => candidate[key] !== item[key]) && !placementValid(candidate, kind, item)) {
       showStatus(status(), t("Ungültige Position/Größe: Tische müssen in einem Zimmer liegen und dürfen andere Einrichtung nicht überlappen."), "error");
-      renderProps();
+      renderProps(false);  // bisherige Werte wieder zeigen
       return false;
     }
     return true;
@@ -289,7 +374,8 @@ export function renderProps(rebuild = true) {
       markDirty(); render();
       if (event.type === "change") {  // begrenzte, abgelehnte und mitgeänderte Werte zeigen
         if (id === "prop-name") input.value = item.name;
-        renderProps(false);
+        // Mit der Beschriftung kommen oder gehen die Felder für ihre Lage
+        renderProps(!isDesk && hasLabelPosition(item) !== Boolean(el("prop-label-x")));
       }
     };
     input.addEventListener("change", (event) => run(event, live));
@@ -399,6 +485,59 @@ export function renderProps(rebuild = true) {
       });
     });
   }
+  el("prop-corners")?.addEventListener("toggle", (event) => { cornersOpen = event.target.open; });
+  const corners = isRoom ? roomCorners(item) : isCorridor ? corridorQuad(item) || [] : [];
+  corners.forEach((_, i) => {
+    const id = `prop-corner-${i}`;
+    const move = () => {
+      const [x, y] = [el(`${id}-x`), el(`${id}-y`)];
+      if (x.value === "" || y.value === "") return renderProps(false);
+      const pos = { x: toPx(Number(x.value)), y: toPx(Number(y.value)) };
+      if (isRoom) return moveRoomCorner(item, i, pos);
+      pushUndo();
+      dragCorridorCorner(item, i, pos, true);
+      markDirty(); render();
+      return renderProps(false);
+    };
+    el(`${id}-x`).addEventListener("change", move);
+    el(`${id}-y`).addEventListener("change", move);
+    el(`${id}-angle`)?.addEventListener("change", (event) => {
+      const value = Number(event.target.value);
+      if (event.target.value === "" || value < 1 || value > 359 || !fixCornerAngle(item, i, value)) renderProps(false);
+    });
+    el(`${id}-auto`)?.addEventListener("click", () => {
+      releaseCornerAngle(item, i);
+      el(`${id}-angle`)?.focus();  // der Knopf ist jetzt weg
+    });
+    el(`${id}-insert`)?.addEventListener("click", () => {
+      insertCorner(item, i);
+      render(); renderProps();
+      el(`prop-corner-${i + 1}-x`)?.focus();
+    });
+    el(`${id}-remove`)?.addEventListener("click", () => removeCorner(item, i));
+  });
+  bind("prop-length", (c, input) => {
+    const quad = corridorQuad(c);
+    const along = unitVec(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
+    const distance = Math.max(GRID, toPx(Number(input.value))) - Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
+    c.corners = quad.map((p, i) => (i === 1 || i === 2 ? movePt(p, along, distance) : { ...p }));
+    syncCorridorBBox(c);
+  });
+  const moveLabel = (c) => {
+    c.label_x = toPx(Number(el("prop-label-x").value));
+    c.label_y = toPx(Number(el("prop-label-y").value));
+  };
+  bind("prop-label-x", moveLabel);
+  bind("prop-label-y", moveLabel);
+  bind("prop-label-rotation", (c, input) => { c.label_rotation = Math.round((((Number(input.value) % 360) + 360) % 360) * 100) / 100; });
+  el("prop-label-reset")?.addEventListener("click", () => {
+    pushUndo();
+    delete item.label_x;
+    delete item.label_y;
+    delete item.label_rotation;
+    markDirty(); render(); renderProps();
+    el("prop-label-x").focus();
+  });
   el("prop-rectify")?.addEventListener("click", () => {
     // Polygon-Zimmer zurück in ein Rechteck (Hüllrechteck) wandeln; fest
     // vorgegebene Eckwinkel gehörten zur alten Form
@@ -414,11 +553,7 @@ export function renderProps(rebuild = true) {
   el("prop-add-end")?.addEventListener("click", () => addCorridorSegment(item, "end"));
   el("prop-add-start")?.addEventListener("click", () => addCorridorSegment(item, "start"));
   el("prop-branch")?.addEventListener("click", () => {
-    if (state.selectedCorridorVertex === null || state.selectedCorridorVertex === undefined) {
-      showStatus(status(), t("Bitte zuerst im Plan eine Ecke des Gangabschnitts anklicken – dort beginnt der Abzweig."), "error");
-      return;
-    }
-    branchCorridorAt(item, Math.min(state.selectedCorridorVertex, 3));
+    branchCorridorAt(item, Number(el("prop-branch-corner").value));
   });
   el("prop-couple")?.addEventListener("click", () => coupleCorridor(item));
   el("prop-decouple")?.addEventListener("click", () => decoupleCorridor(item));

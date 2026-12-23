@@ -1,6 +1,6 @@
 # Shared Desk Booking – self-hosted desk booking for hot desking
 
-**English** · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
+**English** · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Português (Brasil)](README.pt-BR.md)
 
 **An open-source booking system for desks in shared offices** (desk sharing, hot desking):
 staff book their desk on an interactive floor plan, and administrators draw the floor plans in a
@@ -12,6 +12,51 @@ summary: [feature overview](docs/en/FEATURES.md).
 ![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
 
 ![Graphical floor plan editor with a selected room and its properties](docs/bilder/floor-plan-editor.png)
+
+## Features
+
+### Booking
+
+- **Interactive floor plan** with zoom; every desk shows its status as colour and text
+- **List view** with search and filters: two monitors, docking station, height-adjustable, webcam, projector, single office
+- Book by the day or by the hour – for yourself, for colleagues or for external guests
+- **Series bookings** on selected weekdays, every one to four weeks, with a preview
+- “My bookings” with cancellation, **calendar file or calendar subscription**, reminder emails
+- Voluntary **presence list** with room number, cleared every night
+
+### Floor plan editor
+
+- Draw offices **to scale**: rooms with any number of corners, corridors, walls, doors, windows, furniture – more than 30 object types
+- Drag and drop with **snapping, guide lines, alignment and even spacing**, also in slanted rooms
+- Exact values in metres and degrees, multiple selection, copy and paste, undo
+- Checks the layout: desks only inside rooms, no overlapping furniture
+- **Drafts** that only go live when published; import and export as JSON
+
+### Sites and calendar
+
+- Sites, floors and areas; each site has its own **country, region and time zone**
+- **Public holidays** for more than 200 countries, plus your own days off
+- Bookable hours, booking horizon and daily limits are configurable
+
+### Administration
+
+- Users, **roles with individual permissions** and mapping of Active Directory groups
+- **Assigned desks** for individual people, equipment catalogue, meeting tables
+- **Occupancy** by area and weekday without personal data
+- Optional feature requests with voting (enabled per role), bug reports with screenshots
+- Mail server including client certificates; settings can be exported and imported
+
+### Sign-in
+
+- Local accounts with password reset by email
+- **Active Directory** via LDAP/LDAPS and **Windows single sign-on** (Kerberos)
+
+### Security, privacy and accessibility
+
+- Argon2 password hashes, server-side sessions, CSRF protection, strict content security policy, lockout after failed attempts
+- Privacy by default: names can be hidden, bookings are deleted 30 days after they end, nothing is loaded from third-party servers
+- Designed for **WCAG 2.1 AA** and BITV 2.0 (German accessibility regulation); works on desktop and smartphone
+- **Six languages**: English, German, French, Spanish, Italian, Portuguese (Brazil) – selectable per person, role or installation
 
 ## Architecture
 
@@ -50,48 +95,6 @@ by default). You can change them in the graphical editor under *Administration*.
 - User and administrator guides in other languages: [German](docs/), [French](docs/fr/), [Spanish](docs/es/), [Italian](docs/it/), [Portuguese](docs/pt/)
 - [Changelog](docs/en/CHANGELOG.md) · [Third-party licences](docs/en/LICENCES.md)
 - [Tests](tests/README.md) (German) – more than 300 automated tests (API, LDAP/Kerberos sign-in, browser)
-
-## Key features
-
-- Book by the day or by the hour on an interactive, **zoomable** floor plan (SVG), in an
-  accessible list view or via a **filterable list of free rooms** (e.g. height-adjustable, at
-  least 2 monitors)
-- The floor plan shows the rooms along the corridor, the **monitors on the desks** and a
-  **↕ icon** for height-adjustable desks
-- "My bookings" with cancellation; booking for others (AD users or external people)
-- **Series bookings** with a preview (permission per role); bookings as a **calendar file or subscription**;
-  **occupancy** by area without personal data
-- Graphical floor plan editor: **canvas that extends in all directions** (adapts
-  automatically), **mouse wheel zoom and panning with the middle mouse button**, rooms with
-  **wall lengths in metres** (typed in or set by **dragging the walls, with snapping**),
-  corridors that **go round corners** (polyline), drag and drop, **rotation and resize
-  handles**, **Delete key and undo (Ctrl+Z)**, stairwells/doors/windows/cupboards/**lockers** in
-  any colour, **configurable default dimensions**, placement rules (desks only in rooms, no
-  overlaps), **aligning with guide lines** and even spacing, also in slanted rooms; JSON export/import
-- Administration of every feature: users, roles/permissions, AD group mapping, LDAP/Kerberos,
-  equipment catalogue, booking rules, mail server (including client certificates), reminder
-  emails
-- **Home page**: today's reservations with a release option; **presence list** for marking
-  yourself as in the office or not (optionally with room number); optional automatic presence
-  per booking (off by default, time selectable, reset at the end of the day – no history)
-- **Calendar**: today is preselected (Monday at weekends); public holidays for more than
-  200 countries and their regions, set per site; for Germany also selectable individually; you can
-  add your own days off; booking horizon of 4 weeks by default
-- **Several sites in different countries**: each site has its own country, region and time zone;
-  bookings always use the site's local time
-- **Building structure**: sites (with address) → sortable floors → sortable corridors; meeting
-  tables (bookable or not), projectors per room, **assigned desks** (permanently allocated to
-  local/AD users), servers/copiers/stationery cupboards and fire extinguisher/defibrillator/
-  first-aid icons in the editor
-- **Accounts**: password reset by email, enforced password change at next sign-in, configurable
-  LDAP attributes (UUID, UPN, first/last name, display name, email)
-- **Feedback**: feature requests with 👍 voting; bug reports with screenshots and a status
-  workflow for administrators; settings can be exported and imported as JSON
-- Security: Argon2 password hashes, server-side sessions (HttpOnly/SameSite), CSRF tokens, ORM
-  parameterisation against SQL injection, strict CSP, brute-force protection; **privacy and
-  security by default**
-- Designed for accessibility according to BITV 2.0 (the German accessibility regulation) and
-  WCAG 2.1 AA; responsive (desktop and iOS smartphones)
 
 ## Development
 

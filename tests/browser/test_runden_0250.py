@@ -1,4 +1,5 @@
 """Regressionen aus den Prüfrunden zu 0.25.0: Raumeditor (Klick, Bezugsobjekt, Speichern) und Bedienung."""
+from datetime import date, timedelta
 import re
 
 import pytest
@@ -326,11 +327,12 @@ def test_serienvorschau_nennt_fehlende_person(oeffne, neuer_bereich, neuer_benut
 def test_storno_im_dialog_behaelt_eingaben(oeffne, neuer_bereich, neuer_benutzer):
     bereich = neuer_bereich(None, [tisch("A", 100, 100)])
     client = anmelden(*neuer_benutzer(rechte=SERIE))
-    page = oeffne(client, "/")
-    tag = page.input_value("#booking-date")
+    tag = (date.today() + timedelta(days=1)).isoformat()  # heute wären die Stunden abends schon vorbei
     assert client.post("/api/bookings", json={"desk_id": bereich["desks"][0]["id"], "date": tag,
                                               "full_day": False, "start_hour": 16, "end_hour": 17}).ok
-    page.reload(wait_until="networkidle")
+    page = oeffne(client, "/")
+    page.fill("#booking-date", tag)
+    page.wait_for_load_state("networkidle")
     zum_bereich(page, bereich)
     page.locator("#plan-svg .desk-shape").first.press("Enter")
     page.select_option("#booking-mode", "hours")

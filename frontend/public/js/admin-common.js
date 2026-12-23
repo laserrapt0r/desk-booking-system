@@ -34,3 +34,12 @@ export async function initAdmin(activeKey, requiredPerm) {
   }
   return me;
 }
+
+/** Warum ein Knopf gesperrt ist, steht auch sichtbar daneben: Sein Tooltip ist per Tastatur nicht erreichbar. */
+export function showReason(cell, reason) {
+  if (!reason) return;
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = reason;
+  cell.appendChild(hint);
+}

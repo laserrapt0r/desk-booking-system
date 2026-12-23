@@ -1,6 +1,6 @@
 # Featureübersicht – Shared-Desk-Buchung
 
-*Management-Überblick über den Funktionsumfang. Stand: Version 0.27.0 (Dezember 2026).*
+*Management-Überblick über den Funktionsumfang. Stand: Version 0.28.0 (Dezember 2026).*
 
 ## Was ist die Anwendung?
 
@@ -31,7 +31,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 | **Startseite** | Heutige Reservierungen mit Freigabe-Möglichkeit; An-/Abwesend-Buchung mit optionaler Raumnummer; Anwesenheitsliste aller eingebuchten Personen |
 | **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbole für höhenverstellbare Tische und Webcams; Besprechungstische, Beamer-Kennzeichnung je Zimmer; dynamische Legende (zeigt nur, was im Plan vorkommt) |
 | **Selbstverwaltung** | „Meine Buchungen" mit Stornierung; Buchungen als Kalenderdatei oder Kalender-Abo; Profil mit Passwort-Änderung; Passwort-vergessen-Funktion per E-Mail |
-| **Mitgestaltung** | Featurewünsche mit Abstimmung (👍, eine Stimme pro Person, zurücknehmbar); Fehlermeldungen mit Screenshots direkt aus der Anwendung |
+| **Mitgestaltung** | Featurewünsche mit Abstimmung (👍, eine Stimme pro Person, zurücknehmbar), je Rolle freischaltbar; Fehlermeldungen mit Screenshots direkt aus der Anwendung |
 
 ## Funktionen für die Administration
 
@@ -65,7 +65,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 
 ## Barrierefreiheit
 
-Ausgelegt auf BITV 2.0 / WCAG 2.1 AA: vollständige Tastaturbedienung, Screenreader-
+Ausgelegt auf BITV 2.0 / WCAG 2.1 AA: vollständige Tastaturbedienung auch im Raumeditor, Screenreader-
 Unterstützung, Listenansichten als Alternative zum Grafikplan, Status nie nur über Farbe.
 
 ## Qualitätssicherung

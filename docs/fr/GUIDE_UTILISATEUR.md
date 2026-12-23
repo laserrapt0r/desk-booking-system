@@ -184,7 +184,8 @@ Sous **Feedback**, vous pouvez :
 
 - envoyer des **suggestions** et voter avec **👍** pour celles des autres (un vote par
   suggestion ; un nouveau clic retire le vote). Les suggestions réalisées apparaissent en vert
-  à la fin de la liste.
+  à la fin de la liste. Cette partie n’est visible que si l’administration l’a activée pour
+  votre rôle.
 - **signaler un problème** avec une description, les étapes pour le reproduire et des
   **captures d’écran** jointes ; l’état de traitement de vos signalements s’affiche en dessous.
   Un **clic sur la ligne d’un signalement** affiche ou masque la description envoyée et les
@@ -193,13 +194,17 @@ Sous **Feedback**, vous pouvez :
 
 ## 5. Accessibilité
 
-Le système est conçu pour être accessible (BITV 2.0 / WCAG 2.1 AA) :
+Le système est conçu pour être accessible (BITV 2.0 / WCAG 2.1 AA) :
 
-- Toutes les fonctions sont utilisables **au clavier** ; sur le plan, vous atteignez les bureaux
-  avec la touche Tab et les sélectionnez avec Entrée ou la barre d’espace.
+- Toutes les fonctions sont utilisables **au clavier** ; sur le plan, vous atteignez les bureaux
+  avec la touche Tab et les sélectionnez avec Entrée ou la barre d’espace. Le plan amène le bureau
+  visé dans la partie visible et affiche ses informations ; **Échap** les masque.
+- Le plan agrandi se déplace aussi **sans glisser**, avec les boutons fléchés du plan.
 - La **vue en liste** est une alternative à part entière au plan graphique.
 - L’état d’occupation n’est pas indiqué uniquement par la couleur, mais toujours aussi sous forme
-  de **texte** ; les messages sont lus automatiquement par les lecteurs d’écran.
+  de **texte** ; les messages sont lus automatiquement par les lecteurs d’écran.
+- En cas de saisie incorrecte, le curseur se place dans le champ concerné. Les champs obligatoires portent un **astérisque (*)**.
+- Dans le profil, la langue ne change qu’avec **« Appliquer la langue »**, et non en parcourant la liste.
 
 ## 6. Questions fréquentes
 

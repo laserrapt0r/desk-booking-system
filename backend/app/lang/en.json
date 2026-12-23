@@ -133,6 +133,7 @@
  "Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail.": "If you did not request this, please ignore this email.",
  "Falls ein passendes lokales Konto mit E-Mail-Adresse existiert, wurde eine E-Mail versendet.": "If there is a matching local account with an email address, an email has been sent.",
  "Featurewunsch nicht gefunden.": "Feature request not found.",
+ "Featurewünsche einsehen, einreichen und darüber abstimmen": "View, submit and vote on feature requests",
  "Featureübersicht": "Feature overview",
  "Fehler: {error}": "Error: {error}",
  "Fehler: {error} Details im Backend-Log.": "Error: {error} See the backend log for details.",

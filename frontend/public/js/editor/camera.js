@@ -1,7 +1,7 @@
 /* Kamera des Raumeditors: Grundfläche, Zoom, Pan, Ansicht-Drehung und
    Koordinatenumrechnung Bildschirm ↔ Anzeige ↔ Welt. */
 import { startMarquee } from "./align.js";
-import { el } from "../common.js";
+import { el, setText } from "../common.js";
 import { quadCentroid, rotatedAabb } from "../geometry.js";
 import { t } from "../i18n.js";
 import { corridorPoints } from "../plan-render.js";
@@ -97,7 +97,8 @@ export function updateView() {
   const scale = viewScale();
   gripRadius = Math.max(9, 7 / scale);
   const percent = Math.round((scale / viewScale(displaySurface())) * 100);
-  el("zoom-level").textContent = t("{percent} %", { percent });
+  svg.style.setProperty("--px", `${1 / scale}px`);
+  setText(el("zoom-level"), t("{percent} %", { percent }));
 }
 
 /** Radius der Griffe in Welt-px: 9 cm, in weit herausgezoomten Ansichten
@@ -276,6 +277,24 @@ export function worldToScreen(point) {
   return { x: screen.x, y: screen.y };
 }
 
+/** Ausschnitt um ein Viertel verschieben (Knöpfe). */
+function panView(stepX, stepY) {
+  hideWallEditor();
+  state.view.x += stepX * state.view.w * 0.25;
+  state.view.y += stepY * state.view.h * 0.25;
+  updateView();
+}
+
+/** Mit der Tastatur angesteuertes Objekt in den Ausschnitt holen, wenn seine Mitte außerhalb liegt. */
+export function bringIntoView(item) {
+  const { view } = state;
+  const p = state.worldTransform.transformPoint(new DOMPoint(item.x + item.w / 2, item.y + item.h / 2));
+  if (p.x >= view.x && p.y >= view.y && p.x <= view.x + view.w && p.y <= view.y + view.h) return;
+  view.x = p.x - view.w / 2;
+  view.y = p.y - view.h / 2;
+  updateView();
+}
+
 export function setupNavigation() {
   const svg = el("editor-svg");
   const wrap = svg.parentElement;
@@ -315,5 +334,8 @@ export function setupNavigation() {
     const target = Number(el("rotate-level").value) || 0;
     rotateView(target - currentViewAngle());
   });
+  for (const button of document.querySelectorAll("[data-pan]")) {
+    button.addEventListener("click", () => panView(...button.dataset.pan.split(",").map(Number)));
+  }
   el("zoom-reset").addEventListener("click", () => { fitView(); refreshView(); });
 }

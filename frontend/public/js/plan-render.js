@@ -298,7 +298,7 @@ export function elementShape(element, desks = []) {
         const my = corners.reduce((s, p) => s + p.y, 0) / corners.length;
         const text = svgEl("text", {
           x: mx, y: my + 5,
-          "text-anchor": "middle", "font-size": "15", fill: "#6b7280", "pointer-events": "none",
+          "text-anchor": "middle", "font-size": "15", fill: "#4b5563", "pointer-events": "none",
         });
         text.textContent = element.text;
         group.appendChild(text);
@@ -319,7 +319,7 @@ export function elementShape(element, desks = []) {
       const text = svgEl("text", {
         x: (mid.x + pts[Math.min(pts.length - 1, Math.floor(pts.length / 2))].x) / 2,
         y: (mid.y + pts[Math.min(pts.length - 1, Math.floor(pts.length / 2))].y) / 2 + 5,
-        "text-anchor": "middle", "font-size": "15", fill: "#6b7280", "pointer-events": "none",
+        "text-anchor": "middle", "font-size": "15", fill: "#4b5563", "pointer-events": "none",
       });
       text.textContent = element.text;
       group.appendChild(text);
@@ -391,9 +391,6 @@ export function elementShape(element, desks = []) {
         d: `M ${vx + 11} ${vy + 3.5} L ${vx + 15} ${vy + 1.5} V ${vy + 8.5} L ${vx + 11} ${vy + 6.5} Z`,
         fill: "#ffffff", "pointer-events": "none",
       }));
-      const vikoTitle = svgEl("title", {});
-      vikoTitle.textContent = t("Viko-Anlage vorhanden");
-      group.appendChild(vikoTitle);
     }
     if (element.beamer) {
       // Beamer-Symbol oben rechts im Zimmer
@@ -406,8 +403,10 @@ export function elementShape(element, desks = []) {
       group.appendChild(svgEl("circle", {
         cx: bx + 13, cy: by + 5, r: "3", fill: "#fbbf24", "pointer-events": "none",
       }));
+    }
+    if (icons) {  // nur der erste <title> einer Gruppe zählt
       const title = svgEl("title", {});
-      title.textContent = t("Beamer vorhanden");
+      title.textContent = [element.viko && t("Viko-Anlage vorhanden"), element.beamer && t("Beamer vorhanden")].filter(Boolean).join(", ");
       group.appendChild(title);
     }
     return group;

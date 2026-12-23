@@ -153,6 +153,15 @@ def test_verweise_der_dokumente():
     assert kaputt == []
 
 
+def test_dokumente_nennen_die_aktuelle_version():
+    """Dokumente mit Versionsstand im Kopf veralten sonst unbemerkt."""
+    version = re.search(r'APP_VERSION = "([\d.]+)"', (REPO_ROOT / "backend/app/config.py").read_text("utf-8")).group(1)
+    for name in ("ANFORDERUNGEN", "USER_STORIES", "FEATUREUEBERSICHT", "LIZENZEN",
+                 "en/REQUIREMENTS", "en/USER_STORIES", "en/FEATURES", "en/LICENCES"):
+        kopf = "\n".join((REPO_ROOT / f"docs/{name}.md").read_text("utf-8").splitlines()[:6])
+        assert re.search(rf"[Vv]ersion {re.escape(version)}\b", kopf), name
+
+
 def test_hilfe_in_allen_sprachen(admin):
     schluessel = [d["key"] for d in admin.get("/api/help/docs").json()]
     assert len(schluessel) == 7

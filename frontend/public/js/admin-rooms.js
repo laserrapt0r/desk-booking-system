@@ -1,7 +1,7 @@
 /* Admin: Bereichsverwaltung (Gänge/Bereiche, CRUD) und JSON-Export/-Import. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, appendUpload, refocus } from "./common.js";
+import { showStatus, escapeHtml, appendUpload, refocus, nameAction } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -53,12 +53,14 @@ async function loadRooms() {
     editorLink.className = "btn small";
     editorLink.href = `/admin/editor.html?id=${room.id}`;
     editorLink.textContent = t("Grafischer Editor");
+    nameAction(editorLink, room.name);
     actions.appendChild(editorLink);
 
     const editButton = document.createElement("button");
     editButton.className = "small secondary";
     editButton.style.marginLeft = "0.4rem";
     editButton.textContent = t("Bearbeiten");
+    nameAction(editButton, room.name);
     editButton.addEventListener("click", () => {
       editRoom = room;
       document.getElementById("room-id").value = room.id;
@@ -84,6 +86,7 @@ async function loadRooms() {
     deleteButton.className = "small danger";
     deleteButton.style.marginLeft = "0.4rem";
     deleteButton.textContent = t("Löschen");
+    nameAction(deleteButton, room.name);
     deleteButton.addEventListener("click", async () => {
       if (!confirm(t("Bereich '{name}' inklusive aller Schreibtische wirklich löschen?", { name: room.name }))) return;
       try {

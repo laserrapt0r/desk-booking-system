@@ -1,7 +1,7 @@
 /* Admin: Benutzerverwaltung (lokal anlegen, bearbeiten, Rollen zuweisen, Passwort zurücksetzen). */
 import { api } from "./api.js";
-import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, refocus } from "./common.js";
+import { initAdmin, showReason } from "./admin-common.js";
+import { showStatus, escapeHtml, nameAction, refocus } from "./common.js";
 import { t, tName } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -60,6 +60,7 @@ async function loadUsers() {
     editButton.textContent = t("Bearbeiten");
     editButton.dataset.edit = user.id;
     editButton.addEventListener("click", () => openEdit(user));
+    nameAction(editButton, user.username);
     disable(editButton, foreign);
     actions.appendChild(editButton);
 
@@ -67,6 +68,7 @@ async function loadUsers() {
     deleteButton.className = "small danger";
     deleteButton.style.marginLeft = "0.4rem";
     deleteButton.textContent = t("Löschen");
+    nameAction(deleteButton, user.username);
     disable(deleteButton, user.id === ownId ? t("Das eigene Konto kann nicht gelöscht werden") : foreign);
     deleteButton.addEventListener("click", async () => {
       if (!confirm(t("Benutzer '{name}' wirklich löschen?", { name: user.username }))) return;
@@ -80,6 +82,7 @@ async function loadUsers() {
       }
     });
     actions.appendChild(deleteButton);
+    showReason(actions, deleteButton.title);
     tbody.appendChild(row);
   }
 }

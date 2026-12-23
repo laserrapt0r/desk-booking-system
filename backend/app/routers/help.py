@@ -79,17 +79,18 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
     if not _allowed(user, level):
         raise HTTPException(status_code=404, detail=tr("Dokument nicht gefunden."))
     language = current_language()
-    path, hint = os.path.join(config.DOCS_DIR, filename), ""
+    path, hint, doc_language = os.path.join(config.DOCS_DIR, filename), "", language
     if language != SOURCE:
         own = TRANSLATIONS.get(language, {}).get(key)
         path = os.path.join(config.DOCS_DIR, own or TRANSLATIONS["en"][key])
+        doc_language = language if own else "en"
         hint = "" if own else tr("Dieses Dokument gibt es nur auf Deutsch und Englisch.")
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail=tr("Dokument nicht vorhanden."))
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    note = f"<p><strong>{hint}</strong></p>\n" if hint else ""
-    return {"key": key, "title": tr(title), "html": note + render_markdown(text)}
+    note = f'<p lang="{language}"><strong>{hint}</strong></p>\n' if hint else ""
+    return {"key": key, "title": tr(title), "lang": doc_language, "html": note + render_markdown(text)}
 
 
 class _ListAfterParagraph(Preprocessor):

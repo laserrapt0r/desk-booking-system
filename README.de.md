@@ -1,6 +1,6 @@
 # Shared-Desk-Buchung – Arbeitsplatzbuchung für Desk Sharing, selbst gehostet
 
-[English](README.md) · **Deutsch** · [Português (Brasil)](README.pt-BR.md)
+[English](README.md) · **Deutsch** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Português (Brasil)](README.pt-BR.md)
 
 **Open-Source-Buchungssystem für Schreibtische in Büros mit geteilten Arbeitsplätzen**
 (Desk Sharing, Hot Desking): Beschäftigte buchen ihren Platz im interaktiven Raumplan, die
@@ -12,6 +12,51 @@ es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch 
 ![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
 
 ![Grafischer Raumeditor mit ausgewähltem Zimmer und Eigenschaften](docs/bilder/raumeditor.png)
+
+## Funktionen
+
+### Buchen
+
+- **Interaktiver Raumplan** mit Zoom; jeder Tisch zeigt seinen Zustand als Farbe und Text
+- **Listenansicht** mit Suche und Filtern: zwei Bildschirme, Dockingstation, höhenverstellbar, Webcam, Beamer, Einzelbüro
+- Tage- oder stundenweise buchen – für sich selbst, für andere oder für externe Gäste
+- **Serienbuchungen** an gewählten Wochentagen, jede bis alle vier Wochen, mit Vorschau
+- „Meine Buchungen“ mit Stornierung, **Kalenderdatei oder Kalender-Abo**, Erinnerungsmails
+- Freiwillige **Anwesenheitsliste** mit Raumnummer, jede Nacht geleert
+
+### Raumeditor
+
+- Büros **maßstabsgetreu** zeichnen: Zimmer mit beliebig vielen Ecken, Gänge, Wände, Türen, Fenster, Möbel – mehr als 30 Objektarten
+- Ziehen mit **Einrasten, Hilfslinien, Ausrichten und gleichen Abständen**, auch in schrägen Räumen
+- Genaue Werte in Metern und Grad, Mehrfachauswahl, Kopieren und Einfügen, Rückgängig
+- Prüft den Plan: Tische nur in Zimmern, keine überlappenden Möbel
+- **Entwürfe**, die erst beim Veröffentlichen sichtbar werden; Import und Export als JSON
+
+### Standorte und Kalender
+
+- Standorte, Stockwerke und Bereiche; je Standort eigenes **Land, Region und Zeitzone**
+- **Feiertage** für über 200 Länder, dazu eigene freie Tage
+- Buchbare Uhrzeiten, Buchungshorizont und Tageslimits sind einstellbar
+
+### Administration
+
+- Benutzer, **Rollen mit einzelnen Rechten** und Zuordnung von Active-Directory-Gruppen
+- **Feste Arbeitsplätze** für einzelne Personen, Ausstattungskatalog, Besprechungstische
+- **Auslastung** je Bereich und Wochentag ohne Personenbezug
+- Featurewünsche mit Abstimmung (optional, je Rolle freischaltbar), Fehlermeldungen mit Screenshots
+- Mailserver samt Client-Zertifikat; Einstellungen exportier- und importierbar
+
+### Anmeldung
+
+- Lokale Konten mit Zurücksetzen des Passworts per E-Mail
+- **Active Directory** über LDAP/LDAPS und **Windows-Anmeldung** ohne Passworteingabe (Kerberos-SSO)
+
+### Sicherheit, Datenschutz und Barrierefreiheit
+
+- Argon2-Passworthashes, serverseitige Sitzungen, CSRF-Schutz, strenge Content Security Policy, Sperre nach Fehlversuchen
+- Datenschutz als Voreinstellung: Namen ausblendbar, Buchungen werden 30 Tage nach ihrem Ende gelöscht, nichts wird von fremden Servern geladen
+- Ausgelegt auf **BITV 2.0 und WCAG 2.1 AA**; läuft auf Rechner und Smartphone
+- **Sechs Sprachen**: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch (Brasilien) – je Person, Rolle oder Installation wählbar
 
 ## Architektur
 
@@ -52,48 +97,6 @@ im grafischen Editor der Administration.
 - [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
 - [Changelog](docs/CHANGELOG.md) · [Lizenzen der Fremdbestandteile](docs/LIZENZEN.md)
 - [Tests](tests/README.md) – über 300 automatische Tests (API, Anmeldung per LDAP/Kerberos, Browser)
-
-## Wichtige Merkmale
-
-- Buchung tage- oder stundenweise über interaktiven, **zoombaren** Raumplan (SVG),
-  barrierefreie Listenansicht oder **filterbare Liste freier Zimmer** (z. B. höhenverstellbar,
-  mind. 2 Monitore)
-- Raumplan zeigt Zimmer entlang des Flurs, **Monitore auf den Tischen** und ein
-  **↕-Icon** für Höhenverstellbarkeit
-- „Meine Buchungen" mit Stornierung; Buchung für Dritte (AD-Nutzer oder Externe)
-- **Serienbuchungen** mit Vorschau (Recht je Rolle); Buchungen als **Kalenderdatei oder Abo**;
-  **Auslastung** je Bereich ohne Personenbezug
-- Grafischer Raumeditor: **freie Grundfläche in alle Richtungen** (Fläche passt sich
-  automatisch an), **Mausrad-Zoom + Pan per mittlerer Maustaste**, Zimmer mit
-  **Wandmaßen in Metern** (numerisch oder durch **Ziehen der Wände mit Snap-in**),
-  Flure **ums Eck** (Polylinie), Drag & Drop, **Rotations- und Größen-Griffe**,
-  **Entf-Taste und Undo (Strg+Z)**, Treppenhäuser/Türen/Fenster/Schränke/**Spinde**
-  mit frei wählbaren Farben, **Default-Maße konfigurierbar**, Platzierungsregeln
-  (Tische nur in Zimmern, keine Überlappung), **Ausrichten mit Hilfslinien** und gleichen Abständen, auch in
-  schrägen Räumen; JSON-Export/-Import
-- Administration für sämtliche Funktionen: Benutzer, Rollen/Rechte, AD-Gruppen-Mapping,
-  LDAP/Kerberos, Parameterkatalog, Buchungsregeln, Mailserver (inkl. Client-Zertifikat),
-  Erinnerungsmails
-- **Startseite**: heutige Reservierungen mit Freigabe; **Anwesenheitsliste** mit
-  An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
-  (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
-- **Kalender**: heute vorausgewählt (am Wochenende der Montag); gesetzliche Feiertage
-  von über 200 Ländern samt Regionen, je Standort einstellbar, für Deutschland auch einzeln wählbar;
-  eigene freie Tage ergänzbar; Horizont standardmäßig 4 Wochen
-- **Mehrere Standorte in verschiedenen Ländern**: je Standort Land, Region und Zeitzone; Buchungen
-  gelten immer in der Ortszeit des Standorts
-- **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
-  Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**
-  (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie
-  Feuerlöscher/Defi/Erste-Hilfe-Icons im Editor
-- **Konten**: Passwort-vergessen per E-Mail, erzwungener Passwortwechsel beim nächsten
-  Login, konfigurierbare LDAP-Attribute (UUID, UPN, Vor-/Nachname, Anzeigename, E-Mail)
-- **Feedback**: Featurewünsche mit 👍-Voting; Fehlermeldungen mit Screenshots und
-  Status-Workflow für Admins; Einstellungen als JSON exportier-/importierbar
-- Sicherheit: Argon2-Passworthashes, serverseitige Sessions (HttpOnly/SameSite), CSRF-Token,
-  ORM-Parametrisierung gegen SQL-Injection, strikte CSP, Brute-Force-Sperre;
-  **Privacy & Security by Default**
-- Auf Barrierefreiheit nach BITV 2.0 / WCAG 2.1 AA ausgelegt; responsive (Desktop + iOS-Smartphone)
 
 ## Entwicklung
 

@@ -1,6 +1,6 @@
 /* Integrierter Markdown-Viewer: zeigt die vom Backend gerenderte Dokumentation an. */
 import { api } from "./api.js";
-import { initShell, showStatus, guard, latestOnly } from "./common.js";
+import { initShell, showStatus, guard, latestOnly, setupTabs } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -26,11 +26,14 @@ async function loadDoc(key) {
   for (const tab of document.querySelectorAll("#doc-tabs button")) {
     tab.setAttribute("aria-selected", String(tab.dataset.key === key));
   }
+  setupTabs(document.getElementById("doc-tabs"), document.getElementById("doc-content"));
   const response = await fetchDoc(key);
   if (response.stale) return;
   const doc = response.value;
   // HTML stammt vom eigenen Backend (Markdown aus dem Projekt-Repository)
-  document.getElementById("doc-content").innerHTML = doc.html;
+  const content = document.getElementById("doc-content");
+  content.innerHTML = doc.html;
+  content.lang = doc.lang;  // ohne Übersetzung erscheint die englische Fassung
 }
 
 async function init() {

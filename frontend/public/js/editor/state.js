@@ -37,6 +37,13 @@ export const state = {
 };
 
 export const status = () => el("page-status");
+
+let liveTimer = null;
+/** Screenreadern melden, was sonst nur im Plan zu sehen ist. Bei gehaltener Taste zählt der letzte Stand. */
+export function announce(text) {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { el("editor-live").textContent = text; }, 300);
+}
 export const toM = (px) => Math.round((px / SCALE) * 100) / 100;
 export const toPx = (m) => Math.round(m * SCALE);
 // Globales 1-cm-Raster: grob genug gegen Koordinaten-Drift, fein genug,

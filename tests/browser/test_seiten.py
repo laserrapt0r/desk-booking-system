@@ -39,7 +39,7 @@ def test_bearbeiten_formulare(oeffne, admin):
                           ("/admin/rollen.html", "#role-reset:visible"),
                           ("/admin/raeume.html", "#room-reset:visible")):
         page = oeffne(admin, seite)
-        page.get_by_role("button", name="Bearbeiten", exact=True).first.click()
+        page.get_by_role("button", name="Bearbeiten:").first.click()
         page.locator(fertig).first.wait_for()
         pruefe_seite(page)
 

@@ -20,7 +20,7 @@ def test_nichts_ragt_hinaus(oeffne, admin, neuer_benutzer, neuer_bereich, suffix
     ort = admin.post("/api/admin/locations", json={"name": lang, "address": lang}).json()
     stock = admin.post("/api/admin/floors", json={"location_id": ort["id"], "name": lang}).json()
     bereich = neuer_bereich(None, [tisch(lang, 300, 300)], name=lang, description=lang, floor_id=stock["id"])
-    client = anmelden(*neuer_benutzer(rechte=["booking.create"], display_name=lang))
+    client = anmelden(*neuer_benutzer(rechte=["booking.create", "feedback.features"], display_name=lang))
     for person in (admin, client):
         assert person.post("/api/features", json={"title": lang, "description": lang}).status_code == 201
         meldung = person.post("/api/bugreports", data={"title": lang, "description": lang, "steps": lang})

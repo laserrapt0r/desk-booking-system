@@ -1,6 +1,6 @@
 # Anforderungsspezifikation – „Shared-Desk-Buchung"
 
-**Version:** 2.0 · **Datum:** 2026-07-03 · **Status:** Abgestimmt (inkl. Nachträge)
+**Stand:** Version 0.28.0 (Dezember 2026) · erste Fassung vom 03.07.2026, seither mit jeder Version fortgeschrieben
 
 ## 1. Zielsetzung
 
@@ -97,7 +97,7 @@ Anforderungen.
 |-----|-------------|
 | U-01 | **Modernes, intuitives** Design; Systemname **„Shared-Desk-Buchung"** |
 | U-02 | Buchungsoberfläche **responsive** (Desktop-Browser und Smartphone/iOS); Administration ohne spezielle Mobil-Optimierung |
-| U-03 | **Barrierefreiheit gemäß deutschen Anforderungen** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantisches HTML, Tastaturbedienbarkeit, ausreichende Kontraste, ARIA, Fokus-Sichtbarkeit, `lang` passend zur Sprache, Alternativen zur rein grafischen Buchung (Listenansicht) |
+| U-03 | **Barrierefreiheit gemäß deutschen Anforderungen** (BITV 2.0 / EN 301 549, WCAG 2.1 AA): semantisches HTML, Tastaturbedienbarkeit, ausreichende Kontraste, ARIA, Fokus-Sichtbarkeit, `lang` passend zur Sprache, Alternativen zur rein grafischen Buchung (Listenansicht); auch der Raumeditor ist vollständig per Tastatur bedienbar, und jede Zieh-Geste hat eine Alternative ohne Ziehen (seit 0.28.0) |
 | U-04 | **Anleitung im Markdown-Format**, abrufbar **im System über einen integrierten md-Viewer**; **rollenbasiert**: Nicht-Administratoren sehen nur das Benutzerhandbuch (normale Benutzung), Administratoren zusätzlich das Adminhandbuch (nur Funktionen innerhalb der Anwendung). **Technische Betriebsinhalte** (Docker, initiales Adminpasswort) erscheinen nicht in der Anwendung, sondern nur in der Betriebsdokumentation des Repositories |
 
 ## 9. Administration (Gesamtübersicht)
@@ -171,7 +171,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | Nr. | Anforderung |
 |-----|-------------|
 | FB-01 | **Fehlermeldungen** durch Nutzer: Textfelder für Beschreibung und Schritte zum Nachvollziehen; **Bilddateien (Screenshots)** anhängbar; für Admins einsehbar mit änderbarem **Status (neu, in Bearbeitung, behoben)** |
-| FB-02 | **Featurewünsche** mit **Voting**: eine Stimme je Nutzer und Wunsch (👍 an-/abwählbar, zurücknehmbar); Sortierung nach Stimmen; Admins markieren Wünsche als **umgesetzt** (grün, ganz unten) und können Wünsche **löschen** |
+| FB-02 | **Featurewünsche** mit **Voting**: eine Stimme je Nutzer und Wunsch (👍 an-/abwählbar, zurücknehmbar); Sortierung nach Stimmen; Admins markieren Wünsche als **umgesetzt** (grün, ganz unten) und können Wünsche **löschen**. Standardmäßig aus; freigeschaltet über das Recht `feedback.features` je Rolle (seit 0.28.0) |
 | BE-01 | **Einstellungen** der Administration als **JSON exportier- und importierbar** (ohne Passwörter) |
 | BE-02 | Beim **Image-Build werden Abhängigkeiten aktuell gehalten** (Systempakete; Python-Pakete seit 0.15 über das gehashte Lockfile, siehe V15-01; Frontend bewusst ohne externe JS-Bibliotheken/NPM) |
 | BE-03 | **Anwendungsname** ist konfigurierbar (Standard: „Shared-Desk-Buchung") |
@@ -356,6 +356,42 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | Nr. | Anforderung |
 |-----|-------------|
 | V15-01 | Die verwendeten Bibliotheken werden **automatisch auf Supply-Chain-Angriffe untersucht**: Backend-Pakete nur aus einem **gehashten Lockfile** (`--require-hashes`), CI-Scans per **pip-audit** (OSV: Schwachstellen + bekannt bösartige Pakete) und **Trivy** (Container-Images inkl. OS-Schichten) bei jedem Push und wöchentlich, **Dependabot**-Updates mit 7 Tagen Karenzzeit |
+
+## 25. Erweiterungen Version 0.16
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V16-01 | **Rechtevergabe ohne Ausweitung**: Wer Benutzer und Rollen verwaltet, kann nur Administrationsrechte vergeben oder entziehen, die er selbst besitzt. Systemrollen sind nicht umbenennbar |
+| V16-02 | **Sicherheitskritische Einstellungen** (LDAP, Kerberos, Mailserver, Basis-URL, Cookie-Schutz) ändern **nur Volladministratoren**. Ändert sich das Verbindungsziel, muss das gespeicherte Passwort neu eingegeben werden |
+| V16-03 | Der **letzte aktive Volladministrator** lässt sich weder löschen, deaktivieren noch herabstufen |
+| V16-04 | **Reset-Links** entstehen nur aus der eingestellten **Basis-URL**. Passwortänderungen beenden alle anderen Sitzungen und entwerten offene Links |
+| V16-05 | **Deaktivieren** eines Kontos beendet seine Sitzungen und storniert künftige Buchungen; das Deaktivieren eines Bereichs mit künftigen Buchungen verlangt eine Bestätigung |
+| V16-06 | Eine **eigene Zertifizierungsstelle** für LDAPS/StartTLS ist hinterlegbar |
+
+## 26. Erweiterungen Version 0.19 und 0.20
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V19-01 | Zimmer (samt Inhalt), Gruppen und einzelne Objekte lassen sich im Editor **duplizieren, kopieren und einfügen** sowie um einen frei wählbaren Winkel **drehen**. Tische erhalten dabei neue Namen; Raumnummern und feste Zuweisungen werden nicht übernommen |
+| V19-02 | Beim **Eingeben einer Wandlänge** bleiben alle Winkel des Zimmers erhalten |
+| V20-01 | Neues Objekt **Aufzug**; **Tischnamen** stehen im Editor auf den Tischen |
+| V20-02 | Ragt ein Tisch durch eine Wand, wird er **markiert**; Speichern bleibt möglich, solange seine Mitte im Zimmer liegt |
+| V20-03 | Beim **Verschieben eines Zimmers** gehen Tische, Einrichtung, Türen und Fenster mit |
+
+## 27. Erweiterungen Version 0.21
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V21-01 | Die **Anwesenheitsliste** ist einstellbar: für alle Angemeldeten, nur für Rollen mit dem Recht „Anwesenheitsliste einsehen“ oder ausgeschaltet. Die Startseite nennt, wer die eigene Angabe sieht |
+| V21-02 | **Notzugang** auf dem Server, falls sich kein Administrator mehr anmelden kann |
+| V21-03 | Verwendete **Piktogramme** sind gemeinfrei, CC0-lizenziert oder eigene Zeichnungen; das Projekt steht unter der **MIT-Lizenz** |
+
+## 28. Erweiterungen Version 0.27 und 0.28
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V27-01 | **Große Anfragen ohne Anmeldung** werden vor der Auswertung abgewiesen; über 1 MB nur bei Fehlermeldungen und in der Administration |
+| V28-01 | **Optionale Funktionen** wie Featurewünsche sind nach Installation und Update **ausgeschaltet** und werden je Rolle freigeschaltet (siehe FB-02) |
 
 ## 11. Abgrenzung (nicht gefordert)
 

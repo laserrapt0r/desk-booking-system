@@ -1,6 +1,6 @@
 /* Platzierungsregeln (Spiegel der Server-Validierung): Tische nur in
    Zimmern, Einrichtung ohne Überlappung; Zimmer-Inhalt. */
-import { distanceToOutline, itemCenter, outlinesCross, pointInRoom, roomCorners, roomPolygon, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
+import { distanceToOutline, itemCenter, outlinesCross, pointInRoom, polygonSelfIntersects, roomCorners, roomPolygon, rotatedAabb, rotatedCorners, rotatedRectsOverlap } from "../geometry.js";
 import { FURNITURE_TYPES } from "../object-types.js";
 import { worldViewCenter } from "./camera.js";
 import { GRID, snap, state } from "./state.js";
@@ -167,4 +167,10 @@ export function deskCrossesWall(desk) {
 
 export function desksInRoom(roomEl) {
   return state.desks.filter((d) => pointInRoom(roomEl, d.x + d.w / 2, d.y + d.h / 2));
+}
+
+/** Ungültige Lage, wie sie der Plan rot zeigt. */
+export function isMisplaced(item) {
+  if (item.type === undefined) return Boolean(item._invalid || deskOutsideRooms(item));
+  return Boolean(item._invalid || (item.type === "room" && roomPolygon(item) && polygonSelfIntersects(item.points)));
 }

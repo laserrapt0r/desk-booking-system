@@ -1,5 +1,5 @@
 /* Listenansicht der Schreibtische mit Such- und Ausstattungsfiltern. */
-import { compareNames, el, escapeHtml } from "../common.js";
+import { compareNames, el, escapeHtml, nameAction, setText } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { openDialog } from "./dialog.js";
 import { centerPlanOnZimmer } from "./plan.js";
@@ -53,7 +53,9 @@ export function applyDeskSearch() {
       row.hidden = !groupHasVisible[row.dataset.group];
     }
   });
-  el("desk-search-empty").hidden = visible > 0 || rows.length === 0;
+  const filtered = query || needMin2 || needDock || needHeight || needSingle || needBeamer || needWebcam;
+  setText(el("desk-search-empty"), !filtered || !rows.length ? ""
+    : visible ? t("Gefundene Schreibtische: {n}", { n: visible }) : t("Keine Schreibtische passen zur Suche."));
 }
 
 export function renderList() {
@@ -80,6 +82,7 @@ export function renderList() {
   });
 
   for (const { key, zimmerEl, zimmer, desks } of sortedGroups) {
+    const roomTech = [zimmerEl?.viko && t("Viko-Anlage vorhanden"), zimmerEl?.beamer && t("Beamer vorhanden")].filter(Boolean).join(", ");
     const groupRow = document.createElement("tr");
     groupRow.className = "desk-group";
     groupRow.dataset.group = key;
@@ -98,7 +101,7 @@ export function renderList() {
       const row = document.createElement("tr");
       row.innerHTML = `
         <th scope="row">${escapeHtml(desk.name)}${typeHint}</th>
-        <td>${escapeHtml(zimmer || "–")}</td>
+        <td>${escapeHtml(zimmer || "–")}${roomTech ? `<div class="hint">${roomTech}</div>` : ""}</td>
         <td>${escapeHtml(paramsText(desk.params))}</td>
         <td><span class="badge ${badge}">${escapeHtml(stateLabel)}</span></td>
         <td></td>`;
@@ -122,6 +125,7 @@ export function renderList() {
         details.dataset.focusKey = `list-${desk.id}`;
         details.className = "small";
         details.textContent = t("Details / Buchen");
+        nameAction(details, desk.name);
         details.addEventListener("click", () => openDialog(desk));
         actions.append(details);
       }
@@ -130,6 +134,7 @@ export function renderList() {
       toPlan.className = "small secondary";
       toPlan.style.marginLeft = "0.3rem";
       toPlan.textContent = t("Zum Raumplan");
+      nameAction(toPlan, desk.name);
       toPlan.addEventListener("click", () => showDeskInPlan(desk));
       actions.append(toPlan);
       tbody.appendChild(row);

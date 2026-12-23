@@ -4,8 +4,8 @@ import { t } from "../i18n.js";
 import { desksInRoom } from "./placement.js";
 import { hideContextMenu, hideRotateIndicator, hideWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
-import { render } from "./render.js";
-import { markDirty, state, status } from "./state.js";
+import { focusItem, focusedItem, render } from "./render.js";
+import { announce, markDirty, state, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 // Feld im Eigenschaften-Panel mit begonnener, noch nicht übernommener Eingabe
@@ -56,6 +56,7 @@ export function toggleMultiSelect(entry) {
     return;
   }
   // Bezugsobjekt ist das zuletzt gewählte; wird es abgewählt, das zuletzt gewählte der übrigen
+  announce(t("{n} Objekte ausgewählt", { n: state.multiSelection.length }));
   if (index < 0) state.selected = entry;
   else if (state.selected?.ref === entry.ref) state.selected = state.multiSelection.at(-1);
   state.selectedCorridorVertex = null;
@@ -75,8 +76,11 @@ export function select(sel) {
     hideWallEditor();
   }
   state.selected = sel;
+  // Nach Strg+D o. Ä. ist ein anderes Objekt gewählt als das angesteuerte: Tasten wirken auf beide gleich
+  const follow = sel && focusedItem();
   render();
   renderProps();
+  if (follow) focusItem(sel.ref);
 }
 
 /** Mehrere Objekte gemeinsam auswählen (z. B. eine eingefügte Kopie). */
@@ -123,6 +127,7 @@ export function deleteSelected() {
     markDirty();
     resetTransientUi();
     select(null);
+    announce(t("Objekt gelöscht."));
     return;
   }
   if (!state.selected) return;
@@ -142,4 +147,5 @@ export function deleteSelected() {
   markDirty();
   resetTransientUi();
   select(null);
+  announce(t("Objekt gelöscht."));
 }

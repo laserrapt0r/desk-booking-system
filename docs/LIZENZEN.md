@@ -1,6 +1,6 @@
 # Lizenzen der Fremdbestandteile
 
-Stand: Version 0.27.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
+Stand: Version 0.28.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
 Übersicht ist keine Rechtsberatung. Der eigene Quellcode steht unter der
 [MIT-Lizenz](../LICENSE).
 
@@ -82,8 +82,8 @@ dieses Projekt gezeichnet und stehen unter der MIT-Lizenz.
 ## Nur für Tests
 
 Diese Werkzeuge sind nicht Teil der ausgelieferten Anwendung: pytest (MIT), Playwright
-(Apache-2.0), Chromium (BSD-3-Clause und weitere), Samba (GPL-3.0), OpenLDAP (OpenLDAP
-Public License).
+(Apache-2.0), Chromium (BSD-3-Clause und weitere), axe-core (MPL-2.0), Samba (GPL-3.0),
+OpenLDAP (OpenLDAP Public License).
 
 ## Bei Weitergabe beachten
 

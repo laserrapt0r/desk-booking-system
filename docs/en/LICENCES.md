@@ -1,6 +1,6 @@
 # Licences of third-party components
 
-As of version 0.27.0. The licence texts of the respective projects are authoritative. This
+As of version 0.28.0. The licence texts of the respective projects are authoritative. This
 overview is not legal advice. The project's own source code is licensed under the
 [MIT License](../../LICENSE).
 
@@ -81,7 +81,7 @@ this project and are licensed under the MIT License.
 ## For tests only
 
 These tools are not part of the delivered application: pytest (MIT), Playwright (Apache-2.0),
-Chromium (BSD-3-Clause and others), Samba (GPL-3.0), OpenLDAP (OpenLDAP Public License).
+Chromium (BSD-3-Clause and others), axe-core (MPL-2.0), Samba (GPL-3.0), OpenLDAP (OpenLDAP Public License).
 
 ## When redistributing
 

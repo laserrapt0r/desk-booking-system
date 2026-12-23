@@ -4,6 +4,32 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.28.0 (23 December 2026)
+
+### Changed
+- **Feature requests** are switched off by default, including after the update. The new permission "View, submit and
+  vote on feature requests" enables them per role, administrators included. Existing requests and votes are kept.
+- **Language in the profile:** it only changes when you select "Apply language", no longer as soon as you pick an option.
+- **My reservations today** is easier to read: desk and room on top, time and person below, with the "Release" buttons
+  aligned on the right.
+- **README** in English as the main version with a list of features, plus versions in German, French, Spanish, Italian
+  and Portuguese.
+
+### Accessibility
+All pages were checked against WCAG 2.1 AA (BITV 2.0) and the new criteria in WCAG 2.2 AA, automatically with axe-core
+and by reviewing the code. Testing with screen reader users has not been done yet.
+
+- **Room editor by keyboard:** reach, select and edit objects. Corners, angles, label positions and branches have
+  fields in the properties and no longer need a mouse.
+- **Moving plans without dragging:** arrow buttons on the booking plan and in the editor. The focused desk is moved into
+  view, and its details also appear when using the keyboard.
+- **Forms:** if an entry is invalid, the focus moves to the field concerned, which also announces the error to screen
+  readers. Required fields are marked.
+- **Screen readers:** buttons in lists state what they refer to, for example "Cancel" with the desk and day. Result
+  counts and status changes are announced; headings and tabs are marked up correctly.
+- **Display:** stronger borders and focus indicators, no sideways scrolling at high zoom, support for the operating
+  system's contrast mode. Wide tables can be scrolled by keyboard.
+
 ## Version 0.27.0 (23 December 2026)
 
 ### New

@@ -206,3 +206,29 @@ def test_rolle_aendert_nur_mitgeschicktes(admin, suffix):
             assert admin.put(pfad, json=falsch).status_code in (400, 422), falsch
     finally:
         admin.delete(pfad)
+
+
+def test_featurewuensche_nur_mit_recht(admin, suffix):
+    """Ohne das Recht feedback.features ist die Funktion aus, auch über die API; Systemrollen können es verlieren."""
+    rolle = admin.post("/api/admin/roles", json={"name": f"Ohne {suffix}", "permissions": ["booking.create", "admin.settings"]}).json()
+    konto = admin.post("/api/admin/users", json={"username": f"fw-{suffix}", "display_name": "FW", "password": "Test-Kennwort-1!",
+                                                 "role_ids": [rolle["id"]]}).json()
+    wunsch = admin.post("/api/features", json={"title": f"Wunsch {suffix}"}).json()
+    client = Client()
+    assert client.login(konto["username"], "Test-Kennwort-1!").ok
+    aufrufe = (("GET", "/api/features", None), ("POST", "/api/features", {"title": "Neuer Wunsch"}),
+               ("POST", f"/api/features/{wunsch['id']}/vote", None), ("DELETE", f"/api/features/{wunsch['id']}/vote", None))
+    try:
+        assert [client.request(m, p, json=j).status_code for m, p, j in aufrufe] == [403] * 4
+        assert client.get("/api/bugreports/mine").status_code == 200  # Fehler melden geht weiter
+        assert admin.put(f"/api/admin/roles/{rolle['id']}", json={"grant": ["feedback.features"]}).ok
+        assert [client.request(m, p, json=j).status_code for m, p, j in aufrufe] == [200, 201, 200, 200]
+        system = next(r for r in admin.get("/api/admin/roles").json()["roles"] if r["name"] == "Buchungsverwalter")
+        for aenderung in ({"grant": ["feedback.features"]}, {"revoke": ["feedback.features"]}):
+            assert admin.put(f"/api/admin/roles/{system['id']}", json=aenderung).status_code == 200
+    finally:
+        for f in admin.get("/api/features").json():
+            if f["id"] == wunsch["id"] or f["title"] == "Neuer Wunsch":
+                admin.delete(f"/api/admin/features/{f['id']}")
+        admin.delete(f"/api/admin/users/{konto['id']}")
+        admin.delete(f"/api/admin/roles/{rolle['id']}")

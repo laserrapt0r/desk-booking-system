@@ -1,11 +1,12 @@
 /* Undo: Momentaufnahmen des Bearbeitungsstands (Layout, Tische, Bereichs-
    Parameter) als JSON; höchstens UNDO_LIMIT Schritte. */
-import { el } from "../common.js";
+import { el, refocus } from "../common.js";
+import { t } from "../i18n.js";
 import { moveOrigin } from "./camera.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
 import { render } from "./render.js";
 import { resetTransientUi } from "./selection.js";
-import { UNDO_LIMIT, markDirty, state } from "./state.js";
+import { UNDO_LIMIT, announce, markDirty, state } from "./state.js";
 
 export function snapshotState() {
   return JSON.stringify({ layout: state.layout, desks: state.desks, roomParams: state.roomParams, origin: state.origin });
@@ -43,6 +44,8 @@ export function undo() {
   renderProps();
   renderRoomParams();
   updateUndoButton();
+  announce(t("Rückgängig gemacht."));
+  refocus("#editor-svg");  // der Knopf ist nach dem letzten Schritt gesperrt
 }
 
 export function updateUndoButton() {

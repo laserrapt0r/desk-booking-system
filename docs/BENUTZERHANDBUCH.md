@@ -181,7 +181,8 @@ Unter **Feedback** können Sie:
 
 - **Featurewünsche** einreichen und mit **👍** für Wünsche anderer stimmen (eine Stimme
   je Wunsch; erneutes Klicken nimmt die Stimme zurück). Umgesetzte Wünsche erscheinen
-  grün am Listenende.
+  grün am Listenende. Diesen Bereich sehen Sie nur, wenn die Administration ihn für Ihre
+  Rolle freigeschaltet hat.
 - **Fehler melden** mit Beschreibung, Schritten zum Nachvollziehen und angehängten
   **Screenshots**; den Bearbeitungsstatus Ihrer Meldungen sehen Sie darunter.
   Ein **Klick auf eine Meldungszeile** klappt die eingereichte Beschreibung samt
@@ -193,11 +194,15 @@ Unter **Feedback** können Sie:
 Das System ist auf Barrierefreiheit ausgelegt (BITV 2.0 / WCAG 2.1 AA):
 
 - Alle Funktionen sind **per Tastatur** bedienbar; im Raumplan erreichen Sie die
-  Schreibtische mit der Tab-Taste und wählen sie mit Enter oder Leertaste aus.
+  Schreibtische mit der Tab-Taste und wählen sie mit Enter oder Leertaste aus. Der Plan
+  rückt den angesteuerten Tisch ins Bild und zeigt seine Angaben; **Esc** blendet sie aus.
+- Den vergrößerten Plan verschieben Sie auch **ohne Ziehen** mit den Pfeilknöpfen am Plan.
 - Die **Listenansicht** ist eine vollwertige Alternative zum
   grafischen Plan.
 - Der Belegungsstatus wird nicht nur über Farbe, sondern immer auch als **Text** vermittelt;
   Meldungen werden Screenreadern aktiv vorgelesen.
+- Bei Eingabefehlern springt der Fokus in das betroffene Feld. Pflichtfelder tragen einen **Stern (*)**.
+- Die Sprache im Profil wechselt erst mit **„Sprache übernehmen“**, nicht schon beim Blättern in der Auswahl.
 
 ## 6. Häufige Fragen
 

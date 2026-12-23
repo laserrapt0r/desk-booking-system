@@ -13,7 +13,7 @@ import { clearSolvedPlacement, deskCrossesWall, deskOutsideRooms, placementValid
 import { hideCornerEditor, hideRotateIndicator, scheduleCornerEditorHide, showCornerEditor, showRotateIndicator, showWallEditor } from "./popups.js";
 import { renderProps } from "./props-panel.js";
 import { drawMarker, drawSelOutline, handleCircle, render } from "./render.js";
-import { applyFixedCornerAngles, dragRoomCorner, fixedCornerAngle, shiftCornerAngles } from "./rooms.js";
+import { applyFixedCornerAngles, dragRoomCorner, fixedCornerAngle, removeCorner } from "./rooms.js";
 import { edgeSnap, flushSnapTargets, roomEdgeTargets } from "./snapping.js";
 import { GRID, markDirty, snap, state, status } from "./state.js";
 import { dropUnchangedUndo, pushUndo } from "./undo.js";
@@ -76,6 +76,17 @@ function watchRoomShape(item) {
 function resizeCursor(degrees) {
   const onScreen = (((degrees + currentViewAngle()) % 180) + 180) % 180;
   return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][Math.round(onScreen / 45) % 4];
+}
+
+/** Zimmerecke auf genaue Koordinaten setzen, mit denselben Prüfungen wie beim Ziehen. */
+export function moveRoomCorner(item, index, pos) {
+  pushUndo();
+  const shape = watchRoomShape(item);
+  dragRoomCorner(item, index, pos, true);
+  shape.check();
+  const { reverted } = shape.finish();
+  if (reverted) showStatus(status(), t("So würden sich die Wände des Zimmers überschneiden."), "error");
+  markDirty(); render(); renderProps();
 }
 
 export function renderHandles(svg) {
@@ -364,16 +375,7 @@ export function renderHandles(svg) {
       handle.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (corners.length <= 3) {
-          showStatus(status(), t("Ein Zimmer braucht mindestens drei Ecken – es bleibt immer geschlossen."), "error");
-          return;
-        }
-        pushUndo();
-        if (!roomPolygon(item)) item.points = roomCorners(item);  // Rechteck: vier Ecken
-        item.points.splice(index, 1);
-        shiftCornerAngles(item, { removed: index });
-        syncRoomBBox(item);
-        markDirty(); render(); renderProps();
+        removeCorner(item, index);
       });
     });
   }

@@ -1,6 +1,6 @@
 # Feature overview – Shared Desk Booking
 
-*Management overview of the range of functions. As of version 0.27.0 (December 2026).*
+*Management overview of the range of functions. As of version 0.28.0 (December 2026).*
 
 ## What is the application?
 
@@ -32,7 +32,7 @@ knowledge.
 | **Home page** | Today's reservations with the option to release them; mark yourself as in or not in the office, with an optional room number; presence list of everyone who has marked themselves as in the office |
 | **Visible equipment** | Monitors are shown on the desks; symbols for height-adjustable desks and webcams; meeting tables, projector marking for each room; dynamic legend (shows only what occurs on the plan) |
 | **Self-service** | "My bookings" with cancellation; bookings as a calendar file or calendar subscription; profile with password change; forgotten password function by email |
-| **Having a say** | Feature requests with voting (👍, one vote per person, can be withdrawn); bug reports with screenshots directly from the application |
+| **Having a say** | Feature requests with voting (👍, one vote per person, can be withdrawn), enabled per role; bug reports with screenshots directly from the application |
 
 ## Functions for administrators
 
@@ -66,7 +66,7 @@ knowledge.
 
 ## Accessibility
 
-Designed for BITV 2.0 / WCAG 2.1 AA: full keyboard operation, screen reader support, list views
+Designed for BITV 2.0 / WCAG 2.1 AA: full keyboard operation including the room editor, screen reader support, list views
 as an alternative to the graphical plan, status never conveyed by colour alone.
 
 ## Quality assurance

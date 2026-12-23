@@ -1,5 +1,7 @@
 # User stories – "Shared Desk Booking"
 
+**As of** version 0.28.0 (December 2026)
+
 Roles: **visitor** (not signed in), **user** (signed in, local or AD),
 **booking manager** (may book for others), **administrator**.
 
@@ -219,7 +221,7 @@ Every story has acceptance criteria (AC). Priority: M = must, S = should.
 
 **US-1402 (M)** – As an *administrator*, I want to view bug reports and **change their status** (new, in progress, fixed).
 
-**US-1403 (M)** – As a *user*, I want to submit **feature requests** and **vote with 👍** (one vote per request, can be withdrawn); the list is sorted by votes.
+**US-1403 (M)** – As a *user*, I want to submit **feature requests** and **vote with 👍** (one vote per request, can be withdrawn); the list is sorted by votes. The function is off by default and is enabled per role (since 0.28.0).
 
 **US-1404 (M)** – As an *administrator*, I want to **mark requests as done** (green, sorted to the very bottom) or **delete** them.
 
@@ -444,6 +446,16 @@ Every story has acceptance criteria (AC). Priority: M = must, S = should.
 **US-2543 (M)** – As an *administrator*, I want to bring desks in the editor **level with each other** easily, space them evenly and match their rotation, even in slanted rooms.
 
 **US-2544 (M)** – As an *administrator*, I want to **enforce the language through the role**. Otherwise the browser's language applies and users choose for themselves.
+
+**US-2545 (M)** – As an *administrator*, I want to **duplicate, copy and rotate** rooms including their contents so that I do not have to draw similar rooms several times.
+
+**US-2546 (M)** – As an *administrator*, I want to decide **who can see the presence list** (everyone, authorised roles only, nobody). As a *user*, I want to know who can see my entry before I add it.
+
+**US-2547 (M)** – As an *operator*, I want **emergency access** on the server in case no administrator can sign in any more.
+
+**US-2548 (M)** – As an *administrator*, I want to operate the **room editor entirely by keyboard** and move plans without dragging.
+
+**US-2549 (M)** – As an *administrator*, I want to **enable feature requests per role**; they are hidden unless enabled.
 
 ## Epic 9: Security (cross-cutting)
 

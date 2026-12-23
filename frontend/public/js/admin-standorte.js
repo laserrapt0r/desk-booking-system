@@ -86,14 +86,14 @@ async function load() {
     card.className = "card";
     card.innerHTML = `
       <div class="flex-row">
-        <strong class="loc-title">${escapeHtml(location.name)}</strong>
+        <h2 class="loc-title mt-0">${escapeHtml(location.name)}</h2>
         <span class="hint">${escapeHtml(location.address || t("ohne Adresse"))}</span>
         <span class="hint">${escapeHtml(placeText(location))}</span>
         <span class="flex-spacer"></span>
-        <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="${t("Standort nach oben")}">▲</button>
-        <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="${t("Standort nach unten")}">▼</button>
-        <button type="button" class="small secondary" data-loc-edit="${location.id}">${t("Bearbeiten")}</button>
-        <button type="button" class="small danger" data-loc-del="${location.id}">${t("Löschen")}</button>
+        <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="${t("Standort nach oben")}: ${escapeHtml(location.name)}">▲</button>
+        <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="${t("Standort nach unten")}: ${escapeHtml(location.name)}">▼</button>
+        <button type="button" class="small secondary" data-loc-edit="${location.id}" aria-label="${t("Bearbeiten")}: ${escapeHtml(location.name)}">${t("Bearbeiten")}</button>
+        <button type="button" class="small danger" data-loc-del="${location.id}" aria-label="${t("Löschen")}: ${escapeHtml(location.name)}">${t("Löschen")}</button>
       </div>
       <h3>${t("Stockwerke")}</h3>
       <ul class="plain-list" data-floors="${location.id}"></ul>
@@ -102,7 +102,7 @@ async function load() {
           <label for="floor-name-${location.id}">${t("Neues Stockwerk")}</label>
           <input type="text" id="floor-name-${location.id}" value="${t("Stockwerk")}" required maxlength="255" class="w-14">
         </div>
-        <button type="submit" class="small">${t("Hinzufügen")}</button>
+        <button type="submit" class="small" aria-label="${t("Hinzufügen")}: ${t("Neues Stockwerk")}, ${escapeHtml(location.name)}">${t("Hinzufügen")}</button>
       </form>`;
     const floorList = card.querySelector(`[data-floors="${location.id}"]`);
     location.floors.forEach((floor, floorIndex) => {
@@ -111,10 +111,10 @@ async function load() {
       item.innerHTML = `
         <span>${escapeHtml(floor.name)} <span class="hint">${!floor.room_count ? t("(keine Bereiche)") : floor.room_count === 1 ? t("(1 Bereich)") : t("({n} Bereiche)", { n: floor.room_count })}</span></span>
         <span class="flex-spacer"></span>
-        <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach oben")}">▲</button>
-        <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach unten")}">▼</button>
-        <button type="button" class="small secondary" data-floor-edit="${floor.id}:${location.id}">${t("Umbenennen")}</button>
-        <button type="button" class="small danger" data-floor-del="${floor.id}">${t("Löschen")}</button>`;
+        <button type="button" class="small secondary" data-floor-up="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach oben")}: ${escapeHtml(floor.name)}">▲</button>
+        <button type="button" class="small secondary" data-floor-down="${location.id}:${floorIndex}" aria-label="${t("Stockwerk nach unten")}: ${escapeHtml(floor.name)}">▼</button>
+        <button type="button" class="small secondary" data-floor-edit="${floor.id}:${location.id}" aria-label="${t("Umbenennen")}: ${escapeHtml(floor.name)}">${t("Umbenennen")}</button>
+        <button type="button" class="small danger" data-floor-del="${floor.id}" aria-label="${t("Löschen")}: ${escapeHtml(floor.name)}">${t("Löschen")}</button>`;
       floorList.appendChild(item);
     });
     box.appendChild(card);

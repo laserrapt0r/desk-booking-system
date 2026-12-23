@@ -1,19 +1,34 @@
 /* Zeichnen des Editor-Plans (SVG) inkl. Auswahl-Umrissen. */
-import { el } from "../common.js";
+import { el, fmtNumber } from "../common.js";
 import { roomCorners, rotatedCorners } from "../geometry.js";
 import { t } from "../i18n.js";
 import { TYPE_LABELS } from "../object-types.js";
 import { SVG_NS, deskVisual, elementShape, keepTextReadable } from "../plan-render.js";
 import { renderGuides, startMarquee } from "./align.js";
-import { baseSurface, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
+import { baseSurface, bringIntoView, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
 import { enableMoveDrag } from "./drag.js";
 import { renderHandles } from "./handles.js";
-import { select } from "./selection.js";
-import { SCALE, state } from "./state.js";
+import { isMisplaced } from "./placement.js";
+import { focusProps } from "./props-panel.js";
+import { select, toggleMultiSelect } from "./selection.js";
+import { SCALE, state, toM } from "./state.js";
+
+let shapes = new Map();  // Objekt -> seine Form im Plan
+let redrawing = false;   // Fokus wird nur wiederhergestellt, nicht neu gesetzt
+
+/** Objekt, dessen Form den Tastaturfokus hat. */
+export const focusedItem = () => [...shapes].find(([, shape]) => shape === document.activeElement)?.[0] ?? null;
+
+/** Fokus auf die Form eines Objekts, sonst auf die Zeichenfläche. */
+export function focusItem(item) {
+  (shapes.get(item) || el("editor-svg")).focus({ preventScroll: true });
+}
 
 export function render() {
   const svg = el("editor-svg");
+  const focused = focusedItem();
   svg.innerHTML = "";
+  shapes = new Map();
   updateView();
 
   const surface = baseSurface();
@@ -73,7 +88,33 @@ export function render() {
   }
   renderHandles(world);
   renderGuides(world);
+  describeShapes();
+  if (focused) {  // das Neuzeichnen hat die angesteuerte Form ersetzt; nach „Rückgängig“ ist das Objekt ein neues
+    redrawing = true;
+    focusItem(shapes.has(focused) ? focused : [...shapes.keys()].find((item) => item.id != null && item.id === focused.id));
+    redrawing = false;
+  }
 }
+
+/** Name und Zustand der Formen für Screenreader (nach renderHandles: dort wird die Lage geprüft). */
+function describeShapes() {
+  const selected = new Set([state.selected?.ref, ...state.multiSelection.map((s) => s.ref)]);
+  for (const [item, shape] of shapes) {
+    shape.setAttribute("aria-pressed", String(selected.has(item)));
+    shape.setAttribute("aria-label", itemName(item) + (isMisplaced(item) ? `, ${t("ungültige Lage")}` : ""));
+  }
+}
+
+/** "Schreibtisch A1", "Zimmer Labor", "Wand, X 2,4 m, Y 1,1 m" (ohne Beschriftung unterscheidet nur die Lage). */
+export function itemName(item) {
+  if (item.type === undefined) return t("Schreibtisch {name}", { name: item.name });
+  const type = TYPE_LABELS[item.type] || item.type;
+  if (item.text) return `${type} ${item.text}`;
+  return `${type}, ${item.room_number ? t("Raum {number}", { number: item.room_number }) : itemPosition(item)}`;
+}
+
+export const itemPosition = (item) =>
+  t("X {x} m, Y {y} m", { x: fmtNumber(toM(item.x)), y: fmtNumber(toM(item.y)) });
 
 /** Platzhalter für eine Beschriftung ohne Text: sie wäre sonst unsichtbar und nicht anklickbar. */
 function emptyLabel(element) {
@@ -102,17 +143,19 @@ export function makeInteractive(shape, item, kind) {
   shape.classList.add("desk-shape");
   shape.setAttribute("tabindex", "0");
   shape.setAttribute("role", "button");
-  const label = kind === "desk"
-    ? t("Schreibtisch {name}", { name: item.name })
-    : `${TYPE_LABELS[item.type] || item.type}${item.text ? " " + item.text : ""}`;
-  shape.setAttribute("aria-label", label);
+  shapes.set(item, shape);
+  shape.addEventListener("focus", () => {
+    if (!redrawing && shape.matches(":focus-visible")) bringIntoView(item);
+  });
 
   enableMoveDrag(shape, item, kind);
   shape.addEventListener("keydown", (event) => {
     // Pfeiltasten behandelt der globale Editor-Handler (siehe init)
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      select({ kind, ref: item });
+      if (event.ctrlKey || event.metaKey || event.shiftKey) toggleMultiSelect({ kind, ref: item });
+      else if (state.selected?.ref === item && state.multiSelection.length < 2) focusProps();
+      else select({ kind, ref: item });
     }
   });
 }

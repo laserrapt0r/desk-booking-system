@@ -425,7 +425,7 @@ def test_einstellungen_nur_geaendertes(oeffne, admin):
 
 
 def test_abgelaufene_sitzung_behaelt_eingaben(oeffne, neuer_benutzer):
-    konto = neuer_benutzer(rechte=["booking.create"])
+    konto = neuer_benutzer(rechte=["booking.create", "feedback.features"])
     client = anmelden(*konto)
     page = oeffne(client, "/feedback.html")
     page.erlaubt |= {401, 403}
