@@ -2,6 +2,7 @@
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased, joinedload
 
@@ -110,9 +111,10 @@ def all_bookings(
             "booked_by": b.booker_name or "–",
         }
 
-    return {
+    # Hier umwandeln, nicht von FastAPI: Das liefe bei zehntausenden Buchungen im Event-Loop und hielte alle auf
+    return JSONResponse({
         "earliest": earliest.isoformat(),
         "retention_days": config.BOOKING_RETENTION_DAYS,
         # Ein zwischen beiden Abfragen gelöschter Tisch hat auch seine Buchungen verloren
         "bookings": [entry(b) for b in rows if b.desk_id in desks],
-    }
+    })

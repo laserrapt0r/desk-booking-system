@@ -1,6 +1,6 @@
 # User Stories – „Shared-Desk-Buchung"
 
-**Stand:** Version 0.28.0 (Dezember 2026)
+**Stand:** Version 0.29.0 (Dezember 2026)
 
 Rollen: **Besucher** (nicht angemeldet), **Benutzer** (angemeldet, lokal oder AD),
 **Buchungsverwalter** (darf für Dritte buchen), **Administrator**.
@@ -456,6 +456,12 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 **US-2548 (M)** – Als *Administrator* möchte ich den **Raumeditor vollständig per Tastatur** bedienen und Pläne ohne Ziehen verschieben.
 
 **US-2549 (M)** – Als *Administrator* möchte ich **Featurewünsche je Rolle freischalten**; ohne Freischaltung sind sie ausgeblendet.
+
+**US-2550 (M)** – Als *Administrator* möchte ich **eigene Objektarten** mit Bild, Maßen und Mouseover anlegen und im Editor wie die mitgelieferten verwenden.
+
+**US-2551 (M)** – Als *Administrator* möchte ich unser **Logo** links oder rechts oben zeigen und **Impressum und Datenschutzerklärung** in der Fußzeile verlinken oder als Text hinterlegen.
+
+**US-2552 (S)** – Als *Betreiber* möchte ich hochgeladene Bilder von einem **Virenscanner** prüfen lassen.
 
 ## Epic 9: Sicherheit (Querschnitt)
 

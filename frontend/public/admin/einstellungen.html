@@ -22,7 +22,8 @@
           <h2>Allgemein</h2>
           <div class="field">
             <label for="app-name">Name der Anwendung</label>
-            <input type="text" id="app-name" maxlength="100" data-key="app.name">
+            <input type="text" id="app-name" maxlength="100" data-key="app.name" placeholder="Shared-Desk-Buchung" aria-describedby="app-name-hint">
+            <p class="hint" id="app-name-hint">Leer: vorgegebener Name in der Sprache der jeweiligen Person. Ein eigener Name gilt in allen Sprachen.</p>
           </div>
           <div class="field">
             <label for="app-language">Sprache</label>
@@ -115,6 +116,87 @@
 
       </div>
       <div class="card">
+        <h2>Logo</h2>
+        <p class="hint" id="logo-hint">PNG, JPEG, GIF, WebP oder SVG bis 5 MB und 16 Megapixel. Angezeigt wird es bis etwa 40 Pixel hoch und
+          190 Pixel breit, am besten auf durchsichtigem Grund. <span id="logo-scan"></span></p>
+        <p><img id="logo-preview" class="image-preview" alt="Derzeitiges Logo" hidden></p>
+        <div class="field">
+          <label for="logo-file">Bilddatei</label>
+          <input type="file" id="logo-file" aria-describedby="logo-hint">
+        </div>
+        <button type="button" class="secondary" id="logo-upload">Logo hochladen</button>
+        <button type="button" class="danger" id="logo-remove" hidden>Logo entfernen</button>
+        <div class="field mt-1">
+          <label for="logo-position">Position in der Kopfzeile</label>
+          <select id="logo-position" data-key="app.logo_position">
+            <option value="left">Links, vor dem Namen der Anwendung</option>
+            <option value="right">Rechts oben</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="logo-alt">Textalternative <span class="hint">(für Screenreader, z. B. der Firmenname; leer = nur Schmuck)</span></label>
+          <input type="text" id="logo-alt" maxlength="200" data-key="app.logo_alt">
+        </div>
+      </div>
+      <div class="card">
+        <h2>Impressum und Datenschutzerklärung</h2>
+        <p class="hint" id="legal-hint">Beides erscheint in der Fußzeile jeder Seite, auch vor der Anmeldung. Texte: Leerzeile = neuer Absatz,
+          „## Überschrift“, „- Aufzählung“, „[Linktext](https://…)“. Fehlt eine Sprache, erscheint der Text der Voreinstellung,
+          sonst der deutsche oder ein anderer vorhandener.</p>
+        <fieldset>
+          <legend>Impressum</legend>
+          <div class="field">
+            <label for="imprint-mode">Anzeige in der Fußzeile</label>
+            <select id="imprint-mode" data-key="legal.imprint_mode">
+              <option value="off">Nicht anzeigen</option>
+              <option value="link">Link auf eine andere Webseite</option>
+              <option value="text">Hier eingegebener Text</option>
+            </select>
+          </div>
+          <div class="field" id="imprint-url-field" hidden>
+            <label for="imprint-url">Adresse</label>
+            <input type="url" id="imprint-url" maxlength="500" data-key="legal.imprint_url" placeholder="https://www.firma.de/…" disabled>
+          </div>
+          <div id="imprint-text-field" hidden>
+            <div class="field">
+              <label for="imprint-language">Sprache des Textes</label>
+              <select id="imprint-language" data-no-i18n></select>
+            </div>
+            <div class="field">
+              <label for="imprint-text">Text</label>
+              <textarea id="imprint-text" class="legal-text" maxlength="100000" aria-describedby="legal-hint"></textarea>
+              <input type="hidden" id="imprint-store" data-key="legal.imprint_text" data-json>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Datenschutzerklärung</legend>
+          <div class="field">
+            <label for="privacy-mode">Anzeige in der Fußzeile</label>
+            <select id="privacy-mode" data-key="legal.privacy_mode">
+              <option value="off">Nicht anzeigen</option>
+              <option value="link">Link auf eine andere Webseite</option>
+              <option value="text">Hier eingegebener Text</option>
+            </select>
+          </div>
+          <div class="field" id="privacy-url-field" hidden>
+            <label for="privacy-url">Adresse</label>
+            <input type="url" id="privacy-url" maxlength="500" data-key="legal.privacy_url" placeholder="https://www.firma.de/…" disabled>
+          </div>
+          <div id="privacy-text-field" hidden>
+            <div class="field">
+              <label for="privacy-language">Sprache des Textes</label>
+              <select id="privacy-language" data-no-i18n></select>
+            </div>
+            <div class="field">
+              <label for="privacy-text">Text</label>
+              <textarea id="privacy-text" class="legal-text" maxlength="100000" aria-describedby="legal-hint"></textarea>
+              <input type="hidden" id="privacy-store" data-key="legal.privacy_text" data-json>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="card">
         <h2>Feiertage</h2>
         <p class="hint">Ausgewählte Feiertage erscheinen beim Buchen als Hinweis unter dem Datum. Gebucht werden
           kann trotzdem an jedem Tag. Standorte mit eigenem Land (Administration, Standorte) zeigen
@@ -163,7 +245,7 @@
     <div class="card">
       <h2>Einstellungen exportieren / importieren (JSON)</h2>
       <p class="hint">Der Export enthält alle Einstellungen außer Passwörtern
-        (diese müssen nach einem Import neu gesetzt werden).</p>
+        (diese müssen nach einem Import neu gesetzt werden) und dem Logo.</p>
       <p><a class="btn secondary" href="/api/admin/settings/export" download>Einstellungen exportieren</a></p>
       <form id="settings-import-form">
         <div class="field">

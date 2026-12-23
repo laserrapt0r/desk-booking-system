@@ -3,7 +3,7 @@
    und beim Absenden als PUT /api/admin/settings gespeichert – nur die geänderten, damit
    ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat.
    Kontrollkästchen mit zusätzlichem data-option bilden zusammen ein Objekt {option: bool}.
-   Versteckte Felder mit data-json enthalten Listen. Nach dem Füllen meldet jedes Feld "filled". */
+   Versteckte Felder mit data-json enthalten Listen oder Objekte. Nach dem Füllen meldet jedes Feld "filled". */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 import { t } from "./i18n.js";
@@ -71,6 +71,7 @@ export function collectSettings(form) {
   const payload = {};
   for (const input of form.querySelectorAll("[data-key]")) {
     const { key, option } = input.dataset;
+    if (input.type === "url" && input.disabled) continue;  // verborgene Adresse: unfertig hielte sie das Speichern auf
     if (option) (payload[key] ??= {})[option] = input.checked;
     else if ("json" in input.dataset) payload[key] = JSON.parse(input.value || "[]");
     else if (input.type === "checkbox") payload[key] = input.checked;

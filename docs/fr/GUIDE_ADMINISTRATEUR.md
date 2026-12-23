@@ -173,6 +173,14 @@ normalisés (extincteur, défibrillateur, trousse de premiers secours, issue de 
 WC femmes/hommes/accessibles) ; les dimensions par défaut des nouveaux objets se définissent
 sous l’entrée de menu *Objets*.
 
+La palette est divisée en groupes que vous pouvez déplier et replier ; le navigateur s’en souvient. Elle contient aussi
+d’autres **panneaux de sécurité** (Alarme incendie, Robinet d’incendie armé, Point de rassemblement, Téléphone d’urgence,
+Rince-œil, Douche de sécurité) et des **pictogrammes** (Accueil, Vestiaire, Cabine téléphonique, Salle de repos, Cantine,
+Bibliothèque, Service courrier, Tableau d’affichage, Distributeur d’en-cas, Distributeur de boissons, Plante, Poubelle,
+Recyclage, WC mixtes, Stationnement vélos, Parking, Borne de recharge). Leur couleur n’est pas réglable, ils se placent
+librement et apparaissent dans la légende du plan de réservation dès que la zone en contient. S’il vous manque quelque
+chose, créez des **objets personnalisés** ([section 4a](#4a-objets-dimensions-et-infobulle)).
+
 - **Tables de réunion** : « Réservable (actif) » détermine si elles peuvent être réservées.
 - **Salles** : saisissez un **numéro de salle** pour chaque salle (il apparaît sur le plan et dans la
   liste des bureaux de la page de réservation). Les numéros de salle sont propres aux salles – sous
@@ -406,6 +414,8 @@ fichier, ses réservations à venir sont annulées et leur nombre est indiqué d
   compte ou supprimez `assigned_username` dans le fichier.
 - **Placement :** les bureaux situés hors d’une salle et les chevauchements sont importés, mais signalés
   dans les remarques. L’éditeur n’enregistre de nouveau la zone qu’une fois ces problèmes corrigés.
+- **Objets personnalisés :** le fichier contient vos types d’objets personnalisés avec leurs images. L’importation crée
+  ceux qui manquent ; ceux qui existent restent inchangés et une remarque apparaît en cas de différence. Le droit relatif aux salles suffit.
 
 ## 4a. Objets (dimensions et infobulle)
 
@@ -414,13 +424,34 @@ chaque type d’objet : le **comportement par défaut de l’infobulle** dans l
 (case à cocher « Infobulle dans le plan de réservation » ; active par défaut pour Ascenseur, Extincteur,
 Défibrillateur, Trousse de premiers secours, Photocopieur, Serveur, Bloc de casiers, Fontaine à eau,
 Kitchenette, Machine à café, Réfrigérateur, Lave-vaisselle, WC femmes/hommes/accessibles,
-Douche, Issue de secours à gauche/à droite, Système de visio, Baby-foot et Destructeur de documents – les
+Douche, Issue de secours à gauche/à droite, Système de visio, Baby-foot, Destructeur de documents et tous les autres signaux de sécurité et pictogrammes – les
 bureaux affichent toujours leurs réservations à la place) ainsi que les dimensions par défaut
 (longueur × largeur/profondeur en centimètres) de **tous** les objets de l’éditeur que l’on peut insérer –
 de la salle aux icônes de sécurité, en passant par les bureaux et les armoires. Ces dimensions sont
 appliquées dans un premier temps lors de l’insertion d’un objet dans l’éditeur graphique ; les objets
 existants restent inchangés. « Rétablir les valeurs par défaut » permet de revenir aux
 valeurs d’origine (enregistrez ensuite).
+
+### Objets personnalisés
+
+Sur la même page, sous **Objets personnalisés**, vous créez des types d’objets supplémentaires, par exemple une table de
+ping-pong ou la mascotte de l’entreprise. Le droit relatif aux paramètres est nécessaire. Pour chaque type, vous indiquez :
+
+- **Nom :** il apparaît dans l’éditeur, dans l’infobulle et dans la légende (uniquement pour les types avec image). Il n’est pas traduit et doit être unique.
+- **Dimensions** et **infobulle dans le plan de réservation**, comme pour les objets fournis.
+- **Mobilier :** si la case est cochée, l’objet ne doit chevaucher ni les bureaux ni d’autres meubles (comme une armoire).
+- **Image** (facultative) : PNG, JPEG, GIF, WebP ou SVG jusqu’à 5 Mo et 16 mégapixels. Les vues de dessus et les pictogrammes simples sur
+  fond transparent conviennent bien. Sans image, une surface de la **couleur** choisie s’affiche avec le nom.
+
+Dans l’éditeur, ces types figurent sous « Objets personnalisés » et se déplacent, pivotent et se redimensionnent comme
+les autres. Le nom, l’image, l’infobulle et « Mobilier » s’appliquent aussitôt à tous les plans, les dimensions et la
+couleur seulement aux objets insérés ensuite. Si un chevauchement existe déjà quand vous activez « Mobilier », il
+apparaît en rouge dans l’éditeur, et la zone ne peut être enregistrée qu’une fois le problème corrigé. Un type ne peut être supprimé que si aucun plan ni brouillon ne le contient ; le message indique les zones concernées.
+Vous pouvez créer 200 types au maximum ; leurs images converties ne doivent pas dépasser 8 Mo au total.
+
+Le serveur recrée les images importées à partir de leurs pixels ; tout autre contenu du fichier est supprimé. Si un
+antivirus est configuré (manuel d’exploitation), il vérifie d’abord chaque fichier. N’utilisez que des images dont vous
+détenez les droits nécessaires.
 
 ## 4b. Réservations (toutes les personnes)
 
@@ -460,7 +491,16 @@ réservation propose aussi des filtres selon les caractéristiques « Nombre d�
 
 ## 6. Paramètres de réservation et du système
 
-- **Nom de l’application** (par défaut : « Réservation de bureaux partagés »).
+- **Nom de l’application :** laissez vide pour utiliser le nom prédéfini dans la langue de chaque personne (« Réservation
+  de bureaux partagés », en anglais « Shared Desk Booking », etc.). Un nom personnalisé s’applique dans toutes les langues.
+- **Logo :** importez un fichier image (PNG, JPEG, GIF, WebP ou SVG jusqu’à 5 Mo et 16 mégapixels) et affichez-le à gauche, avant le nom,
+  ou en haut à droite. Il apparaît aussi sur la page de connexion. L’importation prend effet immédiatement, la position et
+  le texte alternatif avec « Enregistrer les paramètres ». Les images importées sont traitées comme décrit à la [section 4a](#4a-objets-dimensions-et-infobulle).
+- **Mentions légales et politique de confidentialité :** pour chacune, *Ne pas afficher*, *Lien vers un autre site web* ou
+  *Texte saisi ici* (par langue). Les deux figurent dans le pied de page de chaque page, même avant la connexion. Les
+  lignes vides séparent les paragraphes ; `## Titre`, `- élément` et `[texte](https://…)` servent à la mise en forme. Si
+  une langue manque, le texte de la langue par défaut s’affiche, sinon le texte allemand ou un autre texte existant.
+  L’application ne vérifie pas le contenu.
 - **Horizon de réservation** (jours à l’avance ; par défaut 28 jours = 4 semaines, 365 au maximum),
   **réservation à la journée/à l’heure** (au moins l’une des deux doit être active) et plage horaire réservable (heure de début et de fin).
 - **Limites quotidiennes** (dans chaque cas, **0 = illimité**, 100 au maximum) : **réservations
@@ -500,7 +540,7 @@ réservation propose aussi des filtres selon les caractéristiques « Nombre d�
   qu’ils ont été saisis.
 - **Sécurité des cookies** (attribut Secure) pour l’exploitation en HTTPS.
 - **Exporter/importer les paramètres** : sauvegardez tous les paramètres dans un fichier JSON
-  et réimportez-les (pour des raisons de sécurité, les mots de passe ne sont pas exportés).
+  et réimportez-les (sans le logo et, pour des raisons de sécurité, sans les mots de passe).
 
 ## 6a. Comptes utilisateur : mots de passe
 

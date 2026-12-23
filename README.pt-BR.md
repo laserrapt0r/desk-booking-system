@@ -34,7 +34,7 @@ alemão, inglês, francês, espanhol, italiano e português (Brasil). Resumo par
 
 ### Editor de plantas
 
-- Desenhe escritórios **em escala**: salas com qualquer número de cantos, corredores, paredes, portas, janelas, móveis – mais de 30 tipos de objeto
+- Desenhe escritórios **em escala**: salas com qualquer número de cantos, corredores, paredes, portas, janelas, móveis – mais de 50 tipos de objeto, além dos seus próprios com imagem
 - Arrastar e soltar com **encaixe, linhas-guia, alinhamento e espaçamento uniforme**, também em salas inclinadas
 - Valores exatos em metros e graus, seleção múltipla, copiar e colar, desfazer
 - Verifica a planta: mesas somente dentro de salas, sem móveis sobrepostos
@@ -53,6 +53,7 @@ alemão, inglês, francês, espanhol, italiano e português (Brasil). Resumo par
 - **Ocupação** por área e dia da semana, sem dados pessoais
 - Sugestões com votação (opcional, ativável por função), relatos de erro com capturas de tela
 - Servidor de e-mail, inclusive com certificado de cliente; configurações exportáveis e importáveis
+- **Logotipo** próprio, aviso legal e política de privacidade; **antivírus** (ClamAV) opcional para imagens enviadas
 
 ### Login
 

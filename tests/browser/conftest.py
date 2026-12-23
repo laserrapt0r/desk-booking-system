@@ -5,6 +5,7 @@ tests/conftest.py); geprüft wird, was der Browser zeigt. Jede Seite trägt eine
 Fehlersammler: JS-Fehler, Konsolenfehler, HTTP-Fehler und kaputtes HTML lassen den
 Test scheitern, ohne dass er selbst danach fragen muss.
 """
+import fcntl
 import sys
 import uuid
 from pathlib import Path
@@ -19,6 +20,10 @@ try:
 except ImportError:  # Aufruf der API-Tests ohne Browser-Umgebung
     collect_ignore_glob = ["test_*.py"]
 
+PALETTE_OFFEN = """localStorage.getItem("sdb_palette") || localStorage.setItem("sdb_palette", JSON.stringify(
+  Object.fromEntries(["raeume", "moebel", "kueche", "sicherheit", "piktogramme", "eigene"].map((g) => [g, true]))))"""
+
+
 @pytest.fixture(scope="session")
 def browser():
     with sync_playwright() as p:
@@ -32,11 +37,14 @@ def oeffne(browser):
     """oeffne(client=None, pfad="/") -> Seite im eigenen Kontext, angemeldet als client."""
     kontexte = []
 
-    def _oeffne(client=None, pfad="/", dialoge=True, **optionen):
+    def _oeffne(client=None, pfad="/", dialoge=True, palette_offen=True, **optionen):
         kontext = browser.new_context(base_url=BASE, locale="de-DE",
                                       viewport={"width": 1400, "height": 950}, **optionen)
         kontext.set_default_timeout(10_000)
         kontexte.append(kontext)
+        # Alle Gruppen der Objektpalette aufgeklappt (test_version_0290.py prüft die Voreinstellung)
+        if palette_offen:
+            kontext.add_init_script(PALETTE_OFFEN)
         if client:
             kontext.add_cookies([{"name": n, "value": v, "url": BASE}
                                  for n, v in client.session.cookies.get_dict().items()])
@@ -53,6 +61,14 @@ def oeffne(browser):
     for kontext in kontexte:
         kontext.close()
     assert not fehler
+
+
+@pytest.fixture()
+def feiertage_allein():
+    """Tests, die das Feiertagsland der Installation ändern oder voraussetzen, laufen nacheinander."""
+    with open("/tmp/feiertage.sperre", "w") as sperre:
+        fcntl.flock(sperre, fcntl.LOCK_EX)
+        yield
 
 
 @pytest.fixture()

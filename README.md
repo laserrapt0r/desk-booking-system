@@ -33,7 +33,7 @@ summary: [feature overview](docs/en/FEATURES.md).
 
 ### Floor plan editor
 
-- Draw offices **to scale**: rooms with any number of corners, corridors, walls, doors, windows, furniture – more than 30 object types
+- Draw offices **to scale**: rooms with any number of corners, corridors, walls, doors, windows, furniture – more than 50 object types, plus your own with an image
 - Drag and drop with **snapping, guide lines, alignment and even spacing**, also in slanted rooms
 - Exact values in metres and degrees, multiple selection, copy and paste, undo
 - Checks the layout: desks only inside rooms, no overlapping furniture
@@ -52,6 +52,7 @@ summary: [feature overview](docs/en/FEATURES.md).
 - **Occupancy** by area and weekday without personal data
 - Optional feature requests with voting (enabled per role), bug reports with screenshots
 - Mail server including client certificates; settings can be exported and imported
+- Your own **logo**, legal notice and privacy policy; optional **virus scan** (ClamAV) for uploaded images
 
 ### Sign-in
 

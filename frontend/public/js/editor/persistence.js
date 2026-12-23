@@ -1,9 +1,13 @@
 /* Laden, Entwurf speichern, Veröffentlichen und Wiederherstellen. */
 import { api } from "../api.js";
 import { el, fmtNumber, refocus, showStatus } from "../common.js";
+import { loadCustomTypes } from "../custom-types.js";
 import { t } from "../i18n.js";
+import { isCustomType } from "../object-types.js";
 import { contentBBox, fitView, moveOrigin, updateRotationLabel } from "./camera.js";
 import { upgradeCorridors } from "./corridors.js";
+import { fillOwnPalette } from "./palette.js";
+import { markPlacement } from "./placement.js";
 import { hideWallEditor } from "./popups.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
 import { render } from "./render.js";
@@ -87,6 +91,27 @@ function confirmOverwrite(err) {
 
 const message = (err) => err.message.replace(/^[A-Z_]+: /, "");
 
+/** Womöglich hat jemand eigene Objektarten angelegt, geändert oder gelöscht: Stand des Servers holen. */
+async function refreshOwnTypes() {
+  try {
+    await loadCustomTypes();
+    fillOwnPalette();
+  } catch { /* der bisherige Stand genügt */ }
+  markOwnFurniture();
+}
+
+async function showSaveError(err) {
+  await refreshOwnTypes();
+  showStatus(status(), message(err), "error");
+}
+
+/** Markieren, wo eigene Einrichtung etwas überlappt, sonst Markierung lösen: Ob sie das darf, lässt sich nachträglich ändern. */
+function markOwnFurniture() {
+  for (const element of state.layout.elements) {
+    if (isCustomType(element.type)) markPlacement(element);
+  }
+}
+
 /** Entwurf speichern: Stand bleibt unveröffentlicht, "Buchen" zeigt weiterhin
  *  den zuletzt veröffentlichten Stand. */
 export async function saveDraft(overwrite = false) {
@@ -102,6 +127,7 @@ export async function saveDraft(overwrite = false) {
     state.room.revision = saved.revision;
     // Nur als gespeichert markieren, wenn seit dem Absenden nichts geändert wurde
     state.dirty = state.changeSeq !== seq;
+    await refreshOwnTypes();
     render();
     renderProps(false);  // normalizeForSave kann den Plan verschoben haben
     showStatus(status(), state.dirty
@@ -109,7 +135,7 @@ export async function saveDraft(overwrite = false) {
       : t("Entwurf gespeichert – unter „Buchen“ ist er noch nicht sichtbar."), "success");
   } catch (err) {
     if (confirmOverwrite(err)) return await saveDraft(true);
-    showStatus(status(), message(err), "error");
+    await showSaveError(err);
     render();
     renderProps(false);  // auch hier kann der Plan verschoben sein
   } finally {
@@ -140,6 +166,7 @@ export async function publish(options = {}) {
     const data = await api(`/api/admin/rooms/${state.roomId}/layout`, {
       method: "PUT", body: layoutPayload(options),
     });
+    await refreshOwnTypes();
     applyRoom(data, { keepCamera: true });
     state.dirty = false;
     const notices = data.notices?.length ? " " + data.notices.join(" ") : "";
@@ -157,7 +184,7 @@ export async function publish(options = {}) {
     } else if (confirmOverwrite(err)) {
       return await publish({ ...options, overwrite: true });
     } else {
-      showStatus(status(), message(err), "error");
+      await showSaveError(err);
     }
     render();
     renderProps(false);  // auch hier kann der Plan verschoben sein
@@ -218,6 +245,7 @@ export function applyRoom(data, { keepCamera = false } = {}) {
   }
   state.undoStack = [];
   updateUndoButton();
+  markOwnFurniture();
   resetTransientUi();  // Auswahl & Popups verweisen sonst auf die alten Objekte
   if (!keepCamera) {
     state.worldTransform = new DOMMatrix();

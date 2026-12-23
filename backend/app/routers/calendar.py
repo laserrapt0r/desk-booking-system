@@ -3,13 +3,13 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .. import security, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..i18n import mail_language, tr, use_language
-from ..models import Booking, User
+from ..models import Booking, Desk, Floor, Room, User
 from ..services.booking_rules import STATUS_ACTIVE
 from ..services.calendar import calendar_text
 
@@ -26,7 +26,7 @@ def booking_calendar(booking_id: int, db: Session = Depends(get_db), user: User 
     booking = db.get(Booking, booking_id)
     if booking is None or booking.status != STATUS_ACTIVE or user.id not in (booking.user_id, booking.booked_by_id):
         raise HTTPException(status_code=404, detail=tr("Buchung nicht gefunden."))
-    return _calendar(calendar_text([booking], settings_service.get(db, "app.name")), f"booking-{booking_id}.ics")
+    return _calendar(calendar_text([booking], settings_service.app_name(settings_service.get_all(db))), f"booking-{booking_id}.ics")
 
 
 def _ensure_enabled(db: Session) -> None:
@@ -62,6 +62,9 @@ def calendar_feed(token: str, db: Session = Depends(get_db)):
     if user is None:
         raise HTTPException(status_code=404, detail=tr("Dieser Kalenderlink gilt nicht mehr."))
     bookings = db.scalars(select(Booking).where(Booking.user_id == user.id, Booking.status == STATUS_ACTIVE)
-                          .order_by(Booking.start_at)).all()
+                          .order_by(Booking.start_at)
+                          # In EINER Abfrage: Sonst kann der Bereich zwischendurch gelöscht werden
+                          .options(joinedload(Booking.desk).joinedload(Desk.room).joinedload(Room.floor)
+                                   .joinedload(Floor.location))).unique().all()
     with use_language(mail_language(db, user.preferred_language)):
-        return _calendar(calendar_text(bookings, settings_service.get(db, "app.name")), "bookings.ics")
+        return _calendar(calendar_text(bookings, settings_service.app_name(settings_service.get_all(db))), "bookings.ics")

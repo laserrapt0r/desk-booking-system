@@ -4,7 +4,6 @@
 import { showStatus } from "../common.js";
 import { lineIntersection, midPt, polygonSelfIntersects, polygonWinding, roomCorners, roomPolygon, signedCornerAngle, unitVec } from "../geometry.js";
 import { t } from "../i18n.js";
-import { FREE_LABEL_TYPES } from "../object-types.js";
 import { syncRoomBBox } from "./placement.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
@@ -13,8 +12,7 @@ import { SCALE, markDirty, snap, status } from "./state.js";
 import { pushUndo } from "./undo.js";
 
 export function shiftRoomLabel(item, dx, dy) {
-  if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
-      && item.label_x != null && item.label_y != null) {
+  if (item.label_x != null && item.label_y != null) {
     item.label_x += dx;
     item.label_y += dy;
   }

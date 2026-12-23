@@ -7,8 +7,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import clock, settings_service
+from .. import clock, geometry, settings_service
 from ..i18n import fmt_date, tr
+from ..locks import PRESENCE, advisory_lock
 from ..models import Booking, Desk, Presence, Role, RolePermission, Room
 
 STATUS_ACTIVE = "active"
@@ -92,6 +93,20 @@ def clear_auto_presence(db: Session, user_ids: set[int]) -> None:
         Booking.end_at > clock.booking_now(db), Booking.user_id.is_not(None))
     db.execute(delete(Presence).where(
         Presence.user_id.in_(user_ids), Presence.auto.is_(True), Presence.user_id.not_in(still_shown)))
+    # Die Übrigen haben eine weitere laufende Buchung: den Raum der zuletzt begonnenen nennen
+    remaining = db.scalars(select(Booking).where(
+        Booking.user_id.in_(user_ids), Booking.status == STATUS_ACTIVE, Booking.auto_presence_done.is_(True),
+        Booking.end_at > clock.booking_now(db)).order_by(Booking.start_at)).all()
+    for booking in {b.user_id: b for b in remaining}.values():
+        db.execute(update(Presence).where(Presence.user_id == booking.user_id, Presence.auto.is_(True))
+                   .values(**auto_presence_entry(booking)))
+
+
+def auto_presence_entry(booking: Booking) -> dict:
+    """Angaben der Anwesenheitsliste, die sich aus einer Buchung ergeben."""
+    room = booking.desk.room
+    return {"room_number": geometry.zimmer_number_for_desk(booking.desk),
+            "since": clock.midnight(clock.room_now(room)), "timezone": clock.zone_name(room)}
 
 
 def purge_stale_presence(db: Session) -> None:
@@ -105,6 +120,8 @@ def clear_all_presence(db: Session) -> None:
     """Leert die Anwesenheitsliste und nimmt die automatische Anzeige bei allen
     Buchungen zurück: wenn die Liste ausgeschaltet oder für mehr Personen sichtbar
     wird – die Zustimmung galt nur für den bisherigen Kreis."""
+    # Laufende Zustimmungen abwarten (ensure_presence_consent); spätere sehen den neuen Kreis
+    advisory_lock(db, PRESENCE)
     # Erst die Buchungen, dann die Liste – in dieser Reihenfolge sperren auch Storno und
     # Minutenjob; ein gerade laufender Job hat seine Einträge danach festgeschrieben
     db.execute(
@@ -132,9 +149,12 @@ def presence_audience(db: Session) -> list[str]:
 def ensure_presence_consent(db: Session, shown: PresenceShown | None) -> None:
     """409, wenn die Liste inzwischen für einen anderen Kreis sichtbar ist, als die Seite
     beim Eintragen angezeigt hat (None: Aufrufer ohne Oberfläche)."""
+    # Bis zum Ende dieser Transaktion ändert niemand den Kreis (clear_all_presence).
+    # Letzte Sperre vor dem Schreiben: Tische und Personen vorher sperren (sonst Deadlock)
+    advisory_lock(db, PRESENCE, shared=True)
     if shown is None:
         return
-    visibility = settings_service.get(db, "presence.visibility")
+    visibility = settings_service.get(db, "presence.visibility", fresh=True)
     audience = presence_audience(db) if visibility == "permission" else []
     if (visibility, audience) != (shown.visibility, shown.audience):
         raise HTTPException(status_code=409, detail=tr("Wer die Anwesenheitsliste sieht, wurde inzwischen geändert. Bitte prüfen Sie die Angabe auf der Startseite und bestätigen Sie erneut."))

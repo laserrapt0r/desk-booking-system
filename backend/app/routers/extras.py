@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
-from .. import clock, config, geometry, holidays as holidays_mod, settings_service
+from .. import clock, config, geometry, holidays as holidays_mod, settings_service, virus_scan
 from ..db import get_db
 from ..deps import get_current_user, require_perms
 from ..fields import Title
@@ -139,11 +140,12 @@ def set_presence(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    purge_stale_presence(db)
     if payload.present:
         if settings_service.get(db, "presence.visibility") == "off":
             raise HTTPException(status_code=409, detail=tr("Die Anwesenheitsliste ist ausgeschaltet."))
         ensure_presence_consent(db, payload.shown)
+    purge_stale_presence(db)
+    if payload.present:
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
         areas = _existing_room_numbers(db).get(room_number, []) if room_number else []
@@ -244,7 +246,10 @@ def unvote_feature(feature_id: int, db: Session = Depends(get_db),
     db.execute(delete(FeatureVote).where(
         FeatureVote.request_id == feature_id, FeatureVote.user_id == user.id))
     db.flush()
-    db.refresh(feature)
+    try:
+        db.refresh(feature)
+    except InvalidRequestError as exc:  # inzwischen gelöscht
+        raise HTTPException(status_code=404, detail=tr("Featurewunsch nicht gefunden.")) from exc
     return _feature_dict(feature, user)
 
 
@@ -259,6 +264,16 @@ MAX_IMAGES = 5
 MAX_BUGREPORTS_PER_DAY = 20
 
 
+def _check_report_limit(db: Session, user: User) -> None:
+    """Obergrenze je Benutzer und Tag (Speicherplatz/Admin-Postfach)."""
+    recent = db.scalar(select(func.count(BugReport.id)).where(
+        BugReport.user_id == user.id, BugReport.created_at >= datetime.now() - timedelta(days=1)
+    )) or 0
+    if recent >= MAX_BUGREPORTS_PER_DAY:
+        raise HTTPException(status_code=429,
+                            detail=tr("Höchstens {max} Fehlermeldungen pro Tag. Bitte morgen erneut versuchen.", max=MAX_BUGREPORTS_PER_DAY))
+
+
 @router.post("/bugreports", status_code=201)
 def create_bugreport(
     title: Annotated[Title, Form()],
@@ -270,15 +285,7 @@ def create_bugreport(
 ):
     if len(files) > MAX_IMAGES:
         raise HTTPException(status_code=422, detail=tr("Maximal {max} Bilder erlaubt.", max=MAX_IMAGES))
-    # Obergrenze je Benutzer und Tag (Speicherplatz/Admin-Postfach); die Sperre auf
-    # die eigene Benutzerzeile ordnet parallele Meldungen derselben Person
-    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
-    recent = db.scalar(select(func.count(BugReport.id)).where(
-        BugReport.user_id == user.id, BugReport.created_at >= datetime.now() - timedelta(days=1)
-    )) or 0
-    if recent >= MAX_BUGREPORTS_PER_DAY:
-        raise HTTPException(status_code=429,
-                            detail=tr("Höchstens {max} Fehlermeldungen pro Tag. Bitte morgen erneut versuchen.", max=MAX_BUGREPORTS_PER_DAY))
+    _check_report_limit(db, user)
     # Erst ALLE Dateien prüfen und einlesen, dann schreiben (kein halber Bestand
     # bei einer ungültigen Datei)
     images: list[tuple[UploadFile, bytes]] = []
@@ -291,7 +298,12 @@ def create_bugreport(
         data = upload.file.read(MAX_IMAGE_SIZE + 1)
         if len(data) > MAX_IMAGE_SIZE:
             raise HTTPException(status_code=422, detail=tr("Bilder dürfen höchstens 5 MB groß sein."))
+        virus_scan.check(data)
         images.append((upload, data))
+    # Erst nach dem Virenscan sperren, er kann dauern: Die Sperre auf die eigene
+    # Benutzerzeile ordnet parallele Meldungen derselben Person
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    _check_report_limit(db, user)
 
     report = BugReport(user_id=user.id, title=title,
                        description=description.strip(), steps=steps.strip())

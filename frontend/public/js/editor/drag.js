@@ -1,7 +1,6 @@
 /* Ziehen & Verschieben: Drag-Infrastruktur (Pointer-Events), Verschieben
    einzelner Objekte und der Mehrfachauswahl, Größenänderung mit Anker. */
 import { roomCorners } from "../geometry.js";
-import { FREE_LABEL_TYPES } from "../object-types.js";
 import { alignSnap, isAlignable } from "./align.js";
 import { snapToleranceWorld, svgPoint } from "./camera.js";
 import { syncCorridorBBox } from "./corridors.js";
@@ -218,8 +217,7 @@ export function enableMoveDrag(shape, item, kind) {
     const start = { x: item.x, y: item.y };
     const startLabel = { x: item.label_x, y: item.label_y };
     const applyLabel = () => {
-      if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
-          && startLabel.x != null && startLabel.y != null) {
+      if (startLabel.x != null && startLabel.y != null) {
         item.label_x = startLabel.x + (item.x - start.x);
         item.label_y = startLabel.y + (item.y - start.y);
       }
@@ -370,8 +368,7 @@ export function applySnapshotDelta(item, start, dx, dy) {
     item.x = start.x + dx;
     item.y = start.y + dy;
   }
-  if ((item.type === "room" || FREE_LABEL_TYPES.has(item.type))
-      && start.label.x != null && start.label.y != null) {
+  if (start.label.x != null && start.label.y != null) {
     item.label_x = start.label.x + dx;
     item.label_y = start.label.y + dy;
   }

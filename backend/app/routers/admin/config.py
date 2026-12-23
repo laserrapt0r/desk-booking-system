@@ -1,5 +1,6 @@
 """Administration: Parameterkatalog, Systemeinstellungen (inkl. Export/Import),
 LDAP-Test, Kerberos-Keytab und Mail (Client-Zertifikat, Testmail)."""
+import contextlib
 import json
 import logging
 import os
@@ -13,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ... import config, holidays, kerberos_auth, ldap_auth, mailer, settings_service
+from ... import branding, config, holidays, images, kerberos_auth, ldap_auth, mailer, settings_service, virus_scan
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
 from ...fields import Name, parse_json_file
@@ -86,6 +87,7 @@ def get_settings(db: Session = Depends(get_db), _: User = Depends(require_perms(
             masked[key] = value
     masked["kerberos.keytab_present"] = os.path.isfile(config.KEYTAB_PATH)
     masked["mail.cert_present"] = os.path.isfile(config.MAIL_CERT_PATH) and os.path.isfile(config.MAIL_KEY_PATH)
+    masked["upload.virus_scan"] = virus_scan.enabled()
     return masked
 
 
@@ -139,6 +141,30 @@ def update_settings(payload: dict[str, Any], db: Session = Depends(get_db),
             continue
         updates[key] = value
     _store_settings(db, actor, updates)
+    return {"ok": True}
+
+
+MAX_LOGO_SIZE = 5 * 1024 * 1024
+
+
+@router.post("/logo")
+def upload_logo(file: UploadFile, _: User = Depends(require_perms("admin.settings"))):
+    data = file.file.read(MAX_LOGO_SIZE + 1)
+    if len(data) > MAX_LOGO_SIZE:
+        raise HTTPException(status_code=422, detail=tr("Bilder dürfen höchstens 5 MB groß sein."))
+    virus_scan.check(data)
+    try:
+        clean = images.rebuild(data, branding.LOGO_SIZE)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    _write_data_file(config.LOGO_PATH, clean, tr("Logo"))
+    return {"ok": True}
+
+
+@router.delete("/logo")
+def delete_logo(_: User = Depends(require_perms("admin.settings"))):
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(config.LOGO_PATH)
     return {"ok": True}
 
 

@@ -32,7 +32,7 @@ Resumen para la dirección: [visión general de las funciones](docs/en/FEATURES.
 
 ### Editor de planos
 
-- Dibujar oficinas **a escala**: salas con cualquier número de esquinas, pasillos, paredes, puertas, ventanas, mobiliario; más de 30 tipos de objeto
+- Dibujar oficinas **a escala**: salas con cualquier número de esquinas, pasillos, paredes, puertas, ventanas, mobiliario; más de 50 tipos de objeto, además de los propios con imagen
 - Arrastrar y soltar con **ajuste automático, líneas guía, alineación y distancias iguales**, también en salas inclinadas
 - Valores exactos en metros y grados, selección múltiple, copiar y pegar, deshacer
 - Comprueba el plano: escritorios solo dentro de salas, sin muebles superpuestos
@@ -51,6 +51,7 @@ Resumen para la dirección: [visión general de las funciones](docs/en/FEATURES.
 - **Ocupación** por zona y día de la semana, sin datos personales
 - Sugerencias con votación (opcional, activable por rol), avisos de errores con capturas de pantalla
 - Servidor de correo, también con certificado de cliente; ajustes exportables e importables
+- **Logotipo** propio, aviso legal y política de privacidad; **antivirus** (ClamAV) opcional para las imágenes subidas
 
 ### Inicio de sesión
 

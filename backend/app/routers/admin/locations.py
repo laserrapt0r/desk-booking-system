@@ -135,10 +135,14 @@ def update_location(location_id: int, payload: LocationPayload, db: Session = De
 @router.delete("/locations/{location_id}")
 def delete_location(location_id: int, db: Session = Depends(get_db),
                     _: User = Depends(require_perms("admin.rooms"))):
-    location = db.get(Location, location_id)
+    # Sperren: Ein gerade hierher verschobener Bereich oder ein neues Stockwerk wird abgewartet und
+    # dann gesehen, spätere scheitern am Fremdschlüssel (409)
+    location = db.get(Location, location_id, with_for_update=True)
     if location is None:
         raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
-    floor_ids = [f.id for f in location.floors]
+    floor_ids = db.scalars(select(Floor.id).where(Floor.location_id == location_id)
+                           .order_by(Floor.id).with_for_update()).all()
+    db.expire(location, ["floors"])
     if floor_ids and db.scalar(select(Room).where(Room.floor_id.in_(floor_ids)).limit(1)):
         raise HTTPException(status_code=409,
                             detail=tr("Der Standort enthält noch Gänge/Bereiche. Bitte zuerst umziehen."))
@@ -160,7 +164,7 @@ def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
 @router.put("/floors/{floor_id}")
 def update_floor(floor_id: int, payload: FloorUpdate, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
-    floor = db.get(Floor, floor_id)
+    floor = db.get(Floor, floor_id, with_for_update={"key_share": True})
     if floor is None:
         raise HTTPException(status_code=404, detail=tr("Stockwerk nicht gefunden."))
     if "location_id" in payload.model_fields_set and (
@@ -173,7 +177,7 @@ def update_floor(floor_id: int, payload: FloorUpdate, db: Session = Depends(get_
 @router.delete("/floors/{floor_id}")
 def delete_floor(floor_id: int, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
-    floor = db.get(Floor, floor_id)
+    floor = db.get(Floor, floor_id, with_for_update=True)  # siehe delete_location
     if floor is None:
         raise HTTPException(status_code=404, detail=tr("Stockwerk nicht gefunden."))
     if db.scalar(select(Room).where(Room.floor_id == floor_id).limit(1)):

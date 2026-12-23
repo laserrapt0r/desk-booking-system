@@ -172,7 +172,7 @@ def polygon_self_intersects(points: list[dict]) -> bool:
     return False
 
 
-def validate_furniture(layout: dict, desks: list[dict]) -> Iterator[str]:
+def validate_furniture(layout: dict, desks: list[dict], own_furniture: dict[str, str] | None = None) -> Iterator[str]:
     """Prüft Platzierungsregeln; liefert nach und nach verständliche Fehlermeldungen. Der
     Aufrufer nimmt nur so viele, wie er zeigt: Tausend übereinanderliegende Tische ergäben
     sonst eine halbe Million Meldungen.
@@ -180,6 +180,8 @@ def validate_furniture(layout: dict, desks: list[dict]) -> Iterator[str]:
     - Die Wände eines Zimmers dürfen sich nicht überschneiden.
     - Aktive Schreibtische müssen in einem Zimmer liegen.
     - Einrichtungsobjekte (aktive Tische + Schränke) dürfen sich nicht überlappen.
+
+    own_furniture: eigene Objektarten, für die das auch gilt (Typ → Name).
     """
     rooms = room_rects(layout)
     if not rooms:
@@ -201,9 +203,10 @@ def validate_furniture(layout: dict, desks: list[dict]) -> Iterator[str]:
             yield tr("Schreibtisch '{name}' liegt außerhalb eines Zimmers.", name=desk["name"])
         furniture.append((tr("Schreibtisch '{name}'", name=desk["name"]), *_shape(desk)))
     for element in (layout or {}).get("elements", []):
-        if element.get("type") in FURNITURE_ELEMENT_TYPES:
-            kind = tr(FURNITURE_LABELS[element["type"]])
-            label = f"{kind} '{element.get('text') or element.get('id')}'"
+        own = (own_furniture or {}).get(element.get("type"))
+        if own or element.get("type") in FURNITURE_ELEMENT_TYPES:
+            kind = own or tr(FURNITURE_LABELS[element["type"]])
+            label = f"{kind} '{element['text']}'" if element.get("text") else kind
             furniture.append((label, *_shape(element)))
     # Nach linker Kante sortiert: Beginnt ein Objekt erst rechts vom aktuellen, gilt das
     # auch für alle folgenden – so werden nur Nachbarn verglichen

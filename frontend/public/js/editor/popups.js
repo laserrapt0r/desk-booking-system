@@ -76,21 +76,24 @@ export function setupContextMenu(svg) {
   title.setAttribute("role", "presentation");
   title.textContent = t("Hier hinzufügen:");
   menu.appendChild(title);
-  // Einträge aus der Objektpalette ableiten (bleibt automatisch konsistent),
+  // Einträge bei jedem Öffnen aus der Objektpalette ableiten (eigene Objektarten können sich ändern),
   // alphabetisch sortiert für schnelles Auffinden
-  const paletteButtons = [...document.querySelectorAll("[data-add]")].sort((a, b) =>
-    compareNames(a.textContent.replace(/^\+\s*/, ""), b.textContent.replace(/^\+\s*/, "")));
-  for (const paletteButton of paletteButtons) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.setAttribute("role", "menuitem");
-    item.textContent = paletteButton.textContent.replace(/^\+\s*/, "");
-    item.addEventListener("click", () => {
-      menu.hidden = true;
-      if (target) addObject(paletteButton.dataset.add, target);
-    });
-    menu.appendChild(item);
-  }
+  const fillObjects = () => {
+    while (title.nextSibling) title.nextSibling.remove();
+    const paletteButtons = [...document.querySelectorAll("[data-add]")].sort((a, b) =>
+      compareNames(a.textContent.replace(/^\+\s*/, ""), b.textContent.replace(/^\+\s*/, "")));
+    for (const paletteButton of paletteButtons) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.textContent = paletteButton.textContent.replace(/^\+\s*/, "");
+      item.addEventListener("click", () => {
+        menu.hidden = true;
+        if (target) addObject(paletteButton.dataset.add, target);
+      });
+      menu.appendChild(item);
+    }
+  };
 
   const hide = () => { menu.hidden = true; };
   // Tastatur: Pfeile, Pos1 und Ende wandern durch das Menü, Esc und Tab schließen es
@@ -126,6 +129,7 @@ export function setupContextMenu(svg) {
       vertexItem.hidden = true;
     }
     pasteItem.hidden = !hasClipboard();
+    fillObjects();
     menu.hidden = false;
     // Am Bildschirmrand nicht überstehen
     const rect = menu.getBoundingClientRect();

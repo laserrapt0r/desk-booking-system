@@ -21,12 +21,13 @@
 import { initAdmin } from "../admin-common.js";
 import { api, setUnsavedWorkCheck } from "../api.js";
 import { clearStatus, el, showStatus } from "../common.js";
+import { loadCustomTypes } from "../custom-types.js";
 import { t } from "../i18n.js";
 import { setupAlignActions } from "./align.js";
 import { currentViewAngle, setupNavigation } from "./camera.js";
 import { applyMultiDelta, carriedContents, carryFrom, moveItem, positionSnapshot } from "./drag.js";
 import { copySelection, duplicateSelection, pasteClipboard, setupGroupActions } from "./group.js";
-import { addObject } from "./objects.js";
+import { setupPalette } from "./palette.js";
 import { isMisplaced, markPlacement } from "./placement.js";
 import { hideWallEditor } from "./popups.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
@@ -120,10 +121,11 @@ export async function init() {
   }
   // Eigener Endpunkt mit Recht admin.rooms (Parameter + Editor-Einstellungen),
   // damit auch reine Raum-Admins ohne admin.settings den Editor nutzen können
-  const config = await api("/api/admin/editor-config");
+  const [config] = await Promise.all([api("/api/admin/editor-config"), loadCustomTypes()]);
   state.paramDefs = config.parameters;
   state.adminSettings = config.settings;
 
+  setupPalette();  // vor dem Kontextmenü, das seine Einträge daraus ableitet
   setupNavigation();
   setupGroupActions();
   setupAlignActions();
@@ -131,9 +133,6 @@ export async function init() {
   trackPropEdits(el("room-params"));
   applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
 
-  for (const button of document.querySelectorAll("[data-add]")) {
-    button.addEventListener("click", () => addObject(button.dataset.add));
-  }
   el("draft-btn").addEventListener("click", () => saveDraft());
   el("publish-btn").addEventListener("click", () => publish());
   el("restore-btn").addEventListener("click", () => restorePublished());

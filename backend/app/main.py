@@ -1,4 +1,5 @@
 """Anwendungs-Einstieg: FastAPI-App, Sicherheits-Middleware, Startablauf."""
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -17,7 +18,7 @@ from . import config, kerberos_auth, migrations, scheduler, security, settings_s
 from .db import Base, SessionLocal, engine
 from .fields import UNSAFE_DETAIL, german_message, reject_unsafe_json
 from .i18n import request_language, set_language, tr
-from .routers import admin, auth, bookings, calendar, extras, help as help_router, rooms
+from .routers import admin, auth, bookings, calendar, extras, help as help_router, object_types, rooms, site
 from .seed import seed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -223,12 +224,27 @@ async def request_middleware(request: Request, call_next):
         response = await _handle(request, call_next)
     except EXPECTED_ERRORS as exc:
         response = error_response(request, exc)
+    path = request.url.path
+    own_cache = path == "/api/logo" or (path.startswith("/api/object-types/") and path.endswith("/image"))
+    cache = response.headers.get("Cache-Control") if own_cache else None
     for name, value in SECURITY_HEADERS.items():
         response.headers[name] = value
+    if cache:  # Bilder, deren Adresse ihren Stand enthält: nicht jedes Mal neu laden
+        response.headers["Cache-Control"] = cache
     return response
 
 
+# Weniger als der Threadpool (40) und der Verbindungspool: Belegten wartende Anfragen alle Threads,
+# käme keine mehr zum Abschließen und gäbe ihre Verbindung nie zurück – alles stünde still
+_slots = asyncio.Semaphore(35)
+
+
 async def _handle(request: Request, call_next):
+    async with _slots:
+        return await _handle_in_slot(request, call_next)
+
+
+async def _handle_in_slot(request: Request, call_next):
     try:
         rejected = await run_in_threadpool(_open_and_check, request)
     except Exception:
@@ -252,11 +268,13 @@ app.include_router(bookings.router)
 app.include_router(calendar.router)
 app.include_router(extras.router)
 app.include_router(help_router.router)
+app.include_router(site.router)
+app.include_router(object_types.router)
 app.include_router(admin.router)
 
 
 @app.get("/api/health")
 def health():
     with SessionLocal() as db:
-        app_name = settings_service.get(db, "app.name")
+        app_name = settings_service.app_name(settings_service.get_all(db))
     return {"status": "ok", "app": app_name, "version": config.APP_VERSION}

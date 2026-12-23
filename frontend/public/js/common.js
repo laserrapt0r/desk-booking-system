@@ -1,5 +1,6 @@
 /* Gemeinsames Seitengerüst: Kopfzeile, Navigation, Statusmeldungen, Hilfsfunktionen. */
 import { api, requireSession, clearMe } from "./api.js";
+import { applyBranding } from "./branding.js";
 import { lang, locale, syncLanguage, t } from "./i18n.js";
 import { watchSession } from "./session.js";
 
@@ -9,13 +10,6 @@ const NAV_ITEMS = [
   { href: "/feedback.html", label: t("Feedback"), key: "feedback" },
   { href: "/hilfe.html", label: t("Hilfe"), key: "hilfe" },
 ];
-
-const LOGO_SVG = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-  <rect x="2" y="6" width="20" height="3" rx="1" fill="currentColor"/>
-  <rect x="4" y="9" width="2.6" height="9" rx="1" fill="currentColor"/>
-  <rect x="17.4" y="9" width="2.6" height="9" rx="1" fill="currentColor"/>
-  <rect x="8" y="12" width="8" height="2.2" rx="1" fill="currentColor" opacity="0.55"/>
-</svg>`;
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -40,7 +34,7 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
     }
     header.innerHTML = `
       <div class="site-inner">
-        <a class="brand" href="/">${LOGO_SVG}<span>${escapeHtml(me.app_name)}</span></a>
+        <a class="brand" href="/"></a>
         <nav class="main" aria-label="${t("Hauptnavigation")}"><ul>${items.join("")}</ul></nav>
         <div class="user-box">
           <span class="user-name">${t("Angemeldet als")} <strong><a href="/profil.html">${escapeHtml(me.user.display_name)}</a></strong></span>
@@ -62,9 +56,8 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
   markRequired();
   document.querySelectorAll(".table-wrap").forEach(makeScrollable);
   document.title = `${document.querySelector("h1")?.textContent || t("Seite")} – ${me.app_name}`;
-  const footer = document.querySelector("footer.site");
+  applyBranding(me, me.app_version);
   watchSession(me);
-  if (footer) footer.textContent = `${me.app_name} · ${t("Version")} ${me.app_version || ""}`;
   return me;
 }
 

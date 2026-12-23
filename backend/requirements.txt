@@ -14,4 +14,5 @@ ldap3~=2.9
 Markdown~=3.11
 APScheduler~=3.11
 gssapi~=1.12
+pillow~=12.0
 holidays~=0.111

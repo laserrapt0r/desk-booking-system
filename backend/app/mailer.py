@@ -51,6 +51,13 @@ def is_rejected(exc: Exception) -> bool:
     return isinstance(exc, smtplib.SMTPDataError) and exc.smtp_code >= 500
 
 
+def is_relay_refused(exc: Exception) -> bool:
+    """Der Server leitet nicht an diese Adresse weiter: ein Fehler seiner Einstellungen, nicht der Adresse."""
+    return isinstance(exc, smtplib.SMTPRecipientsRefused) and any(
+        b"relay" in (text if isinstance(text, bytes) else str(text).encode()).lower()
+        for _, text in exc.recipients.values())
+
+
 def is_outage(exc: Exception) -> bool:
     """Störung, die jede Mail trifft: Server nicht erreichbar, TLS, Anmeldung, Absender,
     Konfiguration. (SMTPException ist selbst ein OSError.)"""
@@ -129,7 +136,7 @@ def send_mail(db: Session, to: str, subject: str, body: str, *, patience: int = 
 
 
 def send_test_mail(db: Session, to: str) -> None:
-    app_name = settings_service.get(db, "app.name")
+    app_name = settings_service.app_name(settings_service.get_all(db))
     send_mail(
         db,
         to,

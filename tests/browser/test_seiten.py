@@ -5,7 +5,7 @@ from hilfen import FRONTEND, anmelden, pruefe_seite
 
 SEITEN = sorted("/" + str(p.relative_to(FRONTEND)) for p in FRONTEND.rglob("*.html"))
 ADMINSEITEN = [s for s in SEITEN if s.startswith("/admin/")]
-OHNE_ANMELDUNG = {"/login.html", "/passwort-reset.html"}
+OHNE_ANMELDUNG = {"/login.html", "/passwort-reset.html", "/rechtliches.html"}
 
 # Recht je Seite (wie ADMIN_NAV in admin-common.js)
 RECHT = {

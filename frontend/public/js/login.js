@@ -1,5 +1,6 @@
 /* Login-Seite: lokale/LDAP-Anmeldung und optional Kerberos-SSO. */
 import { api, clearMe } from "./api.js";
+import { applyBranding, applyLoginLogo } from "./branding.js";
 import { showStatus, clearStatus, fieldError } from "./common.js";
 import { LANGUAGES, chooseLanguage, lang, t } from "./i18n.js";
 
@@ -29,6 +30,8 @@ async function init() {
     const methods = await api("/auth/methods");
     document.getElementById("app-title").textContent = methods.app_name;
     document.title = `${t("Anmelden")} – ${methods.app_name}`;
+    applyBranding(methods);
+    applyLoginLogo(methods);
     if (methods.kerberos) document.getElementById("sso-box").hidden = false;
   } catch { /* Standardtitel behalten */ }
 }

@@ -1,5 +1,6 @@
 /* Passwort-vergessen: Link anfordern bzw. (mit Token aus der URL) neues Passwort setzen. */
 import { api } from "./api.js";
+import { applyBranding } from "./branding.js";
 import { fieldError, showStatus } from "./common.js";
 import { t } from "./i18n.js";
 
@@ -25,6 +26,8 @@ if (token) {
 window.addEventListener("hashchange", () => {
   if (new URLSearchParams(location.hash.slice(1)).get("token")) location.reload();
 });
+
+api("/auth/methods").then(applyBranding).catch(() => { /* ohne Fußzeile */ });
 
 document.getElementById("request-form").addEventListener("submit", async (event) => {
   event.preventDefault();

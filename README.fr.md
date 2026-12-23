@@ -32,7 +32,7 @@ Présentation pour la direction : [vue d’ensemble des fonctionnalités](docs/e
 
 ### Éditeur de plans
 
-- Dessiner les bureaux **à l’échelle** : salles au nombre d’angles libre, couloirs, murs, portes, fenêtres, mobilier – plus de 30 types d’objets
+- Dessiner les bureaux **à l’échelle** : salles au nombre d’angles libre, couloirs, murs, portes, fenêtres, mobilier – plus de 50 types d’objets, plus les vôtres avec image
 - Glisser-déposer avec **magnétisme, lignes de repère, alignement et espacement régulier**, même dans les salles en biais
 - Valeurs exactes en mètres et en degrés, sélection multiple, copier-coller, annulation
 - Contrôle du plan : bureaux uniquement dans les salles, aucun meuble superposé
@@ -51,6 +51,7 @@ Présentation pour la direction : [vue d’ensemble des fonctionnalités](docs/e
 - **Taux d’occupation** par zone et par jour de la semaine, sans données personnelles
 - Suggestions avec vote (facultatif, activable par rôle), signalements d’erreurs avec captures d’écran
 - Serveur de messagerie, y compris avec certificat client ; paramètres exportables et importables
+- Votre propre **logo**, mentions légales et politique de confidentialité ; **antivirus** (ClamAV) en option pour les images importées
 
 ### Connexion
 

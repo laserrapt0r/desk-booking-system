@@ -39,7 +39,9 @@ function selectedRoleIds(container) {
 }
 
 async function loadUsers() {
-  const users = await api("/api/admin/users");
+  let users;
+  // Rollen mitladen: seit dem Öffnen der Seite können neue dazugekommen sein
+  [users, { roles }] = await Promise.all([api("/api/admin/users"), api("/api/admin/roles")]);
   const tbody = document.getElementById("users-body");
   tbody.innerHTML = "";
   for (const user of users) {
@@ -150,9 +152,13 @@ async function init() {
     change("display_name", document.getElementById("edit-display").value.trim(), user.display_name);
     change("email", document.getElementById("edit-email").value.trim(), user.email);
     change("is_active", document.getElementById("edit-active").checked, user.is_active);
-    const roleIds = selectedRoleIds(document.getElementById("edit-roles"));
-    const sorted = (ids) => [...ids].sort((a, b) => a - b).join();
-    if (sorted(roleIds) !== sorted(user.roles.map((r) => r.id))) body.role_ids = roleIds;
+    // Rollen als Unterschied zum angezeigten Stand: Was das Formular nicht kennt, bleibt unberührt
+    const boxes = [...document.querySelectorAll("#edit-roles input")];
+    const flipped = (checked) => boxes.filter((box) => box.checked === checked && box.defaultChecked !== checked)
+      .map((box) => Number(box.value));
+    const [added, removed] = [flipped(true), flipped(false)];
+    if (added.length) body.add_role_ids = added;
+    if (removed.length) body.remove_role_ids = removed;
     const password = document.getElementById("edit-password").value;
     if (password) body.password = password;
     if (user.auth_source === "local") {
@@ -166,7 +172,7 @@ async function init() {
       showStatus(editUser === user && dialog.open ? document.getElementById("edit-status") : status, err.message, "error");
       return;
     }
-    if (user.id === ownId && body.role_ids) {
+    if (user.id === ownId && (added.length || removed.length)) {
       location.reload();  // eigene Rechte geändert: Menü und Seite danach aufbauen
       return;
     }

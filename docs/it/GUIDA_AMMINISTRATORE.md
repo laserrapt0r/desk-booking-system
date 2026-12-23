@@ -168,6 +168,14 @@ normalizzati (estintore, defibrillatore, cassetta di primo soccorso, via di fuga
 WC donne/uomini/accessibile); le misure predefinite dei nuovi
 oggetti si gestiscono alla voce di menu *Oggetti*.
 
+La tavolozza è suddivisa in gruppi che si possono aprire e chiudere; il browser lo ricorda. Contiene anche altri
+**segnali di sicurezza** (Allarme antincendio, Naspo antincendio, Punto di raccolta, Telefono di emergenza, Lavaocchi,
+Doccia di emergenza) e **pittogrammi** (Reception, Guardaroba, Cabina telefonica, Sala relax, Mensa, Biblioteca, Ufficio
+posta, Bacheca, Distributore di snack, Distributore di bevande, Pianta, Cestino, Raccolta differenziata, WC unisex,
+Parcheggio biciclette, Parcheggio, Colonnina di ricarica). Il loro colore non è modificabile, si collocano liberamente e
+compaiono nella legenda della planimetria delle prenotazioni non appena l’area li contiene. Se manca qualcosa, creare
+**oggetti personalizzati** ([sezione 4a](#4a-oggetti-misure-e-tooltip)).
+
 - **Tavoli riunioni**: con «Prenotabile (attiva)» si stabilisce se possono essere prenotati.
 - **Stanze**: per ogni stanza si inserisce un **numero di stanza** (compare nella planimetria e
   nell’elenco delle scrivanie della pagina di prenotazione). I numeri di stanza appartengono alle stanze: in *Aree*
@@ -402,6 +410,8 @@ disattivata, le sue prenotazioni future vengono annullate e il loro numero è ri
   nome. Creare l’account oppure rimuovere `assigned_username` dal file.
 - **Collocazione:** le scrivanie fuori da una stanza e le sovrapposizioni vengono importate, ma
   segnalate come avvisi. L’editor salva di nuovo l’area solo dopo che sono state corrette.
+- **Oggetti personalizzati:** il file contiene i tipi di oggetto personalizzati con le relative immagini. L’importazione
+  crea quelli mancanti; quelli esistenti restano invariati e, se sono diversi, compare un avviso. È sufficiente il diritto per le stanze.
 
 ## 4a. Oggetti (misure e tooltip)
 
@@ -410,13 +420,34 @@ predefinite per ogni tipo di oggetto: il **comportamento predefinito del tooltip
 (casella «Tooltip nella planimetria delle prenotazioni»; attivo per impostazione predefinita per ascensore, estintore,
 defibrillatore, cassetta di primo soccorso, fotocopiatrice, server, blocco armadietti, distributore d’acqua,
 angolo cucina, macchina da caffè, frigorifero, lavastoviglie, WC donne/uomini/accessibile,
-doccia, via di fuga a sinistra/a destra, sistema di videoconferenza, calcio balilla e distruggidocumenti; le scrivanie
+doccia, via di fuga a sinistra/a destra, sistema di videoconferenza, calcio balilla, distruggidocumenti e tutti gli altri segnali di sicurezza e pittogrammi; le scrivanie
 mostrano invece sempre le loro prenotazioni) e le misure predefinite
 (lunghezza × larghezza/profondità in centimetri) di **tutti** gli oggetti inseribili nell’editor,
 dalla stanza alle scrivanie, agli armadi e alle icone di sicurezza. Quando si inserisce
 un oggetto nell’editor grafico, vengono applicate inizialmente queste misure; gli oggetti
 esistenti restano invariati. Con «Ripristina valori predefiniti» è possibile tornare
 ai valori originali (salvare al termine).
+
+### Oggetti personalizzati
+
+Nella stessa pagina, in **Oggetti personalizzati**, si creano altri tipi di oggetto, ad esempio un tavolo da ping-pong o
+la mascotte aziendale. È necessario il diritto per le impostazioni. Per ogni tipo si indicano:
+
+- **Nome:** compare nell’editor, nel tooltip e nella legenda (qui solo i tipi con immagine). Non viene tradotto e deve essere univoco.
+- **Misure** e **tooltip nella planimetria delle prenotazioni**, come per gli oggetti forniti.
+- **Arredo:** se selezionato, l’oggetto non può sovrapporsi a scrivanie o altri arredi (come un armadio).
+- **Immagine** (facoltativa): PNG, JPEG, GIF, WebP o SVG fino a 5 MB e 16 megapixel. Sono adatte le viste dall’alto e i pittogrammi
+  semplici su sfondo trasparente. Senza immagine compare un’area del **colore** scelto con il nome.
+
+Nell’editor questi tipi si trovano in «Oggetti personalizzati» e si possono spostare, ruotare e ridimensionare come tutti
+gli altri. Nome, immagine, tooltip e «Arredo» valgono subito in tutte le planimetrie, misure e colore solo per gli
+oggetti inseriti in seguito. Se attivando «Arredo» esiste già una sovrapposizione, nell’editor compare in rosso e l’area si
+può salvare di nuovo solo dopo averla corretta. Un tipo può essere eliminato solo quando nessuna planimetria e nessuna bozza lo contiene; il messaggio indica le aree interessate.
+Sono possibili al massimo 200 tipi; le loro immagini convertite possono occupare in totale al massimo 8 MB.
+
+Il server ricrea le immagini caricate dai loro pixel; tutto il resto del file viene scartato. Se è configurato un
+antivirus (manuale operativo), questo controlla prima ogni file. Usare solo immagini di cui si possiedono i diritti
+necessari.
 
 ## 4b. Prenotazioni (tutte le persone)
 
@@ -455,7 +486,16 @@ nell’**elenco delle scrivanie** della pagina di prenotazione.
 
 ## 6. Impostazioni di prenotazione e di sistema
 
-- **Nome dell’applicazione** (predefinito: «Prenotazione scrivanie condivise»).
+- **Nome dell’applicazione:** lasciare vuoto per usare il nome predefinito nella lingua di ciascuna persona
+  («Prenotazione scrivanie condivise», in inglese «Shared Desk Booking» ecc.). Un nome personalizzato vale in tutte le lingue.
+- **Logo:** caricare un file immagine (PNG, JPEG, GIF, WebP o SVG fino a 5 MB e 16 megapixel) e mostrarlo a sinistra, prima del nome,
+  oppure in alto a destra. Compare anche nella pagina di accesso. Il caricamento ha effetto immediato, la posizione e il
+  testo alternativo con «Salva impostazioni». Le immagini vengono trattate come descritto nella [sezione 4a](#4a-oggetti-misure-e-tooltip).
+- **Note legali e informativa sulla privacy:** per ciascuna, *Non mostrare*, *Link a un altro sito web* o *Testo inserito
+  qui* (per lingua). Entrambe compaiono nel piè di pagina di ogni pagina, anche prima dell’accesso. Le righe vuote
+  separano i paragrafi; `## Titolo`, `- voce` e `[testo](https://…)` servono per la formattazione. Se manca una lingua,
+  viene mostrato il testo nella lingua predefinita, altrimenti quello tedesco o un altro disponibile. L’applicazione non
+  verifica il contenuto.
 - **Orizzonte di prenotazione** (giorni di anticipo; predefinito 28 giorni = 4 settimane, massimo 365),
   **prenotazione a giornata/a ore** (almeno una delle due deve essere attiva) e fascia oraria prenotabile (dalle/alle ore).
 - **Limiti giornalieri** (per entrambi **0 = illimitato**, massimo 100): **prenotazioni proprie** per persona
@@ -493,7 +533,7 @@ nell’**elenco delle scrivanie** della pagina di prenotazione.
   assegnati dagli utenti, le stanze e i giorni festivi personalizzati restano come sono stati inseriti.
 - **Protezione dei cookie** (flag Secure) per l’esercizio tramite HTTPS.
 - **Esporta/importa impostazioni**: salvare tutte le impostazioni in un file JSON
-  e importarle di nuovo (per motivi di sicurezza le password non vengono esportate).
+  e importarle di nuovo (senza il logo e, per motivi di sicurezza, senza le password).
 
 ## 6a. Account utente: password
 

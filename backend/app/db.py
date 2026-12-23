@@ -9,9 +9,9 @@ _url = make_url(config.DATABASE_URL)
 if config.DATABASE_PASSWORD:
     _url = _url.set(password=config.DATABASE_PASSWORD)
 
-# Poolgröße passend zum Threadpool (anyio: 40 Worker-Threads): Jeder Request
-# belegt höchstens EINE Verbindung, also reichen 40 – deutlich unter dem
-# PostgreSQL-Standard max_connections=100 (Rest für Scheduler/Wartung).
+# Jede Anfrage belegt höchstens EINE Verbindung, und main.py bearbeitet höchstens 35
+# gleichzeitig: 40 reichen also samt Hintergrundjobs – deutlich unter dem
+# PostgreSQL-Standard max_connections=100.
 engine = create_engine(
     _url, pool_pre_ping=True, pool_size=10, max_overflow=30, pool_timeout=30,
 )

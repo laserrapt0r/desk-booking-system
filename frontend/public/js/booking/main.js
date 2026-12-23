@@ -7,6 +7,7 @@
    dialog (Buchungsdialog), presence (heutige Reservierungen, Anwesenheit). */
 import { api } from "../api.js";
 import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso, zoneNote, setupTabs } from "../common.js";
+import { loadCustomTypes } from "../custom-types.js";
 import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
@@ -136,11 +137,17 @@ function setupDialogFocus() {
   });
 }
 
+/** Bereiche und eigene Objektarten. Fehlen nur die Arten, bleibt der Plan benutzbar (gestrichelte Platzhalter). */
+async function loadRooms() {
+  const [rooms] = await Promise.all([api("/api/rooms"), loadCustomTypes().catch(() => {})]);
+  return rooms;
+}
+
 /** Bereiche samt Tischen neu laden (Tisch inzwischen deaktiviert, fest vergeben oder
  *  gelöscht); der angezeigte Bereich und Ausschnitt bleiben. */
 export async function reloadRooms() {
   let rooms;
-  try { rooms = await api("/api/rooms"); } catch { return; }  // Meldung zeigt loadAvailability
+  try { rooms = await loadRooms(); } catch { return; }  // Meldung zeigt loadAvailability
   if (!rooms.length) return;
   const same = rooms.find((room) => room.id === state.currentRoom?.id);
   if (!same) state.planView = null;
@@ -232,7 +239,7 @@ export async function init() {
   setupDialogFocus();
   setupPresence();
   setupRoomAutocomplete();
-  state.rooms = await api("/api/rooms");
+  state.rooms = await loadRooms();
   state.currentRoom = state.rooms[0] ?? null;
   // Standard: nächster Arbeitstag (Mo–Fr; Feiertage zählen als Arbeitstag)
   state.wantedDate = nextWorkingDayIso();

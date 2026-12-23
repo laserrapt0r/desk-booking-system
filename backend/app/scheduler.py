@@ -11,7 +11,13 @@ from . import clock, config, geometry, mailer, security, settings_service
 from .db import SessionLocal
 from .i18n import fmt_date, fmt_datetime, mail_language, tr, use_language
 from .models import Booking, Presence
-from .services.booking_rules import STATUS_ACTIVE, clear_all_presence, purge_stale_presence, reset_auto_presence
+from .services.booking_rules import (
+    STATUS_ACTIVE,
+    auto_presence_entry,
+    clear_all_presence,
+    purge_stale_presence,
+    reset_auto_presence,
+)
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +45,7 @@ def process_auto_presence() -> None:
                     Booking.start_at < clock.booking_now(db, lambda now: clock.midnight(now) + timedelta(days=1)),
                     Booking.end_at > clock.booking_now(db),
                 )
+                .order_by(Booking.start_at)  # bei mehreren gilt die zuletzt begonnene
                 # Gerade in Stornierung (gesperrt): überspringen, sonst erschiene die Person
                 # trotz Freigabe als anwesend. Nicht warten (Deadlock mit Sammelstornos)
                 .with_for_update(of=Booking, skip_locked=True)
@@ -50,12 +57,11 @@ def process_auto_presence() -> None:
                 trigger = max(datetime.combine(now.date(), time(hour=int(booking.auto_presence_hour))), booking.start_at)
                 if now < trigger:
                     continue
-                # Eine vorhandene (selbst eingetragene) Anwesenheit bleibt
+                # Eine selbst eingetragene Anwesenheit bleibt, eine automatische zieht mit um
+                entry = auto_presence_entry(booking)
                 db.execute(
-                    pg_insert(Presence).values(user_id=booking.user_id, auto=True, since=clock.midnight(now),
-                                               timezone=clock.zone_name(booking.desk.room),
-                                               room_number=geometry.zimmer_number_for_desk(booking.desk))
-                    .on_conflict_do_nothing(index_elements=["user_id"])
+                    pg_insert(Presence).values(user_id=booking.user_id, auto=True, **entry)
+                    .on_conflict_do_update(index_elements=["user_id"], set_=entry, where=Presence.auto.is_(True))
                 )
                 booking.auto_presence_done = True
             db.commit()
@@ -136,6 +142,7 @@ def process_reminders() -> None:
             due = (Booking.status == STATUS_ACTIVE, Booking.reminder_sent.is_(False),
                    Booking.start_at > now,
                    Booking.start_at <= clock.booking_now(db, lambda now: now + lead))
+            relay_refused = None
             for booking_id in db.scalars(select(Booking.id).where(*due)).all():
                 # Jede Mail kann Sekunden dauern: die Buchung unmittelbar vorher neu
                 # lesen – sie kann inzwischen storniert, der Bereich gelöscht sein
@@ -151,17 +158,19 @@ def process_reminders() -> None:
                 if not user.is_active:
                     continue
                 with use_language(mail_language(db, user.preferred_language)):
-                    subject, body = reminder_text(booking, cfg["app.name"])
+                    subject, body = reminder_text(booking, settings_service.app_name(cfg))
                 try:
                     mailer.send_mail(db, user.email, subject, body, patience=300)
                     booking.reminder_sent = True
                     # Sofort festschreiben: Scheitert eine spätere Mail bzw. der
                     # Job, würde diese Erinnerung sonst erneut verschickt
                     db.commit()
-                    log.info("Erinnerung für Buchung %s an %s gesendet", booking_id, user.email)
+                    log.info("Erinnerung für Buchung %s gesendet", booking_id)  # ohne Person: Protokolle überdauern die Buchung
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()
-                    if mailer.is_rejected(exc):
+                    if mailer.is_relay_refused(exc):
+                        relay_refused = exc  # Einstellung des Servers, betrifft nur manche Empfänger: später erneut
+                    elif mailer.is_rejected(exc):
                         db.execute(update(Booking).where(Booking.id == booking_id).values(reminder_sent=True))
                         db.commit()
                         log.warning("Erinnerung für Buchung %s abgelehnt, kein neuer Versuch: %s", booking_id, exc)
@@ -171,6 +180,8 @@ def process_reminders() -> None:
                     else:
                         log.warning("Erinnerung für Buchung %s fehlgeschlagen: %s", booking_id, exc)
             db.commit()
+            if relay_refused:
+                _pause_mail(relay_refused)
         except Exception:  # noqa: BLE001
             log.exception("Fehler im Erinnerungsjob")
             db.rollback()

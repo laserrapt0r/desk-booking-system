@@ -174,8 +174,6 @@ def seed(db: Session) -> None:
         _seed_data(db)
     if config.APP_LANGUAGE in LANGUAGES:
         settings_service.set_value(db, "app.language", config.APP_LANGUAGE)
-        with use_language(config.APP_LANGUAGE):
-            settings_service.set_value(db, "app.name", tr("Shared-Desk-Buchung"))
     db.commit()
     log.info("Erstbefüllung abgeschlossen (Admin-Konto: 'admin').")
 

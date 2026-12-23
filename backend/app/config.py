@@ -2,7 +2,7 @@ import os
 from zoneinfo import available_timezones
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.28.0"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.29.0"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 # Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
 # die Admin-Übersicht kann höchstens so weit zurückblicken.
@@ -33,6 +33,10 @@ SESSION_LIFETIME_HOURS = 12
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_MINUTES = 15
 
+# Optionaler Virenscanner (clamd) für hochgeladene Bilder, z. B. clamav:3310; leer = ohne
+CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "").strip()
+
+LOGO_PATH = os.path.join(DATA_DIR, "logo.png")
 KEYTAB_PATH = os.path.join(DATA_DIR, "krb5.keytab")
 # Optional: Zertifikat(e) der internen Zertifizierungsstelle für LDAPS/StartTLS (PEM)
 LDAP_CA_PATH = os.path.join(DATA_DIR, "ldap-ca.pem")

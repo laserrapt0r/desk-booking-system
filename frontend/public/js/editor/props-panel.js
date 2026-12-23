@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { el, escapeHtml, latestOnly, setText, showStatus } from "../common.js";
 import { cornerInteriorAngle, movePt, polygonSelfIntersects, roomCorners, roomPolygon, unitVec } from "../geometry.js";
 import { t, tName } from "../i18n.js";
-import { ELEMENT_COLORS, FIXED_COLOR_TYPES, FREE_LABEL_TYPES, TYPE_LABELS } from "../object-types.js";
+import { ELEMENT_COLORS, FIXED_COLOR_TYPES, FREE_LABEL_TYPES, typeName } from "../object-types.js";
 import { elementLabelAnchor, roomLabelAnchor, roomLabelShift, roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, dragCorridorCorner, setCorridorWidth, syncCorridorBBox } from "./corridors.js";
 import { applyCarry, carriedContents, resizeKeepingAnchor } from "./drag.js";
@@ -153,7 +153,7 @@ export function renderProps(rebuild = true) {
     return;
   }
 
-  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? t("Besprechungstisch") : t("Schreibtisch")) : escapeHtml(TYPE_LABELS[item.type] || item.type)}</strong></p>
+  let html = `<p><strong>${isDesk ? (item.desk_type === "meeting" ? t("Besprechungstisch") : t("Schreibtisch")) : escapeHtml(typeName(item.type))}</strong></p>
     <p class="hint" id="prop-misplaced"></p>`;
   if (isDesk) {
     html += `<div class="field"><label for="prop-name">${t("Name")}</label>
@@ -307,7 +307,7 @@ export function renderProps(rebuild = true) {
         <input type="text" id="prop-assigned" value="${escapeHtml(item.assigned_username || "")}"
                placeholder="${t("z. B. mmuster")}" list="user-suggestions">
         <datalist id="user-suggestions"></datalist>
-        ${item.assigned_display_name ? `<span class="hint">${t("Aktuell: {name}", { name: escapeHtml(item.assigned_display_name) })}</span>` : ""}
+        ${item.assigned_display_name ? `<span class="hint" id="prop-assigned-name">${t("Aktuell: {name}", { name: escapeHtml(item.assigned_display_name) })}</span>` : ""}
       </div>
       <fieldset><legend>${t("Ausstattung")}</legend>`;
     for (const def of state.paramDefs.filter((d) => d.applies_to === "desk" || d.applies_to === "both")) {
@@ -473,7 +473,11 @@ export function renderProps(rebuild = true) {
   bind("prop-viko", (c, input) => { c.viko = input.checked; });
   bind("prop-show-area", (c, input) => { c.show_area = input.checked; });
   bind("prop-room-number", (c, input) => { c.room_number = input.value.trim(); }, true);
-  bind("prop-assigned", (c, input) => { c.assigned_username = input.value.trim().toLowerCase(); });
+  bind("prop-assigned", (c, input) => {
+    c.assigned_username = input.value.trim().toLowerCase();
+    delete c.assigned_display_name;  // gehört zur bisherigen Person
+    el("prop-assigned-name")?.remove();
+  });
   // Vorschläge für die feste Zuweisung (Benutzersuche)
   el("prop-assigned")?.addEventListener("input", async (event) => {
     const query = event.target.value.trim();

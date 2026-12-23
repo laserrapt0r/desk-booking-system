@@ -139,7 +139,7 @@ def test_plan_mausrad_und_screenreader(oeffne, admin, neuer_bereich, suffix):
     assert page.evaluate("scrollY") == oben
 
 
-def test_feiertage_auswaehlen(oeffne, admin):
+def test_feiertage_auswaehlen(oeffne, admin, feiertage_allein):
     """Bundesland setzt die Häkchen, einzelne lassen sich ändern; gespeichert wird nur Geändertes."""
     vorher = admin.get("/api/admin/settings").json()["holidays.active"]
     page = oeffne(admin, "/admin/einstellungen.html")
@@ -164,7 +164,7 @@ def test_feiertage_auswaehlen(oeffne, admin):
         assert admin.put("/api/admin/settings", json={"holidays.active": vorher}).ok
 
 
-def test_eigene_feiertage(oeffne, admin):
+def test_eigene_feiertage(oeffne, admin, feiertage_allein):
     tag = date(date.today().year + 1, 1, 1)
     page = oeffne(admin, "/admin/einstellungen.html")
 

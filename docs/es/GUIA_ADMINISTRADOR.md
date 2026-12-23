@@ -155,6 +155,14 @@ las señales normalizadas (extintor, desfibrilador, botiquín de primeros auxili
 izquierda/a la derecha y aseos de mujeres/de hombres/accesible); las medidas predeterminadas de los objetos nuevos se
 definen en la opción de menú *Objetos*.
 
+La paleta está dividida en grupos que se pueden abrir y cerrar; el navegador lo recuerda. También contiene más **señales
+de seguridad** (Alarma de incendios, Manguera contra incendios, Punto de encuentro, Teléfono de emergencia, Lavaojos,
+Ducha de emergencia) y **pictogramas** (Recepción, Guardarropa, Cabina telefónica, Sala de descanso, Comedor, Biblioteca,
+Sala de correo, Tablón de anuncios, Máquina de aperitivos, Máquina de bebidas, Planta, Papelera, Reciclaje, Aseo mixto,
+Aparcamiento de bicicletas, Aparcamiento, Punto de recarga eléctrica). Su color no se puede cambiar, se colocan
+libremente y aparecen en la leyenda del plano de reservas en cuanto la zona los contiene. Si falta algo, cree **objetos
+propios** ([sección 4a](#4a-objetos-medidas-y-texto-emergente)).
+
 - **Mesas de reuniones**: con «Reservable (activo)» se controla si se pueden reservar.
 - **Salas**: para cada sala se introduce un **número de sala** (aparece en el plano y en la lista de escritorios de la
   página de reservas). Los números de sala corresponden a las salas; los pasillos/zonas solo reciben en *Zonas* un
@@ -349,6 +357,8 @@ reservas futuras se anulan y se contabilizan en los avisos.
   rechaza toda la importación y se indica el nombre. Cree la cuenta o quite `assigned_username` del archivo.
 - **Colocación:** los escritorios situados fuera de las salas y las superposiciones se importan, pero se notifican como
   avisos. El editor no vuelve a guardar la zona hasta que se hayan corregido.
+- **Objetos propios:** el archivo contiene sus tipos de objeto propios con las imágenes. La importación crea los que
+  faltan; los existentes no cambian y, si son distintos, aparece un aviso. Basta con el permiso para salas.
 
 ## 4a. Objetos (medidas y texto emergente)
 
@@ -356,12 +366,33 @@ En la opción de menú **Objetos** (antes «Medidas de objetos») se definen dos
 **comportamiento predeterminado del texto emergente** en el plano de reservas (casilla «Texto emergente en el plano de
 reservas»; activado de forma predeterminada para ascensor, extintor, desfibrilador, botiquín de primeros auxilios,
 fotocopiadora, servidor, taquillas, dispensador de agua, cocina, cafetera, frigorífico, lavavajillas, aseos de mujeres/de
-hombres/accesible, ducha, vía de evacuación a la izquierda/a la derecha, videoconferencia, futbolín y destructora de
-documentos; los escritorios, en cambio, muestran siempre sus reservas) y las medidas predeterminadas (longitud ×
+hombres/accesible, ducha, vía de evacuación a la izquierda/a la derecha, videoconferencia, futbolín, destructora de documentos y todas las demás señales de seguridad y pictogramas; los escritorios, en cambio, muestran siempre sus reservas) y las medidas predeterminadas (longitud ×
 anchura/fondo en centímetros) de **todos** los objetos que se pueden insertar en el editor, desde las salas, los escritorios
 y los armarios hasta los iconos de seguridad. Al insertar un objeto en el editor gráfico, se aplican inicialmente estas
 medidas; los objetos existentes no cambian. Con «Restablecer valores predeterminados» se recuperan los valores de fábrica
 (guarde después).
+
+### Objetos propios
+
+En la misma página, en **Objetos propios**, se crean tipos de objeto adicionales, por ejemplo, una mesa de ping-pong o la
+mascota de la empresa. Se necesita el permiso de configuración. Para cada tipo se indica:
+
+- **Nombre:** aparece en el editor, en el texto emergente y en la leyenda (allí solo los tipos con imagen). No se traduce y debe ser único.
+- **Medidas** y **texto emergente en el plano de reservas**, como en los objetos incluidos.
+- **Mobiliario:** si está marcado, el objeto no puede solaparse con escritorios ni con otro mobiliario (como un armario).
+- **Imagen** (opcional): PNG, JPEG, GIF, WebP o SVG de hasta 5 MB y 16 megapíxeles. Son adecuadas las vistas desde arriba y los pictogramas
+  sencillos sobre fondo transparente. Sin imagen aparece una superficie del **color** elegido con el nombre.
+
+En el editor, estos tipos están en «Objetos propios» y se pueden mover, girar y cambiar de tamaño como los demás. El
+nombre, la imagen, el texto emergente y «Mobiliario» se aplican de inmediato en todos los planos; las medidas y el color,
+solo a los objetos que se inserten después. Si al activar «Mobiliario» ya hay un solapamiento, aparece en rojo en el editor
+y la zona no se puede volver a guardar hasta corregirlo. Un
+tipo solo se puede eliminar cuando ningún plano ni borrador lo contiene; el mensaje indica las zonas afectadas.
+Se pueden crear como máximo 200 tipos; sus imágenes convertidas pueden ocupar en total 8 MB como máximo.
+
+El servidor vuelve a crear las imágenes subidas a partir de sus píxeles; todo lo demás del archivo se descarta. Si hay un
+antivirus configurado (manual de operación), comprueba antes cada archivo. Utilice solo imágenes para las que tenga los
+derechos necesarios.
 
 ## 4b. Reservas (todas las personas)
 
@@ -396,7 +427,16 @@ la página de reservas.
 
 ## 6. Configuración de reservas y sistema
 
-- **Nombre de la aplicación** (predeterminado: «Reserva de escritorios compartidos»).
+- **Nombre de la aplicación:** déjelo vacío para usar el nombre predefinido en el idioma de cada persona («Reserva de
+  escritorios compartidos», en inglés «Shared Desk Booking», etc.). Un nombre propio se aplica en todos los idiomas.
+- **Logotipo:** suba un archivo de imagen (PNG, JPEG, GIF, WebP o SVG de hasta 5 MB y 16 megapíxeles) y muéstrelo a la izquierda, delante
+  del nombre, o arriba a la derecha. También aparece en la página de inicio de sesión. La subida se aplica de inmediato;
+  la posición y el texto alternativo, al pulsar «Guardar configuración». Las imágenes se tratan como se describe en la
+  [sección 4a](#4a-objetos-medidas-y-texto-emergente).
+- **Aviso legal y política de privacidad:** para cada uno, *No mostrar*, *Enlace a otro sitio web* o *Texto introducido
+  aquí* (por idioma). Ambos aparecen en el pie de todas las páginas, incluso antes de iniciar sesión. Las líneas en blanco
+  separan párrafos; `## Título`, `- elemento` y `[texto](https://…)` dan formato. Si falta un idioma, se muestra el texto
+  del idioma predeterminado; si no, el alemán u otro que exista. La aplicación no comprueba el contenido.
 - **Horizonte de reserva** (días de antelación; predeterminado: 28 días = 4 semanas, máximo 365), **reserva por días/por
   horas** (al menos una debe estar activa) y franja horaria de reserva (hora de inicio y de fin).
 - **Límites diarios** (en ambos casos **0 = sin límite**, máximo 100): **reservas propias** por persona y día
@@ -430,8 +470,7 @@ la página de reservas.
   incluidos de fábrica aparecen traducidos; los nombres asignados por usted, las salas y los días festivos propios se mantienen
   tal como se introdujeron.
 - **Seguridad de las cookies** (atributo Secure) para el funcionamiento detrás de HTTPS.
-- **Exportar/importar configuración**: permite guardar todos los ajustes como archivo JSON y volver a cargarlos (por motivos de
-  seguridad, las contraseñas no se exportan).
+- **Exportar/importar configuración**: permite guardar todos los ajustes como archivo JSON y volver a cargarlos (sin el logotipo y, por motivos de seguridad, sin las contraseñas).
 
 ## 6a. Cuentas de usuario: contraseñas
 

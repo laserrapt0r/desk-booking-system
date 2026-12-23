@@ -4,6 +4,43 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.29.0 (23 December 2026)
+
+### New
+- **Custom objects:** under "Objects" you can create your own object types for the floor plan, with a name, dimensions,
+  tooltip, overlap rule and an image of your own (PNG, JPEG, GIF, WebP or SVG). Export and import include them with
+  their images.
+- **23 more signs for the floor plan:** six ISO 7010 safety signs (such as fire alarm and assembly point) and 17
+  pictograms (such as reception, coat rack, phone booth, canteen, EV charging point), all public domain or CC0. The legend
+  on the booking plan lists them as soon as they occur, and now also toilet and escape route signs; the palette in the editor is now divided into groups.
+- **Logo** on the left before the name or at the top right, also on the sign-in page.
+- **Legal notice and privacy policy** in the footer, as a link or as your own text per language.
+- **Virus check for uploaded images:** ClamAV can be switched on as an additional container (operations manual, section
+  3.6). Regardless of this, the server rebuilds the logo and the images of custom objects from their pixels.
+
+### Changed
+- **The application name** follows each person's language unless a name of your own is set. Until now, it was the same in
+  every language. If you never changed the built-in name, the update takes care of this automatically.
+- **The room import** accepts files up to 25 MB.
+
+### Fixed
+Five independent reviews of the source code found these errors:
+
+- **Many simultaneous requests** caused server errors when they used up all database connections. They now wait briefly.
+- **Automatic presence** moves to the new room when someone changes between two bookings on the same day.
+- **Presence list:** anyone who signs in at the very moment the list is opened to more people no longer appears in the
+  new list without having agreed.
+- **Reminders:** if the mail server refuses an address only because of its relay rules, the application tries again later
+  instead of discarding the reminder.
+- **Sites with the same name** are kept apart during export and import.
+- **A person's roles:** if two administrators change them at the same time, no change is lost.
+- **The forms for areas and roles** are no longer cleared after saving if another entry has been opened in the meantime.
+- **Assigned desk in the editor:** the previous person's name disappears as soon as someone else is entered.
+
+### Security
+- The **people search** is only available to those who may book for others or manage rooms, and it no longer returns email
+  addresses.
+
 ## Version 0.28.0 (23 December 2026)
 
 ### Changed

@@ -123,6 +123,7 @@ function setupForms() {
   document.getElementById("room-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const roomId = document.getElementById("room-id").value;
+    const room = editRoom;  // während des Speicherns kann schon ein anderer Bereich geöffnet werden
     const floorValue = document.getElementById("room-floor").value;
     const body = {
       room_number: document.getElementById("room-number").value.trim(),
@@ -136,19 +137,19 @@ function setupForms() {
       if (roomId) {
         // Nur Geändertes senden: ein inzwischen anderswo deaktivierter Bereich bliebe sonst nicht so
         const changes = Object.fromEntries(Object.entries(body)
-          .filter(([key, value]) => value !== (editRoom[key] ?? null)));
+          .filter(([key, value]) => value !== (room[key] ?? null)));
         const saved = await saveRoom(roomId, changes);
         if (!saved) return;  // Rückfrage verneint: Formular bleibt stehen
         const cancelled = saved.cancelled_bookings
           ? ` ${t("{n} künftige Buchung(en) wurden storniert.", { n: saved.cancelled_bookings })}` : "";
         showStatus(status, `${t("Bereich gespeichert.")}${cancelled}`, "success");
       } else {
-        const room = await api("/api/admin/rooms", { method: "POST", body });
+        const created = await api("/api/admin/rooms", { method: "POST", body });
         showStatus(status, t("Bereich angelegt. Gestalten Sie ihn jetzt im grafischen Editor."), "success");
-        location.href = `/admin/editor.html?id=${room.id}`;
+        location.href = `/admin/editor.html?id=${created.id}`;
         return;
       }
-      resetForm();
+      if (editRoom === room) resetForm();
       await loadRooms();
     } catch (err) {
       showStatus(status, err.message, "error");
@@ -172,7 +173,8 @@ function setupForms() {
       const s = data.stats;
       showStatus(
         result,
-        t("Import erfolgreich: {rooms_created} Bereiche neu, {rooms_updated} aktualisiert, {desks_created} Schreibtische neu, {desks_updated} aktualisiert, {desks_deactivated} deaktiviert, {parameters_created} Parameter neu.", s),
+        t("Import erfolgreich: {rooms_created} Bereiche neu, {rooms_updated} aktualisiert, {desks_created} Schreibtische neu, {desks_updated} aktualisiert, {desks_deactivated} deaktiviert, {parameters_created} Parameter neu.", s)
+          + (s.object_types_created ? ` ${t("Neue eigene Objektarten: {n}.", { n: s.object_types_created })}` : ""),
         "success"
       );
       // Hinweise des Servers (z. B. stornierte Buchungen), je Zeile einer

@@ -33,7 +33,7 @@ es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch 
 
 ### Raumeditor
 
-- Büros **maßstabsgetreu** zeichnen: Zimmer mit beliebig vielen Ecken, Gänge, Wände, Türen, Fenster, Möbel – mehr als 30 Objektarten
+- Büros **maßstabsgetreu** zeichnen: Zimmer mit beliebig vielen Ecken, Gänge, Wände, Türen, Fenster, Möbel – mehr als 50 Objektarten, dazu eigene mit Bild
 - Ziehen mit **Einrasten, Hilfslinien, Ausrichten und gleichen Abständen**, auch in schrägen Räumen
 - Genaue Werte in Metern und Grad, Mehrfachauswahl, Kopieren und Einfügen, Rückgängig
 - Prüft den Plan: Tische nur in Zimmern, keine überlappenden Möbel
@@ -52,6 +52,7 @@ es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch 
 - **Auslastung** je Bereich und Wochentag ohne Personenbezug
 - Featurewünsche mit Abstimmung (optional, je Rolle freischaltbar), Fehlermeldungen mit Screenshots
 - Mailserver samt Client-Zertifikat; Einstellungen exportier- und importierbar
+- Eigenes **Logo**, Impressum und Datenschutzerklärung; auf Wunsch **Virenprüfung** (ClamAV) hochgeladener Bilder
 
 ### Anmeldung
 

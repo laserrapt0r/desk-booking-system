@@ -4,17 +4,20 @@ import asyncio
 import json
 import os
 import smtplib
+import socket
+import struct
 import sys
+import threading
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, "/srv")
 
 from fastapi import HTTPException  # noqa: E402
-from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
+from sqlalchemy import create_engine, delete, inspect, select, text, update  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, seed, settings_service  # noqa: E402
+from app import clock, config, ldap_auth, mailer, main as app_main, migrations, notzugang, scheduler, security, seed, settings_service, virus_scan  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Location, Presence, Role, Room, Setting, User  # noqa: E402
 from app.routers import bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
@@ -271,6 +274,73 @@ def check_round_0210(db, user) -> None:
     db.rollback()
 
 
+def check_virus_scan() -> None:
+    """Nachgestellter clamd: Befund und jeder Ausfall lehnen ab, nur "stream: OK" lässt durch."""
+    received = []
+
+    def serve(server, answer):
+        conn, _ = server.accept()
+        with conn:
+            stream = conn.makefile("rb")
+            assert stream.read(10) == b"zINSTREAM\0"
+            data = b""
+            while size := struct.unpack("!L", stream.read(4))[0]:
+                data += stream.read(size)
+            received.append(data)
+            conn.sendall(answer)
+
+    def ask(answer):
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            config.CLAMAV_HOST = f"127.0.0.1:{server.getsockname()[1]}"
+            thread = threading.Thread(target=serve, args=(server, answer))
+            thread.start()
+            try:
+                return virus_scan.check(b"x" * 200_000)
+            finally:
+                thread.join(10)
+
+    try:
+        assert ask(b"stream: OK\0") is None and received[-1] == b"x" * 200_000
+        for answer, status in ((b"stream: Eicar-Test-Signature FOUND\0", 422), (b"", 503),
+                               (b"INSTREAM size limit exceeded. ERROR\0", 503), (b"stream: OK oder so\0", 503)):
+            try:
+                ask(answer)
+                raise AssertionError(answer)
+            except HTTPException as exc:
+                assert exc.status_code == status, (answer, exc.status_code)
+        config.CLAMAV_HOST = "127.0.0.1:1"
+        try:
+            virus_scan.check(b"x")
+            raise AssertionError("ohne Scanner angenommen")
+        except HTTPException as exc:
+            assert exc.status_code == 503
+    finally:
+        config.CLAMAV_HOST = ""
+
+
+def check_presence_moves(db, desk, other_desk, user, day) -> None:
+    """Die automatische Anwesenheit folgt der laufenden Buchung; eine selbst eingetragene bleibt."""
+    reset(db)
+    first = book(db, desk, user, day + timedelta(hours=8), day + timedelta(hours=10), auto_presence=True, auto_presence_hour=8)
+    second = book(db, other_desk, user, day + timedelta(hours=9), day + timedelta(hours=12), auto_presence=True, auto_presence_hour=9)
+    rooms = [scheduler.auto_presence_entry(b)["room_number"] for b in (first, second)]
+    assert rooms[0] != rooms[1]
+    for hour, expected in ((8, rooms[0]), (9, rooms[1])):
+        set_clock(day + timedelta(hours=hour, minutes=5))
+        scheduler.process_auto_presence()
+        assert shown(db)[user.id] == expected
+    cancel_booking(db, second)  # zurück zur noch laufenden ersten
+    db.commit()
+    assert shown(db)[user.id] == rooms[0]
+    db.execute(update(Presence).values(auto=False, room_number="selbst"))
+    db.commit()
+    second.status, second.auto_presence_done = "active", False
+    db.commit()
+    scheduler.process_auto_presence()
+    assert shown(db)[user.id] == "selbst"
+    reset(db)
+
+
 def check_reminder_failures(db, desk, other_desk, user, day) -> None:
     """Endgültige Ablehnung: kein neuer Versuch. Serverstörung: Pause statt Dauerfeuer."""
     reset(db)
@@ -290,6 +360,14 @@ def check_reminder_failures(db, desk, other_desk, user, day) -> None:
             scheduler.process_reminders()
         db.expire_all()
         assert len(attempts) == per_run and not first.reminder_sent, (error, attempts)
+    scheduler._mail_paused_until = datetime.min
+    # Kein Relay für diese Adresse: Einstellung des Servers, also Pause und nicht verwerfen
+    attempts.clear()
+    error = smtplib.SMTPRecipientsRefused({"a@b.de": (550, b"5.7.54 Unable to relay")})
+    for _ in range(3):
+        scheduler.process_reminders()
+    db.expire_all()
+    assert len(attempts) == 2 and not first.reminder_sent, attempts
     scheduler._mail_paused_until = datetime.min
     # Vorübergehend (450, Greylisting) wird je Mail wiederholt, 550 nicht
     for code, expected in ((450, 4), (550, 2)):
@@ -566,6 +644,7 @@ def main() -> None:
         check_mail_subject(db)
         check_password_reset(db)
         check_client_ip()
+        check_virus_scan()
         check_area_closed_meanwhile(db, desk)
         check_emergency_access(db, user)
         check_round_0210(db, user)
@@ -661,6 +740,7 @@ def main() -> None:
         assert sent == ["job@example.org"]
         check_reminder_reload(db, desk, other_desk, user, day)
         check_reminder_failures(db, desk, other_desk, user, day)
+        check_presence_moves(db, desk, other_desk, user, day)
         check_presence_during_cancel(db, desk, user, day)
 
         check_time_zones(db, area, desk, user, day)

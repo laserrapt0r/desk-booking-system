@@ -35,6 +35,8 @@ services:
       # Sprache der Beispieldaten und Voreinstellung beim ersten Start (de | en | fr | es | it | pt); leer = Beispieldaten
       # deutsch, Oberfläche nach dem Browser
       APP_LANGUAGE: ${APP_LANGUAGE:-}
+      # Virenscanner für hochgeladene Bilder, z. B. clamav:3310; leer = ohne
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
       DATA_DIR: /data
       DOCS_DIR: /docs
       # Zeitzone der Installation; je Standort in der Administration abweichend einstellbar
@@ -48,6 +50,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Optional: Virenscanner (ClamAV) für hochgeladene Bilder. Einschalten in der .env mit
+  # COMPOSE_PROFILES=virenscan und CLAMAV_HOST=clamav:3310 (docs/BETRIEB.md, Abschnitt 3.6)
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [virenscan]
+    restart: unless-stopped
+    mem_limit: 3g  # die Signaturen liegen im Arbeitsspeicher, beim Aktualisieren kurz doppelt
+    volumes:
+      - ./data/clamav:/var/lib/clamav
+    logging: *logging
 
   frontend:
     build: ./frontend

@@ -1,6 +1,6 @@
 # Requirements specification – "Shared Desk Booking"
 
-**As of** version 0.28.0 (December 2026) · first issued on 3 July 2026 and updated with each version since
+**As of** version 0.29.0 (December 2026) · first issued on 3 July 2026 and updated with each version since
 
 ## 1. Objective
 
@@ -391,6 +391,16 @@ All functions can be managed in the administration, in particular:
 | V27-01 | **Large requests** are rejected before they are processed: above 64 KB without a session, above 1 MB with one. Screenshots for bug reports and the administration area are exempt |
 | V28-01 | **Optional functions** such as feature requests are **switched off** after installation and updates and are enabled per role (see FB-02) |
 | V28-02 | A notice appears ten minutes before the **session ends** (12 h); after signing in again in another tab, work continues without any loss |
+
+## 29. Extensions in version 0.29
+
+| No. | Requirement |
+|-----|-------------|
+| V29-01 | **Custom object types** for the floor plan: name, dimensions, tooltip, overlap rule, colour or image. Types in use cannot be deleted; export and import include them |
+| V29-02 | **Uploaded images** (logo, custom objects) are rebuilt from their pixels. If a **virus scanner** is set up, nothing is accepted without its approval, screenshots included |
+| V29-03 | **Logo** on the left or right of the header; the built-in **application name** follows the person's language |
+| V29-04 | **Legal notice and privacy policy** in the footer, even without signing in: as an external link or as text per language |
+| V29-05 | More **safety signs and pictograms** (public domain or CC0); the legend only shows what the area contains |
 
 ## 11. Out of scope (not required)
 

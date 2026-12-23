@@ -119,7 +119,7 @@ def search_users(
     user: User = Depends(get_current_user),
 ):
     """Nutzersuche (lokal + AD) für 'Buchung für andere' und feste Zuweisungen."""
-    if not (user.has_perm("booking.others") or user.has_any_admin_perm()):
+    if not (user.has_perm("booking.others") or user.has_perm("admin.rooms")):
         raise HTTPException(status_code=403, detail=tr("Keine Berechtigung für die Benutzersuche."))
     local = db.scalars(
         select(User)
@@ -130,11 +130,12 @@ def search_users(
         .limit(10)
     ).all()
     results = [
-        {"source": u.auth_source, "username": u.username, "display_name": u.display_name, "email": u.email}
+        {"source": u.auth_source, "username": u.username, "display_name": u.display_name}
         for u in local
     ]
     known = {r["username"] for r in results}
     for entry in ldap_auth.search_users(db, q):
         if entry["username"] not in known:
-            results.append(entry)
+            # Ohne Mailadresse: Zum Auswählen genügt der Name
+            results.append({key: entry[key] for key in ("source", "username", "display_name")})
     return results[:15]

@@ -20,7 +20,6 @@ from ...services.booking_rules import cancel_future_bookings, count_future_booki
 from ...services.layout import LayoutPayload
 from ...services.parameters import params_for_desks, room_params
 from ...services.rooms import default_layout, layout_or_default, location_floor_names
-from .common import MAX_IMPORT_SIZE
 
 router = APIRouter()
 
@@ -227,11 +226,15 @@ def save_layout(room_id: int, payload: LayoutPayload, db: Session = Depends(get_
 
 # --- Export / Import ------------------------------------------------------------
 
+# Größer als bei den Einstellungen: enthält die Bilder eigener Objektarten (nginx: 27 MB)
+MAX_ROOM_IMPORT_SIZE = 25_000_000
+
+
 @router.get("/export")
 def export_config(db: Session = Depends(get_db), _: User = Depends(require_perms("admin.rooms"))):
     data = roomio.export_rooms(db)
     return Response(
-        content=json.dumps(data, ensure_ascii=False, indent=2),
+        content=json.dumps(data, ensure_ascii=False, indent=1),
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="raumkonfiguration.json"'},
     )
@@ -240,9 +243,9 @@ def export_config(db: Session = Depends(get_db), _: User = Depends(require_perms
 @router.post("/import")
 def import_config(file: UploadFile, db: Session = Depends(get_db),
                   _: User = Depends(require_perms("admin.rooms"))):
-    raw = file.file.read(MAX_IMPORT_SIZE + 1)
-    if len(raw) > MAX_IMPORT_SIZE:
-        raise HTTPException(status_code=422, detail=tr("Datei zu groß (max. 10 MB)."))
+    raw = file.file.read(MAX_ROOM_IMPORT_SIZE + 1)
+    if len(raw) > MAX_ROOM_IMPORT_SIZE:
+        raise HTTPException(status_code=422, detail=tr("Datei zu groß (max. 25 MB)."))
     data = parse_json_file(raw)
     try:
         result = roomio.import_rooms(db, data)

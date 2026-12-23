@@ -32,7 +32,7 @@ Sintesi per la direzione: [panoramica delle funzionalità](docs/en/FEATURES.md) 
 
 ### Editor delle planimetrie
 
-- Disegnare gli uffici **in scala**: stanze con un numero qualsiasi di angoli, corridoi, pareti, porte, finestre, arredi – oltre 30 tipi di oggetto
+- Disegnare gli uffici **in scala**: stanze con un numero qualsiasi di angoli, corridoi, pareti, porte, finestre, arredi – oltre 50 tipi di oggetto, più i propri con immagine
 - Trascinamento con **aggancio, linee guida, allineamento e distanze uguali**, anche in stanze oblique
 - Valori esatti in metri e gradi, selezione multipla, copia e incolla, annullamento
 - Controlla la planimetria: scrivanie solo all’interno delle stanze, nessun arredo sovrapposto
@@ -51,6 +51,7 @@ Sintesi per la direzione: [panoramica delle funzionalità](docs/en/FEATURES.md) 
 - **Occupazione** per area e giorno della settimana, senza dati personali
 - Richieste di funzionalità con votazione (facoltative, attivabili per ruolo), segnalazioni di errori con schermate
 - Server di posta, anche con certificato client; impostazioni esportabili e importabili
+- **Logo** proprio, note legali e informativa sulla privacy; **antivirus** (ClamAV) facoltativo per le immagini caricate
 
 ### Accesso
 

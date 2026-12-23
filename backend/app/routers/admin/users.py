@@ -58,7 +58,10 @@ class UserUpdate(BaseModel):
     display_name: Name | None = None
     email: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=10, max_length=1024)
-    role_ids: list[int] | None = None
+    role_ids: list[int] | None = None  # ersetzt alle Rollen
+    # Ändern einzelne Rollen, ohne die übrigen zu berühren (wie grant/revoke bei Rollen)
+    add_role_ids: list[int] = []
+    remove_role_ids: list[int] = []
     is_active: bool | None = None
     must_change_password: bool | None = None
 
@@ -149,8 +152,11 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
         if user.auth_source != "local":
             raise HTTPException(status_code=400, detail=tr("Nur für lokale Konten möglich."))
         user.must_change_password = payload.must_change_password
-    if payload.role_ids is not None:
-        user.roles = _roles_for_assignment(db, actor, list(user.roles), payload.role_ids)
+    current_ids = {r.id for r in user.roles}
+    wanted = current_ids if payload.role_ids is None else set(payload.role_ids)
+    wanted = (wanted | set(payload.add_role_ids)) - set(payload.remove_role_ids)
+    if payload.role_ids is not None or wanted != current_ids:
+        user.roles = _roles_for_assignment(db, actor, list(user.roles), list(wanted))
     if payload.is_active is not None:
         if user.id == actor.id and not payload.is_active:
             raise HTTPException(status_code=400, detail=tr("Das eigene Konto kann nicht deaktiviert werden."))

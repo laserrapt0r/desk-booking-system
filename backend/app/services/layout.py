@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
-from .. import clock, geometry, roomio, settings_service
+from .. import clock, geometry, object_types, roomio, settings_service
 from ..fields import Name
 from ..i18n import tr
 from ..models import Booking, Desk, Room, User
@@ -45,11 +45,12 @@ class LayoutPayload(BaseModel):
     confirm_desk_deletion: bool = False
 
 
-def _validated(payload: LayoutPayload) -> tuple[dict, list[dict]]:
+def _validated(db: Session, payload: LayoutPayload) -> tuple[dict, list[dict]]:
     """Platzierungsregeln: Tische nur innerhalb von Zimmern, keine Überlappungen."""
     layout = payload.layout.model_dump()
     desks = [d.model_dump() for d in payload.desks]
-    errors = list(itertools.islice(geometry.validate_furniture(layout, desks), 3))
+    object_types.ensure_known(db, [layout])
+    errors = list(itertools.islice(geometry.validate_furniture(layout, desks, object_types.furniture_names(db)), 3))
     if errors:
         raise HTTPException(status_code=422, detail=" ".join(errors))
     return layout, desks
@@ -73,7 +74,7 @@ def advance_revision(db: Session, room: Room, expected: int | None = None) -> No
 def save_draft(db: Session, room: Room, payload: LayoutPayload) -> None:
     """Speichert den Editor-Stand als unveröffentlichten Entwurf (gleiche Regeln
     wie beim Veröffentlichen, damit Entwürfe konsistent bleiben)."""
-    layout, desks = _validated(payload)
+    layout, desks = _validated(db, payload)
     advance_revision(db, room, payload.base_revision)
     room.draft = {"layout": layout, "desks": desks, "room_params": payload.room_params}
 
@@ -112,14 +113,14 @@ def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) 
 def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     """Veröffentlicht Layout und Schreibtische aus dem grafischen Editor.
     Rückgabe: Hinweise für die Oberfläche (gelöschte Tische, Stornierungen)."""
-    layout, _desks = _validated(payload)
     names = [d.name for d in payload.desks]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
         raise HTTPException(status_code=422, detail=tr("Doppelter Schreibtischname: '{name}'", name=duplicates[0]))
-    # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
+    # Vor dem Sperren der Objektarten und Tische: das Nachschlagen im AD kann dauern
     people = {name: get_or_fetch_user(db, name, for_assignment=True)
               for name in sorted({d.assigned_username.strip() for d in payload.desks} - {""})}
+    layout, _desks = _validated(db, payload)
     lock_desks_of_rooms(db, [room.id])
     advance_revision(db, room, payload.base_revision)
     room.layout = layout

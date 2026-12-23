@@ -168,6 +168,14 @@ padronizadas (extintor de incêndio, desfibrilador, kit de primeiros socorros, r
 banheiro feminino/masculino/acessível); as dimensões padrão de novos
 objetos são definidas no item de menu *Objetos*.
 
+A paleta é dividida em grupos que você pode abrir e fechar; o navegador se lembra disso. Ela também contém mais **placas
+de segurança** (Alarme de incêndio, Mangueira de incêndio, Ponto de encontro, Telefone de emergência, Lava-olhos, Chuveiro
+de emergência) e **pictogramas** (Recepção, Cabideiro, Cabine telefônica, Sala de descanso, Refeitório, Biblioteca,
+Sala de correspondência, Quadro de avisos, Máquina de lanches, Máquina de bebidas, Planta, Lixeira, Recicláveis, Banheiro
+unissex, Bicicletário, Estacionamento, Estação de recarga). A cor deles não pode ser alterada; eles são posicionados
+livremente e aparecem na legenda da planta de reservas assim que a área os contém. Se faltar algo, crie **objetos
+próprios** ([seção 4a](#4a-objetos-dimensões-e-dica-ao-passar-o-mouse)).
+
 - **Mesas de reunião**: com “Reservável (ativa)”, você define se elas podem ser reservadas.
 - **Salas**: para cada sala, informe um **Número da sala** (aparece na planta e na
   lista de mesas da página de reservas). Os números pertencem às salas – corredores/áreas
@@ -402,6 +410,8 @@ no arquivo, suas reservas futuras são canceladas e contadas nos avisos.
   do nome. Crie a conta ou remova `assigned_username` do arquivo.
 - **Posicionamento:** mesas fora de uma sala e sobreposições são importadas, mas
   informadas como avisos. O editor só volta a salvar a área quando elas forem corrigidas.
+- **Objetos próprios:** o arquivo contém seus tipos de objeto próprios com as imagens. A importação cria os que faltam; os
+  existentes não mudam e, se forem diferentes, aparece um aviso. Basta a permissão para salas.
 
 ## 4a. Objetos (dimensões e dica ao passar o mouse)
 
@@ -410,13 +420,35 @@ de objeto: o **comportamento padrão da dica ao passar o mouse** na planta de re
 (caixa de seleção “Dica ao passar o mouse na planta de reservas”; ativada por padrão para elevador, extintor de incêndio,
 desfibrilador, kit de primeiros socorros, copiadora, servidor, armário de escaninhos, bebedouro,
 copa, cafeteira, geladeira, lava-louças, banheiro feminino/masculino/acessível,
-chuveiro, rota de fuga à esquerda/à direita, sistema de videoconferência, pebolim e fragmentadora de papel – as mesas
+chuveiro, rota de fuga à esquerda/à direita, sistema de videoconferência, pebolim, fragmentadora de papel e todas as outras placas de segurança e pictogramas – as mesas
 sempre mostram suas reservas) e as dimensões padrão
 (comprimento × largura/profundidade em centímetros) de **todos** os objetos que podem ser inseridos no editor –
 da sala aos ícones de segurança, passando por mesas e armários. Ao inserir
 um objeto no editor gráfico, essas dimensões são aplicadas inicialmente; os objetos
 existentes não mudam. Com “Restaurar valores padrão”, você recupera os
 valores de fábrica (salve em seguida).
+
+### Objetos próprios
+
+Na mesma página, em **Objetos próprios**, você cria outros tipos de objeto, por exemplo uma mesa de pingue-pongue ou o
+mascote da empresa. É necessária a permissão para configurações. Para cada tipo, você informa:
+
+- **Nome:** aparece no editor, na dica ao passar o mouse e na legenda (nesta, só os tipos com imagem). Ele não é traduzido e deve ser único.
+- **Medidas** e **dica ao passar o mouse na planta de reservas**, como nos objetos incluídos.
+- **Mobiliário:** se marcado, o objeto não pode sobrepor mesas nem outro mobiliário (como um armário).
+- **Imagem** (opcional): PNG, JPEG, GIF, WebP ou SVG de até 5 MB e 16 megapixels. Vistas superiores e pictogramas simples com fundo
+  transparente funcionam bem. Sem imagem, aparece uma área da **cor** escolhida com o nome.
+
+No editor, esses tipos ficam em “Objetos próprios” e podem ser movidos, girados e redimensionados como todos os outros.
+O nome, a imagem, a dica e “Mobiliário” valem imediatamente em todas as plantas; as medidas e a cor, só para objetos
+inseridos depois. Se já houver uma sobreposição ao ativar “Mobiliário”, ela aparece em vermelho no editor, e a área só pode
+ser salva novamente depois de corrigida. Um tipo só
+pode ser excluído quando nenhuma planta e nenhum rascunho o contém; a mensagem informa as áreas afetadas.
+São possíveis no máximo 200 tipos; suas imagens convertidas podem ocupar no total até 8 MB.
+
+O servidor recria as imagens enviadas a partir de seus pixels; todo o resto do arquivo é descartado. Se houver um
+antivírus configurado (manual de operação), ele verifica cada arquivo antes. Use somente imagens cujos direitos
+necessários você possui.
 
 ## 4b. Reservas (todas as pessoas)
 
@@ -455,7 +487,15 @@ monitores”, “Dock station” e “Altura regulável”.
 
 ## 6. Configurações de reservas e do sistema
 
-- **Nome do aplicativo** (padrão: “Reserva de Mesas”).
+- **Nome do aplicativo:** deixe vazio para usar o nome predefinido no idioma de cada pessoa (“Reserva de Mesas”, em inglês
+  “Shared Desk Booking” etc.). Um nome próprio vale em todos os idiomas.
+- **Logotipo:** envie um arquivo de imagem (PNG, JPEG, GIF, WebP ou SVG de até 5 MB e 16 megapixels) e mostre-o à esquerda, antes do nome,
+  ou no canto superior direito. Ele também aparece na página de login. O envio tem efeito imediato; a posição e o texto
+  alternativo, ao clicar em “Salvar configurações”. As imagens são tratadas como descrito na [seção 4a](#4a-objetos-dimensões-e-dica-ao-passar-o-mouse).
+- **Aviso legal e política de privacidade:** para cada um, *Não mostrar*, *Link para outro site* ou *Texto digitado aqui*
+  (por idioma). Ambos aparecem no rodapé de todas as páginas, inclusive antes do login. Linhas em branco separam
+  parágrafos; `## Título`, `- item` e `[texto](https://…)` formatam o texto. Se faltar um idioma, aparece o texto do idioma
+  padrão; senão, o alemão ou outro existente. O aplicativo não verifica o conteúdo.
 - **Antecedência máxima das reservas** (dias; padrão de 28 dias = 4 semanas, no máximo 365),
   **reservas de dia inteiro/por hora** (pelo menos uma das opções precisa estar ativa) e a faixa de horário das reservas (a partir de/até, em horas).
 - **Limites diários** (em ambos, **0 = sem limite**, no máximo 100): **reservas próprias** por pessoa
@@ -493,7 +533,7 @@ monitores”, “Dock station” e “Altura regulável”.
   definidos por você, salas e feriados próprios permanecem como foram digitados.
 - **Segurança dos cookies** (flag Secure) para operação com HTTPS.
 - **Exportar/importar configurações**: salvar todas as configurações em um arquivo JSON
-  e importá-las novamente (por segurança, as senhas não são exportadas).
+  e importá-las novamente (sem o logotipo e, por segurança, sem as senhas).
 
 ## 6a. Contas de usuário: senhas
 

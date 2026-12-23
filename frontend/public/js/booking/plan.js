@@ -1,8 +1,8 @@
 /* Raumplan: Kamera (Pan + Zoom), Zeichnen, Tooltips und Symbol-Legende. */
-import { el, escapeHtml, fmtBookingTime, setText } from "../common.js";
+import { compareNames, el, escapeHtml, fmtBookingTime, setText } from "../common.js";
 import { t } from "../i18n.js";
-import { TYPE_LABELS } from "../object-types.js";
-import { RESCUE_SIGNS, SVG_NS, deskFeatureText, keepTextReadable, deskVisual, elementShape } from "../plan-render.js";
+import { CUSTOM_TYPES, HOVER_DEFAULTS, PICTOGRAM_TYPES, TYPE_LABELS, isCustomType, typeName } from "../object-types.js";
+import { RESCUE_SIGNS, SVG_NS, deskFeatureText, keepTextReadable, deskVisual, elementShape, signFor } from "../plan-render.js";
 import { openDialog } from "./dialog.js";
 import { STATE_COLORS, STATE_LABELS, deskState, settings, state } from "./state.js";
 
@@ -146,11 +146,11 @@ export function hideDeskTooltip() {
 export function elementHoverEnabled(element) {
   if (element.hover === "on") return true;
   if (element.hover === "off") return false;
-  return Boolean(settings().object_hover?.[element.type]);
+  return Boolean(settings().object_hover?.[element.type] ?? HOVER_DEFAULTS[element.type]);
 }
 
 export function attachElementTooltip(shape, element) {
-  const label = TYPE_LABELS[element.type] || element.type;
+  const label = typeName(element.type);
   const text = element.text && element.text !== label
     ? `${escapeHtml(label)} – ${escapeHtml(element.text)}`
     : escapeHtml(label);
@@ -159,9 +159,9 @@ export function attachElementTooltip(shape, element) {
   shape.addEventListener("pointerleave", hideDeskTooltip);
 }
 
-/** Textalternative für Angaben, die der Plan nur als Symbol zeigt (Rettungszeichen, Raumtechnik); sonst "". */
+/** Textalternative für Angaben, die der Plan nur als Symbol oder gekürzt zeigt (Zeichen, eigene Objekte, Raumtechnik); sonst "". */
 function elementLabel(element) {
-  if (["first_aid", "fire_extinguisher", "defibrillator"].includes(element.type)) return TYPE_LABELS[element.type];
+  if (PICTOGRAM_TYPES.has(element.type) || isCustomType(element.type)) return [typeName(element.type), element.text].filter(Boolean).join(", ");
   if (element.type !== "room" || !(element.viko || element.beamer)) return "";
   return [element.text, element.room_number && t("Raum {number}", { number: element.room_number }),
     element.viko && t("Viko-Anlage vorhanden"), element.beamer && t("Beamer vorhanden")].filter(Boolean).join(", ");
@@ -331,6 +331,31 @@ export function fillLegendSigns() {
   });
 }
 
+/** Legende der übrigen Piktogramme und der eigenen Objektarten mit Bild, soweit im Bereich vorhanden. */
+function addPictograms(row, elements) {
+  row.querySelectorAll(".legend-extra").forEach((span) => span.remove());
+  const listed = new Set(["first_aid", "fire_extinguisher", "defibrillator"]);  // stehen fest in der Seite
+  const types = [...new Set(elements.map((e) => e.type))].filter((type) => PICTOGRAM_TYPES.has(type) && !listed.has(type));
+  for (const type of types.sort((a, b) => compareNames(TYPE_LABELS[a], TYPE_LABELS[b]))) {
+    const span = document.createElement("span");
+    span.className = "legend-extra";
+    const image = CUSTOM_TYPES.get(type)?.image;
+    const icon = image ? document.createElement("img") : document.createElementNS(SVG_NS, "svg");
+    icon.setAttribute("class", "legend-icon");
+    if (image) {
+      icon.src = image;
+      icon.alt = "";
+    } else {
+      const { viewBox, markup } = signFor(type);
+      icon.setAttribute("viewBox", viewBox);
+      icon.innerHTML = markup;
+    }
+    span.append(icon, TYPE_LABELS[type]);
+    row.append(span);
+  }
+  return types.length > 0;
+}
+
 /** Symbol-Legende: nur Symbole zeigen, die im angezeigten Bereich vorkommen. */
 export function updateSymbolLegend() {
   const elements = state.currentRoom?.layout?.elements || [];
@@ -345,7 +370,7 @@ export function updateSymbolLegend() {
     defi: elements.some((e) => e.type === "defibrillator"),
   };
   const row = el("symbol-legend");
-  let any = false;
+  let any = addPictograms(row, elements);
   row.querySelectorAll("[data-symbol]").forEach((span) => {
     const show = Boolean(present[span.dataset.symbol]);
     span.hidden = !show;

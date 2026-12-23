@@ -157,6 +157,7 @@ function setupForms() {
   document.getElementById("role-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const roleId = document.getElementById("role-id").value;
+    const role = editRole;  // während des Speicherns kann schon eine andere Rolle geöffnet werden
     const body = {
       name: document.getElementById("role-name").value.trim(),
       description: document.getElementById("role-desc").value.trim(),
@@ -168,17 +169,17 @@ function setupForms() {
       if (roleId) {
         // Nur Geändertes senden: Hat inzwischen jemand anderes der Rolle ein Recht
         // entzogen, machte das veraltete Formular das sonst rückgängig
-        const change = { grant: body.permissions.filter((p) => !editRole.permissions.includes(p)),
-          revoke: editRole.permissions.filter((p) => !body.permissions.includes(p)) };
+        const change = { grant: body.permissions.filter((p) => !role.permissions.includes(p)),
+          revoke: role.permissions.filter((p) => !body.permissions.includes(p)) };
         for (const key of ["name", "description", "language"]) {
-          if (body[key] !== editRole[key]) change[key] = body[key];
+          if (body[key] !== role[key]) change[key] = body[key];
         }
         await api(`/api/admin/roles/${roleId}`, { method: "PUT", body: change });
       } else {
         await api("/api/admin/roles", { method: "POST", body });
       }
       showStatus(status, t("Rolle gespeichert."), "success");
-      resetRoleForm();
+      if (editRole === role) resetRoleForm();
       await loadRoles();
       await loadMappings();  // zeigt die Rollennamen
     } catch (err) {

@@ -2,7 +2,7 @@
 import { el, fmtNumber } from "../common.js";
 import { roomCorners, rotatedCorners } from "../geometry.js";
 import { t } from "../i18n.js";
-import { TYPE_LABELS } from "../object-types.js";
+import { typeName } from "../object-types.js";
 import { SVG_NS, deskVisual, elementShape, keepTextReadable } from "../plan-render.js";
 import { renderGuides, startMarquee } from "./align.js";
 import { baseSurface, bringIntoView, currentViewAngle, handleRadius, startPan, updateView } from "./camera.js";
@@ -108,7 +108,7 @@ function describeShapes() {
 /** "Schreibtisch A1", "Zimmer Labor", "Wand, X 2,4 m, Y 1,1 m" (ohne Beschriftung unterscheidet nur die Lage). */
 export function itemName(item) {
   if (item.type === undefined) return t("Schreibtisch {name}", { name: item.name });
-  const type = TYPE_LABELS[item.type] || item.type;
+  const type = typeName(item.type);
   if (item.text) return `${type} ${item.text}`;
   return `${type}, ${item.room_number ? t("Raum {number}", { number: item.room_number }) : itemPosition(item)}`;
 }

@@ -4,6 +4,46 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.29.0 (23.12.2026)
+
+### Neu
+- **Eigene Objekte:** Unter „Objekte“ lassen sich eigene Objektarten für den Raumplan anlegen, mit Name, Maßen,
+  Mouseover, Überlappungsregel und eigenem Bild (PNG, JPEG, GIF, WebP oder SVG). Export und Import nehmen sie samt
+  Bildern mit.
+- **23 weitere Zeichen für den Raumplan:** sechs Sicherheitszeichen nach ISO 7010 (etwa Brandmelder und Sammelstelle)
+  und 17 Piktogramme (etwa Empfang, Garderobe, Telefonkabine, Kantine, E-Ladestation), alle gemeinfrei oder CC0. Die
+  Legende im Buchungsplan zeigt sie, sobald sie vorkommen, und jetzt auch WC- und Fluchtwegzeichen; die Palette im Editor ist jetzt in Gruppen gegliedert.
+- **Logo** links vor dem Namen oder rechts oben, auch auf der Anmeldeseite.
+- **Impressum und Datenschutzerklärung** in der Fußzeile, als Link oder als eigener Text je Sprache.
+- **Virenprüfung für hochgeladene Bilder:** ClamAV lässt sich als zusätzlicher Container zuschalten (Betriebshandbuch,
+  Abschnitt 3.6). Unabhängig davon erzeugt der Server das Logo und die Bilder eigener Objekte
+  aus ihren Bildpunkten neu.
+
+### Geändert
+- **Name der Anwendung** folgt der Sprache der jeweiligen Person, solange kein eigener Name eingetragen ist. Bisher stand
+  in jeder Sprache derselbe. Wer den vorgegebenen Namen nie geändert hat, bekommt das mit dem Update automatisch.
+- **Raumimport** nimmt Dateien bis 25 MB an.
+
+### Behoben
+Fünf unabhängige Prüfungen des Quellcodes haben diese Fehler gefunden:
+
+- **Viele gleichzeitige Anfragen** führten zu Serverfehlern, wenn sie alle Datenbankverbindungen belegten. Sie warten
+  jetzt kurz.
+- **Automatische Anwesenheit** zieht beim Wechsel zwischen zwei Buchungen am selben Tag mit in den neuen Raum um.
+- **Anwesenheitsliste:** Wer sich genau in dem Moment einträgt, in dem der Kreis der Sehenden erweitert wird, erscheint
+  nicht ohne Zustimmung in der neuen Liste.
+- **Erinnerungen:** Lehnt der Mailserver eine Adresse nur wegen seiner Weiterleitungsregeln ab, versucht die Anwendung es
+  später erneut, statt die Erinnerung zu verwerfen.
+- **Gleichnamige Standorte** werden beim Export und Import auseinandergehalten.
+- **Rollen einer Person:** Ändern zwei Administratoren sie gleichzeitig, geht keine Änderung mehr verloren.
+- **Formulare für Bereiche und Rollen** leeren sich nach dem Speichern nicht mehr, wenn inzwischen ein anderer Eintrag
+  geöffnet ist.
+- **Fester Arbeitsplatz im Editor:** Der Name der vorherigen Person verschwindet, sobald eine andere eingetragen wird.
+
+### Sicherheit
+- Die **Personensuche** steht nur noch zur Verfügung, wenn jemand für andere buchen oder Räume verwalten darf, und liefert
+  keine E-Mail-Adressen mehr.
+
 ## Version 0.28.0 (23.12.2026)
 
 ### Geändert

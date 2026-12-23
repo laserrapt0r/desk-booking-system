@@ -156,6 +156,13 @@ signs (Fire extinguisher, Defibrillator, First aid kit, Escape route left/right,
 Women’s/Men’s/Accessible toilet); you maintain the default dimensions of new objects under the
 *Objects* menu item.
 
+The palette is divided into groups that you can expand and collapse; the browser remembers this. It also contains more
+**safety signs** (Fire alarm, Fire hose reel, Assembly point, Emergency telephone, Eye wash, Emergency shower) and
+**pictograms** (Reception, Coat rack, Phone booth, Quiet room, Canteen, Library, Mail room, Notice board, Snack machine,
+Drinks machine, Plant, Waste bin, Recycling, All-gender toilet, Bicycle parking, Car park, EV charging point). They have
+no adjustable colour, can be placed freely and appear in the legend of the booking plan as soon as the area contains them.
+If something is missing, create **custom objects** ([section 4a](#4a-objects-dimensions--tooltip)).
+
 - **Meeting tables**: use "Bookable (active)" to control whether they can be booked.
 - **Rooms**: enter a **room number** for each room (shown on the plan and in the desk list on
   the booking page). Room numbers belong to rooms – corridors/areas are only given an **ID**
@@ -374,6 +381,8 @@ file, its future bookings are cancelled and counted in the notes.
   account or remove `assigned_username` from the file.
 - **Placement:** desks outside a room and overlaps are imported but reported as notes. The
   editor will not save the area again until they have been fixed.
+- **Custom objects:** the file contains your custom object types including their images. The import creates missing ones;
+  existing ones stay unchanged, and a note appears if they differ. The permission for rooms is sufficient for this.
 
 ## 4a. Objects (dimensions & tooltip)
 
@@ -382,11 +391,32 @@ object type: the **default tooltip behaviour** on the booking plan ("Tooltip on 
 plan" checkbox; on by default for Lift, Fire extinguisher, Defibrillator, First aid kit, Copier,
 Server, Locker unit, Water dispenser, Kitchenette, Coffee machine, Fridge, Dishwasher,
 Women’s/Men’s/Accessible toilet, Shower, Escape route left/right, Video conferencing system,
-Table football and Shredder – desks always show their bookings instead) and the default
+Table football, Shredder and all other safety signs and pictograms – desks always show their bookings instead) and the default
 dimensions (length × width/depth in centimetres) for **all** objects that can be inserted in the
 editor – from rooms, desks and cabinets to the safety icons. These dimensions are applied
 initially when you insert an object in the graphical editor; existing objects stay unchanged.
 Use "Reset to defaults" to restore the original values (then save).
+
+### Custom objects
+
+On the same page, under **Custom objects**, you can create additional object types, such as a table tennis table or your
+company mascot. This requires the permission for settings. For each object type you specify:
+
+- **Name:** shown in the editor, in the tooltip and in the legend (there only for types with an image). It is not translated and must be unique.
+- **Dimensions** and **tooltip on the booking plan**, as for the built-in objects.
+- **Furniture:** if ticked, the object must not overlap desks or other furniture (like a cabinet).
+- **Image** (optional): PNG, JPEG, GIF, WebP or SVG up to 5 MB and 16 megapixels. Top views and simple pictograms on a transparent
+  background work well. Without an image, an area in the chosen **colour** with the name is shown.
+
+In the editor, these types are listed under "Custom objects" and can be moved, rotated and resized like all others. Name,
+image, tooltip and "Furniture" take effect in all plans immediately, dimensions and colour only for newly inserted objects.
+If something already overlaps after you switch on "Furniture", it is shown in red in the editor, and the area can only be
+saved again once this has been fixed. A type can
+only be deleted once no plan and no draft contains it; the message names the areas concerned.
+There can be at most 200 types, and their converted images may take up at most 8 MB in total.
+
+The server rebuilds uploaded images from their pixels; everything else in the file is discarded. If a virus scanner is
+set up (operations manual), it checks every file first. Only use images for which you hold the necessary rights.
 
 ## 4b. Bookings (all people)
 
@@ -423,7 +453,15 @@ and "Height-adjustable".
 
 ## 6. Booking & system settings
 
-- **Application name** (default: "Shared Desk Booking").
+- **Application name:** leave empty for the built-in name in each person's language ("Shared Desk Booking", in German
+  "Shared-Desk-Buchung" and so on). A name of your own applies in all languages.
+- **Logo:** upload an image file (PNG, JPEG, GIF, WebP or SVG up to 5 MB and 16 megapixels) and show it on the left before the name or at
+  the top right. It also appears on the sign-in page. Uploading takes effect immediately, position and text alternative
+  when you select "Save settings". Uploaded images are handled as described in [section 4a](#4a-objects-dimensions--tooltip).
+- **Legal notice and privacy policy:** for each, *Do not show*, *Link to another website* or *Text entered here* (per
+  language). Both appear in the footer of every page, even before signing in. Blank lines separate paragraphs;
+  `## Heading`, `- item` and `[text](https://…)` add formatting. If a language is missing, the text in the default
+  language is shown, otherwise the German one or another that exists. The application does not check the content.
 - **Booking horizon** (days in advance; default 28 days = 4 weeks, maximum 365),
   **full-day/hourly bookings** (at least one must be enabled) and the bookable time window
   (from/until hour).
@@ -462,7 +500,7 @@ and "Height-adjustable".
   stay as they were entered.
 - **Cookie security** (Secure flag) for operation behind HTTPS.
 - **Exporting/importing settings**: save all settings as a JSON file and load them again
-  (for security reasons, passwords are not exported).
+  (without the logo and, for security reasons, without passwords).
 
 ## 6a. User accounts: passwords
 

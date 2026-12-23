@@ -4,7 +4,8 @@
 
 import { fmtNumber } from "./common.js";
 import { t } from "./i18n.js";
-import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
+import { CUSTOM_TYPES, ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS, typeName } from "./object-types.js";
+import { PICTOGRAMS } from "./pictograms.js";
 import { distanceToOutline, roomCorners, pointInPolygon, polygonInnerPoint, roomPolygon, rotatedAabb } from "./geometry.js";
 
 // Katalogwerte zentral in object-types.js; hier für bestehende Importe weitergereicht
@@ -25,6 +26,7 @@ export const ROOM_WALL_STROKE = 8;
      defibrillator  ISO 7010 E010, M!dgard (CC0)
    Die WC-Schilder sind für dieses Projekt gezeichnet. Links: docs/LIZENZEN.md */
 export const RESCUE_SIGNS = {
+  ...PICTOGRAMS,
   escape: { viewBox: "0 0 420 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"195\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" transform=\"scale(1.889764) translate(-65.6167,-71.9667)\" d=\"m 88.898,80.71 v 60.716 c -6.316,0.482 -10.531,5.635 -10.531,10.315 v 2.469 l 2.469,-0.006 8.062,-0.018 v 12.739 l -6.082,5.985 h 40.129 l 7.432,-7.119 h 9.239 l -7.433,7.119 h 11.456 l 6.082,-5.985 V 125.174 h -10.665 c -0.083,0.001 -0.162,0.004 -0.246,0.004 -0.056,0 -0.083,-0.007 -0.136,-0.008 -0.035,-0.001 -0.069,-0.002 -0.103,-0.004 -1.438,-0.027 -1.75,-0.282 -2.779,-1.31 l -6.241,-7.378 c -1.731,3.786 -3.361,7.004 -5.085,10.66 -0.195,0.374 -0.654,1.213 -0.31,1.867 l 17.153,34.636 -6.293,-0.021 c -3.29,0.073 -4.661,-2.198 -5.818,-4.231 -4.64,-9.352 -9.302,-18.697 -13.949,-28.049 l -0.877,16.643 c -0.23,2.88 -2.176,3.612 -4.726,3.691 l -28.817,0.066 c 0,-3.312 3.282,-7.687 8.627,-7.895 0,0 10.292,0.116 15.673,0.137 0.682,0 0.869,-0.381 0.948,-0.948 0.25,-4.282 0.488,-8.591 0.753,-12.872 0.166,-2.125 0.353,-3.598 0.969,-5.207 2.011,-4.31 4.022,-8.6 6.035,-12.894 l -7.364,-0.086 c -0.193,-0.007 -0.344,0.036 -0.444,0.208 l -5.33,9.338 c -2.198,4.009 -8.138,1.085 -6.148,-3.167 l 6.536,-10.932 c 1.149,-1.709 1.675,-2.299 4.661,-2.392 0,0 13.956,-0.022 20.945,-0.022 v -0.001 c 2.27,-0.05 2.529,0.662 3.614,1.818 2.916,3.598 6.105,7.435 8.95,10.789 0.395,0.474 0.617,0.676 1.558,0.668 1.742,-0.029 3.27,0.002 4.619,0.081 h 4.288 V 80.709 Z m 38.649,8.337 c 4.001,0 7.068,3.075 7.068,7.097 0,4.03 -3.067,7.104 -7.068,7.104 -4,0 -7.075,-3.074 -7.075,-7.104 0,-4.022 3.074,-7.097 7.075,-7.097 z\"/><rect x=\"200\" y=\"0\" width=\"220\" height=\"200\" fill=\"#ffffff\"/><rect x=\"205\" y=\"5\" width=\"210\" height=\"190\" fill=\"#237F52\"/><path fill=\"#ffffff\" d=\"M235 82h82l-46-46h50l64 64-64 64h-50l46-46h-82z\"/>" },
   first_aid: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><rect x=\"5\" y=\"5\" width=\"190\" height=\"190\" fill=\"#237F52\"/><rect x=\"75\" y=\"25\" width=\"50\" height=\"150\" fill=\"#ffffff\"/><rect x=\"25\" y=\"75\" width=\"150\" height=\"50\" fill=\"#ffffff\"/>" },
   fire: { viewBox: "0 0 200 200", markup: "<rect x=\"0\" y=\"0\" width=\"200\" height=\"200\" fill=\"#ffffff\"/><path fill=\"#9B2423\" fill-rule=\"evenodd\" d=\"m5.419,5.423,189.16,0,0,189.15-189.16,0,0-189.15z\"/><path fill=\"#ffffff\" d=\"m50,50,0-12-5,0c-16.763,17.711-15,11-15.935,25.799l-6.388,0.024c0.323-24.823-1.677-17.823,21.782-38.958l8.541,0.135v-5h16v6c4.563,0.101,8.964,0.601,13,2v9c-3.045,0.877-6.865,1.305-11,2l-0.208,10.963c10.633,3.325,17.309,7.857,17.208,19.037l-1,111h-54v-111c1.982-15.259,9.445-18.737,17-19z\"/><path fill=\"#ffffff\" d=\"M140.84,85.974c-6.68-14.582-5.84-27.467-15.84-33.587,22.31-2.387,22.11,14.733,34.2,34.732,6.161,10.209,9.296,12.113,19.261,19.134-10.883,1.114-23.49,2.754-37.621-20.278z\"/><path fill=\"#ffffff\" d=\"m178.22,148.83c-10.099,8.964-25.395,7.83-35.73,0.123-9.084-9.199-13.227-19.521-28.507-22.043,24.088-14.798,35.883,7.031,42.401,12.638,8.527,6.854,14.675,6.432,21.836,9.282z\"/><path fill=\"#ffffff\" d=\"m178.54,116.43,0,22.555c-33.72-6.904-47.46-29.05-47.786-53.98,18.753,20.208,21.384,26.81,47.786,31.426z\"/><path fill=\"#ffffff\" d=\"m178.4,180.29c-28.332,0.93-42.124-5.754-47.35-30.64,22.613,15.749,29.453,12.343,46.581,10.089,0.736,6.764,0.769,13.754,0.769,20.551z\"/><path fill=\"#ffffff\" d=\"m177.52,73.365,0.757,21.609c-20.65-11.003-28.25-32.075-21.28-51.974,7.01,16.483,7.135,23.157,20.522,30.365z\"/><rect x=\"40\" y=\"80\" width=\"40\" height=\"25\" fill=\"#9B2423\"/>" },
@@ -33,6 +35,15 @@ export const RESCUE_SIGNS = {
   wc_women: { viewBox: "0 0 200 200", markup: "<rect x=\"4\" y=\"4\" width=\"192\" height=\"192\" rx=\"22\" fill=\"#ffffff\" stroke=\"#000000\" stroke-width=\"8\"/><circle cx=\"100\" cy=\"41\" r=\"15\"/><path d=\"M86 61h28a14 14 0 0 1 13 10l13 42a6 6 0 0 1-11.500 3.5L118 82h-2l17 54h-16v35a7 7 0 0 1-14 0v-35h-6v35a7 7 0 0 1-14 0v-35H67l17-54h-2l-10.5 34.500A6 6 0 0 1 60 113l13-42a14 14 0 0 1 13-10z\"/>" },
   wc_accessible: { viewBox: "0 0 200 200", markup: "<rect x=\"4\" y=\"4\" width=\"192\" height=\"192\" rx=\"22\" fill=\"#ffffff\" stroke=\"#000000\" stroke-width=\"8\"/><circle cx=\"84\" cy=\"38\" r=\"14\"/><g fill=\"none\" stroke=\"#000000\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke-width=\"17\" d=\"M85 66v45h38l20 45\"/><path stroke-width=\"10\" d=\"M88 84h32M143 157l14-6\"/><path stroke-width=\"10\" d=\"M70 96a40 40 0 1 0 56 52\"/></g>" },
 };
+
+/** Zeichnung eines Schildtyps für die Legende. */
+export function signFor(type) {
+  if (!type.startsWith("escape_route_")) return RESCUE_SIGNS[type];
+  const { viewBox, markup } = RESCUE_SIGNS.escape;
+  return { viewBox, markup: type === "escape_route_left" ? mirroredMarkup(RESCUE_SIGNS.escape) : markup };
+}
+
+const mirroredMarkup = ({ viewBox, markup }) => `<g transform="translate(${viewBox.split(" ")[2]},0) scale(-1,1)">${markup}</g>`;
 
 /** Rettungszeichen in die Objektfläche einpassen (Seitenverhältnis bleibt
  *  erhalten); mirrored spiegelt horizontal (Fluchtweg links). */
@@ -43,10 +54,7 @@ function rescueSignIcon(element, key, mirrored = false) {
     x: element.x, y: element.y, width: element.w, height: element.h,
     viewBox: sign.viewBox, preserveAspectRatio: "xMidYMid meet",
   });
-  const vbWidth = sign.viewBox.split(" ")[2];
-  nested.innerHTML = mirrored
-    ? `<g transform="translate(${vbWidth},0) scale(-1,1)">${sign.markup}</g>`
-    : sign.markup;
+  nested.innerHTML = mirrored ? mirroredMarkup(sign) : sign.markup;
   group.appendChild(nested);
   if (element.text) {
     const label = svgEl("text", {
@@ -273,6 +281,41 @@ function elementTextLabel(element, fontSize = 11) {
   return label;
 }
 
+/** Schwarze oder weiße Schrift, je nachdem, was auf der Farbe besser lesbar ist. */
+function textColorOn(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#000000" : "#ffffff";
+}
+
+/** Eigene Objektart: ihr Bild, ohne Bild eine Farbfläche mit Namen; gestrichelt, wenn es die Art nicht gibt. */
+function customShape(group, element, color) {
+  const kind = CUSTOM_TYPES.get(element.type);
+  const box = { x: element.x, y: element.y, width: element.w, height: element.h };
+  if (kind?.image) {
+    group.appendChild(svgEl("rect", { ...box, fill: "#ffffff", "fill-opacity": "0" }));  // Klickfläche auch neben dem Motiv
+    group.appendChild(svgEl("image", { ...box, href: kind.image, preserveAspectRatio: "xMidYMid meet", "pointer-events": "none" }));
+    const label = elementTextLabel(element, 12);
+    if (label) group.appendChild(label);
+    return group;
+  }
+  const fill = kind && /^#[\da-f]{6}$/i.test(color) ? color : "#f1f5f9";
+  group.appendChild(svgEl("rect", {
+    ...box, rx: "3", fill, stroke: "#374151", "stroke-width": "1.5", ...(kind ? {} : { "stroke-dasharray": "6 4" }),
+  }));
+  let name = element.text || typeName(element.type);
+  const room = (element.w - 6) / 0.58;  // Breite in Zeichen der Schriftgröße 1
+  const size = Math.max(5, Math.min(14, element.h * 0.8, room / name.length));
+  if (name.length * size > room) name = `${name.slice(0, Math.max(1, Math.floor(room / size) - 1))}…`;
+  const text = svgEl("text", {
+    x: element.x + element.w / 2, y: element.y + element.h / 2 + size * 0.36, "text-anchor": "middle",
+    "font-size": String(size), fill: textColorOn(fill), "pointer-events": "none",
+  });
+  text.textContent = name;
+  group.appendChild(text);
+  keepTextReadable(group, 0, true);
+  return group;
+}
+
 /** Visuelle Darstellung eines Layout-Elements (ohne Interaktion). `desks`: Tische
  *  des Plans, denen automatisch platzierte Zimmer-Beschriftungen ausweichen. */
 export function elementShape(element, desks = []) {
@@ -410,6 +453,15 @@ export function elementShape(element, desks = []) {
       group.appendChild(title);
     }
     return group;
+  }
+
+  if (element.type.startsWith("custom:")) return customShape(group, element, color);
+
+  if (element.type in PICTOGRAMS) {
+    group.removeAttribute("transform");
+    const icon = rescueSignIcon(element, element.type);
+    if (element.rotation) icon.setAttribute("transform", `rotate(${element.rotation} ${cx} ${cy})`);
+    return icon;
   }
 
   if (element.type === "fire_extinguisher" || element.type === "defibrillator"

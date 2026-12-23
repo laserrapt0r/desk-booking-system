@@ -94,6 +94,10 @@ header.site {
   gap: 0.5rem;
 }
 .brand svg { flex-shrink: 0; }
+/* Eigenes Logo der Installation */
+.brand-logo, .site-logo { max-height: 2.6rem; max-width: 12rem; }
+.brand + .site-logo { margin-left: auto; }  /* Seite ohne Navigation */
+.login-logo { max-height: 6rem; max-width: 100%; }
 
 nav.main ul {
   list-style: none;
@@ -404,7 +408,7 @@ dialog h2 { margin-top: 0; }
 .chip.chip-booked { background: #fecaca; }
 .chip.chip-assigned { background: #ddd6fe; }
 /* Mini-Icons in der Symbol-Legende (entsprechen den Plan-Symbolen) */
-.legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; }
+.legend .legend-icon { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -4px; object-fit: contain; }
 
 /* Inline-Längenfeld für angeklickte Zimmerwände */
 
@@ -626,6 +630,13 @@ button.vote-active { color: var(--primary-dark); background: var(--primary-light
 .turn-group label { margin: 0; white-space: nowrap; }
 .turn-group input { width: 5rem; }
 .editor-toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+#palette { margin-bottom: 0.8rem; border-bottom: 1px solid var(--border); }
+.palette-group > summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
+.palette-group > .editor-toolbar { margin: 0.2rem 0 0.6rem; }
+.type-image { display: block; width: 3rem; height: 3rem; object-fit: contain; }
+.type-color { display: inline-block; width: 3rem; height: 1.6rem; border: 1px solid var(--control-border); border-radius: 4px; }
+.image-preview { max-width: 16rem; max-height: 8rem; border: 1px dashed var(--control-border); border-radius: 6px; padding: 0.3rem; }
+.legal-text { width: 100%; max-width: 60rem; min-height: 16rem; }
 /* Auswahl-Hervorhebung wird als SVG (.sel-outline) in der Weltgruppe gezeichnet,
    damit sie bei gedrehter Ansicht korrekt mitrotiert. */
 .sel-outline { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
@@ -672,6 +683,7 @@ footer.site {
 /* Login */
 .login-page {
   display: grid;
+  grid-template-rows: 1fr auto;
   place-items: center;
   min-height: 100vh;
   padding: 1rem;

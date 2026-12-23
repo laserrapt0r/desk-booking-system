@@ -18,39 +18,91 @@
     <p id="page-status" class="alert" role="status" aria-live="polite"></p>
 
     <div class="card" id="editor-card">
-      <div class="editor-toolbar" role="group" aria-label="Objekte hinzufügen">
-        <button type="button" data-add="room">+ Zimmer (Raum)</button>
-        <button type="button" data-add="desk">+ Schreibtisch</button>
-        <button type="button" data-add="meeting">+ Besprechungstisch</button>
-        <button type="button" class="secondary" data-add="corridor">+ Gangabschnitt</button>
-        <button type="button" class="secondary" data-add="wall">+ Wand</button>
-        <button type="button" class="secondary" data-add="door">+ Tür</button>
-        <button type="button" class="secondary" data-add="window">+ Fenster</button>
-        <button type="button" class="secondary" data-add="cabinet">+ Schrank</button>
-        <button type="button" class="secondary" data-add="locker">+ Spind-Schrank</button>
-        <button type="button" class="secondary" data-add="supply_cabinet">+ Büromittelschrank</button>
-        <button type="button" class="secondary" data-add="copier">+ Kopierer</button>
-        <button type="button" class="secondary" data-add="server">+ Server</button>
-        <button type="button" class="secondary" data-add="stairs">+ Treppenhaus</button>
-        <button type="button" class="secondary" data-add="elevator">+ Aufzug</button>
-        <button type="button" class="secondary" data-add="fire_extinguisher">+ Feuerlöscher</button>
-        <button type="button" class="secondary" data-add="defibrillator">+ Defi</button>
-        <button type="button" class="secondary" data-add="first_aid">+ Erste-Hilfe</button>
-        <button type="button" class="secondary" data-add="water_dispenser">+ Wasserspender</button>
-        <button type="button" class="secondary" data-add="kitchen">+ Küchenzeile</button>
-        <button type="button" class="secondary" data-add="coffee_machine">+ Kaffeemaschine</button>
-        <button type="button" class="secondary" data-add="fridge">+ Kühlschrank</button>
-        <button type="button" class="secondary" data-add="dishwasher">+ Spülmaschine</button>
-        <button type="button" class="secondary" data-add="wc_women">+ WC Damen</button>
-        <button type="button" class="secondary" data-add="wc_men">+ WC Herren</button>
-        <button type="button" class="secondary" data-add="wc_accessible">+ WC barrierefrei</button>
-        <button type="button" class="secondary" data-add="shower">+ Dusche</button>
-        <button type="button" class="secondary" data-add="escape_route_left">+ Fluchtweg links</button>
-        <button type="button" class="secondary" data-add="escape_route_right">+ Fluchtweg rechts</button>
-        <button type="button" class="secondary" data-add="viko_system">+ Viko-System</button>
-        <button type="button" class="secondary" data-add="kicker">+ Tischkicker</button>
-        <button type="button" class="secondary" data-add="shredder">+ Aktenvernichter</button>
-        <button type="button" class="secondary" data-add="label">+ Beschriftung</button>
+      <div id="palette" role="group" aria-label="Objekte hinzufügen">
+        <details class="palette-group" data-palette="raeume" open>
+          <summary>Räume und Bauteile</summary>
+          <div class="editor-toolbar">
+            <button type="button" data-add="room">+ Zimmer (Raum)</button>
+            <button type="button" class="secondary" data-add="corridor">+ Gangabschnitt</button>
+            <button type="button" class="secondary" data-add="wall">+ Wand</button>
+            <button type="button" class="secondary" data-add="door">+ Tür</button>
+            <button type="button" class="secondary" data-add="window">+ Fenster</button>
+            <button type="button" class="secondary" data-add="stairs">+ Treppenhaus</button>
+            <button type="button" class="secondary" data-add="elevator">+ Aufzug</button>
+            <button type="button" class="secondary" data-add="label">+ Beschriftung</button>
+          </div>
+        </details>
+        <details class="palette-group" data-palette="moebel" open>
+          <summary>Möbel und Geräte</summary>
+          <div class="editor-toolbar">
+            <button type="button" data-add="desk">+ Schreibtisch</button>
+            <button type="button" data-add="meeting">+ Besprechungstisch</button>
+            <button type="button" class="secondary" data-add="cabinet">+ Schrank</button>
+            <button type="button" class="secondary" data-add="locker">+ Spind-Schrank</button>
+            <button type="button" class="secondary" data-add="supply_cabinet">+ Büromittelschrank</button>
+            <button type="button" class="secondary" data-add="copier">+ Kopierer</button>
+            <button type="button" class="secondary" data-add="server">+ Server</button>
+            <button type="button" class="secondary" data-add="viko_system">+ Viko-System</button>
+            <button type="button" class="secondary" data-add="shredder">+ Aktenvernichter</button>
+            <button type="button" class="secondary" data-add="kicker">+ Tischkicker</button>
+          </div>
+        </details>
+        <details class="palette-group" data-palette="kueche">
+          <summary>Küche und Sanitär</summary>
+          <div class="editor-toolbar">
+            <button type="button" class="secondary" data-add="kitchen">+ Küchenzeile</button>
+            <button type="button" class="secondary" data-add="fridge">+ Kühlschrank</button>
+            <button type="button" class="secondary" data-add="dishwasher">+ Spülmaschine</button>
+            <button type="button" class="secondary" data-add="coffee_machine">+ Kaffeemaschine</button>
+            <button type="button" class="secondary" data-add="water_dispenser">+ Wasserspender</button>
+            <button type="button" class="secondary" data-add="wc_women">+ WC Damen</button>
+            <button type="button" class="secondary" data-add="wc_men">+ WC Herren</button>
+            <button type="button" class="secondary" data-add="wc_accessible">+ WC barrierefrei</button>
+            <button type="button" class="secondary" data-add="wc_all">+ WC für alle</button>
+            <button type="button" class="secondary" data-add="shower">+ Dusche</button>
+          </div>
+        </details>
+        <details class="palette-group" data-palette="sicherheit">
+          <summary>Sicherheitszeichen</summary>
+          <div class="editor-toolbar">
+            <button type="button" class="secondary" data-add="escape_route_left">+ Fluchtweg links</button>
+            <button type="button" class="secondary" data-add="escape_route_right">+ Fluchtweg rechts</button>
+            <button type="button" class="secondary" data-add="fire_extinguisher">+ Feuerlöscher</button>
+            <button type="button" class="secondary" data-add="fire_hose">+ Löschschlauch</button>
+            <button type="button" class="secondary" data-add="fire_alarm">+ Brandmelder</button>
+            <button type="button" class="secondary" data-add="first_aid">+ Erste-Hilfe</button>
+            <button type="button" class="secondary" data-add="defibrillator">+ Defi</button>
+            <button type="button" class="secondary" data-add="eye_wash">+ Augenspülung</button>
+            <button type="button" class="secondary" data-add="emergency_shower">+ Notdusche</button>
+            <button type="button" class="secondary" data-add="emergency_phone">+ Notruftelefon</button>
+            <button type="button" class="secondary" data-add="assembly_point">+ Sammelstelle</button>
+          </div>
+        </details>
+        <details class="palette-group" data-palette="piktogramme">
+          <summary>Piktogramme</summary>
+          <div class="editor-toolbar">
+            <button type="button" class="secondary" data-add="reception">+ Empfang</button>
+            <button type="button" class="secondary" data-add="coat_rack">+ Garderobe</button>
+            <button type="button" class="secondary" data-add="phone_booth">+ Telefonkabine</button>
+            <button type="button" class="secondary" data-add="quiet_room">+ Ruheraum</button>
+            <button type="button" class="secondary" data-add="canteen">+ Kantine</button>
+            <button type="button" class="secondary" data-add="library">+ Bibliothek</button>
+            <button type="button" class="secondary" data-add="mail_room">+ Poststelle</button>
+            <button type="button" class="secondary" data-add="bulletin_board">+ Pinnwand</button>
+            <button type="button" class="secondary" data-add="snack_machine">+ Snackautomat</button>
+            <button type="button" class="secondary" data-add="drinks_machine">+ Getränkeautomat</button>
+            <button type="button" class="secondary" data-add="plant">+ Pflanze</button>
+            <button type="button" class="secondary" data-add="waste_bin">+ Abfalleimer</button>
+            <button type="button" class="secondary" data-add="recycling">+ Wertstoffe</button>
+            <button type="button" class="secondary" data-add="bicycle_parking">+ Fahrradstellplatz</button>
+            <button type="button" class="secondary" data-add="car_parking">+ Parkplatz</button>
+            <button type="button" class="secondary" data-add="ev_charging">+ E-Ladestation</button>
+          </div>
+        </details>
+        <details class="palette-group" data-palette="eigene" open hidden>
+          <summary>Eigene Objekte</summary>
+          <div class="editor-toolbar" id="palette-own" data-no-i18n></div>
+        </details>
       </div>
 
       <div class="plan-toolbar">

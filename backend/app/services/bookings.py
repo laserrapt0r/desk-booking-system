@@ -180,9 +180,9 @@ def check_request(db: Session, payload: BookingPayload, actor: User) -> BookingR
             status_code=422,
             detail=tr("Die Uhrzeit für die automatische Anwesenheit muss vor dem Ende der Buchung liegen."),
         )
+    _lock_people(db, actor, target_user)
     if payload.auto_presence and for_self:
         ensure_presence_consent(db, payload.presence_shown)
-    _lock_people(db, actor, target_user)
     return BookingRequest(cfg, desk, actor, target_user, external_name, for_self)
 
 

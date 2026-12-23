@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
 from .holidays import DEFAULT_ACTIVE, GERMANY, check_custom, check_region
-from .i18n import LANGUAGES, tr
+from .i18n import LANGUAGES, tr, use_language
 from .locks import SETTINGS, advisory_lock
 from .models import Setting
 
@@ -20,7 +20,16 @@ LDAP_ACTIVE_PERSON = ("(!(objectClass=computer))"
 
 DEFAULTS: dict[str, Any] = {
     # Allgemein
-    "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
+    "app.name": "",                      # Anzeigename; leer = Standardname je Sprache, siehe app_name()
+    "app.logo_position": "left",         # left (statt des Symbols neben dem Namen) | right
+    "app.logo_alt": "",                  # Textalternative des Logos
+    # Impressum und Datenschutzerklärung in der Fußzeile: off | link | text (Markdown je Sprache)
+    "legal.imprint_mode": "off",
+    "legal.imprint_url": "",
+    "legal.imprint_text": dict.fromkeys(LANGUAGES, ""),
+    "legal.privacy_mode": "off",
+    "legal.privacy_url": "",
+    "legal.privacy_text": dict.fromkeys(LANGUAGES, ""),
     "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es | it
     # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
     # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
@@ -120,6 +129,29 @@ DEFAULTS: dict[str, Any] = {
         "viko_system": {"w": 120, "h": 15},
         "kicker": {"w": 140, "h": 75},
         "shredder": {"w": 40, "h": 35},
+        "fire_alarm": {"w": 30, "h": 30},
+        "fire_hose": {"w": 30, "h": 30},
+        "assembly_point": {"w": 30, "h": 30},
+        "emergency_phone": {"w": 30, "h": 30},
+        "eye_wash": {"w": 30, "h": 30},
+        "emergency_shower": {"w": 30, "h": 30},
+        "reception": {"w": 40, "h": 40},
+        "coat_rack": {"w": 40, "h": 40},
+        "phone_booth": {"w": 40, "h": 40},
+        "quiet_room": {"w": 40, "h": 40},
+        "canteen": {"w": 40, "h": 40},
+        "library": {"w": 40, "h": 40},
+        "mail_room": {"w": 40, "h": 40},
+        "bulletin_board": {"w": 40, "h": 40},
+        "snack_machine": {"w": 40, "h": 40},
+        "drinks_machine": {"w": 40, "h": 40},
+        "plant": {"w": 40, "h": 40},
+        "waste_bin": {"w": 40, "h": 40},
+        "recycling": {"w": 40, "h": 40},
+        "wc_all": {"w": 40, "h": 40},
+        "bicycle_parking": {"w": 40, "h": 40},
+        "car_parking": {"w": 40, "h": 40},
+        "ev_charging": {"w": 40, "h": 40},
     },
     # Editor: Standard-Schriftbild des Objekts "Beschriftung"
     "editor.label_style": {
@@ -167,6 +199,29 @@ DEFAULTS: dict[str, Any] = {
         "viko_system": True,
         "kicker": True,
         "shredder": True,
+        "fire_alarm": True,
+        "fire_hose": True,
+        "assembly_point": True,
+        "emergency_phone": True,
+        "eye_wash": True,
+        "emergency_shower": True,
+        "reception": True,
+        "coat_rack": True,
+        "phone_booth": True,
+        "quiet_room": True,
+        "canteen": True,
+        "library": True,
+        "mail_room": True,
+        "bulletin_board": True,
+        "snack_machine": True,
+        "drinks_machine": True,
+        "plant": True,
+        "waste_bin": True,
+        "recycling": True,
+        "wc_all": True,
+        "bicycle_parking": True,
+        "car_parking": True,
+        "ev_charging": True,
     },
 }
 
@@ -285,6 +340,13 @@ def _sanitize_room_text_styles(value: dict) -> dict:
     return {key: sanitize_text_style(source.get(key), default) for key, default in defaults.items()}
 
 
+MAX_LEGAL_TEXT = 100_000
+
+
+def _sanitize_legal_text(value: dict) -> dict:
+    return {code: str(value.get(code) or "").replace("\r\n", "\n").strip() for code in LANGUAGES}
+
+
 # Dict-Einstellungen mit eigener Validierung/Default-Ergänzung
 _DICT_SANITIZERS = {
     "editor.object_sizes": _sanitize_object_sizes,
@@ -292,12 +354,19 @@ _DICT_SANITIZERS = {
     "editor.label_style": _sanitize_label_style,
     "holidays.active": _sanitize_holidays,
     "editor.room_text_styles": _sanitize_room_text_styles,
+    "legal.imprint_text": _sanitize_legal_text,
+    "legal.privacy_text": _sanitize_legal_text,
 }
 
 
 def _check_base_url(value: str) -> None:
     if value and not re.match(r"^https?://[^\s/?#]+(/[^\s?#]*)?$", value):
         raise ValueError(tr("Bitte eine vollständige URL angeben, z. B. https://buchung.firma.de"))
+
+
+def _check_link(value: str) -> None:
+    if value and not (len(value) <= 500 and re.fullmatch(r"https?://[^\s/?#<>\"]+[^\s<>\"]*", value)):
+        raise ValueError(tr("Bitte eine vollständige Adresse angeben, z. B. https://www.firma.de/impressum"))
 
 
 # Wertebereiche einzelner Einstellungen (ValueError → 422)
@@ -315,10 +384,33 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     "mail.security": ("none", "starttls", "ssl"),
     "presence.visibility": ("all", "permission", "off"),
     "app.language": ("auto", *LANGUAGES),
+    "app.logo_position": ("left", "right"),
+    "legal.imprint_mode": ("off", "link", "text"),
+    "legal.privacy_mode": ("off", "link", "text"),
 }
 _STR_CHECKS = {
     "app.base_url": _check_base_url,
+    "legal.imprint_url": _check_link,
+    "legal.privacy_url": _check_link,
 }
+
+
+def _default_names() -> set[str]:
+    names = set()
+    for code in LANGUAGES:
+        with use_language(code):
+            names.add(tr("Shared-Desk-Buchung"))
+    return names
+
+
+# Frühere Versionen speicherten den Standardnamen in einer festen Sprache. Er gilt wie ein
+# leerer Name: Jede Person sieht ihn in ihrer Sprache.
+DEFAULT_NAMES = _default_names()
+
+
+def app_name(cfg: dict[str, Any]) -> str:
+    """Eigener Name der Anwendung, sonst der Standardname in der aktuellen Sprache."""
+    return cfg["app.name"] or tr("Shared-Desk-Buchung")
 
 
 def _decode(key: str, raw: str) -> Any:
@@ -338,12 +430,14 @@ def _decode(key: str, raw: str) -> Any:
         return max(low, min(high, value))
     if isinstance(value, str):
         # Altbestand: darf weder die Ausgabe noch das Einstellungsformular blockieren
-        return replace_unsafe(value) if key in SECRET_KEYS else to_single_line(value)
+        value = replace_unsafe(value) if key in SECRET_KEYS else to_single_line(value)
+        return "" if key == "app.name" and value.strip() in DEFAULT_NAMES else value
     return value
 
 
-def get(db: Session, key: str) -> Any:
-    row = db.get(Setting, key)
+def get(db: Session, key: str, fresh: bool = False) -> Any:
+    """fresh: auch dann neu lesen, wenn diese Transaktion den Wert schon kennt."""
+    row = db.get(Setting, key, populate_existing=fresh)
     if row is None:
         return DEFAULTS.get(key)
     return _decode(key, row.value)
@@ -384,12 +478,17 @@ def normalize(key: str, value: Any) -> Any:
             raise ValueError(tr("Erlaubt sind: {values}", values=", ".join(_CHOICES[key])))
         if key in _STR_CHECKS:
             _STR_CHECKS[key](value)
+        if key == "app.name" and (not value.strip() or value.strip() in DEFAULT_NAMES):
+            return ""
         return value
     if isinstance(default, dict):
         if not isinstance(value, dict):
             raise ValueError(tr("Objekt (dict) erwartet"))
         sanitizer = _DICT_SANITIZERS.get(key)
-        return sanitizer(value) if sanitizer else dict(value)
+        value = sanitizer(value) if sanitizer else dict(value)
+        if key.startswith("legal.") and any(len(text) > MAX_LEGAL_TEXT for text in value.values()):
+            raise ValueError(tr("Der Text ist zu lang (höchstens {max} Zeichen je Sprache).", max=MAX_LEGAL_TEXT))
+        return value
     if key == "holidays.custom":
         return check_custom(value)
     return value
@@ -424,6 +523,13 @@ def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -
         if not values["holidays.country"]:
             raise ValueError(tr("Unbekanntes Land: {country}", country="–"))
         check_region(values["holidays.country"], values["holidays.region"])
+    for page in ("legal.imprint", "legal.privacy"):
+        keys = {f"{page}_mode", f"{page}_url", f"{page}_text"}
+        if changed is None or changed & keys:
+            if values[f"{page}_mode"] == "link" and not values[f"{page}_url"]:
+                raise ValueError(tr("Impressum und Datenschutzerklärung: Bitte die Adresse des Links eintragen."))
+            if values[f"{page}_mode"] == "text" and not any(values[f"{page}_text"].values()):
+                raise ValueError(tr("Impressum und Datenschutzerklärung: Bitte den Text in mindestens einer Sprache eintragen."))
     keys = {"booking.allow_daily", "booking.allow_hourly"}
     if (changed is None or changed & keys) and not any(values[k] for k in keys):
         raise ValueError(tr("Tages- und Stundenbuchung können nicht beide abgeschaltet sein – sonst ist keine Buchung mehr möglich"))

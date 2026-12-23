@@ -168,6 +168,13 @@ Schilder (Feuerlöscher, Defibrillator, Erste-Hilfe-Koffer, Fluchtweg links/rech
 WC Damen/Herren/barrierefrei); die voreingestellten Maße neuer
 Objekte pflegen Sie unter dem Menüpunkt *Objekte*.
 
+Die Palette ist in Gruppen gegliedert, die Sie auf- und zuklappen; der Browser merkt sich das. Dazu gehören
+weitere **Sicherheitszeichen** (Brandmelder, Löschschlauch, Sammelstelle, Notruftelefon, Augenspülung, Notdusche) und
+**Piktogramme** (Empfang, Garderobe, Telefonkabine, Ruheraum, Kantine, Bibliothek, Poststelle, Pinnwand, Snack- und
+Getränkeautomat, Pflanze, Abfalleimer, Wertstoffe, WC für alle, Fahrradstellplatz, Parkplatz, E-Ladestation). Sie haben
+keine einstellbare Farbe, lassen sich frei platzieren und erscheinen in der Legende des Buchungsplans, sobald sie im
+Bereich vorkommen. Fehlt Ihnen etwas, legen Sie **eigene Objekte** an ([Abschnitt 4a](#4a-objekte-maße--mouseover)).
+
 - **Besprechungstische**: Über „Buchbar (aktiv)" steuern Sie, ob sie gebucht werden können.
 - **Zimmer**: Je Zimmer geben Sie eine **Raumnummer** ein (erscheint im Plan und in der
   Schreibtisch-Liste der Buchungsseite). Raumnummern gehören an Zimmer – Gänge/Bereiche
@@ -402,6 +409,7 @@ der Datei deaktiviert, werden seine künftigen Buchungen storniert und in den Hi
   abgelehnt. Legen Sie das Konto an oder entfernen Sie `assigned_username` in der Datei.
 - **Platzierung:** Tische außerhalb eines Zimmers und Überlappungen werden importiert, aber
   als Hinweise gemeldet. Der Editor speichert den Bereich erst wieder, wenn sie behoben sind.
+- **Eigene Objekte:** Die Datei enthält Ihre eigenen Objektarten samt Bildern. Fehlende legt der Import an, vorhandene bleiben unverändert; weichen sie ab, erscheint ein Hinweis. Dafür genügt das Recht für Räume.
 
 ## 4a. Objekte (Maße & Mouseover)
 
@@ -410,13 +418,35 @@ Voreinstellungen fest: das **Standardverhalten des Mouseovers** im Buchungsplan
 (Checkbox „Mouseover im Buchungsplan"; standardmäßig aktiv für Aufzug, Feuerlöscher,
 Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server, Spind-Schrank, Wasserspender,
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen/Herren/barrierefrei,
-Dusche, Fluchtweg links/rechts, Viko-System, Tischkicker und Aktenvernichter – Schreibtische
+Dusche, Fluchtweg links/rechts, Viko-System, Tischkicker, Aktenvernichter und alle weiteren Sicherheitszeichen und Piktogramme – Schreibtische
 zeigen stattdessen immer ihre Buchungen) sowie die voreingestellten Maße
 (Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte –
 vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim Einfügen
 eines Objekts im grafischen Editor werden diese Maße zunächst angewendet; bestehende
 Objekte bleiben unverändert. Über „Auf Standardwerte zurücksetzen" lassen sich die
 Auslieferungswerte wiederherstellen (anschließend speichern).
+
+### Eigene Objekte
+
+Auf derselben Seite legen Sie unter **Eigene Objekte** zusätzliche Objektarten an, etwa einen Tischtennistisch oder Ihr
+Firmenmaskottchen. Dafür brauchen Sie das Recht für Einstellungen. Je Objektart geben Sie an:
+
+- **Name:** erscheint im Editor, im Mouseover und in der Legende (dort nur bei Arten mit Bild). Er wird nicht übersetzt und darf nur einmal vorkommen.
+- **Maße** und **Mouseover im Buchungsplan** wie bei den mitgelieferten Objekten.
+- **Einrichtung:** Ist das angehakt, darf das Objekt Tische und andere Einrichtung nicht überlappen (wie ein Schrank).
+- **Bild** (freiwillig): PNG, JPEG, GIF, WebP oder SVG bis 5 MB und 16 Megapixel. Gut geeignet sind Draufsichten und einfache Piktogramme
+  auf durchsichtigem Grund. Ohne Bild erscheint eine Fläche in der gewählten **Farbe** mit dem Namen.
+
+Im Editor stehen die Arten unter „Eigene Objekte“ und lassen sich wie alle anderen verschieben, drehen und in der Größe
+ändern. Name, Bild, Mouseover und „Einrichtung“ wirken sofort in
+allen Plänen, Maße und Farbe nur bei neu eingefügten Objekten. Überlappt nach dem Einschalten von „Einrichtung“ schon etwas,
+ist es im Editor rot, und der Bereich lässt sich erst wieder speichern, wenn das behoben ist. Löschen
+lässt sich eine Art erst, wenn kein Plan und kein Entwurf sie mehr enthält; die Meldung nennt die betroffenen Bereiche.
+Möglich sind höchstens 200 Arten, deren umgerechnete Bilder zusammen höchstens 8 MB groß sind.
+
+Hochgeladene Bilder erzeugt der Server aus ihren Bildpunkten neu; alles andere in der Datei geht verloren. Ist ein
+Virenscanner eingerichtet (Betriebshandbuch), prüft er jede Datei vorher. Verwenden Sie nur Bilder, an denen Sie die
+nötigen Rechte haben.
 
 ## 4b. Buchungen (alle Personen)
 
@@ -455,7 +485,14 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
 
 ## 6. Buchungs- & Systemeinstellungen
 
-- **Name der Anwendung** (Standard: „Shared-Desk-Buchung").
+- **Name der Anwendung:** Leer lassen für den vorgegebenen Namen in der Sprache der jeweiligen Person
+  („Shared-Desk-Buchung", englisch „Shared Desk Booking" usw.). Ein eigener Name gilt in allen Sprachen.
+- **Logo:** Bilddatei hochladen (PNG, JPEG, GIF, WebP oder SVG bis 5 MB und 16 Megapixel) und links vor dem Namen oder rechts oben
+  anzeigen. Es erscheint auch auf der Anmeldeseite. Das Hochladen wirkt sofort, Position und Textalternative mit „Einstellungen speichern". Für hochgeladene Bilder gilt dasselbe wie in [Abschnitt 4a](#4a-objekte-maße--mouseover).
+- **Impressum und Datenschutzerklärung:** je Eintrag *Nicht anzeigen*, *Link auf eine andere Webseite* oder *Hier
+  eingegebener Text* (je Sprache). Beides steht in der Fußzeile jeder Seite, auch vor der Anmeldung. Leerzeilen trennen
+  Absätze, `## Überschrift`, `- Punkt` und `[Text](https://…)` formatieren. Fehlt eine Sprache, erscheint der Text der
+  voreingestellten Sprache, sonst der deutsche oder ein anderer vorhandener. Den Inhalt prüft die Anwendung nicht.
 - **Buchungshorizont** (Tage im Voraus; Standard 28 Tage = 4 Wochen, höchstens 365),
   **tage-/stundenweise Buchung** (mindestens eine muss aktiv sein) und das Buchungszeitfenster (von/bis Stunde).
 - **Tageslimits** (jeweils **0 = unbegrenzt**, höchstens 100): **eigene Buchungen** pro Person
@@ -493,7 +530,7 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   vergebene Namen, Räume und eigene Feiertage bleiben, wie sie eingegeben wurden.
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
-  und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).
+  und wieder einspielen (ohne das Logo und, aus Sicherheitsgründen, ohne Passwörter).
 
 ## 6a. Benutzerkonten: Passwörter
 

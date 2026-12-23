@@ -1,6 +1,6 @@
 # User stories – "Shared Desk Booking"
 
-**As of** version 0.28.0 (December 2026)
+**As of** version 0.29.0 (December 2026)
 
 Roles: **visitor** (not signed in), **user** (signed in, local or AD),
 **booking manager** (may book for others), **administrator**.
@@ -456,6 +456,12 @@ Every story has acceptance criteria (AC). Priority: M = must, S = should.
 **US-2548 (M)** – As an *administrator*, I want to operate the **room editor entirely by keyboard** and move plans without dragging.
 
 **US-2549 (M)** – As an *administrator*, I want to **enable feature requests per role**; they are hidden unless enabled.
+
+**US-2550 (M)** – As an *administrator*, I want to create **custom object types** with an image, dimensions and tooltip and use them in the editor like the built-in ones.
+
+**US-2551 (M)** – As an *administrator*, I want to show our **logo** at the top left or right and provide a **legal notice and privacy policy** in the footer, either as links or as text.
+
+**US-2552 (S)** – As an *operator*, I want uploaded images to be checked by a **virus scanner**.
 
 ## Epic 9: Security (cross-cutting)
 

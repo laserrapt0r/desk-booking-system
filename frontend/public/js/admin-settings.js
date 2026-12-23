@@ -1,8 +1,10 @@
 /* Admin: Buchungs- und Systemeinstellungen (generischer data-key-Mechanismus). */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { escapeHtml, guard, showStatus, appendUpload } from "./common.js";
-import { lang, locale, resetLanguage, t } from "./i18n.js";
+import { applyBranding } from "./branding.js";
+import { escapeHtml, guard, refocus, showStatus, appendUpload } from "./common.js";
+import { IMAGE_ACCEPT, imageForm, scanNotice } from "./image-upload.js";
+import { LANGUAGES, lang, locale, resetLanguage, t } from "./i18n.js";
 import { fillCountries, fillRegions } from "./places.js";
 import { bindSettingsForm, fillSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
@@ -115,12 +117,93 @@ function setupCustomHolidays() {
   });
 }
 
+/** Name, Logo und Fußzeile dieser Seite auffrischen; liefert die öffentlichen Angaben. */
+async function refreshBranding(version) {
+  const info = await api("/auth/methods");
+  applyBranding(info, version);
+  return info;
+}
+
+/** Logo: Hochladen und Entfernen wirken sofort, Position und Textalternative mit dem Formular.
+ *  Liefert eine Funktion, die eine gewählte, noch nicht hochgeladene Datei hochlädt. */
+function setupLogo(me, scanned) {
+  const input = document.getElementById("logo-file");
+  const preview = document.getElementById("logo-preview");
+  const remove = document.getElementById("logo-remove");
+  input.accept = IMAGE_ACCEPT;
+  document.getElementById("logo-scan").textContent = scanNotice(scanned);
+  const show = (logo) => {
+    preview.hidden = remove.hidden = !logo;
+    if (logo) preview.src = logo.url;
+  };
+  show(me.logo);
+  const upload = async () => {
+    if (!input.files.length) return;
+    await api("/api/admin/logo", { method: "POST", formData: await imageForm(input.files[0], t("Logo")) });
+    input.value = "";
+    show((await refreshBranding(me.app_version)).logo);
+  };
+  document.getElementById("logo-upload").addEventListener("click", guard(async () => {
+    if (!input.files.length) {
+      input.focus();
+      showStatus(status, t("Bitte zuerst eine Bilddatei auswählen."), "error");
+      return;
+    }
+    await upload();
+    showStatus(status, t("Logo gespeichert."), "success");
+  }, status));
+  remove.addEventListener("click", guard(async () => {
+    if (!confirm(t("Logo wirklich entfernen?"))) return;
+    await api("/api/admin/logo", { method: "DELETE" });
+    show((await refreshBranding(me.app_version)).logo);
+    showStatus(status, t("Logo entfernt."), "success");
+    refocus("#logo-file");
+  }, status));
+  return upload;
+}
+
+/** Impressum bzw. Datenschutzerklärung: je nach Auswahl die Adresse oder der Text je Sprache. */
+function setupLegalPage(page) {
+  const mode = document.getElementById(`${page}-mode`);
+  const url = document.getElementById(`${page}-url`);
+  const store = document.getElementById(`${page}-store`);
+  const language = document.getElementById(`${page}-language`);
+  const text = document.getElementById(`${page}-text`);
+  const texts = () => JSON.parse(store.value || "{}");
+  const label = () => {
+    const filled = texts();
+    for (const option of language.options) option.textContent = `${LANGUAGES[option.value]}${filled[option.value]?.trim() ? " ✓" : ""}`;
+  };
+  const showMode = () => {
+    document.getElementById(`${page}-url-field`).hidden = mode.value !== "link";
+    url.disabled = mode.value !== "link";  // ein verborgenes ungültiges Feld hielte das Speichern auf
+    url.required = mode.value === "link";
+    document.getElementById(`${page}-text-field`).hidden = mode.value !== "text";
+  };
+  const showText = () => { text.value = texts()[language.value] || ""; };
+  for (const code of Object.keys(LANGUAGES)) language.add(new Option(LANGUAGES[code], code));
+  language.value = lang;
+  mode.addEventListener("change", showMode);
+  mode.addEventListener("filled", showMode);
+  store.addEventListener("filled", () => { label(); showText(); });
+  language.addEventListener("change", showText);
+  text.addEventListener("input", () => {
+    store.value = JSON.stringify({ ...texts(), [language.value]: text.value });
+    label();
+  });
+}
+
 async function init() {
   const me = await initAdmin("einstellungen", "admin.settings");
   const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays(), setupHolidayCountry()]);
   setupCustomHolidays();
+  const uploadLogo = setupLogo(me, settings["upload.virus_scan"]);
+  setupLegalPage("imprint");
+  setupLegalPage("privacy");
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
     onSaved: (fresh) => {
+      refreshBranding(me.app_version).catch(() => { /* erscheint mit der nächsten Seite */ });
+      uploadLogo().catch((err) => showStatus(status, err.message, "error"));
       document.getElementById("holiday-state").value = "";
       const hint = document.getElementById("holiday-state-hint");
       hint.textContent = hint.dataset.initial;
@@ -148,6 +231,7 @@ async function init() {
       input.value = "";
       // Sonst schriebe das nächste Speichern die alten Werte des Formulars zurück
       fillSettings(document.getElementById("settings-form"), await api("/api/admin/settings"));
+      refreshBranding(me.app_version).catch(() => { /* erscheint mit der nächsten Seite */ });
     } catch (err) {
       showStatus(result, err.message, "error");
     }

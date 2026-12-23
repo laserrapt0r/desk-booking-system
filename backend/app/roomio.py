@@ -3,6 +3,8 @@
 Geometrie (Zimmer, Platzierungsregeln) liegt in geometry.py; hier steht nur
 das Austauschformat samt Export/Import.
 """
+import base64
+import binascii
 import itertools
 import re
 from typing import Annotated, Literal
@@ -12,11 +14,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import clock, geometry
+from . import clock, geometry, images, object_types
 from .fields import ImportName, SingleLine, SortOrder
 from .i18n import SOURCE, default_language, tr, use_language
-from .locks import ROOM_IMPORT, advisory_lock
-from .models import Desk, Floor, Location, ParameterDefinition, Room, User
+from .locks import OBJECT_TYPES, ROOM_IMPORT, advisory_lock
+from .models import Desk, Floor, Location, ObjectType, ParameterDefinition, Room, User
 from .services.assignments import assign_desk, find_assignee
 from .services.booking_rules import cancel_future_bookings, lock_desks_of_rooms
 from .services.parameters import (
@@ -85,6 +87,12 @@ ELEMENT_TYPES = (
     "escape_route_left", "escape_route_right",
     # Viko-System (Videokonferenz) und Tischkicker
     "viko_system", "kicker",
+    # Weitere Sicherheitszeichen
+    "fire_alarm", "fire_hose", "assembly_point", "emergency_phone", "eye_wash", "emergency_shower",
+    # Weitere Piktogramme
+    "reception", "coat_rack", "phone_booth", "quiet_room", "canteen", "library", "mail_room",
+    "bulletin_board", "snack_machine", "drinks_machine", "plant", "waste_bin", "recycling",
+    "wc_all", "bicycle_parking", "car_parking", "ev_charging",
 )
 
 class TextStyle(BaseModel):
@@ -104,7 +112,7 @@ class RoomTextStyles(BaseModel):
 
 class ExportElement(BaseModel):
     id: str = Field(default="", max_length=200)
-    type: Literal[ELEMENT_TYPES] = "zone"  # type: ignore[valid-type]
+    type: Literal[ELEMENT_TYPES] | object_types.Key = "zone"  # type: ignore[valid-type]
     x: Coord = 0
     y: Coord = 0
     w: Size = 10
@@ -172,6 +180,8 @@ class ExportRoom(BaseModel):
     is_active: bool = True
     location: SingleLine = ""   # Standortname
     floor: SingleLine = ""      # Stockwerkname
+    # Stelle des Standorts in `locations`: Namen sind nicht eindeutig (None: Datei vor 0.29.0)
+    location_ref: int | None = Field(default=None, ge=0)
     sort_order: SortOrder = 0
     layout: ExportLayout = ExportLayout()
     desks: list[ExportDesk] = Field(default=[], max_length=MAX_DESKS)
@@ -193,10 +203,23 @@ class ExportLocation(BaseModel):
     floors: list[ExportFloor] = Field(default=[], max_length=MAX_ROOMS)  # auch solche ohne Bereiche
 
 
+class ExportObjectType(BaseModel):
+    """Eigene Objektart samt Bild (PNG, base64)."""
+    key: object_types.Key
+    name: Annotated[ImportName, Field(max_length=100)]
+    w: object_types.Centimetres = 100
+    h: object_types.Centimetres = 100
+    hover: bool = True
+    furniture: bool = False
+    color: str = Field(default="#94a3b8", pattern=r"^#[0-9a-fA-F]{6}$")
+    image: str = Field(default="", max_length=8_000_000)
+
+
 class ExportFile(BaseModel):
     format: str
     version: int
     parameters: list[ExportParameter] = Field(default=[], max_length=MAX_PARAMS)
+    object_types: list[ExportObjectType] = Field(default=[], max_length=object_types.MAX_TYPES)
     locations: list[ExportLocation] = Field(default=[], max_length=MAX_ROOMS)
     rooms: list[ExportRoom] = Field(default=[], max_length=MAX_ROOMS)
 
@@ -215,12 +238,20 @@ def export_rooms(db: Session) -> dict:
         ExportParameter(name=d.name, applies_to=d.applies_to, value_type=d.value_type).model_dump()
         for d in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
     ]
+    kinds = [
+        ExportObjectType.model_construct(
+            key=k.key, name=k.name, w=k.w, h=k.h, hover=k.hover, furniture=k.furniture, color=k.color,
+            image=base64.b64encode(k.image).decode() if k.image else "").model_dump()
+        for k in object_types.all_types(db, with_images=True)
+    ]
+    stored = db.scalars(select(Location).order_by(Location.sort_order, Location.name, Location.id)).all()
+    position = {loc.id: index for index, loc in enumerate(stored)}
     locations = [
         ExportLocation.model_construct(name=loc.name, address=loc.address, country=loc.country,
                                        region=loc.region, timezone=loc.timezone, sort_order=loc.sort_order or 0,
                                        floors=[ExportFloor.model_construct(name=f.name, sort_order=f.sort_order or 0)
                                                for f in loc.floors]).model_dump()
-        for loc in db.scalars(select(Location).order_by(Location.sort_order, Location.name))
+        for loc in stored
     ]
     all_rooms = db.scalars(select(Room).order_by(Room.room_number)).all()
     desk_values = params_for_desks(db, [d.id for r in all_rooms for d in r.desks])
@@ -246,12 +277,13 @@ def export_rooms(db: Session) -> dict:
             "is_active": room.is_active,
             "location": location,
             "floor": floor,
+            "location_ref": position.get(room.floor.location_id) if room.floor else None,
             "sort_order": room.sort_order or 0,
             "layout": layout.model_dump() if isinstance(layout, ExportLayout) else layout,
             "desks": desks,
             "params": room_values[room.id],
         })
-    return {"format": FORMAT_ID, "version": FORMAT_VERSION, "parameters": parameters,
+    return {"format": FORMAT_ID, "version": FORMAT_VERSION, "parameters": parameters, "object_types": kinds,
             "locations": locations, "rooms": rooms}
 
 
@@ -263,14 +295,15 @@ class ImportError_(Exception):
 MAX_WARNINGS = 50
 
 
-def _placement_warnings(rooms: list[ExportRoom]) -> list[str]:
+def _placement_warnings(rooms: list[ExportRoom], own_furniture: dict[str, str]) -> list[str]:
     """Verstöße gegen die Platzierungsregeln. Der Import lehnt sie nicht ab (ältere
     Exporte bleiben nutzbar), nennt sie aber: Der Editor speichert den Bereich erst
     wieder, wenn sie behoben sind."""
     found = (
         tr("Bereich '{area}': {message}", area=r.room_number, message=message)
         for r in rooms
-        for message in geometry.validate_furniture(r.layout.model_dump(), [d.model_dump() for d in r.desks])
+        for message in geometry.validate_furniture(
+            r.layout.model_dump(), [d.model_dump() for d in r.desks], own_furniture)
     )
     warnings = list(itertools.islice(found, MAX_WARNINGS))
     if next(found, None) is not None:
@@ -298,6 +331,80 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
     return found
 
 
+def _checked_images(db: Session, parsed: ExportFile) -> dict[str, bytes]:
+    """Bilder der neuen Objektarten prüfen und neu aufbauen. Vor allen Sperren: Der Virenscan kann dauern."""
+    keys = [entry.key for entry in parsed.object_types]
+    repeated = sorted({entry.name for entry in parsed.object_types if keys.count(entry.key) > 1})
+    if repeated:
+        raise ImportError_(tr("Die Datei enthält eigene Objektarten mehrfach: {names}", names=", ".join(repeated)))
+    known = set(db.scalars(select(ObjectType.key)))
+    object_types.ensure_room_for(db, extra_types=len(set(keys) - known))  # vor der Rechenarbeit
+    return {entry.key: object_types.checked_image(_decoded(entry))
+            for entry in parsed.object_types if entry.image and entry.key not in known}
+
+
+def _differs(present: ObjectType, entry: ExportObjectType) -> bool:
+    return (any(getattr(present, f) != getattr(entry, f) for f in ("name", "w", "h", "hover", "furniture", "color"))
+            or present.image_hash != (images.fingerprint(_decoded(entry)) if entry.image else ""))
+
+
+def _free_name(name: str, taken: set[str]) -> str:
+    """Der Name selbst oder, wenn er vergeben ist, mit Zähler: Gleiche Namen wären nicht zu unterscheiden."""
+    candidate, number = name, 2
+    while candidate.casefold() in taken:
+        suffix = f" ({number})"
+        candidate, number = name[:100 - len(suffix)] + suffix, number + 1
+    return candidate
+
+
+def _import_object_types(db: Session, parsed: ExportFile, checked: dict[str, bytes]) -> tuple[int, list[str]]:
+    """Legt fehlende eigene Objektarten an; vorhandene bleiben, wie sie sind. Rückgabe: (Anzahl neuer, Hinweise)."""
+    if parsed.object_types:
+        advisory_lock(db, OBJECT_TYPES)
+    known = {k.key: k for k in db.scalars(select(ObjectType).execution_options(populate_existing=True))}
+    created, notes = 0, []
+    for entry in parsed.object_types:
+        present = known.get(entry.key)
+        if present:
+            if _differs(present, entry):
+                notes.append(tr("Die eigene Objektart '{name}' ist schon vorhanden und bleibt unverändert; die Datei beschreibt sie anders.", name=present.name))
+            continue
+        object_types.ensure_room_for(db, extra_types=1)
+        name = _free_name(entry.name, {k.name.casefold() for k in known.values()})
+        if name != entry.name:
+            notes.append(tr("Eine eigene Objektart namens '{name}' gibt es schon; die aus der Datei heißt jetzt '{new}'.", name=entry.name, new=name))
+        kind = ObjectType(**{**entry.model_dump(exclude={"image"}), "name": name})
+        db.add(kind)
+        db.flush()
+        known[entry.key] = kind
+        if entry.image:
+            # Fehlt nur, wenn die Art seit _checked_images gelöscht wurde
+            object_types.set_image(db, kind, checked.get(entry.key) or object_types.checked_image(_decoded(entry)))
+            db.flush()
+        created += 1
+    try:
+        object_types.ensure_known(db, [r.layout.model_dump() for r in parsed.rooms])
+    except HTTPException as exc:
+        raise ImportError_(tr("Die Datei verwendet eigene Objektarten, die sie nicht mitliefert.")) from exc
+    return created, notes
+
+
+def _decoded(entry: ExportObjectType) -> bytes:
+    try:
+        return base64.b64decode(entry.image, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ImportError_(tr("Das Bild der Objektart '{name}' ist beschädigt.", name=entry.name)) from exc
+
+
+def _twin_location(db: Session, known: ExportLocation, taken: set[int]) -> Location:
+    """Standort für einen Eintrag, dessen Namen die Datei mehrfach enthält: der mit genau diesen Angaben, sonst ein neuer."""
+    for location in db.scalars(select(Location).where(Location.name == known.name).order_by(Location.id)):
+        if location.id not in taken and (location.address, location.country, location.region, location.timezone) == (
+                known.address, known.country, known.region, known.timezone):
+            return location
+    return _create_location(db, known)
+
+
 def _create_location(db: Session, known: ExportLocation) -> Location:
     try:
         clock.check_place(known.country, known.region, known.timezone)
@@ -312,15 +419,17 @@ def _create_location(db: Session, known: ExportLocation) -> Location:
 
 
 def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
-                         details: dict[str, ExportLocation]) -> Floor:
+                         details: dict[str, ExportLocation], location: Location | None = None) -> Floor:
     """Neue Standorte erhalten Adresse, Land und Zeitzone aus `details`; vorhandene bleiben,
     wie sie sind. Leerer Name: Vorgabe in der Sprache der Installation – vorhandene deutsch benannte
     (vor einem Sprachwechsel angelegt) werden weiterverwendet."""
     with use_language(default_language(db) or SOURCE):
         default_location, default_floor = tr("Standort"), tr("Stockwerk")
-    location = db.scalar(select(Location).where(Location.name == (location_name or default_location)))
+    if location is None:
+        location = db.scalar(select(Location).where(Location.name == (location_name or default_location))
+                             .order_by(Location.id).limit(1))
     if location is None and not location_name:
-        location = db.scalar(select(Location).where(Location.name == "Standort"))
+        location = db.scalar(select(Location).where(Location.name == "Standort").order_by(Location.id).limit(1))
     location_name, wanted_floor = location_name or default_location, floor_name or default_floor
     if location is None:
         location = _create_location(db, details.get(location_name) or ExportLocation(name=location_name))
@@ -386,6 +495,7 @@ def import_rooms(db: Session, data: dict) -> dict:
             except ValidationError as exc:
                 raise ImportError_(tr("Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.", area=r.room_number)) from exc
 
+    checked = _checked_images(db, parsed)
     # Parallele Importe nacheinander: Standorte und Stockwerke werden per Name
     # gesucht und sonst angelegt – ohne Eindeutigkeit in der Datenbank
     advisory_lock(db, ROOM_IMPORT)
@@ -393,14 +503,27 @@ def import_rooms(db: Session, data: dict) -> dict:
     places_by_name: dict[str, set[tuple[str, str, str]]] = {}
     for loc in parsed.locations:
         places_by_name.setdefault(loc.name, set()).add((loc.country, loc.region, loc.timezone))
-    warnings = _placement_warnings(parsed.rooms)
-    # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
+    # Mehrfach vergebene Namen: nach der Stelle in der Datei zuordnen
+    twins = {name for name in locations if sum(loc.name == name for loc in parsed.locations) > 1}
+    resolved: dict[int, Location] = {}
+
+    def twin(index: int) -> Location:
+        if index not in resolved:
+            resolved[index] = _twin_location(db, parsed.locations[index], {loc.id for loc in resolved.values()})
+        return resolved[index]
+
+    # Vor dem Sperren der Tische und Objektarten: das Nachschlagen im AD kann dauern
     assignees = _find_assignees(db, parsed.rooms)
+    types_created, notes = _import_object_types(db, parsed, checked)
+    warnings = notes + _placement_warnings(parsed.rooms, object_types.furniture_names(db))
+    ambiguous = {r.location for r in parsed.rooms if r.location in twins and r.location_ref is None}
+    warnings += [tr("Die Datei enthält mehrere Standorte namens '{location}'. Bitte die Zuordnung der Bereiche prüfen.",
+                    location=name) for name in sorted(ambiguous)]
 
     cancellations: list[str] = []
 
     stats = {"rooms_created": 0, "rooms_updated": 0, "desks_created": 0, "desks_updated": 0,
-             "desks_deactivated": 0, "parameters_created": 0}
+             "desks_deactivated": 0, "parameters_created": 0, "object_types_created": types_created}
 
     defs = definitions_by_name(db)
     # Merkmale, die der Export kannte: Fehlt ein Wert in der Datei, war er dort nicht gesetzt
@@ -486,7 +609,11 @@ def import_rooms(db: Session, data: dict) -> dict:
             floor = room.floor
             # Liegt der Bereich schon dort, bleibt er: Namen von Standorten sind nicht eindeutig
             if floor is None or (floor.location.name, floor.name) != (r.location, r.floor):
-                floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations)
+                own = None
+                if r.location in twins and r.location_ref is not None and r.location_ref < len(parsed.locations) \
+                        and parsed.locations[r.location_ref].name == r.location:
+                    own = twin(r.location_ref)
+                floor = _get_or_create_floor(db, r.location or "", r.floor or "", locations, own)
                 room.floor_id = floor.id
             here, known = floor.location, locations.get(floor.location.name)
             if known and (known.country or known.timezone) and (
@@ -494,8 +621,13 @@ def import_rooms(db: Session, data: dict) -> dict:
                 differing.add(here.name)
     # Standorte ohne Bereiche gehören zur Sicherung dazu; unbrauchbare Angaben halten den Import nicht auf
     skipped: list[str] = []
-    for known in parsed.locations:
-        if db.scalar(select(Location.id).where(Location.name == known.name).limit(1)) is None:
+    for index, known in enumerate(parsed.locations):
+        if known.name in twins:
+            try:
+                twin(index)
+            except ImportError_ as exc:
+                skipped.append(str(exc))
+        elif db.scalar(select(Location.id).where(Location.name == known.name).limit(1)) is None:
             try:
                 _create_location(db, known)
             except ImportError_ as exc:

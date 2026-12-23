@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from .. import config, i18n, kerberos_auth, ldap_auth, mailer, security, settings_service
+from .. import branding, config, i18n, kerberos_auth, ldap_auth, mailer, security, settings_service
 from ..db import SessionLocal, get_db
 from ..deps import get_current_session
 from ..i18n import tr
@@ -128,7 +128,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
             "must_change_password": user.must_change_password,
         },
         "csrf": csrf,
-        "app_name": cfg["app.name"],
+        **branding.public_info(cfg),
         "app_version": config.APP_VERSION,
         "settings": {
             "horizon_days": cfg["booking.horizon_days"],
@@ -151,7 +151,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
 def auth_methods(db: Session = Depends(get_db)):
     """Öffentlich: welche Anmeldeverfahren stehen zur Verfügung (für die Login-Seite)."""
     return {
-        "app_name": settings_service.get(db, "app.name"),
+        **branding.public_info(settings_service.get_all(db)),
         "ldap": bool(settings_service.get(db, "ldap.enabled")),
         "kerberos": bool(settings_service.get(db, "kerberos.enabled"))
         and kerberos_auth.GSSAPI_AVAILABLE
@@ -424,8 +424,8 @@ def _send_reset_link(user_id: int) -> None:
             ))
             db.commit()
             link = f"{base}/passwort-reset.html#token={token}"
-            app_name = settings_service.get(db, "app.name")
             with i18n.use_language(i18n.mail_language(db, user.preferred_language)):
+                app_name = settings_service.app_name(settings_service.get_all(db))
                 subject = tr("Passwort zurücksetzen – {app}", app=app_name)
                 body = "\n".join([
                     tr("Guten Tag {name},", name=user.display_name),

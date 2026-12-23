@@ -3,6 +3,7 @@
    Parameterkatalog (Ausstattung) direkt beim Objekt Schreibtisch. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
+import { setupOwnTypes } from "./admin-eigene-objekte.js";
 import { showStatus, escapeHtml, guard, compareNames, refocus, nameAction } from "./common.js";
 import { t, tName } from "./i18n.js";
 import {
@@ -241,8 +242,8 @@ function collectRoomTextStyles() {
 }
 
 async function setupApplyRoomStyles() {
-  document.getElementById("apply-room-box").hidden = false;
   const rooms = await api("/api/admin/rooms");
+  document.getElementById("apply-room-box").hidden = false;
   const select = document.getElementById("apply-room-select");
   for (const room of rooms) {
     const option = document.createElement("option");
@@ -272,13 +273,6 @@ async function init() {
   const settings = await api("/api/admin/settings");
   renderSizes(settings["editor.object_sizes"] || {}, settings["editor.object_hover"] || {},
     settings["editor.label_style"], settings["editor.room_text_styles"]);
-  setupParams();
-  await loadParams();
-
-  // Bereichsliste für "Zimmer-Schriftbild auf Bereich anwenden": braucht admin.rooms
-  // (Bereiche lesen/ändern); ohne dieses Recht wird der Block nicht angezeigt
-  if (me.user.permissions.includes("admin.rooms")) await setupApplyRoomStyles();
-
   // Nur geänderte Gruppen senden: sonst schriebe ein länger offenes Formular zurück,
   // was inzwischen jemand anderes geändert hat
   const collect = () => ({
@@ -309,6 +303,16 @@ async function init() {
     await loadParams();
     showStatus(status, t("Standardwerte eingetragen – zum Übernehmen bitte speichern."), "info");
   }, status));
+
+  // Erst danach die übrigen Listen: Die Felder oben sind schon bedienbar, und ein Fehler hier
+  // soll das Speichern nicht verhindern
+  setupParams();
+  await Promise.all([
+    loadParams(),
+    setupOwnTypes(status, settings["upload.virus_scan"]),
+    // Bereiche lesen/ändern braucht admin.rooms; ohne dieses Recht wird der Block nicht angezeigt
+    me.user.permissions.includes("admin.rooms") ? setupApplyRoomStyles() : null,
+  ]);
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

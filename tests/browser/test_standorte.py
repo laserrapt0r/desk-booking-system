@@ -149,7 +149,7 @@ def test_buchen_in_ortszeit(oeffne, admin, suffix, aufraeumen, zone):
     assert ort
 
 
-def test_land_der_installation(oeffne, admin):
+def test_land_der_installation(oeffne, admin, feiertage_allein):
     page = oeffne(admin, "/admin/einstellungen.html")
     def speichern():
         page.get_by_role("button", name="Einstellungen speichern").click()

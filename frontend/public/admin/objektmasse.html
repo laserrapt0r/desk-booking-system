@@ -23,6 +23,7 @@
           angewendet, bestehende Objekte bleiben unverändert) und <strong>Mouseover</strong>
           (Standardverhalten: Tooltip mit dem Objektnamen im Buchungsplan; im Editor
           je Objekt übersteuerbar).</p>
+        <p><a href="#own-heading">Eigene Objekte</a></p>
         <div class="table-wrap">
           <table id="object-sizes-table">
             <thead>
@@ -50,6 +51,67 @@
         </div>
         <button type="submit">Speichern</button>
         <button type="button" class="secondary" id="sizes-reset">Auf Standardwerte zurücksetzen</button>
+      </div>
+    </form>
+    <form id="own-form">
+      <div class="card">
+        <h2 id="own-heading">Eigene Objekte</h2>
+        <p class="hint">Hier angelegte Objektarten stehen im grafischen Editor unter „Eigene Objekte“ und erscheinen im
+          Buchungsplan wie die mitgelieferten. Ohne Bild wird eine Farbfläche mit dem Namen gezeichnet.</p>
+        <p id="own-empty" hidden>Noch keine eigenen Objektarten.</p>
+        <div class="table-wrap" id="own-table" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Bild</th>
+                <th scope="col">Name</th>
+                <th scope="col">Maße (cm)</th>
+                <th scope="col">Mouseover im Buchungsplan</th>
+                <th scope="col">Darf überlappen</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="own-body"></tbody>
+          </table>
+        </div>
+        <h3 id="own-title">Neue Objektart anlegen</h3>
+        <div class="field">
+          <label for="own-name">Name</label>
+          <input type="text" id="own-name" maxlength="100" required>
+        </div>
+        <div class="field">
+          <label for="own-w">Länge (cm)</label>
+          <input type="number" id="own-w" min="1" max="2000" step="1" value="100" class="w-6" required>
+        </div>
+        <div class="field">
+          <label for="own-h">Breite/Tiefe (cm)</label>
+          <input type="number" id="own-h" min="1" max="2000" step="1" value="100" class="w-6" required>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="own-hover" checked>
+          <label for="own-hover">Mouseover im Buchungsplan <span class="hint">(zeigt den Namen; im Editor je Objekt übersteuerbar)</span></label>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="own-furniture">
+          <label for="own-furniture">Einrichtung: darf Tische und andere Einrichtung nicht überlappen
+            <span class="hint">(gilt sofort in allen Plänen; vorhandene Überlappungen sind vor dem nächsten Speichern im Editor zu beheben)</span></label>
+        </div>
+        <div class="field">
+          <label for="own-color">Farbe der Fläche <span class="hint">(nur ohne Bild; gilt für neu eingefügte Objekte)</span></label>
+          <input type="color" id="own-color" value="#94a3b8">
+        </div>
+        <div class="field">
+          <label for="own-file">Bild <span class="hint">(freiwillig)</span></label>
+          <input type="file" id="own-file" aria-describedby="own-file-hint own-scan">
+          <p class="hint" id="own-file-hint">PNG, JPEG, GIF, WebP oder SVG bis 5 MB und 16 Megapixel, am besten eine Draufsicht oder ein Piktogramm auf
+            durchsichtigem Grund. Das Bild wird vollständig neu erzeugt und auf 512 Bildpunkte verkleinert, sein
+            Seitenverhältnis bleibt im Plan erhalten.</p>
+          <p class="hint" id="own-scan"></p>
+        </div>
+        <p><img id="own-preview" class="image-preview" alt="Derzeitiges Bild" hidden></p>
+        <button type="submit">Objektart speichern</button>
+        <button type="button" class="danger" id="own-image-remove" hidden>Bild entfernen</button>
+        <button type="button" class="secondary" id="own-reset" hidden>Abbrechen</button>
       </div>
     </form>
     <!-- Träger-Formular für den Parameterkatalog (Eingaben liegen per

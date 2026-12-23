@@ -101,6 +101,7 @@ class Driver:
 
     def add(self, obj_type):
         b = self.ev(f"(() => {{ const el = document.querySelector('[data-add={obj_type}]');"
+                    f" el.closest('details').open = true;"
                     f" el.scrollIntoView({{block:'center'}});"
                     f" const r = el.getBoundingClientRect();"
                     f" return {{x: r.x + r.width/2, y: r.y + r.height/2}}; }})()")

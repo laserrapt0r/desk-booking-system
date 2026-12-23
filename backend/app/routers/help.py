@@ -12,15 +12,13 @@ Technische Betriebsdokumentation (Docker, Startpasswörter) ist bewusst NICHT ü
 die Anwendung abrufbar – sie liegt nur im Repository (docs/BETRIEB.md, docs/en/OPERATIONS.md).
 """
 import os
-import re
 
-import markdown
-from markdown.preprocessors import Preprocessor
 from fastapi import APIRouter, Depends, HTTPException
 
 from .. import config
 from ..deps import get_current_user
 from ..i18n import SOURCE, current_language, tr
+from ..markdown_view import render_markdown
 from ..models import User
 
 router = APIRouter(prefix="/api/help")
@@ -91,36 +89,3 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
         text = fh.read()
     note = f'<p lang="{language}"><strong>{hint}</strong></p>\n' if hint else ""
     return {"key": key, "title": tr(title), "lang": doc_language, "html": note + render_markdown(text)}
-
-
-class _ListAfterParagraph(Preprocessor):
-    """Eine Liste direkt nach einer Textzeile beginnt wie auf GitHub eine Liste; das Paket verlangt sonst eine
-    Leerzeile davor. Läuft nach fenced_code: Codeblöcke sind dann schon ausgelagert."""
-
-    def run(self, lines: list[str]) -> list[str]:
-        result, in_text = [], False
-        for line in lines:
-            is_item = re.match(r"([-*]|1\.) ", line)  # umbrochenes "24. Dezember" bleibt Text
-            if is_item and in_text:
-                result.append("")
-            if is_item or not line.strip():
-                in_text = False
-            elif not result or not result[-1].strip():
-                in_text = not line[0].isspace()
-            result.append(line)
-        return result
-
-
-def render_markdown(text: str) -> str:
-    """Markdown → HTML OHNE rohes HTML: Eingebettete HTML-Blöcke und -Tags aus
-    den Dokumenten werden als Text ausgegeben (escaped), nicht interpretiert –
-    das Ergebnis landet per innerHTML im Hilfe-Viewer."""
-    md = markdown.Markdown(
-        extensions=["tables", "fenced_code", "toc", "sane_lists"], output_format="html",
-        tab_length=3,  # Unterlisten zu "1. " sind in den Dokumenten drei Zeichen eingerückt
-    )
-    md.preprocessors.register(_ListAfterParagraph(md), "list_after_paragraph", 20)
-    md.preprocessors.deregister("html_block")
-    md.inlinePatterns.deregister("html")
-    # Verweise auf andere Dateien des Projekts führen in der Anwendung ins Leere: nur der Text bleibt
-    return re.sub(r'<a href="(?!https?:|mailto:|[#/])[^"]*"[^>]*>(.*?)</a>', r"\1", md.convert(text), flags=re.S)

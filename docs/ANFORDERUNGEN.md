@@ -1,6 +1,6 @@
 # Anforderungsspezifikation – „Shared-Desk-Buchung"
 
-**Stand:** Version 0.28.0 (Dezember 2026) · erste Fassung vom 03.07.2026, seither mit jeder Version fortgeschrieben
+**Stand:** Version 0.29.0 (Dezember 2026) · erste Fassung vom 03.07.2026, seither mit jeder Version fortgeschrieben
 
 ## 1. Zielsetzung
 
@@ -393,6 +393,16 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | V27-01 | **Große Anfragen** werden vor der Auswertung abgewiesen: ohne Anmeldung ab 64 KB, mit Anmeldung ab 1 MB. Ausgenommen sind Screenshots zu Fehlermeldungen und die Administration |
 | V28-01 | **Optionale Funktionen** wie Featurewünsche sind nach Installation und Update **ausgeschaltet** und werden je Rolle freigeschaltet (siehe FB-02) |
 | V28-02 | Zehn Minuten vor dem **Ende der Sitzung** (12 h) erscheint ein Hinweis; nach einer Neuanmeldung in einem anderen Tab geht die Arbeit ohne Verlust weiter |
+
+## 29. Erweiterungen Version 0.29
+
+| Nr. | Anforderung |
+|-----|-------------|
+| V29-01 | **Eigene Objektarten** für den Raumplan: Name, Maße, Mouseover, Überlappungsregel, Farbe oder Bild. Verwendete Arten sind nicht löschbar; Export und Import nehmen sie mit |
+| V29-02 | **Hochgeladene Bilder** (Logo, eigene Objekte) werden aus ihren Bildpunkten neu erzeugt. Ist ein **Virenscanner** eingerichtet, wird ohne dessen Freigabe nichts angenommen, auch keine Screenshots |
+| V29-03 | **Logo** links oder rechts in der Kopfzeile; der vorgegebene **Name der Anwendung** folgt der Sprache der Person |
+| V29-04 | **Impressum und Datenschutzerklärung** in der Fußzeile, auch ohne Anmeldung: als externer Link oder als Text je Sprache |
+| V29-05 | Weitere **Sicherheitszeichen und Piktogramme** (gemeinfrei oder CC0); die Legende zeigt nur, was im Bereich vorkommt |
 
 ## 11. Abgrenzung (nicht gefordert)
 

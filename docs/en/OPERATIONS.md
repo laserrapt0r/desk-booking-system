@@ -33,6 +33,7 @@ The application is then available at **http://localhost:8080**.
 | `TIMEZONE` | Optional: time zone of the installation, e.g. `Europe/Paris`; empty = `Europe/Berlin` |
 | `PUBLIC_BASE_URL` | Optional: public address of the application, e.g. `https://booking.example.com` – fallback if no **Base URL** (`app.base_url`) is set under *Administration*. Needed for links in emails (forgotten password) |
 | `TRUSTED_PROXY` | Optional: address of an upstream HTTPS proxy (see [3.2](#32-https--production)); empty = none |
+| `COMPOSE_PROFILES`, `CLAMAV_HOST` | Optional: virus scanner for uploaded images (see [3.6](#36-virus-scanner-for-uploaded-images)); empty = none |
 | `HTTP_BIND` | Optional: port, or address and port, on the server, e.g. `127.0.0.1:8080`; empty = `8080` |
 
 Put values containing `$` or `#` in single quotes (`'a$b#c'`), otherwise Docker Compose alters
@@ -71,8 +72,9 @@ them in the room editor under *Administration*.
 | Container | Purpose | Persistence (bind mounts to the host) |
 |-----------|---------|---------------------------------------|
 | `frontend` | nginx: static web app + reverse proxy `/api`, `/auth` → backend | – |
-| `backend` | FastAPI (Python 3.12): REST API, authentication, background jobs | `./data/app` (`/data`: keytab, mail certificate, screenshots) including **logs** in `./data/app/logs/backend.log` (rotated) |
+| `backend` | FastAPI (Python 3.12): REST API, authentication, background jobs | `./data/app` (`/data`: keytab, mail certificate, logo, screenshots) including **logs** in `./data/app/logs/backend.log` (rotated) |
 | `db` | PostgreSQL 16 | `./data/db` (the complete database files) |
+| `clamav` | virus scanner, only if switched on ([3.6](#36-virus-scanner-for-uploaded-images)) | `./data/clamav` (signatures, no backup needed) |
 
 Only the frontend port (8080) is exposed. The **database is persistent**: all data is stored
 outside the containers in the project directory under `./data/` and survives
@@ -94,7 +96,7 @@ docker compose up -d --build backend                     # update the backend
 
 ### 3.1 Backup
 
-Back up **three** things: the database, `./data/app` (keytab, certificates, screenshots, logs)
+Back up **three** things: the database, `./data/app` (keytab, certificates, logo, screenshots, logs)
 and `.env`. While the system is running:
 
 ```bash
@@ -286,6 +288,35 @@ The backend log is available through `docker compose logs backend` and in
 | SSO returns "400 Bad Request" for some people | Large Kerberos ticket: increase the upstream proxy's header buffers ([3.3](#33-kerberos-sso-server-side)) |
 | AD "unavailable" (503) | The AD server did not respond in time ([3.2](#32-https--production)) |
 | "Das Datenverzeichnis /data ist NICHT beschreibbar" ("the data directory /data is NOT writable") or "WARNUNG: /data konnte nicht angepasst werden" ("WARNING: /data could not be adjusted") in the backend log | Fix the file permissions ([5a](#5a-file-permissions-of-the-data-directory)) |
+| Uploading an image reports "The virus scanner cannot be reached" | The scanner is still downloading signatures after its first start, is not running, or `CLAMAV_HOST` is wrong ([3.6](#36-virus-scanner-for-uploaded-images)) |
+
+### 3.6 Virus scanner for uploaded images
+
+The server always rebuilds the logo and the images of custom objects from their pixels, so malicious code in the file is
+not carried over. In addition, the virus scanner **ClamAV** can be switched on as a separate container. It is off
+because it permanently needs around 1.5 GB of memory, and up to 3 GB while updating its signatures. In `.env`:
+
+```
+COMPOSE_PROFILES=virenscan
+CLAMAV_HOST=clamav:3310
+```
+
+```bash
+docker compose up -d
+docker compose logs -f clamav      # on first start it downloads the signatures, which takes a few minutes
+```
+
+When you update the application (section 5b), `docker compose pull --ignore-buildable` also renews the scanner. To switch it
+off, run `docker compose rm -sf clamav`, then remove both lines from `.env` and run `docker compose up -d`.
+
+The container updates the signatures itself and needs internet access for this (`database.clamav.net`). An existing
+`clamd` in your own network works too: only set `CLAMAV_HOST=name:port`, without the profile. The connection is not
+encrypted and belongs in a trusted network.
+
+If `CLAMAV_HOST` is set, the application accepts **no** images without a scan result, not even during a room import.
+Detections appear as "Upload abgelehnt" ("upload rejected") in the backend log. The administration shows whether a
+scanner is set up under *Booking & system*, next to the logo, and under *Objects*. Screenshots attached to bug reports are scanned as well. SVG files never reach the
+server: the browser draws them into a PNG before uploading, and only that PNG is scanned and accepted.
 
 ## 3a. Supply chain security (dependencies)
 
@@ -359,7 +390,7 @@ only way back to an older version is a backup, so make one before every update
 ([section 3.1](#31-backup)). Then:
 
 ```bash
-git pull && docker compose build --pull && docker compose up -d
+git pull && docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d
 ```
 
 Keep your own changes in `.env` or `docker-compose.override.yml`, not in `docker-compose.yml` –
@@ -383,5 +414,5 @@ the layer from its cache (use `--no-cache` to be certain).
 one is needed. The frontend deliberately uses no external JavaScript libraries (no npm).
 
 ```bash
-docker compose build --pull && docker compose up -d
+docker compose pull --ignore-buildable && docker compose build --pull && docker compose up -d
 ```

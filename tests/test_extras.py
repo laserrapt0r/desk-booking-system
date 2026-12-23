@@ -304,9 +304,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.28.0"
+    assert health["version"] == "0.29.0"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.28.0"
+    assert me["app_version"] == "0.29.0"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
@@ -596,7 +596,7 @@ def test_settings_export_import_roundtrip(admin):
     data = export.json()
     assert data["format"] == "shared-desk-buchung/settings"
     assert "ldap.bind_password" not in data["settings"]  # Geheimnisse nicht exportieren
-    assert data["settings"]["app.name"]
+    assert "app.name" in data["settings"]
 
     data["settings"]["booking.horizon_days"] = 21
     upload = io.BytesIO(json.dumps(data).encode())
@@ -613,7 +613,7 @@ def test_app_name_configurable(admin):
         assert admin.put("/api/admin/settings", json={"app.name": "Desk-Test"}).status_code == 200
         assert requests.get(f"{BASE}/api/health", timeout=10).json()["app"] == "Desk-Test"
     finally:
-        admin.put("/api/admin/settings", json={"app.name": "Shared-Desk-Buchung"})
+        admin.put("/api/admin/settings", json={"app.name": ""})
 
 
 # --- Feedback: Featurewünsche & Fehlermeldungen ----------------------------------------------

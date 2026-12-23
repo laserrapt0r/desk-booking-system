@@ -7,6 +7,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Table,
     Text,
@@ -135,6 +136,21 @@ class Location(Base):
         back_populates="location", cascade="all, delete-orphan", lazy="selectin",
         order_by="Floor.sort_order",
     )
+
+
+class ObjectType(Base):
+    """Eigene Objektart für den Raumplan (object_types.py)."""
+    __tablename__ = "object_types"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)  # Typ der Layout-Elemente: custom:…
+    name: Mapped[str] = mapped_column(String(100))
+    w: Mapped[int] = mapped_column(Integer)  # Zentimeter
+    h: Mapped[int] = mapped_column(Integer)
+    hover: Mapped[bool] = mapped_column(Boolean)
+    furniture: Mapped[bool] = mapped_column(Boolean)  # darf andere Einrichtung nicht überlappen
+    color: Mapped[str] = mapped_column(String(16))  # Fläche, solange kein Bild hinterlegt ist
+    image: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)  # PNG
+    image_hash: Mapped[str] = mapped_column(String(16), default="")
 
 
 class Floor(Base):
