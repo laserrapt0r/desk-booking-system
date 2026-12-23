@@ -90,6 +90,38 @@ def test_holidays_selectable(admin, normal_user):
         assert admin.put("/api/admin/settings", json={"holidays.active": before}).ok
 
 
+def test_custom_holidays(admin):
+    def store(*entries):
+        return admin.put("/api/admin/settings", json={"holidays.custom": list(entries)})
+
+    def shown(start, end):
+        return [(h["date"], h["name"]) for h in admin.get(f"/api/holidays?start={start}&end={end}").json()
+                if h["name"].startswith("X-")]
+
+    try:
+        assert store({"name": " X-Ferien ", "start": "2026-12-28", "end": "2027-01-02", "yearly": True},
+                     {"name": "X-Brücke", "start": "2027-05-07"},
+                     {"name": "X-Schalttag", "start": "2028-02-29", "yearly": True}).ok
+        assert admin.get("/api/admin/settings").json()["holidays.custom"][0] == {
+            "name": "X-Ferien", "start": "2026-12-28", "end": "2027-01-02", "yearly": True}
+        # Zeitraum über Neujahr, erst ab dem eingetragenen Jahr
+        assert shown("2026-01-01", "2026-12-27") == []
+        assert shown("2027-01-01", "2027-06-30") == [("2027-01-01", "X-Ferien"), ("2027-01-02", "X-Ferien"),
+                                                     ("2027-05-07", "X-Brücke")]
+        assert ("2030-01-02", "X-Ferien") in shown("2030-01-01", "2030-12-31")
+        assert shown("2028-02-28", "2029-03-01")[0] == ("2028-02-29", "X-Schalttag")
+        assert shown("2029-02-01", "2029-03-31") == []
+        for bad in ({}, {"name": "X"}, {"name": "", "start": "2027-01-01"}, {"name": "X", "start": "2027-02-30"},
+                    {"name": "X", "start": "2027-01-02", "end": "2027-01-01"}, {"name": "X", "start": 5},
+                    {"name": "X\nY", "start": "2027-01-01"}, {"name": "X" * 101, "start": "2027-01-01"},
+                    {"name": "X", "start": "2027-01-01", "end": "2028-01-01"}, "X"):
+            assert store(bad).status_code == 422, bad
+        assert store(*[{"name": "X", "start": "2027-01-01"}] * 201).status_code == 422
+        assert admin.put("/api/admin/settings", json={"holidays.custom": {}}).status_code == 422
+    finally:
+        assert store().ok
+
+
 def test_holidays_per_state(admin):
     """Anzahl gesetzlicher Feiertage, die im ganzen Land gelten."""
     catalog = admin.get("/api/admin/holidays").json()["holidays"]

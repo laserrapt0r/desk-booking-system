@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
-from .holidays import DEFAULT_ACTIVE
+from .holidays import DEFAULT_ACTIVE, check_custom
 from .locks import SETTINGS, advisory_lock
 from .models import Setting
 
@@ -35,6 +35,8 @@ DEFAULTS: dict[str, Any] = {
     "booking.history_enabled": False,    # Blick in die Vergangenheit
     # Im Kalender angezeigte Feiertage ({"schlüssel": bool}, Katalog: holidays.py)
     "holidays.active": DEFAULT_ACTIVE,
+    # Eigene Feiertage und freie Tage: [{"name", "start", "end", "yearly"}]
+    "holidays.custom": [],
     # Wer die Anwesenheitsliste sieht: all | permission (Recht presence.view) | off
     "presence.visibility": "all",
     # Sicherheit
@@ -381,6 +383,8 @@ def normalize(key: str, value: Any) -> Any:
             raise ValueError("Objekt (dict) erwartet")
         sanitizer = _DICT_SANITIZERS.get(key)
         return sanitizer(value) if sanitizer else dict(value)
+    if key == "holidays.custom":
+        return check_custom(value)
     return value
 
 

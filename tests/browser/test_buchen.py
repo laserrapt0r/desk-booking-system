@@ -164,6 +164,34 @@ def test_feiertage_auswaehlen(oeffne, admin):
         assert admin.put("/api/admin/settings", json={"holidays.active": vorher}).ok
 
 
+def test_eigene_feiertage(oeffne, admin):
+    tag = date(date.today().year + 1, 1, 1)
+    page = oeffne(admin, "/admin/einstellungen.html")
+
+    def speichern():
+        page.click("#settings-form button[type=submit]")
+        page.get_by_text("Einstellungen gespeichert.").wait_for()
+        page.wait_for_load_state("networkidle")
+
+    try:
+        page.click("#holiday-add")
+        zeile = page.locator(".holiday-row").last
+        zeile.get_by_label("Bezeichnung").fill("Haus <b>zu</b>")
+        zeile.get_by_label("Von").fill(tag.isoformat())
+        zeile.get_by_label("jährlich").check()
+        speichern()
+        page.goto("/", wait_until="networkidle")
+        page.evaluate("(t) => { const d = document.getElementById('booking-date'); d.max = ''; d.value = t; d.dispatchEvent(new Event('change')); }",
+                      tag.isoformat())
+        page.locator("#holiday-hint", has_text="Haus <b>zu</b>, Neujahr").wait_for()
+        page.goto("/admin/einstellungen.html", wait_until="networkidle")
+        page.get_by_role("button", name="Haus <b>zu</b> entfernen").click()
+        speichern()
+        assert admin.get("/api/admin/settings").json()["holidays.custom"] == []
+    finally:
+        admin.put("/api/admin/settings", json={"holidays.custom": []})
+
+
 def test_feiertage_auch_vergangen(oeffne, admin):
     page = oeffne(admin, pfad=None)
 

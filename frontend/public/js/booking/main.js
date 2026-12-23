@@ -21,7 +21,9 @@ export function loadHolidays(year) {
   if (!holidayYears.has(year)) {
     const request = api(`/api/holidays?start=${year}-01-01&end=${year}-12-31`)
       .then((entries) => {
-        for (const entry of entries) state.holidayMap[entry.date] = entry.name;
+        for (const { date, name } of entries) {
+          state.holidayMap[date] = state.holidayMap[date] ? `${state.holidayMap[date]}, ${name}` : name;
+        }
       })
       .catch(() => { holidayYears.delete(year); });  // Hinweis optional; beim nächsten Mal erneut versuchen
     holidayYears.set(year, request);

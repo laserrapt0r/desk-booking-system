@@ -4,6 +4,9 @@ sind an jedem Tag möglich."""
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import Any
+
+from .fields import check_single_line
 
 STATES = {
     "BW": "Baden-Württemberg", "BY": "Bayern", "BE": "Berlin", "BB": "Brandenburg",
@@ -100,7 +103,51 @@ def catalog() -> dict:
     }
 
 
-def holidays_between(start: date, end: date, active: dict[str, bool]) -> list[dict]:
-    days = sorted((h.day(year), h.name) for year in range(start.year, end.year + 1)
-                  for key, h in HOLIDAYS.items() if active.get(key))
-    return [{"date": day.isoformat(), "name": name} for day, name in days if start <= day <= end]
+MAX_CUSTOM = 200
+MAX_CUSTOM_DAYS = 100
+
+
+def check_custom(value: Any) -> list[dict]:
+    """Eigene Feiertage und freie Tage (Einstellung holidays.custom) prüfen und
+    vereinheitlichen: {"name", "start", "end", "yearly"}; ohne "end" ein einzelner Tag."""
+    if not isinstance(value, list) or not all(isinstance(entry, dict) for entry in value):
+        raise ValueError("Liste von Feiertagen erwartet")
+    if len(value) > MAX_CUSTOM:
+        raise ValueError(f"Höchstens {MAX_CUSTOM} eigene Feiertage")
+    result = []
+    for entry in value:
+        name = entry.get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+            raise ValueError("Jeder eigene Feiertag braucht eine Bezeichnung mit höchstens 100 Zeichen")
+        name = check_single_line(name.strip())
+        try:
+            start = date.fromisoformat(entry.get("start"))
+            end = date.fromisoformat(entry.get("end") or entry.get("start"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"„{name}“: Das Datum fehlt oder ist ungültig") from exc
+        if not (2000 <= start.year <= 2200 and start <= end < start + timedelta(days=MAX_CUSTOM_DAYS)):
+            raise ValueError(f"„{name}“: Das Ende muss auf den Beginn folgen, höchstens {MAX_CUSTOM_DAYS} Tage insgesamt")
+        result.append({"name": name, "start": start.isoformat(), "end": end.isoformat(),
+                       "yearly": entry.get("yearly") is True})
+    return sorted(result, key=lambda e: (e["start"], e["name"]))
+
+
+def _custom_days(entry: dict, start: date, end: date) -> list[date]:
+    first, last = date.fromisoformat(entry["start"]), date.fromisoformat(entry["end"])
+    # Jährliches gilt ab dem eingetragenen Jahr; ab dem Vorjahr suchen: Zeiträume über Neujahr
+    years = range(max(first.year, start.year - 1), end.year + 1) if entry["yearly"] else (first.year,)
+    days = []
+    for year in years:
+        try:
+            begin = first.replace(year=year)
+        except ValueError:  # 29. Februar gibt es in diesem Jahr nicht
+            continue
+        days += [begin + timedelta(days=n) for n in range((last - first).days + 1)]
+    return days
+
+
+def holidays_between(start: date, end: date, active: dict[str, bool], custom: list[dict]) -> list[dict]:
+    days = [(h.day(year), h.name) for year in range(start.year, end.year + 1)
+            for key, h in HOLIDAYS.items() if active.get(key)]
+    days += [(day, entry["name"]) for entry in custom for day in _custom_days(entry, start, end)]
+    return [{"date": day.isoformat(), "name": name} for day, name in sorted(set(days)) if start <= day <= end]

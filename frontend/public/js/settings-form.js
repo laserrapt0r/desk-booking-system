@@ -2,7 +2,8 @@
    Eingabefelder tragen data-key="<einstellungs-schlüssel>"; Werte werden geladen
    und beim Absenden als PUT /api/admin/settings gespeichert – nur die geänderten, damit
    ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat.
-   Kontrollkästchen mit zusätzlichem data-option bilden zusammen ein Objekt {option: bool}. */
+   Kontrollkästchen mit zusätzlichem data-option bilden zusammen ein Objekt {option: bool}.
+   Versteckte Felder mit data-json enthalten Listen; nach dem Füllen melden sie "filled". */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 
@@ -54,6 +55,10 @@ export function fillSettings(form, settings, only = null) {
     const { key, option } = input.dataset;
     const value = option ? settings[key]?.[option] : settings[key];
     if (input.type === "checkbox") input.checked = Boolean(value);
+    else if ("json" in input.dataset) {
+      input.value = JSON.stringify(value ?? []);
+      input.dispatchEvent(new Event("filled"));
+    }
     else if (value !== undefined) input.value = value;
   }
   const after = collectSettings(form);
@@ -68,6 +73,7 @@ export function collectSettings(form) {
   for (const input of form.querySelectorAll("[data-key]")) {
     const { key, option } = input.dataset;
     if (option) (payload[key] ??= {})[option] = input.checked;
+    else if ("json" in input.dataset) payload[key] = JSON.parse(input.value || "[]");
     else if (input.type === "checkbox") payload[key] = input.checked;
     else if (input.type === "number") payload[input.dataset.key] = Number(input.value);
     else payload[input.dataset.key] = input.value;

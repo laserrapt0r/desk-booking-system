@@ -39,9 +39,60 @@ async function buildHolidays() {
   });
 }
 
+/** Eigene Feiertage: Zeilen bearbeiten, das versteckte Feld trägt die Liste. */
+function setupCustomHolidays() {
+  const store = document.getElementById("holidays-custom");
+  const rows = document.getElementById("holidays-custom-rows");
+  const save = () => {
+    store.value = JSON.stringify([...rows.children].map((row) => {
+      const get = (name) => row.querySelector(`[name=${name}]`);
+      return {
+        name: get("name").value, start: get("start").value,
+        end: get("end").value || get("start").value, yearly: get("yearly").checked,
+      };
+    }));
+  };
+  const checkOrder = (row) => {
+    const end = row.querySelector("[name=end]");
+    end.min = row.querySelector("[name=start]").value;
+  };
+  const add = (entry = {}) => {
+    const row = document.createElement("div");
+    row.className = "holiday-row";
+    row.innerHTML = `
+      <label>Bezeichnung <input type="text" name="name" maxlength="100" required value="${escapeHtml(entry.name)}"></label>
+      <label>Von <input type="date" name="start" min="2000-01-01" max="2200-12-31" required value="${escapeHtml(entry.start)}"></label>
+      <label>Bis <input type="date" name="end" value="${escapeHtml(entry.end === entry.start ? "" : entry.end)}"></label>
+      <label class="inline"><input type="checkbox" name="yearly" ${entry.yearly ? "checked" : ""}> jährlich</label>
+      <button type="button" class="secondary small">Entfernen</button>`;
+    row.querySelector("button").setAttribute("aria-label", `${entry.name || "Neuen Feiertag"} entfernen`);
+    row.querySelector("button").addEventListener("click", () => {
+      row.remove();
+      save();
+      document.getElementById("holiday-add").focus();
+    });
+    checkOrder(row);
+    rows.append(row);
+    return row;
+  };
+  rows.addEventListener("input", (event) => {
+    checkOrder(event.target.closest(".holiday-row"));
+    save();
+  });
+  store.addEventListener("filled", () => {
+    rows.replaceChildren();
+    JSON.parse(store.value).forEach(add);
+  });
+  document.getElementById("holiday-add").addEventListener("click", () => {
+    add().querySelector("input").focus();
+    save();
+  });
+}
+
 async function init() {
   const me = await initAdmin("einstellungen", "admin.settings");
   const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays()]);
+  setupCustomHolidays();
   bindSettingsForm(document.getElementById("settings-form"), settings, status);
   if (lockSecurityFields(document.getElementById("settings-form"), me)) {
     showStatus(status, `Basis-URL und Cookie-Schutz sind schreibgeschützt. ${FULL_ADMIN_HINT}`, "info");

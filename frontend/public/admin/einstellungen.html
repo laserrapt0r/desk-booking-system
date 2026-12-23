@@ -114,6 +114,14 @@
           <legend>Nur in einzelnen Ländern oder Orten</legend>
           <div class="grid cols-3" id="holidays-regional"></div>
         </fieldset>
+        <fieldset>
+          <legend>Eigene Feiertage und freie Tage</legend>
+          <p class="hint">Zum Beispiel Heiligabend, Brückentage oder Betriebsferien. „Bis“ nur bei mehreren Tagen
+            ausfüllen; Jährliches wiederholt sich ab dem eingetragenen Jahr am selben Datum.</p>
+          <input type="hidden" id="holidays-custom" data-key="holidays.custom" data-json>
+          <div id="holidays-custom-rows"></div>
+          <button type="button" id="holiday-add" class="secondary small">Feiertag hinzufügen</button>
+        </fieldset>
       </div>
       <button type="submit">Einstellungen speichern</button>
       <p class="hint">Die voreingestellten Maße der Editor-Objekte finden Sie unter
