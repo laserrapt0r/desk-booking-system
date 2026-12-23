@@ -109,7 +109,7 @@ andere Rolle hat, kommt sie bei der Anmeldung nicht zurück.
 
 Unter *Standorte* bilden Sie die Gebäudestruktur ab: **Standorte** (optional mit
 Adresse, Standardname „Standort") enthalten **Stockwerke** (frei benennbar, Standardname
-„Stockwerk"). Reihenfolgen ändern Sie mit den Pfeil-Schaltflächen. Die Zuordnung eines
+„Stockwerk", je Standort eindeutig). Reihenfolgen ändern Sie mit den Pfeil-Schaltflächen. Die Zuordnung eines
 Gangs zu einem Stockwerk und seine Reihenfolge legen Sie unter *Bereiche* fest; die
 Buchungsseite sortiert die Bereiche entsprechend (Standort · Stockwerk – Gang).
 

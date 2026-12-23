@@ -187,8 +187,8 @@ export function showWallEditor(item, index, { focus = true } = {}) {
     if (event.key === "Escape") { closeWallEditor(); render(); }
   };
   const mid = worldToScreen(midPt(a, b));
-  wallEditorEl.style.left = `${Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
-  wallEditorEl.style.top = `${Math.max(4, mid.y + 12)}px`;
+  wallEditorEl.style.left = `${window.scrollX + Math.max(4, Math.min(mid.x + 12, window.innerWidth - 180))}px`;
+  wallEditorEl.style.top = `${window.scrollY + Math.max(4, mid.y + 12)}px`;
   wallEditorEl.hidden = false;
   if (!focus) return;
   input.focus();
@@ -299,7 +299,7 @@ export function showCornerEditor(item, index) {
     refresh();
   };
   const screen = worldToScreen(points[index]);
-  cornerEditorEl.style.left = `${Math.max(4, Math.min(screen.x + 14, window.innerWidth - 300))}px`;
-  cornerEditorEl.style.top = `${Math.max(4, screen.y + 14)}px`;
+  cornerEditorEl.style.left = `${window.scrollX + Math.max(4, Math.min(screen.x + 14, window.innerWidth - 300))}px`;
+  cornerEditorEl.style.top = `${window.scrollY + Math.max(4, screen.y + 14)}px`;
   cornerEditorEl.hidden = false;
 }

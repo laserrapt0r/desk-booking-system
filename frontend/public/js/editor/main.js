@@ -37,10 +37,9 @@ import { deleteSelected, hasPendingPropEdit, select, trackPropEdits } from "./se
 import { GRID, announce, markDirty, state, status } from "./state.js";
 import { pushUndo, snapshotState, undo } from "./undo.js";
 
-export function isEditingText() {
-  const active = document.activeElement;
-  return active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT");
-}
+/** Gehören Tasten gerade einem Eingabefeld? Kontrollkästchen und Farbfelder kennen weder Entf noch Strg+Z. */
+export const isEditingText = () => Boolean(document.activeElement?.matches(
+  "input:not([type=checkbox], [type=color]), textarea, select"));
 
 // Pfeiltasten: Schritte kurz hintereinander (gehaltene Taste) bilden EINEN
 // Undo-Schritt; Tastendrücke ohne Wirkung (ungültige Lage) keinen.
@@ -157,7 +156,7 @@ export async function init() {
   svg.addEventListener("pointerdown", (event) => {
     const before = state.changeSeq;
     const handle = [...svg.querySelectorAll(".handle")].indexOf(event.target);
-    if (isEditingText()) document.activeElement.blur();
+    if (document.activeElement?.matches("input, textarea, select")) document.activeElement.blur();
     state.selectedWallIndex = null;
     hideWallEditor();  // ein Klick auf eine Wand öffnet das Längenfeld neu
     if (handle < 0 || state.changeSeq === before) return;

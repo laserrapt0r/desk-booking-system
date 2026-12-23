@@ -411,14 +411,13 @@ def _match_twins(db: Session, parsed: ExportFile, twins: set[str]) -> dict[int, 
     matched: dict[int, Location] = {}
     place = ("country", "region", "timezone")
     for fields, with_rooms in ((("address", *place), True), (("address", *place), False), ((), True), (place, False), ((), False)):
-        for index, known in enumerate(parsed.locations):
-            if known.name not in twins or index in matched:
-                continue
-            fitting = [loc for loc in free if loc.name == known.name and (here[index, loc.id] or not with_rooms)
-                       and all(getattr(loc, f) == getattr(known, f) for f in fields)]
-            if fitting:
-                matched[index] = max(fitting, key=lambda loc: here[index, loc.id])
-                free.remove(matched[index])
+        pairs = [(index, loc) for index, known in enumerate(parsed.locations) for loc in free
+                 if index not in matched and loc.name == known.name and (here[index, loc.id] or not with_rooms)
+                 and all(getattr(loc, f) == getattr(known, f) for f in fields)]
+        for index, loc in sorted(pairs, key=lambda pair: -here[pair[0], pair[1].id]):  # die meisten Bereiche zuerst
+            if index not in matched and loc in free:
+                matched[index] = loc
+                free.remove(loc)
     return matched
 
 
@@ -451,7 +450,7 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
     if location is None:
         location = _create_location(db, details.get(location_name) or ExportLocation(name=location_name))
     floor = db.scalar(
-        select(Floor).where(Floor.location_id == location.id, Floor.name == wanted_floor)
+        select(Floor).where(Floor.location_id == location.id, Floor.name == wanted_floor).order_by(Floor.id).limit(1)
     )
     if floor is None and not floor_name:
         floor = db.scalar(select(Floor).where(Floor.location_id == location.id, Floor.name == "Stockwerk"))
@@ -465,9 +464,11 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
 
 
 def _where(error: dict) -> str:
-    """Meldung samt Stelle in der Datei, z. B. „rooms.3.desks.12: w: …“ (gezählt ab 0 wie in JSON)."""
-    path = ".".join(str(part) for part in error["loc"][:-1])
-    return f"{path}: {german_message(error)}" if path else german_message(error)
+    """Meldung samt Stelle in der Datei, z. B. „rooms.3.desks.12.w: …“ (gezählt ab 0 wie in JSON)."""
+    # Bei mehreren zulässigen Arten hängt Pydantic die Bezeichnung der Art an, z. B. "literal['room', …]"
+    path = ".".join(str(part) for part in error["loc"] if not re.search(r"\W", str(part)))
+    message = german_message({**error, "loc": ()})
+    return f"{path}: {message}" if path else message
 
 
 def import_rooms(db: Session, data: dict) -> dict:
@@ -542,6 +543,9 @@ def import_rooms(db: Session, data: dict) -> dict:
     ambiguous = {r.location for r in parsed.rooms if r.location in twins and r.location_ref is None}
     warnings += [tr("Die Datei enthält mehrere Standorte namens '{location}'. Bitte die Zuordnung der Bereiche prüfen.",
                     location=name) for name in sorted(ambiguous)]
+    warnings += [tr("Der Standort '{location}' enthält in der Datei mehrere Stockwerke namens '{floor}'. Bitte die Zuordnung der Bereiche prüfen.",
+                    location=loc.name, floor=name)
+                 for loc in parsed.locations for name, n in Counter(f.name for f in loc.floors).items() if n > 1]
 
     cancellations: list[str] = []
 

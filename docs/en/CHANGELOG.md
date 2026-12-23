@@ -14,8 +14,11 @@ startup from any older version.
   often.
 
 ### Fixed
-- **Floor plan:** long desk names, people's names and states stay on their desk, and long room names avoid desks. "Show on
+- **Floor plan:** long desk names, people's names and states shrink instead of running onto the next desk, and long room names avoid desks. "Show on
   floor plan" always brings the desk into view. The legend is printed in colour again.
+- **Object sizes** were cut off on narrow screens ("14" instead of "140").
+- **The browser's "Back" button** shows the current state on the home page and in the booking lists instead of bookings
+  cancelled in the meantime.
 - **Room import** reports where a faulty file is wrong and which rule applies, in your own language; an overlong site name
   no longer causes a server error.
 - **People search** no longer offers AD accounts that are deactivated in the application.
@@ -26,9 +29,13 @@ startup from any older version.
   after an address was changed.
 - **Floor plan editor:** desks standing flush can be rotated by 45° and saved afterwards. The wall length field closes
   when corners are added or removed. The angle field stays open while you type.
+  Both fields stay at their wall when the page scrolls. Ctrl+Z and Delete also work after clicking a checkbox.
 - **History view:** the booking dialog no longer offers booking for past days.
 - **Windows sign-in (SSO)** leads to the page that was originally opened.
+- **Logo on the right** is also on the right on phones.
 - **Logo:** a selected logo is no longer lost if the language is changed in the same save.
+- **Floors** of a site now need different names, because export and import identify them by name. Existing identical names
+  are kept; the import points them out.
 - **Home page:** two reservations released in quick succession no longer reappear in the list.
 - **Legal notice and privacy policy:** email addresses written as `<name@example.com>` become links.
 - **Access log** of the frontend container follows the configured time zone.

@@ -422,7 +422,7 @@ dialog h2 { margin-top: 0; }
 .style-flag { display: inline-flex; align-items: center; gap: 0.15rem; margin: 0; }
 .style-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
 .style-row-label { min-width: 6.5rem; font-size: 0.85rem; color: var(--text-muted); }
-.w-4 { width: 4rem; }
+input.w-4 { width: 4rem; }
 
 /* Zwischenüberschrift im Eigenschaften-Panel (z. B. Schriftbild) */
 .props-subheading {
@@ -448,7 +448,7 @@ dialog h2 { margin-top: 0; }
 #rotate-indicator[hidden] { display: none; }
 
 #wall-editor {
-  position: fixed;
+  position: absolute;  /* scrollt mit dem Plan mit */
   z-index: 70;
   display: flex;
   align-items: center;
@@ -463,7 +463,7 @@ dialog h2 { margin-top: 0; }
 #wall-editor input { width: 5.5rem; }
 
 #corner-editor {
-  position: fixed;
+  position: absolute;
   z-index: 70;
   display: flex;
   align-items: center;
@@ -579,10 +579,10 @@ dialog h2 { margin-top: 0; }
 .mb-0 { margin-bottom: 0; }
 .mt-06-only { margin: 0.6rem 0 0; }
 .w-full { width: 100%; }
-.w-6 { width: 6rem; }
-.w-65 { width: 6.5rem; }
-.w-10 { width: 10rem; }
-.w-14 { width: 14rem; }
+input.w-6 { width: 6rem; }
+input.w-65 { width: 6.5rem; }
+input.w-10 { width: 10rem; }
+input.w-14 { width: 14rem; }
 .w-auto { width: auto; }
 .text-center { text-align: center; }
 .block-label { display: block; font-weight: 600; }
@@ -702,6 +702,7 @@ footer.site {
   .site-inner { padding: 0.5rem 0.7rem; }
   main { padding: 0.9rem 0.7rem 2.5rem; }
   nav.main a { padding: 0.5rem 0.6rem; }
+  .site-logo { margin-left: auto; }
   .editor-layout { grid-template-columns: 1fr; }
   th, td { padding: 0.45rem 0.5rem; }
   input[type="text"], input[type="password"], input[type="email"], input[type="number"],

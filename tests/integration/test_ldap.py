@@ -264,6 +264,13 @@ def test_buchen_fuer_nie_angemeldete(einstellen, admin, konto, tisch):
     assert [b["id"] for b in meine] == [r.json()["id"]]
     eigene = c.post("/api/bookings", json={"desk_id": tisch[1], "date": in_tagen(4)})
     assert eigene.status_code == 201, eigene.text
+    # Nur in der Anwendung deaktiviert, im Verzeichnis noch aktiv: nicht mehr zur Auswahl anbieten
+    kennung = next(u["id"] for u in admin.get("/api/admin/users").json() if u["username"] == "nurbuchung@firma.test")
+    assert admin.put(f"/api/admin/users/{kennung}", json={"is_active": False}).ok
+    try:
+        assert admin.get("/api/users/search?q=nurbuchung").json() == []
+    finally:
+        assert admin.put(f"/api/admin/users/{kennung}", json={"is_active": True}).ok
 
 
 def _import_mit(admin, tisch, name):

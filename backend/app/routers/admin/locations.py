@@ -150,11 +150,18 @@ def delete_location(location_id: int, db: Session = Depends(get_db),
     return {"ok": True}
 
 
+def _check_floor_name(db: Session, location_id: int, name: str) -> None:
+    """Export und Import erkennen ein Stockwerk an seinem Namen: je Standort eindeutig."""
+    if db.scalar(select(Floor.id).where(Floor.location_id == location_id, Floor.name == name).limit(1)):
+        raise HTTPException(status_code=409, detail=tr("Das Stockwerk '{name}' gibt es an diesem Standort schon.", name=name))
+
+
 @router.post("/floors", status_code=201)
 def create_floor(payload: FloorPayload, db: Session = Depends(get_db),
                  _: User = Depends(require_perms("admin.rooms"))):
-    if db.get(Location, payload.location_id) is None:
+    if db.get(Location, payload.location_id, with_for_update={"key_share": True}) is None:
         raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
+    _check_floor_name(db, payload.location_id, payload.name)
     floor = Floor(**payload.model_dump())
     db.add(floor)
     db.flush()
@@ -170,6 +177,9 @@ def update_floor(floor_id: int, payload: FloorUpdate, db: Session = Depends(get_
     if "location_id" in payload.model_fields_set and (
             payload.location_id is None or db.get(Location, payload.location_id) is None):
         raise HTTPException(status_code=404, detail=tr("Standort nicht gefunden."))
+    wanted = {"location_id": floor.location_id, "name": floor.name, **payload.model_dump(exclude_unset=True)}
+    if (wanted["location_id"], wanted["name"]) != (floor.location_id, floor.name):  # Altbestand bleibt bearbeitbar
+        _check_floor_name(db, wanted["location_id"], wanted["name"])
     _apply(floor, payload)
     return {"ok": True}
 

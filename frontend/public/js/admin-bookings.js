@@ -151,6 +151,7 @@ async function init() {
     row.focus();
   });
   setupOccupancy(today);
+  window.addEventListener("restored", guard(() => load({ keepShown: true }), status));
   await Promise.all([load(), loadOccupancy()]);
 }
 

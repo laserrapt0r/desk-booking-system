@@ -12,7 +12,7 @@ import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
 import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updatePlanView, updateSymbolLegend, zoomPlanAt, panPlan } from "./plan.js";
-import { loadPresence, loadRoomNumbers, loadTodayBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
+import { loadPresence, loadRoomNumbers, loadTodayBookings, reloadBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
 import { roomZone, settings, state, status } from "./state.js";
 
 // Feiertage je Standort und Jahr nachladen – so gilt die Anzeige auch für beliebig weit
@@ -254,6 +254,7 @@ export async function init() {
   }
   renderRoomTabs();
   await loadAvailability();
+  window.addEventListener("restored", reloadBookings);
 }
 
 init().catch((err) => showStatus(status(), err.message, "error"));

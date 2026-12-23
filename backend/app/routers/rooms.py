@@ -128,8 +128,10 @@ def _parse_filters(db: Session, raw_filters: list[str]) -> tuple[list, list]:
     defs = {p.name: p for p in db.scalars(select(ParameterDefinition))}
     desk_filters, area_filters = [], []
     for raw in raw_filters:
-        # Namen dürfen selbst "=" enthalten
-        name, _, value = (raw, "", "") if raw.strip() in defs else raw.rpartition("=") if "=" in raw else (raw, "", "")
+        # Namen und Werte dürfen selbst "=" enthalten: der längste bekannte Name gilt
+        cuts = [raw, *(raw[:i] for i in range(len(raw) - 1, -1, -1) if raw[i] == "=")]
+        name = next((cut for cut in cuts if cut.strip() in defs), cuts[-1])
+        value = raw[len(name) + 1:]
         definition = defs.get(name.strip())
         if definition is None:
             raise HTTPException(status_code=422, detail=tr("Unbekannter Filter-Parameter: '{name}'", name=name))

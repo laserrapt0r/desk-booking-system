@@ -93,6 +93,7 @@ async function init() {
     clearStatus(status);
     await load();
   }, status));
+  window.addEventListener("restored", guard(load, status));
   await load();
 }
 

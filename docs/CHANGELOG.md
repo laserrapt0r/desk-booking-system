@@ -14,8 +14,11 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   Passwort angefordert wird.
 
 ### Behoben
-- **Raumplan:** Lange Tischnamen, Personennamen und Zustände bleiben auf ihrem Tisch, lange Zimmernamen weichen Tischen
+- **Raumplan:** Lange Tischnamen, Personennamen und Zustände werden verkleinert, statt auf den Nachbartisch zu laufen; lange Zimmernamen weichen Tischen
   aus. „Zum Raumplan“ zeigt den Tisch immer im Bild. Auf dem Ausdruck hat die Legende wieder Farben.
+- **Objektmaße** waren auf schmalen Bildschirmen abgeschnitten („14“ statt „140“).
+- **„Zurück“ im Browser** zeigt auf der Startseite und in den Buchungslisten den aktuellen Stand statt inzwischen
+  stornierter Buchungen.
 - **Raumimport** nennt bei fehlerhaften Dateien die Stelle und die Regel in der eigenen Sprache; ein zu langer Standortname
   führt nicht mehr zu einem Serverfehler.
 - **Personensuche** bietet in der Anwendung deaktivierte AD-Konten nicht mehr an.
@@ -26,9 +29,13 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
   keinen zusätzlichen Standort an.
 - **Raumeditor:** Bündig stehende Tische lassen sich um 45° drehen und danach speichern. Das Feld für die Wandlänge
   schließt sich, wenn Ecken hinzukommen oder wegfallen. Das Winkelfeld bleibt beim Tippen offen.
+  Beide Felder bleiben beim Scrollen an ihrer Wand. Strg+Z und Entf wirken auch nach dem Klick auf ein Kontrollkästchen.
 - **Vergangenheitsansicht:** Der Buchungsdialog bietet für vergangene Tage kein Buchen mehr an.
 - **Windows-Anmeldung (SSO)** führt zu der Seite, die ursprünglich aufgerufen wurde.
+- **Logo rechts** steht auch auf dem Handy rechts.
 - **Logo:** Ein ausgewähltes Logo geht nicht mehr verloren, wenn beim Speichern zugleich die Sprache geändert wird.
+- **Stockwerke** eines Standorts brauchen jetzt verschiedene Namen, weil Export und Import sie daran erkennen. Vorhandene
+  gleiche Namen bleiben; der Import weist darauf hin.
 - **Startseite:** Zwei schnell nacheinander freigegebene Reservierungen erscheinen nicht wieder in der Liste.
 - **Impressum und Datenschutzerklärung:** Mailadressen in der Form `<name@firma.de>` werden zu Links.
 - **Zugriffsprotokoll** des Frontend-Containers folgt der eingestellten Zeitzone.

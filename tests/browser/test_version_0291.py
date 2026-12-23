@@ -119,3 +119,45 @@ def test_lange_namen_bleiben_auf_dem_tisch(oeffne, admin, neuer_bereich):
     a = masse["raum"][0]
     for b in masse["tische"]:  # die Zimmerbeschriftung weicht aus
         assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] + 1 or b[3] <= a[1] + 1, (a, b)
+
+
+def test_masse_auf_dem_handy_lesbar(oeffne, admin):
+    page = oeffne(admin, "/admin/objektmasse.html")
+    for breite in (360, 768):
+        page.set_viewport_size({"width": breite, "height": 800})
+        assert page.locator("#obj-w-desk").evaluate("(e) => e.getBoundingClientRect().width") > 85
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_kontrollkaestchen_schluckt_keine_tasten(oeffne, admin, neuer_bereich):
+    page = editor(oeffne, admin, neuer_bereich([zimmer("a", 100, 100, 600, 400)], [tisch("T1", 200, 200)]))
+    klick(page, 600, 450)
+    page.locator("#prop-beamer").check()
+    page.keyboard.press("Control+z")
+    assert not page.evaluate("T.state.layout.elements.find((e) => e.id === 'z-a').beamer")
+
+
+def test_wandfeld_scrollt_mit(oeffne, admin, neuer_bereich):
+    page = editor(oeffne, admin, neuer_bereich([zimmer("a", 100, 100, 600, 400)]))
+    klick(page, 400, 450)
+    page.evaluate("""async () => {
+      const { showWallEditor } = await import("/js/editor/popups.js");
+      showWallEditor(T.state.layout.elements.find((e) => e.id === "z-a"), 0);
+    }""")
+    abstand = """() => document.getElementById("wall-editor").getBoundingClientRect().top
+      - document.getElementById("editor-svg").getBoundingClientRect().top"""
+    vorher = page.evaluate(abstand)
+    page.evaluate("window.scrollBy({ top: 120, behavior: 'instant' })")
+    page.evaluate(BILDWECHSEL)
+    assert page.locator("#wall-editor").is_visible() and abs(page.evaluate(abstand) - vorher) < 1
+
+
+def test_zurueck_zeigt_aktuellen_stand(oeffne, admin, neuer_bereich):
+    bereich = neuer_bereich(None, [tisch("T1", 150, 150)])
+    tag = (date.today() + timedelta(days=2)).isoformat()
+    page = oeffne(admin, "/meine-buchungen.html")
+    zeile = page.locator("#bookings-body tr", has_text=bereich["name"])
+    assert zeile.count() == 0
+    assert admin.post("/api/bookings", json={"desk_id": bereich["desks"][0]["id"], "date": tag, "full_day": True}).ok
+    page.evaluate("() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }")
+    zeile.wait_for()

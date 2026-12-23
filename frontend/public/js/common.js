@@ -74,10 +74,15 @@ window.addEventListener("pageshow", async (event) => {
     response = await fetch("/api/me").catch(() => null);
     if (response?.status >= 500) response = null;
     // Nicht neu laden: Ohne Server gingen Eingaben derselben Person verloren. OK versucht es erneut
-    if (!response) alert(t("Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen."));
+    if (!response) {
+      alert(t("Keine Verbindung zum Server. Bitte Netzwerkverbindung prüfen und erneut versuchen."));
+      await new Promise((resume) => { setTimeout(resume, 1500); });  // falls der Browser weitere Meldungen unterdrückt
+    }
   }
-  if (response.ok && (await response.json()).user.id === shownUser) document.documentElement.style.visibility = "";
-  else location.reload();
+  if (response.ok && (await response.json()).user.id === shownUser) {
+    document.documentElement.style.visibility = "";
+    window.dispatchEvent(new Event("restored"));  // Listen neu laden: Auf der anderen Seite kann storniert worden sein
+  } else location.reload();
 });
 
 // Alle Formulare sendet JavaScript. Ist eine Seite noch nicht fertig geladen, würde der Browser

@@ -102,7 +102,7 @@ come back when they sign in.
 ## 3a. Sites & floors
 
 Under *Sites* you set up the building structure: **sites** (with an optional address; default
-name "Site") contain **floors** (named as you like; default name "Floor"). Use the arrow
+name "Site") contain **floors** (named as you like; default name "Floor", unique within a site). Use the arrow
 buttons to change the order. You assign a corridor to a floor, and set its position in the
 order, under *Areas*; the booking page sorts the areas accordingly (site · floor – corridor).
 
