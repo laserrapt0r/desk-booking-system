@@ -203,6 +203,7 @@ def login(payload: LoginPayload, request: Request, response: Response, db: Sessi
 def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     security.destroy_session(db, request.cookies.get(config.SESSION_COOKIE))
     response.delete_cookie(config.SESSION_COOKIE, path="/")
+    response.delete_cookie(i18n.COOKIE, path="/")  # die nächste Person hat vielleicht eine andere
     return {"ok": True}
 
 
@@ -232,6 +233,8 @@ def _sso_page(status: int, message: str, negotiate: str | None = None) -> HTMLRe
 @router.get("/auth/sso")
 def sso(request: Request, db: Session = Depends(get_db)):
     """Kerberos-SSO per HTTP Negotiate (SPNEGO)."""
+    if request.cookies.get(i18n.COOKIE) not in i18n.LANGUAGES:  # direkt aufgerufen, ohne Anmeldeseite
+        i18n.set_language(i18n.default_language(db) or i18n.browser_language(request))
     try:
         return _sso_login(request, db)
     except HTTPException as exc:

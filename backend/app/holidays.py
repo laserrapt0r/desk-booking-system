@@ -151,16 +151,26 @@ def check_custom(value: Any) -> list[dict]:
 
 def _custom_days(entry: dict, start: date, end: date) -> list[date]:
     first, last = date.fromisoformat(entry["start"]), date.fromisoformat(entry["end"])
+    if not entry["yearly"]:
+        return [first + timedelta(days=n) for n in range((last - first).days + 1)]
     # Jährliches gilt ab dem eingetragenen Jahr; ab dem Vorjahr suchen: Zeiträume über Neujahr
-    years = range(max(first.year, start.year - 1), end.year + 1) if entry["yearly"] else (first.year,)
     days = []
-    for year in years:
-        try:
-            begin = first.replace(year=year)
-        except ValueError:  # 29. Februar gibt es in diesem Jahr nicht
-            continue
-        days += [begin + timedelta(days=n) for n in range((last - first).days + 1)]
+    for year in range(max(first.year, start.year - 1), end.year + 1):
+        # Ohne 29. Februar beginnt ein Zeitraum am 1. März bzw. endet am 28. Februar;
+        # der einzelne 29. Februar entfällt damit
+        begin = _in_year(first, year, date(year, 3, 1))
+        final, final_year = end, year + last.year - first.year
+        if final_year <= end.year:
+            final = min(end, _in_year(last, final_year, date(final_year, 2, 28)))
+        days += [begin + timedelta(days=n) for n in range((final - begin).days + 1)]
     return days
+
+
+def _in_year(day: date, year: int, no_leap_day: date) -> date:
+    try:
+        return day.replace(year=year)
+    except ValueError:
+        return no_leap_day
 
 
 def holidays_between(start: date, end: date, active: dict[str, bool], custom: list[dict]) -> list[dict]:

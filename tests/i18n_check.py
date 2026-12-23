@@ -106,6 +106,24 @@ def frontend_keys(known) -> dict[str, str]:
     return keys
 
 
+GERMAN = re.compile(r"[äöüßÄÖÜ]|\b(der|die|das|und|oder|nicht|für|mit|ist|wird|werden|bitte|keine?|alle|Uhr|Raum|Zimmer"
+                    r"|Buchung\w*|Bereich\w*|Schreibtisch\w*|Feiertag\w*|Fehler\w*|Datei)\b")
+
+
+def untranslated(names: set[str]) -> list[str]:
+    """Deutsche Texte im JavaScript, die nicht durch t() gehen (Kommentare zählen nicht)."""
+    found = []
+    for path in sorted(PUBLIC.rglob("*.js")):
+        text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), path.read_text("utf-8"), flags=re.S)
+        for number, line in enumerate(text.split("\n"), 1):
+            line = re.sub(r"(^|\s)//.*", "", line)
+            line = re.sub(r"(?<![\w.$])t\(\s*" + LITERAL, "", line)
+            for part in re.findall(r'"(?:[^"\\]|\\.)*"|`[^`]*`?|>[^<${]+<', line):
+                if GERMAN.search(part) and part.strip('"') not in names:
+                    found.append(f"Oberfläche: ohne t(): {path.name}:{number}: {part[:100]}")
+    return found
+
+
 def backend_keys() -> dict[str, str]:
     keys = {}
     for path in sorted(APP.rglob("*.py")):
@@ -142,7 +160,9 @@ def main() -> int:
     seed = (APP / "seed.py").read_text("utf-8")
     names = {key for key in front if key.startswith("name:") and f'"{key[5:]}"' in seed}
     problems = compare("Oberfläche", frontend_keys(front), front, names)
-    problems += compare("Server", backend_keys(), back, set())
+    rest = untranslated({key[5:] for key in names})
+    print("\n".join(rest), end="\n" if rest else "")
+    problems += len(rest) + compare("Server", backend_keys(), back, set())
     return int(problems > 0)
 
 

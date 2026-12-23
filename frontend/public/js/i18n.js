@@ -15,10 +15,11 @@ function cookieLanguage() {
   return code in LANGUAGES ? code : null;
 }
 
-/** Sprache des Kontos, der Installation oder des Browsers (der Server merkt sie im Cookie). */
+/** Sprache des Kontos, der Installation oder des Browsers (der Server merkt sie im Cookie).
+ *  Zeitgrenze: Bis zur Antwort steht die ganze Seite still. */
 async function resolveLanguage() {
   try {
-    const { language } = await (await fetch("/auth/language", { credentials: "same-origin" })).json();
+    const { language } = await (await fetch("/auth/language", { signal: AbortSignal.timeout(2000) })).json();
     return language in LANGUAGES ? language : "de";
   } catch {
     return "de";
@@ -28,7 +29,7 @@ async function resolveLanguage() {
 async function loadDictionary(code) {
   if (code === "de") return {};
   try {
-    return await (await fetch(`/lang/${code}.json`)).json();
+    return await (await fetch(`/lang/${code}.json`, { signal: AbortSignal.timeout(4000) })).json();
   } catch {
     return {};
   }
@@ -56,6 +57,12 @@ export const tName = (name) => dictionary[`name:${name}`] ?? name;
 /** Sprache bis zum Ende der Browser-Sitzung merken (Anmeldeseite). */
 export function chooseLanguage(code) {
   document.cookie = `${COOKIE}=${code}; path=/; samesite=lax`;
+  location.reload();
+}
+
+/** Gemerkte Sprache vergessen und neu ermitteln (Voreinstellung wurde geändert). */
+export function resetLanguage() {
+  document.cookie = `${COOKIE}=; path=/; max-age=0; samesite=lax`;
   location.reload();
 }
 

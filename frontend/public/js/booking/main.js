@@ -40,8 +40,9 @@ export async function updateHolidayHint() {
   await loadHolidays(date.slice(0, 4));
   if (el("booking-date").value !== date) return;  // inzwischen anderes Datum gewählt
   const name = state.holidayMap[date];
-  const note = date >= todayIso() ? " (Buchung trotzdem möglich)" : "";
-  hint.textContent = name ? `Feiertag: ${name}${note}` : "";
+  if (!name) return;
+  hint.textContent = date >= todayIso()
+    ? t("Feiertag: {name} (Buchung trotzdem möglich)", { name }) : t("Feiertag: {name}", { name });
 }
 
 /** Nächster Arbeitstag (Mo–Fr; heute zählt, Feiertage zählen als Arbeitstag). */

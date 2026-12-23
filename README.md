@@ -1,121 +1,125 @@
-# Shared-Desk-Buchung – Arbeitsplatzbuchung für Desk Sharing, selbst gehostet
+# Shared desk booking – self-hosted desk booking for hot desking
 
-**Open-Source-Buchungssystem für Schreibtische in Büros mit geteilten Arbeitsplätzen**
-(Desk Sharing, Hot Desking): Beschäftigte buchen ihren Platz im interaktiven Raumplan, die
-Verwaltung zeichnet Grundrisse im grafischen Editor. Läuft per Docker Compose auf dem
-eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder lokale Konten,
-Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche gibt
-es auf Deutsch und Englisch. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+**English** · [Deutsch](README.de.md)
 
-> **English:** Self-hosted, open-source desk booking system for shared offices, with interactive
-> floor plans and Active Directory login – see [README.en.md](README.en.md).
+**An open-source booking system for desks in shared offices** (desk sharing, hot desking):
+staff book their desk on an interactive floor plan, and administrators draw the floor plans in a
+graphical editor. It runs on your own server with Docker Compose and offers sign-in via Active
+Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a voluntary presence
+list and reminder emails. The user interface is available in German and English. Management
+summary: [feature overview](docs/FEATUREUEBERSICHT.md) (German).
 
-![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
+![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
 
-![Grafischer Raumeditor mit ausgewähltem Zimmer und Eigenschaften](docs/bilder/raumeditor.png)
+![Graphical floor plan editor with a selected room and its properties](docs/bilder/floor-plan-editor.png)
 
-## Architektur
+## Architecture
 
-| Container | Technik | Aufgabe |
-|-----------|---------|---------|
-| `frontend` | nginx + statische Web-App (HTML/CSS/JS, ES-Module) | Oberfläche, Reverse-Proxy auf die API |
-| `backend` | Python 3.12, FastAPI, SQLAlchemy | REST-API, Authentifizierung, Geschäftslogik |
-| `db` | PostgreSQL 16 (Open Source) | Datenhaltung |
+| Container | Technology | Purpose |
+|-----------|------------|---------|
+| `frontend` | nginx + static web app (HTML/CSS/JS, ES modules) | User interface, reverse proxy to the API |
+| `backend` | Python 3.12, FastAPI, SQLAlchemy | REST API, authentication, business logic |
+| `db` | PostgreSQL 16 (open source) | Data storage |
 
-## Schnellstart
+## Quick start
 
 ```bash
 git clone https://github.com/laserrapt0r/desk-booking-system.git
 cd desk-booking-system
-cp .env.example .env       # alle drei Passwörter/Schlüssel darin setzen!
+cp .env.example .env       # set all three passwords/keys in this file!
 docker compose up -d --build
 ```
 
-Anwendung: **http://localhost:8080** – Erstanmeldung und Betrieb:
-siehe [docs/BETRIEB.md](docs/BETRIEB.md) (Startpasswort, Backup, HTTPS, Kerberos).
+Application: **http://localhost:8080** – for the first sign-in and day-to-day operation, see
+[docs/en/INSTALLATION.md](docs/en/INSTALLATION.md) (initial password, backup, HTTPS, Kerberos).
 
-Bei Erstinbetriebnahme werden zwei Beispiel-Gänge („Gang 1", „Gang 2") angelegt –
-je 14 Zimmer entlang des Flurs (7 gegenüber 7) mit 2 oder 4 links/rechts
-gegenüberliegenden Schreibtischen (ohne Spinde in der Voreinstellung); anpassbar
-im grafischen Editor der Administration.
+Set `APP_LANGUAGE=en` in `.env` before the first start to get English sample data and English as
+the default language. The time zone is currently fixed to `Europe/Berlin`.
 
-## Dokumentation
+On first start, two sample corridors are created – each with 14 rooms along the corridor
+(7 facing 7) and 2 or 4 desks per room facing each other on the left and right (without lockers
+by default). You can change them in the graphical editor under *Administration*.
 
-- [Benutzerhandbuch](docs/BENUTZERHANDBUCH.md) – normale Benutzung (im System unter „Hilfe" für alle)
-- [Adminhandbuch](docs/ADMINHANDBUCH.md) – Administration in der Anwendung (im System nur für Admins)
-- [Betriebshandbuch](docs/BETRIEB.md) – technischer Betrieb (bewusst **nicht** in der Anwendung abrufbar)
-- Auf Englisch: [User guide](docs/en/USER_GUIDE.md) · [Installation and operation](docs/en/INSTALLATION.md)
-- [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
-- [Changelog](docs/CHANGELOG.md) · [Lizenzen der Fremdbestandteile](docs/LIZENZEN.md)
-- [Tests](tests/README.md) – über 300 automatische Tests (API, Anmeldung per LDAP/Kerberos, Browser)
+## Documentation
 
-## Wichtige Merkmale
+- [User guide](docs/en/USER_GUIDE.md) – everyday use (in the application under "Help", for everyone)
+- [Installation and operation](docs/en/INSTALLATION.md) – the essentials for running the system
+- [Administrator guide](docs/ADMINHANDBUCH.md) (German) – administration within the application (visible there to administrators only)
+- [Operations manual](docs/BETRIEB.md) (German) – full technical details (deliberately **not** available in the application)
+- [Requirements](docs/ANFORDERUNGEN.md) · [User stories](docs/USER_STORIES.md) · [Source code reference](docs/QUELLCODE_REFERENZ.md) (all German)
+- [Changelog](docs/CHANGELOG.md) · [Third-party licences](docs/LIZENZEN.md) (both German)
+- [Tests](tests/README.md) (German) – more than 300 automated tests (API, LDAP/Kerberos sign-in, browser)
 
-- Buchung tage- oder stundenweise über interaktiven, **zoombaren** Raumplan (SVG),
-  barrierefreie Listenansicht oder **filterbare Liste freier Zimmer** (z. B. höhenverstellbar,
-  mind. 2 Monitore)
-- Raumplan zeigt Zimmer entlang des Flurs, **Monitore auf den Tischen** und ein
-  **↕-Icon** für Höhenverstellbarkeit
-- „Meine Buchungen" mit Stornierung; Buchung für Dritte (AD-Nutzer oder Externe)
-- Grafischer Raumeditor: **freie Grundfläche in alle Richtungen** (Fläche passt sich
-  automatisch an), **Mausrad-Zoom + Pan per mittlerer Maustaste**, Zimmer mit
-  **Wandmaßen in Metern** (numerisch oder durch **Ziehen der Wände mit Snap-in**),
-  Flure **ums Eck** (Polylinie), Drag & Drop, **Rotations- und Größen-Griffe**,
-  **Entf-Taste und Undo (Strg+Z)**, Treppenhäuser/Türen/Fenster/Schränke/**Spinde**
-  mit frei wählbaren Farben, **Default-Maße konfigurierbar**, Platzierungsregeln
-  (Tische nur in Zimmern, keine Überlappung); JSON-Export/-Import
-- Administration für sämtliche Funktionen: Benutzer, Rollen/Rechte, AD-Gruppen-Mapping,
-  LDAP/Kerberos, Parameterkatalog, Buchungsregeln, Mailserver (inkl. Client-Zertifikat),
-  Erinnerungsmails
-- **Startseite**: heutige Reservierungen mit Freigabe; **Anwesenheitsliste** mit
-  An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
-  (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
-- **Kalender**: heute vorausgewählt (am Wochenende der Montag); gesetzliche Feiertage
-  sichtbar, je Bundesland oder einzeln wählbar; Horizont standardmäßig 4 Wochen
-- **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
-  Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**
-  (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie
-  Feuerlöscher/Defi/Erste-Hilfe-Icons im Editor
-- **Konten**: Passwort-vergessen per E-Mail, erzwungener Passwortwechsel beim nächsten
-  Login, konfigurierbare LDAP-Attribute (UID, Vor-/Nachname, Anzeigename, E-Mail)
-- **Feedback**: Featurewünsche mit 👍-Voting; Fehlermeldungen mit Screenshots und
-  Status-Workflow für Admins; Einstellungen als JSON exportier-/importierbar
-- Sicherheit: Argon2-Passworthashes, serverseitige Sessions (HttpOnly/SameSite), CSRF-Token,
-  ORM-Parametrisierung gegen SQL-Injection, strikte CSP, Brute-Force-Sperre;
-  **Privacy & Security by Default**
-- Auf Barrierefreiheit nach BITV 2.0 / WCAG 2.1 AA ausgelegt; responsive (Desktop + iOS-Smartphone)
+## Key features
 
-## Entwicklung
+- Book by the day or by the hour on an interactive, **zoomable** floor plan (SVG), in an
+  accessible list view or via a **filterable list of free rooms** (e.g. height-adjustable, at
+  least 2 monitors)
+- The floor plan shows the rooms along the corridor, the **monitors on the desks** and a
+  **↕ icon** for height-adjustable desks
+- "My bookings" with cancellation; booking for others (AD users or external people)
+- Graphical floor plan editor: **canvas that extends in all directions** (adapts
+  automatically), **mouse wheel zoom and panning with the middle mouse button**, rooms with
+  **wall lengths in metres** (typed in or set by **dragging the walls, with snapping**),
+  corridors that **go round corners** (polyline), drag and drop, **rotation and resize
+  handles**, **Delete key and undo (Ctrl+Z)**, stairwells/doors/windows/cupboards/**lockers** in
+  any colour, **configurable default dimensions**, placement rules (desks only in rooms, no
+  overlaps); JSON export/import
+- Administration of every feature: users, roles/permissions, AD group mapping, LDAP/Kerberos,
+  equipment catalogue, booking rules, mail server (including client certificates), reminder
+  emails
+- **Home page**: today's reservations with a release option; **presence list** for marking
+  yourself as in the office or not (optionally with room number); optional automatic presence
+  per booking (off by default, time selectable, reset at the end of the day – no history)
+- **Calendar**: today is preselected (Monday at weekends); German public holidays are shown,
+  selectable by federal state or individually, and you can add your own days off; booking horizon of 4 weeks by default
+- **Building structure**: sites (with address) → sortable floors → sortable corridors; meeting
+  tables (bookable or not), projectors per room, **assigned desks** (permanently allocated to
+  local/AD users), servers/copiers/stationery cupboards and fire extinguisher/defibrillator/
+  first-aid icons in the editor
+- **Accounts**: password reset by email, enforced password change at next sign-in, configurable
+  LDAP attributes (UID, first/last name, display name, email)
+- **Feedback**: feature requests with 👍 voting; bug reports with screenshots and a status
+  workflow for administrators; settings can be exported and imported as JSON
+- Security: Argon2 password hashes, server-side sessions (HttpOnly/SameSite), CSRF tokens, ORM
+  parameterisation against SQL injection, strict CSP, brute-force protection; **privacy and
+  security by default**
+- Designed for accessibility according to BITV 2.0 (the German accessibility regulation) and
+  WCAG 2.1 AA; responsive (desktop and iOS smartphones)
+
+## Development
 
 ```bash
-# Logs verfolgen
+# Follow the logs
 docker compose logs -f backend
 
-# Datenbank-Shell
+# Database shell
 docker compose exec db psql -U deskbooking deskbooking
 ```
 
-Die `.env` enthält Datenbank-Passwort, Secret-Key und das initiale Admin-Passwort.
+The `.env` file contains the database password, the secret key and the initial admin password.
 
-## KI-Hinweis
+## Note on AI
 
-Diese Software wurde mit Unterstützung von **künstlicher Intelligenz** entwickelt: Große
-Teile von Quellcode, Tests und Dokumentation hat Claude (Anthropic) nach Vorgaben des
-Projektinhabers erstellt und geprüft; die Beteiligung ist in der Git-Historie vermerkt.
-Automatische Tests und Sicherheitsprüfungen laufen bei jeder Änderung. KI-erzeugter Code
-kann trotzdem Fehler enthalten – vor dem Einsatz mit echten Daten bitte selbst prüfen.
+This software was developed with the help of **artificial intelligence**: large parts of the
+source code, tests and documentation were written and checked by Claude (Anthropic) to the
+project owner's specifications; its involvement is recorded in the Git history. Automated tests
+and security checks run on every change. AI-generated code can still contain errors – please
+carry out your own checks before using it with real data.
 
-Die **Anwendung selbst enthält keine KI-Funktionen** und sendet keine Daten an KI-Dienste.
+The **application itself contains no AI features** and sends no data to AI services.
 
-## Lizenz
+## Licence
 
-Dieses Projekt steht unter der [MIT-Lizenz](LICENSE): Nutzung, Änderung und Weitergabe sind
-frei, auch kommerziell, solange der Lizenztext erhalten bleibt. Es gibt keine Gewährleistung.
+This project is released under the [MIT License](LICENSE): you are free to use, modify and
+redistribute it, including commercially, as long as the licence text is retained. There is no
+warranty.
 
-Rettungs- und Brandschutzzeichen nach ISO 7010: Wikimedia Commons, von MaxxL, AnonMoos,
-M!dgard und Clemenspool (gemeinfrei bzw. CC0), siehe [Piktogramme](docs/LIZENZEN.md#piktogramme).
+Emergency and fire safety signs according to ISO 7010: Wikimedia Commons, by MaxxL, AnonMoos,
+M!dgard and Clemenspool (public domain or CC0), see
+[pictograms](docs/LIZENZEN.md#piktogramme) (German).
 
-Die verwendeten Fremdbestandteile stehen unter eigenen, überwiegend freizügigen Lizenzen
-(MIT, BSD, Apache-2.0, ISC, PostgreSQL License); `ldap3` und `psycopg` unter der **LGPL-3.0**.
-Die vollständige Liste und was bei einer Weitergabe zu beachten ist:
-[docs/LIZENZEN.md](docs/LIZENZEN.md).
+The third-party components used are subject to their own, mostly permissive licences (MIT, BSD,
+Apache-2.0, ISC, PostgreSQL License); `ldap3` and `psycopg` are under the **LGPL-3.0**. For the
+full list and what to consider when redistributing, see [docs/LIZENZEN.md](docs/LIZENZEN.md)
+(German).

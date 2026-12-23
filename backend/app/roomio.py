@@ -274,16 +274,25 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
 
 
 def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Floor:
-    location = db.scalar(select(Location).where(Location.name == location_name))
+    """Leerer Name: Vorgabe in der Sprache der Installation – vorhandene deutsch benannte
+    (vor einem Sprachwechsel angelegt) werden weiterverwendet."""
+    with use_language(default_language(db) or SOURCE):
+        default_location, default_floor = tr("Standort"), tr("Stockwerk")
+    location = db.scalar(select(Location).where(Location.name == (location_name or default_location)))
+    if location is None and not location_name:
+        location = db.scalar(select(Location).where(Location.name == "Standort"))
+    location_name, wanted_floor = location_name or default_location, floor_name or default_floor
     if location is None:
         location = Location(name=location_name)
         db.add(location)
         db.flush()
     floor = db.scalar(
-        select(Floor).where(Floor.location_id == location.id, Floor.name == floor_name)
+        select(Floor).where(Floor.location_id == location.id, Floor.name == wanted_floor)
     )
+    if floor is None and not floor_name:
+        floor = db.scalar(select(Floor).where(Floor.location_id == location.id, Floor.name == "Stockwerk"))
     if floor is None:
-        floor = Floor(location_id=location.id, name=floor_name)
+        floor = Floor(location_id=location.id, name=wanted_floor)
         db.add(floor)
         db.flush()
     return floor
@@ -316,9 +325,9 @@ def import_rooms(db: Session, data: dict) -> dict:
                 tr("Bereich '{area}': doppelte Schreibtischnamen: {names}", area=r.room_number, names=", ".join(duplicates))
             )
 
-    # Vorgabenamen werden gespeichert: in der Sprache der Installation, nicht der Person
+    # Der Vorgabename wird gespeichert: in der Sprache der Installation, nicht der Person
     with use_language(default_language(db) or SOURCE):
-        default_room, default_location, default_floor = tr("Zimmer"), tr("Standort"), tr("Stockwerk")
+        default_room = tr("Zimmer")
 
     # Kompatibilität Version 1: Layouts ohne Zimmer-Elemente erhalten automatisch
     # ein Zimmer um alle Schreibtische, damit die Platzierungsregeln erfüllt sind.
@@ -387,7 +396,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.revision = (room.revision or 0) + 1  # offene Editoren erkennen den neuen Stand
         room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
         if r.location or r.floor:
-            room.floor_id = _get_or_create_floor(db, r.location or default_location, r.floor or default_floor).id
+            room.floor_id = _get_or_create_floor(db, r.location or "", r.floor or "").id
         db.flush()
 
         imported_names = {d.name for d in r.desks}

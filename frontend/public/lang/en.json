@@ -304,6 +304,8 @@
  "Fehlermeldung inklusive Anhängen löschen?": "Delete this bug report including its attachments?",
  "Fehlermeldungen": "Bug reports",
  "Feiertag hinzufügen": "Add holiday",
+ "Feiertag: {name}": "Public holiday: {name}",
+ "Feiertag: {name} (Buchung trotzdem möglich)": "Public holiday: {name} (you can still book)",
  "Feiertage": "Public holidays",
  "Fenster": "Window",
  "Fest zugewiesen an": "Assigned to",

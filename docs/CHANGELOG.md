@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.23.1 (23.12.2026)
+
+### Behoben
+- **Anmeldeseite bei sehr langsamem Server:** Sie wartete unbegrenzt auf die Spracheinstellung.
+  Wer das Formular vorher abschickte, bekam Benutzername und Passwort in die Adresszeile (betraf
+  nur 0.23.0). Die Wartezeit ist jetzt begrenzt, und das Formular überträgt nie per Adresse.
+- **Sprache nach Kontowechsel:** Beim Abmelden wird die Sprache vergessen; die nächste Person im
+  selben Browser erhält ihre eigene oder die Voreinstellung.
+- Eine geänderte Voreinstellung der Sprache wirkt nach dem Speichern sofort im eigenen Browser.
+- Der Feiertagshinweis beim Buchen und die direkt geöffnete Seite der Windows-Anmeldung
+  erscheinen in der richtigen Sprache.
+- **Jährliche freie Zeiträume** behalten um den 29. Februar Anfang und Ende.
+- Der Import von Bereichen ohne Standort- oder Stockwerksnamen legt nach einem Sprachwechsel
+  keine doppelten Standorte und Stockwerke mehr an.
+
+### Geändert
+- Die README ist jetzt englisch mit englischen Bildern; die deutsche Fassung ist `README.de.md`.
+
 ## Version 0.23.0 (23.12.2026)
 
 ### Neu

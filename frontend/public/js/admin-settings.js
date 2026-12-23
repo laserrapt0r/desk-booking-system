@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
 import { escapeHtml, showStatus, appendUpload } from "./common.js";
-import { lang, locale, t } from "./i18n.js";
+import { lang, locale, resetLanguage, t } from "./i18n.js";
 import { bindSettingsForm, fillSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
@@ -95,7 +95,9 @@ async function init() {
   const me = await initAdmin("einstellungen", "admin.settings");
   const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays()]);
   setupCustomHolidays();
-  bindSettingsForm(document.getElementById("settings-form"), settings, status);
+  bindSettingsForm(document.getElementById("settings-form"), settings, status, {
+    onSaved: (fresh) => { if (fresh["app.language"] !== settings["app.language"]) resetLanguage(); },
+  });
   if (lockSecurityFields(document.getElementById("settings-form"), me)) {
     showStatus(status, `${t("Basis-URL und Cookie-Schutz sind schreibgeschützt.")} ${FULL_ADMIN_HINT}`, "info");
   }

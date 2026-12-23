@@ -97,3 +97,36 @@ def test_sprachwahl(oeffne, neuer_benutzer):
     # anderer (deutscher) Browser: das Konto bestimmt die Sprache
     page = oeffne(anmelden(benutzer, passwort), "/profil.html")
     assert page.locator("h1").inner_text() == "My profile"
+
+
+def test_feiertagshinweis_englisch(englisch, admin):
+    page = englisch(admin, "/")
+    page.erlaubt.add(422)  # Datum liegt hinter dem Buchungshorizont
+    page.evaluate("document.querySelector('#booking-date').max = ''")
+    page.fill("#booking-date", "2027-12-25")
+    page.locator("#holiday-hint", has_text="Public holiday: Christmas Day (you can still book)").wait_for()
+
+
+def test_anmeldung_bei_haengendem_server(oeffne):
+    """Ohne Antwort auf die Sprachabfrage wird die Seite trotzdem bedienbar; das Formular
+    gibt das Passwort auch ohne JavaScript nie in die Adresszeile."""
+    page = oeffne(None, pfad=None)
+    page.route("**/auth/language", lambda route: None)  # nie beantworten
+    page.goto("/login.html")
+    assert page.locator("#login-form").get_attribute("method") == "post"
+    page.locator("#language-choice button").first.wait_for(timeout=8000)
+    assert page.locator("#login-form").is_visible()
+    page.unroute_all(behavior="ignoreErrors")
+
+
+def test_sprache_nach_kontowechsel(oeffne, neuer_benutzer):
+    page = oeffne(None, "/login.html")
+    for sprache, titel in (("en", "Book a desk"), ("", "Schreibtisch buchen")):
+        benutzer, passwort = neuer_benutzer(rechte=["booking.create"])
+        anmelden(benutzer, passwort).put("/api/me/language", json={"language": sprache})
+        page.fill("#username", benutzer["username"])
+        page.fill("#password", passwort)
+        page.click("#login-form button[type=submit]")
+        page.get_by_role("heading", name=titel).wait_for()
+        page.click("#logout-btn")
+        page.get_by_label("Passwort", exact=True).wait_for()

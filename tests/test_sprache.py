@@ -1,4 +1,5 @@
 """Mehrsprachigkeit: Sprachdateien vollständig, Sprachwahl und englische Meldungen."""
+import json
 import subprocess
 import sys
 
@@ -68,3 +69,38 @@ def test_voreinstellung(admin):
     finally:
         assert admin.put("/api/admin/settings", json={"app.language": "auto"}).status_code == 200
     assert Client().get("/auth/language").json()["language"] == "de"
+
+
+def test_abmelden_vergisst_sprache(admin):
+    client = Client()
+    client.session.cookies.set("sdb_lang", "en")
+    antwort = client.post("/auth/logout")
+    assert any(c.startswith("sdb_lang=") and "Max-Age=0" in c
+               for c in antwort.raw.headers.getlist("set-cookie")), antwort.headers
+
+
+def test_sso_seite_in_voreinstellung(admin):
+    """Direkt geöffnet, ohne Sprach-Cookie: die Voreinstellung zählt, nicht der Browser."""
+    try:
+        assert admin.put("/api/admin/settings", json={"app.language": "de"}).ok
+        assert '<html lang="de">' in requests.get(f"{BASE}/auth/sso", headers=EN, timeout=10).text
+    finally:
+        assert admin.put("/api/admin/settings", json={"app.language": "auto"}).ok
+
+
+def test_raumimport_nach_sprachwechsel(admin, test_room):
+    """Ein fehlender Standort- oder Stockwerksname nutzt die vorhandenen deutschen Vorgaben."""
+    def orte():
+        return [(o["name"], [f["name"] for f in o["floors"]]) for o in admin.get("/api/admin/locations").json()]
+
+    export = admin.get("/api/admin/export").json()
+    export["rooms"] = [r for r in export["rooms"] if r["room_number"] == test_room["room_number"]]
+    export["rooms"][0] |= {"location": "", "floor": "Stockwerk"}
+    vorher = orte()
+    try:
+        assert admin.put("/api/admin/settings", json={"app.language": "en"}).ok
+        antwort = admin.post("/api/admin/import", files={"file": ("raeume.json", json.dumps(export))})
+        assert antwort.ok, antwort.text
+        assert orte() == vorher
+    finally:
+        assert admin.put("/api/admin/settings", json={"app.language": "auto"}).ok

@@ -111,6 +111,14 @@ def test_custom_holidays(admin):
         assert ("2030-01-02", "X-Ferien") in shown("2030-01-01", "2030-12-31")
         assert shown("2028-02-28", "2029-03-01")[0] == ("2028-02-29", "X-Schalttag")
         assert shown("2029-02-01", "2029-03-31") == []
+        # Jährliche Zeiträume behalten Anfang und Ende, auch um den Schalttag
+        for start, end, year, days in (("2027-02-22", "2027-03-05", 2028, ("2028-02-22", "2028-03-05", 13)),
+                                       ("2028-02-28", "2028-03-01", 2029, ("2029-02-28", "2029-03-01", 2)),
+                                       ("2028-02-29", "2028-03-03", 2029, ("2029-03-01", "2029-03-03", 3)),
+                                       ("2027-12-30", "2028-01-02", 9999, ("9999-01-01", "9999-12-31", 4))):
+            assert store({"name": "X-Zeit", "start": start, "end": end, "yearly": True}).ok
+            found = [day for day, _ in shown(f"{year}-01-01", f"{year}-12-31")]
+            assert (found[0], found[-1], len(found)) == days
         for bad in ({}, {"name": "X"}, {"name": "", "start": "2027-01-01"}, {"name": "X", "start": "2027-02-30"},
                     {"name": "X", "start": "2027-01-02", "end": "2027-01-01"}, {"name": "X", "start": 5},
                     {"name": "X\nY", "start": "2027-01-01"}, {"name": "X" * 101, "start": "2027-01-01"},
@@ -295,9 +303,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.23.0"
+    assert health["version"] == "0.23.1"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.23.0"
+    assert me["app_version"] == "0.23.1"
 
 
 def test_no_room_scoped_beamer_parameter(admin):
