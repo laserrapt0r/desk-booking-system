@@ -58,7 +58,7 @@ function showMore(count = PAGE_SIZE) {
   for (const b of next) {
     const row = document.createElement("tr");
     const badge = b.status === "active" ? "green" : "gray";
-    const statusLabel = b.status === "active" ? t("aktiv") : t("storniert");
+    const statusLabel = b.status === "active" ? t("Buchung::aktiv") : t("Buchung::storniert");
     row.innerHTML = `
       <td>${fmtBookingLabel(b)}</td>
       <th scope="row">${escapeHtml(b.desk_name)}</th>

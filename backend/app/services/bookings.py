@@ -119,7 +119,7 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
                 Booking.user_id == actor.id, *day_filter))
             if own >= limit:
                 raise HTTPException(status_code=422, detail=(
-                    tr("Tageslimit erreicht: Es sind höchstens 1 eigene Buchung pro Tag möglich.") if limit == 1
+                    tr("Tageslimit erreicht: Es ist höchstens 1 eigene Buchung pro Tag möglich.") if limit == 1
                     else tr("Tageslimit erreicht: Es sind höchstens {limit} eigene Buchungen pro Tag möglich.", limit=limit)))
     else:
         limit = int(cfg["booking.limit_others_per_day"])
@@ -130,7 +130,7 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
                 *day_filter))
             if others >= limit:
                 raise HTTPException(status_code=422, detail=(
-                    tr("Tageslimit erreicht: Es sind höchstens 1 Buchung für andere Personen pro Tag möglich.") if limit == 1
+                    tr("Tageslimit erreicht: Es ist höchstens 1 Buchung für andere Personen pro Tag möglich.") if limit == 1
                     else tr("Tageslimit erreicht: Es sind höchstens {limit} Buchungen für andere Personen pro Tag möglich.", limit=limit)))
 
 

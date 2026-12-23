@@ -45,7 +45,7 @@ Berechtigungen werden über **Rollen** vergeben:
 | Für andere Personen buchen | Buchungen für AD-Benutzer und Externe anlegen (nur zusammen mit „Schreibtische buchen" wirksam) |
 | Serienbuchungen anlegen | Mehrere Termine auf einmal buchen (nur zusammen mit „Schreibtische buchen" wirksam). Zunächst in allen Rollen enthalten |
 | Anwesenheitsliste einsehen | Nur von Bedeutung, wenn die Liste auf berechtigte Rollen beschränkt ist (Abschnitt 6) |
-| Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer gebucht hat" ausgeschaltet ist) **und stornieren** |
+| Räume & Editor verwalten | Gänge/Bereiche, Zimmer und Schreibtische pflegen; **außerdem alle Buchungen mit Namen einsehen** (auch wenn „Anzeigen, wer einen Schreibtisch gebucht hat" ausgeschaltet ist) **und stornieren** |
 | Benutzer, Rollen & AD-Zuordnungen verwalten | Benutzer- und Rechteverwaltung |
 | Systemeinstellungen verwalten | Buchungsregeln, LDAP, E-Mail, Parameter; außerdem Fehlermeldungen und Featurewünsche |
 
@@ -398,7 +398,7 @@ Defibrillator, Erste-Hilfe-Koffer, Kopierer, Server, Spind-Schrank, Wasserspende
 Küchenzeile, Kaffeemaschine, Kühlschrank, Spülmaschine, WC Damen/Herren/barrierefrei,
 Dusche, Fluchtweg links/rechts, Viko-System, Tischkicker und Aktenvernichter – Schreibtische
 zeigen stattdessen immer ihre Buchungen) sowie die voreingestellten Maße
-(Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte fest –
+(Länge × Breite/Tiefe in Zentimetern) für **alle** einfügbaren Editor-Objekte –
 vom Zimmer über Schreibtische und Schränke bis zu den Sicherheits-Icons. Beim Einfügen
 eines Objekts im grafischen Editor werden diese Maße zunächst angewendet; bestehende
 Objekte bleiben unverändert. Über „Auf Standardwerte zurücksetzen" lassen sich die
@@ -449,7 +449,7 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   extern zusammen – pro buchender Person und Tag (Standard **6**). Über dem
   Limit lehnt das System die Buchung mit einer Meldung ab; stornierte
   Buchungen zählen nicht.
-- **Anzeigen, wer gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
+- **Anzeigen, wer einen Schreibtisch gebucht hat** (ein/aus) und **Vergangenheitsansicht** (ein/aus).
 - **Anwesenheitsliste:** *Für alle Angemeldeten sichtbar* (Standard), *Nur für berechtigte
   Rollen sichtbar* oder *Ausgeschaltet*. Bei der mittleren Stufe sehen nur Rollen mit dem Recht
   „Anwesenheitsliste einsehen" die Liste; eintragen können sich alle, und die Startseite nennt
@@ -472,7 +472,7 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   etwa Betriebsferien. Sie gelten an allen Standorten; nennen Sie im Namen den Ort, wenn nur einer
   gemeint ist.
 - **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch*, *English*,
-  *Français*, *Español* oder *Italiano*. Französisch, Spanisch und Italienisch sind noch nicht von Muttersprachlern geprüft (Beta). Gilt für alle, die
+  *Français*, *Español* oder *Italiano*. Gilt für alle, die
   in ihrem Profil keine eigene Sprache gewählt haben und deren Rolle keine vorgibt (Abschnitt 3), und für E-Mails an sie (bei *Nach dem
   Browser* sind E-Mails deutsch). Bereits geöffnete Browser anderer Personen übernehmen eine
   Änderung nach dem Abmelden oder dem nächsten Browserstart. Mitgelieferte Rollen und Merkmale erscheinen übersetzt; selbst
@@ -535,7 +535,7 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - **Interne Zertifizierungsstelle:** siehe Betriebshandbuch, Abschnitt 3.4. Die
   Zertifikatsprüfung sollte dafür nicht abgeschaltet werden.
 - Standardrolle für AD-Benutzer ohne Gruppen-Zuordnung (muss existieren; mitgelieferte Rollen
-  auch in der englischen Oberfläche mit ihrem deutschen Namen eintragen, z. B. `Benutzer`).
+  auch in den übrigen Sprachen mit ihrem deutschen Namen eintragen, z. B. `Benutzer`).
 - **Kerberos-SSO:** aktivieren, Service-Principal eintragen und die **Keytab-Datei**
   hochladen. Eine unlesbare Datei wird abgelehnt (die bisherige bleibt aktiv); passt die
   Keytab nicht zum eingestellten Service-Principal, erscheint ein Hinweis. Danach erscheint auf der Anmeldeseite die „Windows-Anmeldung (SSO)".
@@ -561,6 +561,7 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - Die installierte **Version** sehen Sie in der Fußzeile jeder Seite; das **Changelog**
   ist für Volladministratoren unter *Hilfe* abrufbar. Datenbank-Upgrades laufen beim Start
   automatisch – von jeder älteren Version.
+- Benutzer- und Adminhandbuch gibt es in allen fünf Sprachen, die übrigen Dokumente auf Deutsch und Englisch.
 - Sichtbarkeit der Hilfe-Dokumente: **Benutzerhandbuch** für alle;
   **Adminhandbuch, Featureübersicht** für alle Admins (auch Fachadmins);
   **Changelog, Anforderungen, User Stories, Quellcode-Referenz** nur für **Volladministratoren**

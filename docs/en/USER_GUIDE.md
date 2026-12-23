@@ -140,8 +140,7 @@ Click your name (top right) to open **My profile**:
 
 - An overview of your account details and permissions.
 - **Language**: choose whether the application is shown in German, English, French, Spanish or Italian.
-  French, Spanish and Italian have not yet been checked by native speakers (beta); the guides are shown in
-  English there. You can also
+  You can also
   choose the language on the sign-in page. If your administrators have set the language for your role, you
   cannot change it.
 - **Calendar subscription**: **Create link** gives you an address that you can subscribe to as a calendar in

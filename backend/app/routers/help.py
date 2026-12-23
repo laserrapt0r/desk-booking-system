@@ -15,6 +15,7 @@ import os
 import re
 
 import markdown
+from markdown.preprocessors import Preprocessor
 from fastapi import APIRouter, Depends, HTTPException
 
 from .. import config
@@ -35,14 +36,20 @@ DOCUMENTS = {
     "userstories": ("User Stories", "USER_STORIES.md", "fulladmin"),  # tr
     "quellcode": ("Quellcode-Referenz", "QUELLCODE_REFERENZ.md", "fulladmin"),  # tr
 }
-# Englische Fassungen, auch für alle weiteren Sprachen; die übrigen Dokumente gibt es nur auf Deutsch
+# Fassungen je Sprache; fehlt eine, erscheint die englische mit Hinweis
 TRANSLATIONS = {
-    "benutzerhandbuch": "en/USER_GUIDE.md",
-    "adminhandbuch": "en/ADMIN_GUIDE.md",
-    "features": "en/FEATURES.md",
-    "changelog": "en/CHANGELOG.md",
-    "anforderungen": "en/REQUIREMENTS.md",
-    "userstories": "en/USER_STORIES.md",
+    "fr": {"benutzerhandbuch": "fr/GUIDE_UTILISATEUR.md", "adminhandbuch": "fr/GUIDE_ADMINISTRATEUR.md"},
+    "es": {"benutzerhandbuch": "es/GUIA_USUARIO.md", "adminhandbuch": "es/GUIA_ADMINISTRADOR.md"},
+    "it": {"benutzerhandbuch": "it/GUIDA_UTENTE.md", "adminhandbuch": "it/GUIDA_AMMINISTRATORE.md"},
+    "en": {
+        "benutzerhandbuch": "en/USER_GUIDE.md",
+        "adminhandbuch": "en/ADMIN_GUIDE.md",
+        "features": "en/FEATURES.md",
+        "changelog": "en/CHANGELOG.md",
+        "anforderungen": "en/REQUIREMENTS.md",
+        "userstories": "en/USER_STORIES.md",
+        "quellcode": "en/SOURCE_REFERENCE.md",
+    },
 }
 
 
@@ -73,12 +80,9 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
     language = current_language()
     path, hint = os.path.join(config.DOCS_DIR, filename), ""
     if language != SOURCE:
-        translated = os.path.join(config.DOCS_DIR, TRANSLATIONS.get(key, ""))
-        if os.path.isfile(translated):
-            path = translated
-            hint = "" if language == "en" else tr("Dieses Dokument gibt es nur auf Deutsch und Englisch.")
-        else:
-            hint = tr("Dieses Dokument gibt es nur auf Deutsch.")
+        own = TRANSLATIONS.get(language, {}).get(key)
+        path = os.path.join(config.DOCS_DIR, own or TRANSLATIONS["en"][key])
+        hint = "" if own else tr("Dieses Dokument gibt es nur auf Deutsch und Englisch.")
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail=tr("Dokument nicht vorhanden."))
     with open(path, encoding="utf-8") as fh:
@@ -87,13 +91,33 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
     return {"key": key, "title": tr(title), "html": note + render_markdown(text)}
 
 
+class _ListAfterParagraph(Preprocessor):
+    """Eine Liste direkt nach einer Textzeile beginnt wie auf GitHub eine Liste; das Paket verlangt sonst eine
+    Leerzeile davor. Läuft nach fenced_code: Codeblöcke sind dann schon ausgelagert."""
+
+    def run(self, lines: list[str]) -> list[str]:
+        result, in_text = [], False
+        for line in lines:
+            is_item = re.match(r"([-*]|1\.) ", line)  # umbrochenes "24. Dezember" bleibt Text
+            if is_item and in_text:
+                result.append("")
+            if is_item or not line.strip():
+                in_text = False
+            elif not result or not result[-1].strip():
+                in_text = not line[0].isspace()
+            result.append(line)
+        return result
+
+
 def render_markdown(text: str) -> str:
     """Markdown → HTML OHNE rohes HTML: Eingebettete HTML-Blöcke und -Tags aus
     den Dokumenten werden als Text ausgegeben (escaped), nicht interpretiert –
     das Ergebnis landet per innerHTML im Hilfe-Viewer."""
     md = markdown.Markdown(
-        extensions=["tables", "fenced_code", "toc", "sane_lists"], output_format="html"
+        extensions=["tables", "fenced_code", "toc", "sane_lists"], output_format="html",
+        tab_length=3,  # Unterlisten zu "1. " sind in den Dokumenten drei Zeichen eingerückt
     )
+    md.preprocessors.register(_ListAfterParagraph(md), "list_after_paragraph", 20)
     md.preprocessors.deregister("html_block")
     md.inlinePatterns.deregister("html")
     # Verweise auf andere Dateien des Projekts führen in der Anwendung ins Leere: nur der Text bleibt

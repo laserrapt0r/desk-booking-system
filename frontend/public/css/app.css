@@ -641,6 +641,7 @@ footer.site {
   width: 100%;
   max-width: 24rem;
 }
+.login-card button[type=submit] { justify-content: center; }
 .login-card h1 { text-align: center; font-size: 1.3rem; }
 .login-card .brand-mark { text-align: center; margin-bottom: 0.5rem; color: var(--primary-dark); }
 

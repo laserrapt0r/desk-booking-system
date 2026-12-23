@@ -4,6 +4,23 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.26.0 (23 December 2026)
+
+### New
+- **User guide and administrator guide** in French, Spanish and Italian. The help page shows them in the user's language.
+- **Source code reference** in English. All documents are now available in German and English.
+
+### Changed
+- **French, Spanish and Italian** are no longer beta versions: every text in the interface, the messages and the
+  emails was checked against the German original and revised. This review was done with AI, not by native
+  speakers; please report any wording that seems wrong.
+
+### Fixed
+- The status of bookings and areas had the wrong grammatical gender in French, Spanish and Italian.
+- German message about the daily limit: grammar corrected.
+- **Help:** nested lists and lists directly after a paragraph were shown as running text, for example the acceptance
+  criteria of the user stories.
+
 ## Version 0.25.0 (23 December 2026)
 
 ### New

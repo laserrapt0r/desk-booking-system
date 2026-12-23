@@ -6,7 +6,7 @@
 staff book their desk on an interactive floor plan, and administrators draw the floor plans in a
 graphical editor. It runs on your own server with Docker Compose and offers sign-in via Active
 Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a voluntary presence
-list and reminder emails. The user interface is available in German and English, with French, Spanish and Italian as beta versions. Management
+list and reminder emails. The user interface is available in German, English, French, Spanish and Italian. Management
 summary: [feature overview](docs/en/FEATURES.md).
 
 ![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
@@ -46,7 +46,8 @@ by default). You can change them in the graphical editor under *Administration*.
 - [User guide](docs/en/USER_GUIDE.md) – everyday use (in the application under "Help", for everyone)
 - [Administrator guide](docs/en/ADMIN_GUIDE.md) – administration within the application (visible there to administrators only)
 - [Operations manual](docs/en/OPERATIONS.md) – installing and running the system (deliberately **not** available in the application)
-- [Requirements](docs/en/REQUIREMENTS.md) · [User stories](docs/en/USER_STORIES.md) · [Source code reference](docs/QUELLCODE_REFERENZ.md) (German)
+- [Requirements](docs/en/REQUIREMENTS.md) · [User stories](docs/en/USER_STORIES.md) · [Source code reference](docs/en/SOURCE_REFERENCE.md)
+- User and administrator guides in other languages: [German](docs/), [French](docs/fr/), [Spanish](docs/es/), [Italian](docs/it/)
 - [Changelog](docs/en/CHANGELOG.md) · [Third-party licences](docs/en/LICENCES.md)
 - [Tests](tests/README.md) (German) – more than 300 automated tests (API, LDAP/Kerberos sign-in, browser)
 

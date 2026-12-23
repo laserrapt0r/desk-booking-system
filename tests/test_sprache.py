@@ -112,11 +112,13 @@ def test_raumimport_nach_sprachwechsel(admin, test_room):
 
 ENGLISCH = {"BENUTZERHANDBUCH": "USER_GUIDE", "ADMINHANDBUCH": "ADMIN_GUIDE", "BETRIEB": "OPERATIONS",
             "FEATUREUEBERSICHT": "FEATURES", "ANFORDERUNGEN": "REQUIREMENTS", "USER_STORIES": "USER_STORIES",
-            "LIZENZEN": "LICENCES"}
+            "LIZENZEN": "LICENCES", "QUELLCODE_REFERENZ": "SOURCE_REFERENCE"}
+HANDBUECHER = {"BENUTZERHANDBUCH": ("fr/GUIDE_UTILISATEUR", "es/GUIA_USUARIO", "it/GUIDA_UTENTE"),
+               "ADMINHANDBUCH": ("fr/GUIDE_ADMINISTRATEUR", "es/GUIA_ADMINISTRADOR", "it/GUIDA_AMMINISTRATORE")}
 
 
-def test_dokumente_in_beiden_sprachen():
-    """Beide Fassungen sind gleich gegliedert und enthalten dieselben Kennungen (KA-01, US-101 …)."""
+def test_dokumente_in_allen_sprachen():
+    """Alle Fassungen sind gleich gegliedert und enthalten dieselben Kennungen (KA-01, US-101 …)."""
     def aufbau(datei):
         text = re.sub(r"```.*?```", "", datei.read_text("utf-8"), flags=re.S)
         return ([len(m) for m in re.findall(r"^(#+) ", text, re.M)],
@@ -125,6 +127,9 @@ def test_dokumente_in_beiden_sprachen():
     docs = REPO_ROOT / "docs"
     for deutsch, englisch in ENGLISCH.items():
         assert aufbau(docs / f"{deutsch}.md") == aufbau(docs / f"en/{englisch}.md"), englisch
+    for deutsch, fassungen in HANDBUECHER.items():
+        for fassung in fassungen:
+            assert aufbau(docs / f"{deutsch}.md") == aufbau(docs / f"{fassung}.md"), fassung
     version = re.search(r"^## Version (\S+)", (docs / "CHANGELOG.md").read_text("utf-8"), re.M)[1]
     assert f"## Version {version} (" in (docs / "en/CHANGELOG.md").read_text("utf-8")
 
@@ -146,12 +151,36 @@ def test_verweise_der_dokumente():
     assert kaputt == []
 
 
-def test_hilfe_englisch(admin):
-    for key, fassung in (("adminhandbuch", True), ("features", True), ("anforderungen", True),
-                         ("userstories", True), ("changelog", True), ("quellcode", False)):
-        html = admin.get(f"/api/help/docs/{key}", headers=EN).json()["html"]
-        assert ("only available in German" in html) != fassung, key
-        # Weitere Sprachen: englische Fassung mit Hinweis
-        for sprache_, hinweis in (("fr", "qu’en allemand"), ("es", "solo está disponible en alemán"), ("it", "in tedesco")):
-            andere = admin.get(f"/api/help/docs/{key}", headers={"Accept-Language": sprache_}).json()["html"]
-            assert hinweis in andere and (html in andere) == fassung, (key, sprache_)
+def test_hilfe_in_allen_sprachen(admin):
+    schluessel = [d["key"] for d in admin.get("/api/help/docs").json()]
+    assert len(schluessel) == 7
+    for key in schluessel:
+        html = {sp: admin.get(f"/api/help/docs/{key}", headers={"Accept-Language": sp}).json()["html"]
+                for sp in ("de", "en", "fr", "es", "it")}
+        assert html["en"] != html["de"], key
+        # Handbücher in jeder Sprache, die übrigen Dokumente englisch mit Hinweis
+        for sp in ("fr", "es", "it"):
+            texte = json.loads((REPO_ROOT / f"backend/app/lang/{sp}.json").read_text("utf-8"))
+            hinweis = texte["Dieses Dokument gibt es nur auf Deutsch und Englisch."]
+            eigen = key in ("benutzerhandbuch", "adminhandbuch")
+            assert (hinweis in html[sp], html["en"] in html[sp]) == (not eigen, not eigen), (key, sp)
+
+
+def test_status_ist_passend_gebeugt():
+    """"aktiv" gilt für Benutzer (männlich), Bereiche und Buchungen (weiblich) – je Bezug ein eigener Schlüssel."""
+    formen = {"fr": ("actif", "active"), "es": ("activo", "activa"), "it": ("attivo", "attiva")}
+    for sprache, (maennlich, weiblich) in formen.items():
+        texte = json.loads((REPO_ROOT / f"frontend/public/lang/{sprache}.json").read_text(encoding="utf-8"))
+        assert texte["aktiv"] == maennlich
+        assert texte["Bereich::aktiv"] == texte["Buchung::aktiv"] == weiblich
+
+
+def test_hilfe_zeigt_listen_als_listen(admin):
+    """Kein Aufzählungszeichen bleibt als Text stehen – weder bei Unterlisten noch direkt nach einem Absatz."""
+    for dokument in admin.get("/api/help/docs").json():
+        for sp in ("de", "en", "fr", "es", "it"):
+            html = admin.get(f"/api/help/docs/{dokument['key']}", headers={"Accept-Language": sp}).json()["html"]
+            html = re.sub(r"<pre>.*?</pre>", "", html, flags=re.S)
+            assert re.findall(r"\n\s*(?:[-*]|\d+\.) \S.{0,40}", html) == [], (dokument["key"], sp)
+        if dokument["key"] == "benutzerhandbuch":
+            assert re.search(r"<li>(?:(?!</li>).)*<ul>", html, re.S)

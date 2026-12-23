@@ -45,7 +45,7 @@ async function loadRooms() {
       <th scope="row">${escapeHtml(room.room_number)}</th>
       <td>${escapeHtml(room.name)}<div class="hint">${escapeHtml(place || t("kein Stockwerk"))}${room.description ? " · " + escapeHtml(room.description) : ""}</div></td>
       <td>${room.desk_count}</td>
-      <td><span class="badge ${room.is_active ? "green" : "red"}">${room.is_active ? t("aktiv") : t("inaktiv")}</span></td>
+      <td><span class="badge ${room.is_active ? "green" : "red"}">${room.is_active ? t("Bereich::aktiv") : t("Bereich::inaktiv")}</span></td>
       <td></td>`;
     const actions = row.lastElementChild;
 

@@ -53,6 +53,12 @@ def test_seite_uebersetzt(englisch, admin, seite, sprache):
     page = englisch(None if seite in OHNE_ANMELDUNG else admin, adresse(seite), sprache)
     nur_uebersetzt(page, sprache)
     pruefe_seite(page)
+    # Längere Übersetzungen: nichts ragt aus der Seite (Rechner, Handy), keine Schaltfläche schneidet Text ab
+    for breite in (1280, 390):
+        page.set_viewport_size({"width": breite, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth") <= breite
+        assert page.evaluate("""() => [...document.querySelectorAll("button, .badge, nav a")]
+          .filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent.trim())""") == []
 
 
 def test_buchen_englisch(englisch, neuer_benutzer):

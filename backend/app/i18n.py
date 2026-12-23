@@ -18,7 +18,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 SOURCE = "de"
-LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "Français (bêta)", "es": "Español (beta)", "it": "Italiano (beta)"}
+LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "Français", "es": "Español", "it": "Italiano"}
 LanguageChoice = Literal["", "de", "en", "fr", "es", "it"]  # leer = nicht festgelegt
 COOKIE = "sdb_lang"
 

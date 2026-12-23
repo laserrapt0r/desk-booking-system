@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.26.0 (23.12.2026)
+
+### Neu
+- **Benutzer- und Adminhandbuch** auf Französisch, Spanisch und Italienisch. Die Hilfe zeigt sie passend zur Sprache.
+- **Quellcode-Referenz** auf Englisch. Damit gibt es alle Dokumente auf Deutsch und Englisch.
+
+### Geändert
+- **Französisch, Spanisch und Italienisch** sind keine Beta mehr: Alle Texte der Oberfläche, der Meldungen und der
+  E-Mails wurden einzeln gegen das Deutsche durchgesehen und überarbeitet. Diese Durchsicht erfolgte mit KI, nicht
+  durch Muttersprachler; Hinweise auf unpassende Formulierungen sind willkommen.
+
+### Behoben
+- Der Buchungsstatus und der Status von Bereichen waren auf Französisch, Spanisch und Italienisch falsch gebeugt.
+- Meldung zum Tageslimit: „Es ist höchstens 1 Buchung möglich“ statt „Es sind“.
+- **Hilfe:** Unterlisten und Listen direkt nach einem Absatz erschienen als Fließtext, etwa die Abnahmekriterien der
+  User Stories.
+
 ## Version 0.25.0 (23.12.2026)
 
 ### Neu

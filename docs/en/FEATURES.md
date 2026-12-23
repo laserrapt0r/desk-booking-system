@@ -1,6 +1,6 @@
 # Feature overview – Shared Desk Booking
 
-*Management overview of the range of functions. As of version 0.25.0 (December 2026).*
+*Management overview of the range of functions. As of version 0.26.0 (December 2026).*
 
 ## What is the application?
 
@@ -27,7 +27,7 @@ knowledge.
 |---|---|
 | **Booking** | Interactive, zoomable building plan with the status of each desk for the day (available / partly booked / booked all day / assigned desk / not bookable – grey, shown but cannot be selected) and a booking tooltip on hover (objects such as fire extinguishers, AEDs, first aid kits, copiers, servers or lockers show their name in a configurable tooltip); choice of period (all day or time range) in the booking dialog after selecting a desk; list of desks **grouped by room** (in ascending order of room number) with search (desk/room) and equipment filters (at least two monitors, docking station, height-adjustable, single office, projector in the room, webcam); booking for colleagues or external guests (with permission); **series bookings** with a preview, can be switched off per role |
 | **Calendar** | Next working day preselected; public holidays for more than 200 countries and their regions (per site; for Germany also selectable individually), your own days off can be added, booking remains possible on every day; default booking horizon 4 weeks (configurable) |
-| **Languages** | German and English, plus French, Spanish and Italian as beta; selectable by each person or enforced per role, default set in the administration |
+| **Languages** | German, English, French, Spanish and Italian, including the user and administrator guides; selectable by each person or enforced per role, default set in the administration |
 | **Time zones** | Set per site; bookings, reminders and the presence list follow the site's local time |
 | **Home page** | Today's reservations with the option to release them; mark yourself as in or not in the office, with an optional room number; presence list of everyone who has marked themselves as in the office |
 | **Visible equipment** | Monitors are shown on the desks; symbols for height-adjustable desks and webcams; meeting tables, projector marking for each room; dynamic legend (shows only what occurs on the plan) |

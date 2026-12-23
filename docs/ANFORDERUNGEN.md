@@ -163,7 +163,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | KA-02 | **Gesetzliche Feiertage** aller Bundesländer werden im Buchungskalender angezeigt; welche, ist in der Administration **je Bundesland und einzeln wählbar** (Voreinstellung: bundesweite); Standorte in anderen Ländern zeigen die Feiertage **ihres Landes und ihrer Region**; eigene freie Tage und Zeiträume sind ergänzbar; **Buchung bleibt an jedem Tag möglich** |
 | KA-03 | Im Kalender ist standardmäßig der **nächste Arbeitstag (Mo–Fr)** vorausgewählt (auch wenn er ein Feiertag ist) |
 | KA-04 | Startseite zeigt die **Reservierungen des heutigen Tages** (keine bzw. Raumnummer und von–bis) mit Möglichkeit zur **Freigabe** |
-| KA-05 | Oberfläche, Meldungen und E-Mails gibt es auf **Deutsch und Englisch** sowie als Beta auf Französisch, Spanisch und Italienisch; wählbar je Person oder **je Rolle vorgegeben** (dann nicht änderbar), Voreinstellung in der Administration |
+| KA-05 | Oberfläche, Meldungen und E-Mails gibt es auf **Deutsch, Englisch, Französisch, Spanisch und Italienisch**, ebenso Benutzer- und Adminhandbuch (übrige Dokumente: Deutsch und Englisch); wählbar je Person oder **je Rolle vorgegeben** (dann nicht änderbar), Voreinstellung in der Administration |
 | KA-06 | Jeder Standort kann eine **eigene Zeitzone** haben. Buchungen gelten in der Ortszeit des Standorts und werden nicht umgerechnet; „heute“, Buchungshorizont, Storno, Erinnerungen und das Leeren der Anwesenheitsliste richten sich danach |
 
 ### 10.6 Feedback & Betrieb

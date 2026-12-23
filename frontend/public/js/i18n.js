@@ -3,11 +3,12 @@
 
      t("Einstellungen gespeichert.")
      t("Noch {n} Plätze frei", { n: 3 })      // Werte für innerHTML vorher maskieren
+     t("Buchung::aktiv")                      // Zusatz vor "::" trennt gleiche Wörter (Beugung), nie sichtbar
 
    Das Modul lädt sein Wörterbuch vor allen Modulen, die es importieren – t() darf also auch
    auf Modulebene stehen. Texte der HTML-Seiten übersetzt translateTree() beim Laden. */
 
-export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français (bêta)", es: "Español (beta)", it: "Italiano (beta)" };
+export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano" };
 const COOKIE = "sdb_lang";
 
 function cookieLanguage() {
@@ -47,7 +48,7 @@ const fill = (text, params) => (params
 
 export function t(text, params = null) {
   if (lang !== "de" && !(text in dictionary)) missing.add(text);
-  return fill(dictionary[text] ?? text, params);
+  return fill(dictionary[text] ?? text.replace(/^\p{L}+::/u, ""), params);
 }
 
 /** Vorgegebene Namen aus der Datenbank (Systemrollen, mitgelieferte Merkmale): übersetzen,
