@@ -21,6 +21,8 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **Lizenz:** Das Projekt steht unter der [MIT-Lizenz](../LICENSE).
 - **Piktogramme:** Rettungs-, Brandschutz- und WC-Zeichen durch gemeinfreie, CC0-lizenzierte
   und eigene Zeichnungen ersetzt ([Quellen](LIZENZEN.md#piktogramme)).
+- **Exportdateien** tragen die Kennung `shared-desk-buchung/…` ohne Zusatz. Ältere Exporte
+  lassen sich weiterhin importieren.
 - `POSTGRES_PASSWORD` muss in der `.env` gesetzt sein, sonst startet die Anwendung nicht.
 - **Einstellungs-Import mit anderem LDAP- oder Mailserver** gelingt jetzt. Das gespeicherte
   Passwort wird dabei gelöscht und muss neu eingegeben werden.

@@ -3,6 +3,7 @@
 Geometrie (Zimmer, Platzierungsregeln) liegt in geometry.py; hier steht nur
 das Austauschformat samt Export/Import.
 """
+import re
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
@@ -31,8 +32,15 @@ COLOR_PATTERN = r"^#[0-9a-fA-F]{3,8}$"
 OPTIONAL_COLOR_PATTERN = r"^(#[0-9a-fA-F]{3,8})?$"
 
 FORMAT_ID = "shared-desk-buchung/rooms"
+SETTINGS_FORMAT_ID = "shared-desk-buchung/settings"
 FORMAT_VERSION = 2  # v2: Zimmer-Elemente ("room"), Gänge als Polylinie (points)
 SUPPORTED_VERSIONS = (1, 2)
+
+
+def format_matches(value: object, expected: str) -> bool:
+    """Bis 0.21.0 trug die Kennung einen Zusatz (`shared-desk-buchung-<zusatz>/…`):
+    Damit exportierte Dateien bleiben importierbar."""
+    return isinstance(value, str) and re.sub(r"^(shared-desk-buchung)-[a-z]+/", r"\1/", value) == expected
 
 
 # Wertebereiche für Geometrie: großzügig (Pläne sind höchstens 20000 px groß),
@@ -287,7 +295,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         parsed = ExportFile.model_validate(data)
     except ValidationError as exc:
         raise ImportError_(f"Ungültiges JSON-Format: {exc.errors()[0].get('msg', exc)}") from exc
-    if parsed.format != FORMAT_ID:
+    if not format_matches(parsed.format, FORMAT_ID):
         raise ImportError_(f"Unbekanntes Format '{parsed.format}' (erwartet: '{FORMAT_ID}')")
     if parsed.version not in SUPPORTED_VERSIONS:
         raise ImportError_(f"Nicht unterstützte Version {parsed.version}")

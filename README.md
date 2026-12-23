@@ -27,6 +27,8 @@ deutsch. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 ## Schnellstart
 
 ```bash
+git clone https://github.com/laserrapt0r/desk-booking-system.git
+cd desk-booking-system
 cp .env.example .env       # alle drei Passwörter/Schlüssel darin setzen!
 docker compose up -d --build
 ```
@@ -82,7 +84,7 @@ im grafischen Editor der Administration.
 - Sicherheit: Argon2-Passworthashes, serverseitige Sessions (HttpOnly/SameSite), CSRF-Token,
   ORM-Parametrisierung gegen SQL-Injection, strikte CSP, Brute-Force-Sperre;
   **Privacy & Security by Default**
-- Barrierefreiheit nach BITV 2.0 / WCAG 2.1 AA; responsive (Desktop + iOS-Smartphone)
+- Auf Barrierefreiheit nach BITV 2.0 / WCAG 2.1 AA ausgelegt; responsive (Desktop + iOS-Smartphone)
 
 ## Entwicklung
 

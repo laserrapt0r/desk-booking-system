@@ -402,6 +402,17 @@ def test_export_import_roundtrip(admin, suffix):
     admin.delete(f"/api/admin/rooms/{imported['id']}")
 
 
+def test_import_alte_formatkennung(admin):
+    """Bis 0.21.0 trug die Kennung einen Zusatz; solche Dateien bleiben importierbar."""
+    for ziel, inhalt in (("import", {"version": 2, "rooms": []}), ("settings/import", {"settings": {}})):
+        art = "rooms" if ziel == "import" else "settings"
+        for kennung, status in ((f"shared-desk-buchung-alt/{art}", 200), (f"shared-desk-buchung/{art}", 200),
+                                (f"anderes-alt/{art}", 422), ("shared-desk-buchung-alt/anderes", 422)):
+            datei = io.BytesIO(json.dumps({"format": kennung, **inhalt}).encode())
+            antwort = admin.post(f"/api/admin/{ziel}", files={"file": ("x.json", datei, "application/json")})
+            assert antwort.status_code == status, (kennung, antwort.text)
+
+
 def test_import_rejects_invalid_files(admin):
     bad = io.BytesIO(b"kein json {")
     assert admin.post("/api/admin/import",

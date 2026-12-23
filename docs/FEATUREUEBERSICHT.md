@@ -16,7 +16,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 - **Transparenz**: Anwesenheitsliste und Tagesübersicht zeigen, wer im Haus ist und
   welche Reservierungen anstehen – unter strikter Beachtung des Datenschutzes.
 - **Niedrige Einstiegshürde**: Anmeldung mit dem Windows-Konto (Active Directory,
-  optional per Single Sign-on) oder mit lokalen Konten; barrierefrei nach BITV 2.0.
+  optional per Single Sign-on) oder mit lokalen Konten; auf Barrierefreiheit nach BITV 2.0 ausgelegt.
 - **Volle Kontrolle**: Alle Regeln (Buchungshorizont, Sichtbarkeiten, E-Mails, Rechte)
   sind durch die eigene Administration konfigurierbar.
 

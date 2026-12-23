@@ -27,6 +27,7 @@ from ...services.authz import (
     role_perms,
 )
 from ...services.booking_rules import clear_all_presence
+from ...roomio import SETTINGS_FORMAT_ID, format_matches
 from .common import MAX_IMPORT_SIZE
 
 log = logging.getLogger(__name__)
@@ -280,7 +281,7 @@ def export_settings(db: Session = Depends(get_db), _: User = Depends(require_per
     Sicherheitsgründen NICHT exportiert."""
     values = {k: v for k, v in settings_service.get_all(db).items()
               if k not in settings_service.SECRET_KEYS}
-    data = {"format": "shared-desk-buchung/settings", "version": 1, "settings": values}
+    data = {"format": SETTINGS_FORMAT_ID, "version": 1, "settings": values}
     return Response(
         content=json.dumps(data, ensure_ascii=False, indent=2),
         media_type="application/json",
@@ -295,7 +296,7 @@ def import_settings(file: UploadFile, db: Session = Depends(get_db),
     if len(raw) > MAX_IMPORT_SIZE:
         raise HTTPException(status_code=422, detail="Datei zu groß (max. 10 MB).")
     data = parse_json_file(raw)
-    if not isinstance(data, dict) or data.get("format") != "shared-desk-buchung/settings":
+    if not isinstance(data, dict) or not format_matches(data.get("format"), SETTINGS_FORMAT_ID):
         raise HTTPException(status_code=422, detail="Unbekanntes Einstellungs-Format.")
     settings = data.get("settings") or {}
     if not isinstance(settings, dict):
