@@ -5,7 +5,9 @@ Zimmer sind Layout-Elemente vom Typ "room" (Rechteck oder Polygon über
 Einrichtungsobjekte (Tische, Schränke) dürfen sich nicht überlappen – exakte
 Prüfung der gedrehten Rechtecke, identisch zum Editor (frontend/public/js/geometry.js).
 """
+import itertools
 import math
+from collections.abc import Iterator
 
 from .i18n import tr
 
@@ -83,10 +85,6 @@ def zimmer_at(layout: dict | None, px: float, py: float) -> dict | None:
         if point_in_zimmer(zimmer, px, py):
             return zimmer
     return None
-
-
-def center_in_any_room(layout: dict | None, x: float, y: float, w: float, h: float) -> bool:
-    return zimmer_at(layout, *center(x, y, w, h)) is not None
 
 
 def zimmer_label_for_desk(desk) -> str:
@@ -174,38 +172,45 @@ def polygon_self_intersects(points: list[dict]) -> bool:
     return False
 
 
-def validate_furniture(layout: dict, desks: list[dict]) -> list[str]:
-    """Prüft Platzierungsregeln; liefert Liste verständlicher Fehlermeldungen.
+def validate_furniture(layout: dict, desks: list[dict]) -> Iterator[str]:
+    """Prüft Platzierungsregeln; liefert nach und nach verständliche Fehlermeldungen. Der
+    Aufrufer nimmt nur so viele, wie er zeigt: Tausend übereinanderliegende Tische ergäben
+    sonst eine halbe Million Meldungen.
 
     - Die Wände eines Zimmers dürfen sich nicht überschneiden.
     - Aktive Schreibtische müssen in einem Zimmer liegen.
     - Einrichtungsobjekte (aktive Tische + Schränke) dürfen sich nicht überlappen.
     """
-    errors: list[str] = []
-    if not room_rects(layout):
+    rooms = room_rects(layout)
+    if not rooms:
         if any(d.get("is_active", True) for d in desks):
-            errors.append(tr("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren."))
-        return errors
+            yield tr("Es ist kein Zimmer angelegt. Bitte zuerst ein Zimmer (Raum) platzieren.")
+        return
 
-    for zimmer in room_rects(layout):
+    for zimmer in rooms:
         if polygon_self_intersects(zimmer.get("points") or []):
             name = zimmer.get("room_number") or zimmer.get("text") or zimmer.get("id")
-            errors.append(tr("Die Wände von Zimmer '{name}' überschneiden sich.", name=name))
+            yield tr("Die Wände von Zimmer '{name}' überschneiden sich.", name=name)
 
     furniture: list[tuple[str, tuple, list[tuple]]] = []
     for desk in desks:
         if not desk.get("is_active", True):
             continue
-        if not center_in_any_room(layout, desk["x"], desk["y"], desk["w"], desk["h"]):
-            errors.append(tr("Schreibtisch '{name}' liegt außerhalb eines Zimmers.", name=desk["name"]))
+        middle = center(desk["x"], desk["y"], desk["w"], desk["h"])
+        if not any(point_in_zimmer(zimmer, *middle) for zimmer in rooms):
+            yield tr("Schreibtisch '{name}' liegt außerhalb eines Zimmers.", name=desk["name"])
         furniture.append((tr("Schreibtisch '{name}'", name=desk["name"]), *_shape(desk)))
     for element in (layout or {}).get("elements", []):
         if element.get("type") in FURNITURE_ELEMENT_TYPES:
             kind = tr(FURNITURE_LABELS[element["type"]])
             label = f"{kind} '{element.get('text') or element.get('id')}'"
             furniture.append((label, *_shape(element)))
+    # Nach linker Kante sortiert: Beginnt ein Objekt erst rechts vom aktuellen, gilt das
+    # auch für alle folgenden – so werden nur Nachbarn verglichen
+    furniture.sort(key=lambda entry: entry[1][0])
     for i, (name_a, box_a, corners_a) in enumerate(furniture):
-        for name_b, box_b, corners_b in furniture[i + 1:]:
+        for name_b, box_b, corners_b in itertools.islice(furniture, i + 1, None):
+            if box_b[0] >= box_a[2]:
+                break
             if _aabb_overlap(box_a, box_b) and rects_overlap(corners_a, corners_b):
-                errors.append(tr("{a} überlappt mit {b}.", a=name_a, b=name_b))
-    return errors
+                yield tr("{a} überlappt mit {b}.", a=name_a, b=name_b)

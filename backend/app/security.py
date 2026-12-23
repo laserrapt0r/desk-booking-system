@@ -114,6 +114,11 @@ def locked_user(db: Session, *conditions) -> User | None:
                      .with_for_update(key_share=True).execution_options(populate_existing=True))
 
 
+def revoke_reset_links(db: Session, user: User) -> None:
+    db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))
+               .values(used=True))
+
+
 def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -> None:
     """Nach einer Passwortänderung: alle Sessions des Benutzers außer der aktuellen
     (keep_token) beenden und offene Passwort-Reset-Links entwerten. Die Sperre lässt
@@ -126,11 +131,7 @@ def revoke_credentials(db: Session, user: User, keep_token: str | None = None) -
     db.execute(stmt)
     # Auch der Kalenderlink zeigt Buchungen ohne Anmeldung
     db.execute(update(User).where(User.id == user.id).values(calendar_token=None))
-    db.execute(
-        PasswordReset.__table__.update()
-        .where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))
-        .values(used=True)
-    )
+    revoke_reset_links(db, user)
 
 
 def cleanup_expired_sessions(db: Session) -> None:

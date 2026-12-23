@@ -139,6 +139,22 @@ SECURITY_HEADERS = {
 }
 
 
+# Größte Anfrage ohne gültige Sitzung (Anmeldung, Passwort vergessen). Ohne diese Grenze
+# könnte jeder unangemeldet große JSON-Daten einlesen lassen, was alle anderen aufhält.
+MAX_ANONYMOUS_BODY = 64 * 1024
+
+
+def _too_large_without_session(request: Request) -> bool:
+    if request.method not in MUTATING_METHODS:
+        return False
+    length = request.headers.get("content-length")
+    # Ohne Längenangabe (chunked) ist die Größe unbekannt; nginx gibt sie immer an
+    known_small = length is not None and length.isdigit() and int(length) <= MAX_ANONYMOUS_BODY
+    if known_small or (length is None and "transfer-encoding" not in request.headers):
+        return False
+    return security.get_session(request.state.db, request.cookies.get(config.SESSION_COOKIE)) is None
+
+
 def _csrf_failed(request: Request) -> bool:
     """CSRF-Prüfung (Double-Submit über Header; Token ist an die Session gebunden)."""
     if request.method not in MUTATING_METHODS or request.url.path in CSRF_EXEMPT_PATHS:
@@ -151,14 +167,21 @@ def _csrf_failed(request: Request) -> bool:
     return rec is not None and (not header or header != rec.csrf_token)
 
 
-def _open_and_check_csrf(request: Request):
-    """Erzeugt die Request-Session und prüft CSRF. Danach wird die Verbindung
+def _open_and_check(request: Request) -> JSONResponse | None:
+    """Erzeugt die Request-Session und prüft CSRF und Größe; liefert die Ablehnung
+    oder None. Danach wird die Verbindung
     sofort wieder freigegeben (rollback), damit sie nicht während des Einlesens
     des Request-Bodys belegt bleibt. Läuft im Threadpool (blockierende DB-Arbeit)."""
     db = SessionLocal()
     request.state.db = db
     try:
-        return _csrf_failed(request)
+        if _csrf_failed(request):
+            # code: Die Oberfläche erkennt den Fall daran, nicht am übersetzten Text
+            return JSONResponse(status_code=403, content={
+                "detail": tr("CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden."), "code": "csrf"})
+        if _too_large_without_session(request):
+            return JSONResponse(status_code=401, content={"detail": tr("Nicht angemeldet")})
+        return None
     finally:
         db.rollback()
 
@@ -197,7 +220,7 @@ async def request_middleware(request: Request, call_next):
 
 async def _handle(request: Request, call_next):
     try:
-        csrf_failed = await run_in_threadpool(_open_and_check_csrf, request)
+        rejected = await run_in_threadpool(_open_and_check, request)
     except Exception:
         db = getattr(request.state, "db", None)
         if db is not None:
@@ -205,17 +228,11 @@ async def _handle(request: Request, call_next):
         raise
     db = request.state.db
     try:
-        if csrf_failed:
-            response = JSONResponse(
-                status_code=403,
-                content={"detail": tr("CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden.")},
-            )
-        else:
-            response = await call_next(request)
+        response = rejected or await call_next(request)
     except Exception:
         await run_in_threadpool(_finish, db, False)
         raise
-    await run_in_threadpool(_finish, db, not csrf_failed and response.status_code < 400)
+    await run_in_threadpool(_finish, db, response.status_code < 400)
     return response
 
 

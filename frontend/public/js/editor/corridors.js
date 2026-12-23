@@ -42,6 +42,18 @@ export function corridorWidth(item) {
  *  (Anker: Seite 0-1 bleibt stehen); ein Trapez wird dabei zum Parallelogramm. */
 export function setCorridorWidth(c, newWidth) {
   const quad = c.corners;
+  if (quad[0].x === quad[1].x && quad[0].y === quad[1].y) {
+    // Dreieck: Seite 0-1 hat keine Richtung. Die Gegenseite verschieben, sonst fiele alles auf einen Punkt
+    const from = quad[0];
+    const to = midPt(quad[3], quad[2]);
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    if (!distance) return;
+    const away = unitVec(to.x - from.x, to.y - from.y);
+    c.corners = [{ ...quad[0] }, { ...quad[1] },
+      movePt(quad[2], away, newWidth - distance), movePt(quad[3], away, newWidth - distance)];
+    syncCorridorBBox(c);
+    return;
+  }
   const along = unitVec(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
   let n = { x: -along.y, y: along.x };
   const m0 = midPt(quad[0], quad[1]);

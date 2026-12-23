@@ -115,11 +115,8 @@ async function saveRoom(roomId, body) {
   }
 }
 
-async function init() {
-  await initAdmin("raeume", "admin.rooms");
-  await loadFloorOptions();
-  await loadRooms();
-
+/** Vor dem ersten Laden anmelden: Schlägt es fehl, ginge der eingegebene Text beim Absenden sonst verloren. */
+function setupForms() {
   document.getElementById("room-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const roomId = document.getElementById("room-id").value;
@@ -192,6 +189,13 @@ async function init() {
       showStatus(result, err.message, "error");
     }
   });
+}
+
+async function init() {
+  setupForms();
+  await initAdmin("raeume", "admin.rooms");
+  await loadFloorOptions();
+  await loadRooms();
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

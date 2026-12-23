@@ -212,6 +212,12 @@ export function setupDialog() {
 
   el("user-search").addEventListener("input", () => {
     clearTimeout(searchTimer);
+    // Neue Suche hebt die Auswahl auf: sonst bucht Enter für die vorher gewählte Person
+    if (state.selectedUser) {
+      state.selectedUser = null;
+      el("user-selected").textContent = "";
+      formChanged();
+    }
     const query = el("user-search").value.trim();
     if (query.length < 2) {
       searchUsers.invalidate();  // noch laufende Suche darf die Liste nicht füllen

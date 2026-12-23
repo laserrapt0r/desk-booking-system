@@ -17,6 +17,9 @@ export function trackPropEdits(panel) {
   panel.addEventListener("change", () => { pendingInput = null; }, true);
 }
 
+/** Steht im Panel eine Eingabe, die noch nicht übernommen ist? */
+export const hasPendingPropEdit = () => Boolean(pendingInput?.isConnected);
+
 /** Noch nicht übernommene Eingabe im Eigenschaften-Panel anwenden, bevor das
  *  Panel neu aufgebaut wird: Beim Klick auf ein anderes Objekt feuert dessen
  *  pointerdown VOR dem blur/change des Eingabefelds – ohne diesen Flush ginge

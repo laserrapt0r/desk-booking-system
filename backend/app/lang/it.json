@@ -28,6 +28,7 @@
  "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten": "Gestire utenti, ruoli e associazioni ai gruppi AD",
  "Benutzerhandbuch": "Manuale utente",
  "Benutzername ist bereits vergeben.": "Il nome utente è già in uso.",
+ "Benutzername: {username}": "Nome utente: {username}",
  "Bereich '{area}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.": "L’area «{area}» è disattivata; prenotazioni future annullate: {n}.",
  "Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.": "Area «{area}»: le scrivanie si trovano al di fuori della zona visualizzabile.",
  "Bereich '{area}': Schreibtisch '{desk}' fehlt im Import und wurde deaktiviert; {n} künftige Buchung(en) wurden storniert.": "Area «{area}»: la scrivania «{desk}» manca nell’importazione ed è stata disattivata; prenotazioni future annullate: {n}.",
@@ -311,5 +312,5 @@
  "Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):": "Per procedere, apra il seguente link (valido per 2 ore):",
  "„{name}“: Das Datum fehlt oder ist ungültig": "«{name}»: la data manca o non è valida",
  "„{name}“: Das Ende muss auf den Beginn folgen, höchstens {max} Tage insgesamt": "«{name}»: la fine deve seguire l’inizio, al massimo {max} giorni in totale",
- "… und {n} weitere Hinweise.": "… e altre {n} note."
+ "… und weitere Hinweise.": "… e altri avvisi."
 }

@@ -3,6 +3,7 @@
 Geometrie (Zimmer, Platzierungsregeln) liegt in geometry.py; hier steht nur
 das Austauschformat samt Export/Import.
 """
+import itertools
 import re
 from typing import Annotated, Literal
 
@@ -257,14 +258,14 @@ def _placement_warnings(rooms: list[ExportRoom]) -> list[str]:
     """Verstöße gegen die Platzierungsregeln. Der Import lehnt sie nicht ab (ältere
     Exporte bleiben nutzbar), nennt sie aber: Der Editor speichert den Bereich erst
     wieder, wenn sie behoben sind."""
-    warnings = [
+    found = (
         tr("Bereich '{area}': {message}", area=r.room_number, message=message)
         for r in rooms
         for message in geometry.validate_furniture(r.layout.model_dump(), [d.model_dump() for d in r.desks])
-    ]
-    if len(warnings) > MAX_WARNINGS:
-        more = len(warnings) - MAX_WARNINGS
-        warnings = [*warnings[:MAX_WARNINGS], tr("… und {n} weitere Hinweise.", n=more)]
+    )
+    warnings = list(itertools.islice(found, MAX_WARNINGS))
+    if next(found, None) is not None:
+        warnings.append(tr("… und weitere Hinweise."))
     return warnings
 
 

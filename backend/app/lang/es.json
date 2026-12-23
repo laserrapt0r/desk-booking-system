@@ -28,6 +28,7 @@
  "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten": "Gestionar usuarios, roles y asignaciones de grupos de AD",
  "Benutzerhandbuch": "Manual del usuario",
  "Benutzername ist bereits vergeben.": "El nombre de usuario ya está en uso.",
+ "Benutzername: {username}": "Nombre de usuario: {username}",
  "Bereich '{area}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.": "La zona «{area}» está desactivada; se han anulado {n} reserva(s) futura(s).",
  "Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.": "Zona «{area}»: los escritorios están fuera del área representable.",
  "Bereich '{area}': Schreibtisch '{desk}' fehlt im Import und wurde deaktiviert; {n} künftige Buchung(en) wurden storniert.": "Zona «{area}»: el escritorio «{desk}» no figura en la importación y se ha desactivado; se han anulado {n} reserva(s) futura(s).",
@@ -311,5 +312,5 @@
  "Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):": "Para ello, abra el siguiente enlace (válido durante 2 horas):",
  "„{name}“: Das Datum fehlt oder ist ungültig": "«{name}»: falta la fecha o no es válida",
  "„{name}“: Das Ende muss auf den Beginn folgen, höchstens {max} Tage insgesamt": "«{name}»: el fin no puede ser anterior al inicio, con un máximo de {max} días en total",
- "… und {n} weitere Hinweise.": "… y {n} avisos más."
+ "… und weitere Hinweise.": "… y otros avisos."
 }

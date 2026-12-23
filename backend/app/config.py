@@ -17,7 +17,7 @@ DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
 INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
 # Fallback für die Einstellung app.base_url (Links in E-Mails, z. B. Passwort-Reset)
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
-# Sprache der Erstbefüllung und Voreinstellung (de | en | fr | es | it); leer = nach dem Browser
+# Sprache der Erstbefüllung und Voreinstellung (de | en | fr | es | it | pt); leer = nach dem Browser
 APP_LANGUAGE = os.environ.get("APP_LANGUAGE", "").strip().lower()
 # Zeitzone der Installation (im Compose-Aufbau: TIMEZONE in der .env); Standorte können abweichen
 TIMEZONE = os.environ.get("TZ", "").strip() or "Europe/Berlin"

@@ -147,14 +147,8 @@ async function loadMappings() {
   }
 }
 
-async function init() {
-  const me = await initAdmin("rollen", "admin.users");
-  ownPerms = new Set(me.user.permissions);
-  for (const [code, name] of Object.entries(LANGUAGES)) document.getElementById("role-language").add(new Option(name, code));
-  await loadRoles();
-  renderPermCheckboxes(NEW_ROLE);
-  await loadMappings();
-
+/** Vor dem ersten Laden anmelden: Schlägt es fehl, ginge der eingegebene Text beim Absenden sonst verloren. */
+function setupForms() {
   document.getElementById("role-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const roleId = document.getElementById("role-id").value;
@@ -209,6 +203,16 @@ async function init() {
       showStatus(status, err.message, "error");
     }
   });
+}
+
+async function init() {
+  setupForms();
+  const me = await initAdmin("rollen", "admin.users");
+  ownPerms = new Set(me.user.permissions);
+  for (const [code, name] of Object.entries(LANGUAGES)) document.getElementById("role-language").add(new Option(name, code));
+  await loadRoles();
+  renderPermCheckboxes(NEW_ROLE);
+  await loadMappings();
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

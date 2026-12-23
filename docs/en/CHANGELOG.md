@@ -14,6 +14,25 @@ startup from any older version.
 ### Fixed
 - **Assigned desk:** with names hidden, the booking dialog said "Assigned desk of assigned". It now only says
   "Assigned desk – not available for booking".
+- **Room editor:** rotated walls and furniture drifted when resized slowly. A triangular corridor section collapsed to
+  a point when its width was changed. The wall length and angle fields now close while publishing, and closing the tab
+  with an unfinished entry asks for confirmation.
+- **Expired session:** in Italian and Portuguese, saving again after signing back in failed.
+- **Signing out:** if it fails, for example while the server restarts, a message appears instead of the sign-in page.
+- **Booking:** after deselecting a series with an invalid end date, "Book" did not respond. A new person search clears
+  the previous selection; pressing Enter used to book for the person selected before.
+- **Forms:** entries are no longer lost if a page has not loaded completely. The status of a bug report shows the stored
+  value again after a failed save.
+- **Password reset:** if several accounts share an email address, each receives its own link, and the email states the
+  username.
+- **Slow Active Directory:** looking up a person no longer holds up other bookings.
+
+### Security
+- Large requests without a session are rejected before the server processes them; they could slow it down for everyone.
+  More than 1 MB is only accepted for bug reports and in the administration area.
+- Changing an email address invalidates open password reset links.
+- The lockout after failed attempts counts IPv6 addresses per network (/64) instead of individually.
+- Plans and imports with very many overlapping desks no longer overload the server.
 
 ## Version 0.26.0 (23 December 2026)
 

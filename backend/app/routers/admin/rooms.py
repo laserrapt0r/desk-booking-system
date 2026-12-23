@@ -165,6 +165,7 @@ def update_room(room_id: int, payload: RoomUpdate, db: Session = Depends(get_db)
     for key, value in changes.items():
         setattr(room, key, value)
     db.flush()
+    db.expire(room, ["floor"])  # die Antwort soll das neue Stockwerk nennen
     return {**_room_dict(db, room, include_desks=False), "cancelled_bookings": cancelled}
 
 

@@ -49,6 +49,8 @@ export function resetSeries() {
 function syncSeries() {
   const active = seriesActive();
   el("series-options").hidden = !active;
+  // Ausgeblendet dürfte ein ungültiges Datum das Absenden sonst stumm blockieren
+  el("series-until").disabled = !active;
   el("dialog-book").textContent = active ? t("Serie buchen") : t("Buchen");
 }
 

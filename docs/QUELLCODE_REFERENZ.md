@@ -287,7 +287,7 @@ Erstbefüllung bei leerer Datenbank:
 
 ### 3.12a `geometry.py` (Layout-Geometrie)
 - `room_rects(layout)`, `point_in_polygon()`, `point_in_zimmer(zimmer, x, y)`,
-  `zimmer_at(layout, x, y)`, `center_in_any_room(layout, x, y, w, h)`,
+  `zimmer_at(layout, x, y)`,
   `zimmer_label_for_desk(desk)`, `zimmer_number_for_desk(desk)` (nur Raumnummer).
 - `validate_furniture(layout, desks)` – prüft „aktive Tische nur in Zimmern" und
   „keine Überlappung von Einrichtung" (Grobtest über Hüllrechtecke, dann exakt über
@@ -425,7 +425,8 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
   Negotiate-Header werden durchgereicht).
 - Security-Header + strikte CSP aus `frontend/security-headers.conf` (`default-src 'self'`, kein Inline-Script/Style,
   `frame-ancestors 'none'`).
-- `client_max_body_size 27m` (Import/Uploads).
+- `client_max_body_size` 1m, für `/api/bugreports` und `/api/admin/` 27m (Import/Uploads/Raumpläne). Ohne Sitzung
+  weist das Backend alles über 64 KB ab (`main.py`, `MAX_ANONYMOUS_BODY`).
 
 ## 6. Frontend: JavaScript-Module (`frontend/public/js/`)
 
@@ -478,7 +479,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
   sind wandmontiert und ausgenommen.
 - Zimmer-Elemente können über `points` (≥ 3 Eckpunkte) eine **freie Form (z. B. Trapez)**
   haben; `x/y/w/h` führen dann das Hüllrechteck. Backend: `point_in_polygon`
-  (Ray-Casting) in `center_in_any_room`; Frontend: `roomPolygon()`/`roomArea()`
+  (Ray-Casting) in `point_in_polygon`; Frontend: `roomPolygon()`/`roomArea()`
   (Shoelace) in `plan-render.js`, Eckgriffe mit Snapping (`dragRoomCorner`,
   `snapPointToAxes`/`wallSnapCandidates` in `editor/snapping.js`: Nachbarecken = 90°-Snap,
   Ecken anderer Zimmer und Gangabschnitte; Achsen der Welt oder – bei einem in gedrehter

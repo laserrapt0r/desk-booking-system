@@ -137,6 +137,7 @@ def update_user(user_id: int, payload: UserUpdate, request: Request, db: Session
             user.email = _check_email(payload.email)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        security.revoke_reset_links(db, user)  # gingen an die bisherige Adresse
     if payload.password:
         if user.auth_source != "local":
             raise HTTPException(status_code=400, detail=tr("AD-Passwörter werden im Active Directory verwaltet."))

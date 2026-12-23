@@ -422,15 +422,15 @@ export function renderHandles(svg) {
           if (event.button !== 0) return;
           pushUndo();
           const start = svgPoint(event);
-          const startW = item.w;
-          const startH = item.h;
+          const { x: startX, y: startY, w: startW, h: startH } = item;
           const rot = ((item.rotation || 0) * Math.PI) / 180;
           startDrag(event, (pos2) => {
             const dx = pos2.x - start.x;
             const dy = pos2.y - start.y;
             const localDx = dx * Math.cos(rot) + dy * Math.sin(rot);
             const localDy = -dx * Math.sin(rot) + dy * Math.cos(rot);
-            const candidate = { ...item };
+            // Immer ab der Startlage rechnen: Schritt für Schritt gerundet wanderten gedrehte Wände
+            const candidate = { ...item, x: startX, y: startY, w: startW, h: startH };
             applySize(candidate, startW, startH, localDx, localDy);
             if (!placementValid(candidate, kind, item)) return;
             item.w = candidate.w;
@@ -463,8 +463,7 @@ export function renderHandles(svg) {
         if (event.button !== 0) return;
         pushUndo();
         const start = svgPoint(event);
-        const startW = item.w;
-        const startH = item.h;
+        const { x: startX, y: startY, w: startW, h: startH } = item;
         const rot = ((item.rotation || 0) * Math.PI) / 180;
         startDrag(event, (pos, evt) => {
           const dx = pos.x - start.x;
@@ -482,9 +481,9 @@ export function renderHandles(svg) {
               newW = Math.max(GRID * 2, Math.round(newH * (startW / startH)));
             }
           }
-          const candidate = { ...item };
-          // Anker (obere linke Ecke) festhalten, damit rotierte Objekte
-          // beim Größenändern nicht wandern
+          // Anker (obere linke Ecke) festhalten, damit rotierte Objekte beim Größenändern
+          // nicht wandern – immer ab der Startlage, sonst summieren sich Rundungen
+          const candidate = { ...item, x: startX, y: startY, w: startW, h: startH };
           resizeKeepingAnchor(candidate, newW, newH);
           if (!placementValid(candidate, kind, item)) return;
           item.w = candidate.w;

@@ -28,6 +28,7 @@
  "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten": "Manage users, roles and AD group mappings",
  "Benutzerhandbuch": "User guide",
  "Benutzername ist bereits vergeben.": "This username is already taken.",
+ "Benutzername: {username}": "Username: {username}",
  "Bereich '{area}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.": "Area '{area}' is deactivated; {n} future booking(s) cancelled.",
  "Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.": "Area '{area}': the desks are outside the range that can be displayed.",
  "Bereich '{area}': Schreibtisch '{desk}' fehlt im Import und wurde deaktiviert; {n} künftige Buchung(en) wurden storniert.": "Area '{area}': desk '{desk}' is missing from the import and has been deactivated; {n} future booking(s) cancelled.",
@@ -311,5 +312,5 @@
  "Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):": "To reset your password, open the following link (valid for 2 hours):",
  "„{name}“: Das Datum fehlt oder ist ungültig": "“{name}”: the date is missing or invalid",
  "„{name}“: Das Ende muss auf den Beginn folgen, höchstens {max} Tage insgesamt": "“{name}”: the end must not be before the start, and the total length is limited to {max} days",
- "… und {n} weitere Hinweise.": "… and {n} more notes."
+ "… und weitere Hinweise.": "… and further notes."
 }

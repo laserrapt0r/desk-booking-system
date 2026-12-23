@@ -4,6 +4,7 @@ import { el, fmtNumber, showStatus } from "../common.js";
 import { t } from "../i18n.js";
 import { contentBBox, fitView, moveOrigin, updateRotationLabel } from "./camera.js";
 import { upgradeCorridors } from "./corridors.js";
+import { hideWallEditor } from "./popups.js";
 import { renderProps, renderRoomParams } from "./props-panel.js";
 import { render } from "./render.js";
 import { shiftRoomLabel } from "./rooms.js";
@@ -122,6 +123,7 @@ export async function saveDraft(overwrite = false) {
  *  lädt danach den Serverstand (mit neuen Tisch-IDs) und ersetzt den lokalen. */
 function setSaving(on) {
   state.saving = on;
+  if (on) hideWallEditor();  // liegt außerhalb der gesperrten Karte
   const card = document.getElementById("editor-card");
   if (card) card.inert = on;
 }

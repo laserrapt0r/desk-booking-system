@@ -47,7 +47,13 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
         </div>
       </div>`;
     document.getElementById("logout-btn").addEventListener("click", async () => {
-      try { await api("/auth/logout", { method: "POST" }); } catch { /* Sitzung ohnehin beendet */ }
+      try {
+        await api("/auth/logout", { method: "POST" });
+      } catch (err) {
+        // Die Sitzung besteht noch: nicht so tun, als wäre die Person abgemeldet
+        alert(`${t("Abmelden")}: ${err.message}`);
+        return;
+      }
       clearMe();
       location.href = "/login.html";
     });
@@ -57,6 +63,10 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
   if (footer) footer.textContent = `${me.app_name} · ${t("Version")} ${me.app_version || ""}`;
   return me;
 }
+
+// Alle Formulare sendet JavaScript. Ist eine Seite noch nicht fertig geladen, würde der Browser
+// sie sonst beim Absenden selbst neu laden – und die Eingaben wären weg
+document.addEventListener("submit", (event) => event.preventDefault());
 
 /** Statusmeldung in einer aria-live-Region anzeigen. */
 export function showStatus(element, message, type = "info") {

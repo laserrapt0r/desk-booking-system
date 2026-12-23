@@ -287,7 +287,7 @@ Initial data for an empty database:
 
 ### 3.12a `geometry.py` (layout geometry)
 - `room_rects(layout)`, `point_in_polygon()`, `point_in_zimmer(zimmer, x, y)`,
-  `zimmer_at(layout, x, y)`, `center_in_any_room(layout, x, y, w, h)`,
+  `zimmer_at(layout, x, y)`,
   `zimmer_label_for_desk(desk)`, `zimmer_number_for_desk(desk)` (room number only).
 - `validate_furniture(layout, desks)` – checks "active desks only inside rooms" and
   "no overlapping furniture" (coarse test using bounding boxes, then an exact test using
@@ -425,7 +425,8 @@ the initial admin password, among other things) is deliberately **not** availabl
   Negotiate headers are passed through).
 - Security headers + strict CSP from `frontend/security-headers.conf` (`default-src 'self'`, no inline scripts/styles,
   `frame-ancestors 'none'`).
-- `client_max_body_size 27m` (import/uploads).
+- `client_max_body_size` 1m, for `/api/bugreports` and `/api/admin/` 27m (import/uploads/room plans). Without a session
+  the backend rejects anything over 64 KB (`main.py`, `MAX_ANONYMOUS_BODY`).
 
 ## 6. Frontend: JavaScript modules (`frontend/public/js/`)
 
@@ -478,7 +479,7 @@ Stored in `rooms.layout` (and in the export, format version 2):
   are wall-mounted and exempt.
 - Room elements can have a **free shape (e.g. a trapezium)** through `points` (≥ 3 corner points);
   `x/y/w/h` then hold the bounding box. Backend: `point_in_polygon`
-  (ray casting) in `center_in_any_room`; frontend: `roomPolygon()`/`roomArea()`
+  (ray casting) in `point_in_polygon`; frontend: `roomPolygon()`/`roomArea()`
   (shoelace) in `plan-render.js`, corner handles with snapping (`dragRoomCorner`,
   `snapPointToAxes`/`wallSnapCandidates` in `editor/snapping.js`: neighbouring corners = 90° snap,
   corners of other rooms and corridor sections; axes of the world or – for an element

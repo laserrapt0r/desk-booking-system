@@ -468,6 +468,85 @@ def check_mail_subject(db) -> None:
     assert messages[0]["Date"] and messages[0]["Message-ID"].endswith("@example.org>"), messages[0].items()
 
 
+def check_password_reset(db) -> None:
+    """Geteilte Adresse: je Konto ein Link mit Benutzername; eine neue Adresse entwertet alte Links."""
+    from app.models import PasswordReset
+    from app.routers import auth as auth_router
+    from app.routers.admin import users as users_router
+    sent: list[tuple] = []
+    real, mailer.send_mail = mailer.send_mail, lambda _db, to, _subject, body, **_kw: sent.append((to, body))
+    settings_service.set_value(db, "app.base_url", "https://buchung.example")
+    people = [User(username=f"reset-{i}", display_name=f"R{i}", email="Team@example.org", auth_source="local") for i in (1, 2)]
+    db.add_all(people)
+    db.commit()
+    try:
+        auth_router._send_reset_mail("team@example.org")
+        assert [to for to, _ in sent] == ["Team@example.org"] * 2
+        assert all(f"Benutzername: reset-{i}\n" in body for i, (_, body) in enumerate(sent, 1)), sent
+        auth_router._send_reset_mail("reset-2")
+        assert len(sent) == 3 and "reset-2" in sent[2][1]
+
+        def open_links(user) -> int:
+            return len(db.scalars(select(PasswordReset).where(
+                PasswordReset.user_id == user.id, PasswordReset.used.is_(False))).all())
+
+        db.expire_all()
+        assert [open_links(p) for p in people] == [1, 2]
+        admin = db.scalar(select(User).where(User.username == "admin"))
+        users_router.update_user(people[1].id, users_router.UserUpdate(email="neu@example.org"), None, db, admin)
+        assert [open_links(p) for p in people] == [1, 0]
+    finally:
+        mailer.send_mail = real
+        db.rollback()
+        db.execute(text("DELETE FROM users WHERE username LIKE 'reset-%'"))
+        settings_service.set_value(db, "app.base_url", "")
+        db.commit()
+
+
+def check_area_closed_meanwhile(db, desk) -> None:
+    """Wird der Bereich während des Nachschlagens der Person (AD) deaktiviert, entsteht keine Buchung."""
+    from fastapi import HTTPException
+
+    from app.services import bookings as booking_service
+
+    def set_active(value: bool) -> None:
+        with SessionLocal() as other:
+            other.get(Room, desk.room_id).is_active = value
+            other.commit()
+
+    real = booking_service.resolve_target
+
+    def slow(*args):
+        set_active(False)
+        return real(*args)
+
+    admin = db.scalar(select(User).where(User.username == "admin"))
+    booking_service.resolve_target = slow
+    try:
+        create_booking(db, BookingPayload(desk_id=desk.id, date=date.today() + 3 * DAY), admin)
+        raise AssertionError("Buchung in deaktiviertem Bereich")
+    except HTTPException as exc:
+        assert exc.status_code == 404, exc.detail
+    finally:
+        booking_service.resolve_target = real
+        db.rollback()
+        set_active(True)
+
+
+def check_client_ip() -> None:
+    """Drosselung je Anschluss: Ein IPv6-Netz /64 zählt wie eine IPv4-Adresse."""
+    from types import SimpleNamespace
+
+    from app.routers.auth import _client_ip
+
+    def key(address: str) -> str:
+        return _client_ip(SimpleNamespace(headers={"x-real-ip": address}, client=None))
+
+    assert key("192.0.2.7") == key("::ffff:192.0.2.7") == "192.0.2.7"
+    assert key("2001:db8:1:2::5") == key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64" != key("2001:db8:1:3::5")
+    assert key("unbekannt") == "unbekannt"
+
+
 def main() -> None:
     check_database_errors()
     with SessionLocal() as db:
@@ -485,6 +564,9 @@ def main() -> None:
         check_bugreport_folder(db, user)
         check_presence_only_for_self(db, desk, user)
         check_mail_subject(db)
+        check_password_reset(db)
+        check_client_ip()
+        check_area_closed_meanwhile(db, desk)
         check_emergency_access(db, user)
         check_round_0210(db, user)
         # Der echte Minutenjob soll nicht dazwischenfunken: Zieltag weit in der Zukunft

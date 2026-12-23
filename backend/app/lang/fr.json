@@ -28,6 +28,7 @@
  "Benutzer, Rollen und AD-Gruppen-Zuordnungen verwalten": "Gérer les utilisateurs, les rôles et les correspondances de groupes AD",
  "Benutzerhandbuch": "Guide d’utilisation",
  "Benutzername ist bereits vergeben.": "Ce nom d’utilisateur est déjà pris.",
+ "Benutzername: {username}": "Nom d’utilisateur : {username}",
  "Bereich '{area}' ist deaktiviert; {n} künftige Buchung(en) wurden storniert.": "La zone « {area} » est désactivée ; {n} réservation(s) à venir annulée(s).",
  "Bereich '{area}': Die Schreibtische liegen außerhalb des darstellbaren Bereichs.": "Zone « {area} » : les bureaux se trouvent en dehors de la surface affichable.",
  "Bereich '{area}': Schreibtisch '{desk}' fehlt im Import und wurde deaktiviert; {n} künftige Buchung(en) wurden storniert.": "Zone « {area} » : le bureau « {desk} » est absent de l’import et a été désactivé ; {n} réservation(s) à venir annulée(s).",
@@ -311,5 +312,5 @@
  "Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):": "Pour cela, ouvrez le lien suivant (valable 2 heures) :",
  "„{name}“: Das Datum fehlt oder ist ungültig": "« {name} » : la date est manquante ou non valide",
  "„{name}“: Das Ende muss auf den Beginn folgen, höchstens {max} Tage insgesamt": "« {name} » : la fin doit suivre le début, {max} jours maximum au total",
- "… und {n} weitere Hinweise.": "… et {n} autres remarques."
+ "… und weitere Hinweise.": "… et d’autres remarques."
 }

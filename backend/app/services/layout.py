@@ -1,5 +1,6 @@
 """Editor-Logik: Layout veröffentlichen, Entwürfe, Standard-Schriftbild der Zimmer."""
 import copy
+import itertools
 import uuid
 
 from fastapi import HTTPException
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import clock, geometry, roomio, settings_service
 from ..fields import Name
 from ..i18n import tr
-from ..models import Booking, Desk, Room
+from ..models import Booking, Desk, Room, User
 from .assignments import assign_desk
 from .booking_rules import STATUS_ACTIVE, cancel_future_bookings, lock_desks_of_rooms
 from .parameters import apply_param_values, definitions_by_name
@@ -47,9 +48,9 @@ def _validated(payload: LayoutPayload) -> tuple[dict, list[dict]]:
     """Platzierungsregeln: Tische nur innerhalb von Zimmern, keine Überlappungen."""
     layout = payload.layout.model_dump()
     desks = [d.model_dump() for d in payload.desks]
-    errors = geometry.validate_furniture(layout, desks)
+    errors = list(itertools.islice(geometry.validate_furniture(layout, desks), 3))
     if errors:
-        raise HTTPException(status_code=422, detail=" ".join(errors[:3]))
+        raise HTTPException(status_code=422, detail=" ".join(errors))
     return layout, desks
 
 
@@ -112,6 +113,9 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
         raise HTTPException(status_code=422, detail=tr("Doppelter Schreibtischname: '{name}'", name=duplicates[0]))
+    # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
+    people = {name: get_or_fetch_user(db, name, for_assignment=True)
+              for name in sorted({d.assigned_username.strip() for d in payload.desks} - {""})}
     lock_desks_of_rooms(db, [room.id])
     advance_revision(db, room, payload.base_revision)
     room.layout = layout
@@ -155,7 +159,7 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
                 notices.append(tr("Schreibtisch '{desk}' wurde deaktiviert; {n} Buchung(en) wurden storniert.",
                                   desk=dp.name, n=cancelled))
         desk.is_active = dp.is_active
-        _apply_assignment(db, desk, dp, notices)
+        _apply_assignment(db, desk, dp, people, notices)
         db.flush()
         apply_param_values(db, dp.params, desk_id=desk.id, defs=defs)
 
@@ -165,11 +169,9 @@ def save_layout(db: Session, room: Room, payload: LayoutPayload) -> list[str]:
     return notices
 
 
-def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, notices: list[str]) -> None:
+def _apply_assignment(db: Session, desk: Desk, dp: DeskPayload, people: dict[str, User], notices: list[str]) -> None:
     """Fester Arbeitsplatz laut Editor (leer = keiner)."""
-    username = dp.assigned_username.strip()
-    user = get_or_fetch_user(db, username, for_assignment=True) if username else None
-    cancelled = assign_desk(db, desk, user)
+    cancelled = assign_desk(db, desk, people.get(dp.assigned_username.strip()))
     if cancelled:
         notices.append(tr("Schreibtisch '{desk}' ist jetzt fest vergeben; {n} Buchung(en) anderer Personen wurden storniert.",
                           desk=dp.name, n=cancelled))

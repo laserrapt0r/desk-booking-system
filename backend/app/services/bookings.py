@@ -144,25 +144,32 @@ class BookingRequest(NamedTuple):
     for_self: bool
 
 
+def _bookable_desk(db: Session, desk_id: int, lock: bool = False) -> Desk:
+    """lock: Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)."""
+    query = select(Desk).where(Desk.id == desk_id)
+    if lock:
+        # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
+        # (z. B. gerade deaktiviert oder fest vergeben)
+        query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    desk = db.scalar(query)
+    if lock and desk is not None:
+        db.refresh(desk.room)  # war schon geladen; kann inzwischen deaktiviert sein
+    if desk is None or not desk.is_active or not desk.room.is_active:
+        raise HTTPException(status_code=404, detail=tr("Schreibtisch nicht gefunden oder nicht buchbar."))
+    if desk.assigned_user_id is not None:
+        raise HTTPException(status_code=409, detail=tr("Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben."))
+    return desk
+
+
 def check_request(db: Session, payload: BookingPayload, actor: User) -> BookingRequest:
     """Prüft alles, was nicht vom Tag abhängt, und sperrt Tisch und Personen."""
     cfg = settings_service.get_all(db)
     # Nur Art und Uhrzeiten: Der Tag wird in free_window() geprüft (und wäre am 31.12.9999 nicht berechenbar)
     _time_window(payload.model_copy(update={"date": date.min}), cfg)
-    # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
-    # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
-    # (z. B. gerade deaktiviert oder fest vergeben)
-    desk = db.execute(
-        select(Desk).where(Desk.id == payload.desk_id)
-        .with_for_update(key_share=True)
-        .execution_options(populate_existing=True)
-    ).scalar_one_or_none()
-    if desk is None or not desk.is_active or not desk.room.is_active:
-        raise HTTPException(status_code=404, detail=tr("Schreibtisch nicht gefunden oder nicht buchbar."))
-    if desk.assigned_user_id is not None:
-        raise HTTPException(status_code=409, detail=tr("Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben."))
-
+    # Das Nachschlagen der Person im AD kann dauern: erst danach den Tisch sperren
+    _bookable_desk(db, payload.desk_id)
     target_user, external_name = resolve_target(db, payload, actor)
+    desk = _bookable_desk(db, payload.desk_id, lock=True)
     for_self = external_name is None and target_user is not None and target_user.id == actor.id
     if payload.auto_presence and for_self and not payload.full_day \
             and payload.auto_presence_hour >= payload.end_hour:

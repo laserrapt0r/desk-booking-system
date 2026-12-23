@@ -32,7 +32,7 @@ import { hideWallEditor } from "./popups.js";
 import { applyRoom, publish, restorePublished, saveDraft } from "./persistence.js";
 import { renderProps } from "./props-panel.js";
 import { render } from "./render.js";
-import { deleteSelected, trackPropEdits } from "./selection.js";
+import { deleteSelected, hasPendingPropEdit, trackPropEdits } from "./selection.js";
 import { GRID, markDirty, state, status } from "./state.js";
 import { pushUndo, snapshotState, undo } from "./undo.js";
 
@@ -118,6 +118,7 @@ export async function init() {
   setupGroupActions();
   setupAlignActions();
   trackPropEdits(el("props-panel"));
+  trackPropEdits(el("room-params"));
   applyRoom(await api(`/api/admin/rooms/${state.roomId}`));
 
   for (const button of document.querySelectorAll("[data-add]")) {
@@ -188,7 +189,7 @@ export async function init() {
   });
 
   window.addEventListener("beforeunload", (event) => {
-    if (state.dirty) {
+    if (state.dirty || hasPendingPropEdit()) {
       event.preventDefault();
       event.returnValue = "";
     }

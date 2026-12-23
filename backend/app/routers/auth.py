@@ -1,5 +1,6 @@
 """Login (lokal + LDAP), Logout, Kerberos-SSO, /api/me und Passwort vergessen."""
 import html
+import ipaddress
 import logging
 import secrets
 from datetime import datetime, timedelta
@@ -35,6 +36,21 @@ class LoginPayload(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
+    """Schlüssel für die Drosselung: IPv4-Adresse oder IPv6-Netz /64 – ein einzelner
+    IPv6-Anschluss verfügt über das ganze /64 und könnte sonst beliebig oft wechseln."""
+    raw = _raw_client_ip(request)
+    try:
+        address = ipaddress.ip_address(raw)
+    except ValueError:
+        return raw
+    if address.version == 6:
+        if address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network((int(address), 64), strict=False))
+    return raw
+
+
+def _raw_client_ip(request: Request) -> str:
     """Client-Adresse für den Brute-Force-Schutz. Der erste X-Forwarded-For-Eintrag
     stammt vom Client selbst und ist fälschbar; verlässlich ist nur, was der
     vorgeschaltete Proxy (nginx) einträgt: X-Real-IP bzw. der LETZTE XFF-Eintrag."""
@@ -367,18 +383,29 @@ def password_reset_request(payload: ResetRequestPayload, request: Request,
     return generic
 
 
+MAX_RESET_MAILS = 10  # je Anfrage, falls sich viele Konten eine Adresse teilen
+
+
 def _send_reset_mail(value: str) -> None:
-    """Hintergrundaufgabe: Konto suchen, Reset-Token anlegen, Mail versenden."""
+    """Hintergrundaufgabe: Konten suchen und je Konto einen Link versenden. Eine Adresse
+    kann zu mehreren Konten gehören; ein Benutzername geht vor und meint genau eines."""
+    with SessionLocal() as db:
+        accounts = db.execute(
+            select(User.id, User.username).where(
+                User.auth_source == "local", User.is_active.is_(True), User.email != "",
+                (User.username == value) | (func.lower(User.email) == value),
+            ).order_by(User.id)
+        ).all()
+    exact = [user_id for user_id, username in accounts if username == value]
+    for user_id in exact or [user_id for user_id, _ in accounts[:MAX_RESET_MAILS]]:
+        _send_reset_link(user_id)
+
+
+def _send_reset_link(user_id: int) -> None:
     with SessionLocal() as db:
         try:
-            user = db.scalar(
-                select(User).where(
-                    User.auth_source == "local",
-                    User.is_active.is_(True),
-                    (User.username == value) | (func.lower(User.email) == value),
-                ).limit(1)
-            )
-            if user is None or not user.email:
+            user = db.get(User, user_id)
+            if user is None:
                 return
             # Link NIE aus Request-Headern (Origin/Host) bauen - sonst könnte ein
             # Angreifer Links auf seinen eigenen Server verschicken lassen
@@ -403,6 +430,7 @@ def _send_reset_mail(value: str) -> None:
                     tr("Guten Tag {name},", name=user.display_name),
                     "",
                     tr("für Ihr Konto wurde das Zurücksetzen des Passworts angefordert."),
+                    tr("Benutzername: {username}", username=user.username),
                     tr("Öffnen Sie dazu folgenden Link (gültig für 2 Stunden):"),
                     "",
                     link,

@@ -4,16 +4,19 @@ import { t } from "./i18n.js";
 let meCache = null;
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = "") {
     super(message);
     this.status = status;
+    this.code = code;  // Kennung des Servers, unabhängig von der Sprache
   }
 }
 
 async function parseError(response) {
   let message = t("Fehler {status}", { status: response.status });
+  let code = "";
   try {
     const data = await response.json();
+    code = data.code || "";
     if (typeof data.detail === "string") message = data.detail;
     else if (Array.isArray(data.detail) && data.detail[0]?.msg) message = data.detail[0].msg;
   } catch { /* Antwort war kein JSON */ }
@@ -24,7 +27,7 @@ async function parseError(response) {
   if ([502, 504].includes(response.status)) {
     message = t("Der Server ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen.");
   }
-  return new ApiError(response.status, message);
+  return new ApiError(response.status, message, code);
 }
 
 // Seiten mit ungespeicherter Arbeit (Editor) melden sich hier an: bei abgelaufener
@@ -108,7 +111,7 @@ async function request(path, options = {}, retried = false) {
     }
     // In einem anderen Tab neu angemeldet: Das hier gemerkte Token gehört zur alten Sitzung.
     // Mit dem neuen wiederholen – aber nie unbemerkt unter einem anderen Konto speichern
-    if (error.status === 403 && error.message.startsWith("CSRF") && !retried && meCache) {
+    if (error.status === 403 && error.code === "csrf" && !retried && meCache) {
       const loaded = meCache;
       const fresh = await fetchMe(true);
       if (fresh.user.id === loaded.user.id) return request(path, options, true);

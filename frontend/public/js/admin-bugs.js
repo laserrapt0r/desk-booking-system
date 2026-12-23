@@ -27,7 +27,7 @@ async function load() {
         <span class="hint">${t("von {name} am {date}", { name: escapeHtml(report.created_by), date: escapeHtml(report.created_at) })}</span>
         <span class="flex-spacer"></span>
         <label for="status-${report.id}" class="hint">${t("Status")}</label>
-        <select id="status-${report.id}" data-status="${report.id}" class="w-auto">
+        <select id="status-${report.id}" data-status="${report.id}" data-saved="${report.status}" class="w-auto">
           ${STATUSES.map(([value, label]) =>
             `<option value="${value}" ${report.status === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
@@ -59,9 +59,16 @@ function setupDelegation(box) {
   box.addEventListener("change", guard(async (event) => {
     const select = event.target.closest("[data-status]");
     if (!select) return;
-    await api(`/api/admin/bugreports/${select.dataset.status}`, {
-      method: "PUT", body: { status: select.value },
-    });
+    try {
+      await api(`/api/admin/bugreports/${select.dataset.status}`, {
+        method: "PUT", body: { status: select.value },
+      });
+    } catch (err) {
+      // Zuletzt gespeicherten Status zeigen, nicht den gescheiterten
+      select.value = select.dataset.saved;
+      throw err;
+    }
+    select.dataset.saved = select.value;
     showStatus(status, t("Status aktualisiert."), "success");
   }, status));
   box.addEventListener("click", guard(async (event) => {

@@ -14,6 +14,25 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 ### Behoben
 - **Fester Arbeitsplatz:** Sind Namen ausgeblendet, hieß es „Fester Arbeitsplatz von fest vergeben“. Jetzt steht dort
   nur „Fester Arbeitsplatz – nicht frei buchbar“.
+- **Raumeditor:** Gedrehte Wände und Möbel wanderten, wenn man ihre Größe langsam zog. Ein dreieckiger Gangabschnitt
+  fiel beim Ändern der Breite auf einen Punkt zusammen. Beim Veröffentlichen schließen die Felder für Wandlänge und
+  Winkel, und eine begonnene Eingabe geht beim Schließen des Tabs nicht mehr ohne Rückfrage verloren.
+- **Sitzung abgelaufen:** Auf Italienisch und Portugiesisch ließ sich nach der neuen Anmeldung nicht erneut speichern.
+- **Abmelden:** Scheitert es, etwa weil der Server gerade neu startet, erscheint eine Meldung statt der Anmeldeseite.
+- **Buchen:** Nach dem Abwählen einer Serie mit ungültigem Enddatum reagierte „Buchen“ nicht. Eine neue Personensuche
+  hebt die bisherige Auswahl auf; Enter buchte sonst für die vorher gewählte Person.
+- **Formulare:** Eingaben gehen nicht mehr verloren, wenn eine Seite nicht vollständig geladen ist. Der Status einer
+  Fehlermeldung zeigt nach gescheitertem Speichern wieder den gespeicherten Wert.
+- **Passwort zurücksetzen:** Teilen sich mehrere Konten eine E-Mail-Adresse, erhält jedes einen eigenen Link, und die
+  E-Mail nennt den Benutzernamen.
+- **Langsames Active Directory:** Das Nachschlagen einer Person hält andere Buchungen nicht mehr auf.
+
+### Sicherheit
+- Große Anfragen ohne Anmeldung werden abgewiesen, bevor der Server sie auswertet; sie konnten ihn für alle ausbremsen.
+  Mehr als 1 MB nimmt er nur noch bei Fehlermeldungen und in der Administration an.
+- Eine geänderte E-Mail-Adresse entwertet offene Links zum Zurücksetzen des Passworts.
+- Die Sperre nach Fehlversuchen zählt IPv6-Adressen je Netz (/64), nicht mehr einzeln.
+- Pläne und Importe mit sehr vielen überlappenden Tischen lasten den Server nicht mehr aus.
 
 ## Version 0.26.0 (23.12.2026)
 

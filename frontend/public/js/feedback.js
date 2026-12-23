@@ -136,11 +136,8 @@ async function loadMyBugs() {
   }
 }
 
-async function init() {
-  me = await initShell("feedback");
-  setupFeatureActions(document.getElementById("feature-list"));
-  await Promise.all([loadFeatures(), loadMyBugs()]);
-
+/** Vor dem ersten Laden anmelden: Schlägt es fehl, ginge der eingegebene Text beim Absenden sonst verloren. */
+function setupForms() {
   document.getElementById("feature-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -178,6 +175,13 @@ async function init() {
       showStatus(status, err.message, "error");
     }
   });
+}
+
+async function init() {
+  setupForms();
+  me = await initShell("feedback");
+  setupFeatureActions(document.getElementById("feature-list"));
+  await Promise.all([loadFeatures(), loadMyBugs()]);
 }
 
 init().catch((err) => showStatus(status, err.message, "error"));

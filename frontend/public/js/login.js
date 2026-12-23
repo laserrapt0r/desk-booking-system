@@ -47,11 +47,17 @@ form.addEventListener("submit", async (event) => {
         password: document.getElementById("password").value,
       },
     });
+    document.getElementById("password").value = "";
     location.href = data.user.must_change_password ? "/profil.html?pflicht=1" : nextTarget();
   } catch (err) {
     showStatus(status, err.message, "error");
     button.disabled = false;
   }
+});
+
+// Mit „Zurück“ holt der Browser die Seite samt gesperrtem Knopf aus dem Speicher
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) form.querySelector("button").disabled = false;
 });
 
 /** Sprachwahl: jede Sprache in ihrer eigenen Schreibweise. */
