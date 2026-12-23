@@ -195,6 +195,8 @@ WCAG 2.1 AA):
 - El estado de ocupación nunca se transmite solo mediante el color, sino siempre también como **texto**;
   los lectores de pantalla leen los mensajes automáticamente.
 - Si un dato no es válido, el cursor pasa al campo afectado. Los campos obligatorios llevan un **asterisco (*)**.
+- Una sesión dura **12 horas**. Diez minutos antes aparece un aviso: inicie sesión en otra pestaña y podrá seguir
+  trabajando en la actual sin interrupciones.
 - En el perfil, el idioma solo cambia con **«Aplicar idioma»**, no al recorrer las opciones.
 
 ## 6. Preguntas frecuentes

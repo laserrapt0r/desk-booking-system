@@ -1,7 +1,7 @@
 """Ausstattungsparameter (Werte je Schreibtisch bzw. Bereich) lesen und schreiben."""
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..models import ParameterDefinition, ParameterValue
@@ -45,12 +45,18 @@ def definitions_by_name(db: Session) -> dict[str, ParameterDefinition]:
 def apply_param_values(
     db: Session, values: dict[str, str], *, desk_id: int | None = None,
     room_id: int | None = None, delete_empty: bool = True,
-    defs: dict[str, ParameterDefinition] | None = None,
+    defs: dict[str, ParameterDefinition] | None = None, replace: Collection[str] = (),
 ) -> None:
     """Setzt Parameterwerte eines Tischs bzw. Bereichs. Unbekannte Parameter
     werden ignoriert. delete_empty=True: leerer Wert entfernt den Eintrag
-    (Editor); False: leere Werte werden gespeichert (Import-Verhalten)."""
+    (Editor); False: leere Werte werden gespeichert (Import-Verhalten).
+    replace: Parameter, deren Wert entfällt, wenn er in values fehlt."""
     defs = defs if defs is not None else definitions_by_name(db)
+    dropped = [defs[name].id for name in replace if name in defs and name not in values]
+    if dropped:
+        db.execute(delete(ParameterValue).where(
+            ParameterValue.definition_id.in_(dropped),
+            ParameterValue.desk_id == desk_id, ParameterValue.room_id == room_id))
     for name, value in values.items():
         definition = defs.get(name)
         if definition is None:

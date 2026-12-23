@@ -5,7 +5,7 @@ import requests
 from conftest import BASE
 
 
-def test_grosse_anfragen_ohne_sitzung_werden_nicht_gelesen(admin):
+def test_grosse_anfragen_werden_nicht_gelesen(admin, normal_user):
     gross = {"username": "a", "password": "b", "x": "y" * 200_000}
     assert requests.post(f"{BASE}/auth/login", json=gross, timeout=15).status_code == 401
     riesig = b'{"x": "' + b"y" * 5_000_000 + b'"}'
@@ -13,10 +13,21 @@ def test_grosse_anfragen_ohne_sitzung_werden_nicht_gelesen(admin):
     # nginx: große Anfragen nur bei Uploads und Raumplänen
     assert requests.post(f"{BASE}/auth/login", data=riesig, headers=kopf, timeout=15).status_code == 413
     assert admin.post("/api/bookings", data=riesig, headers=kopf).status_code == 413
-    # dort ohne Sitzung abgewiesen, mit Sitzung gelesen
+    # dort nur für Berechtigte: Administration mit Adminrecht, Fehlermeldungen als Formular mit Bildern
     for pfad in ("/api/admin/rooms", "/api/bugreports"):
         assert requests.post(f"{BASE}{pfad}", data=riesig, headers=kopf, timeout=15).status_code == 401
-        assert admin.post(pfad, data=riesig, headers=kopf).status_code == 422
+        assert normal_user["client"].post(pfad, data=riesig, headers={"Content-Type": "application/json"}).status_code == 413
+    assert admin.post("/api/admin/rooms", data=riesig, headers=kopf).status_code == 422
+    assert admin.post("/api/bugreports", data=riesig, headers=kopf).status_code == 413
+
+
+def test_featurewuensche_je_tag_begrenzt(admin, normal_user):
+    codes = [normal_user["client"].post("/api/features", json={"title": f"Wunsch {i}"}) for i in range(21)]
+    try:
+        assert [a.status_code for a in codes] == [201] * 20 + [429]
+    finally:
+        for antwort in codes[:20]:
+            admin.delete(f"/api/admin/features/{antwort.json()['id']}")
 
 
 def test_csrf_fehler_hat_in_jeder_sprache_dieselbe_kennung(normal_user):

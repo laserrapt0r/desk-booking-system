@@ -202,6 +202,8 @@ O sistema foi projetado para ser acessível (BITV 2.0, a norma alemã de acessib
 - O status de ocupação nunca é transmitido apenas por cores, mas sempre também como **texto**;
   as mensagens são lidas ativamente pelos leitores de tela.
 - Se um dado for inválido, o cursor vai para o campo em questão. Os campos obrigatórios têm um **asterisco (*)**.
+- Uma sessão dura **12 horas**. Dez minutos antes aparece um aviso: entre novamente em uma nova aba e continue
+  trabalhando na atual sem interrupção.
 - No perfil, o idioma só muda com **“Aplicar idioma”**, não ao percorrer as opções.
 
 ## 6. Perguntas frequentes

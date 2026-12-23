@@ -79,6 +79,9 @@ function placeText(location) {
 async function load() {
   locations = await api("/api/admin/locations");
   const box = document.getElementById("locations");
+  // Angefangene Stockwerksnamen überstehen das Neuzeichnen
+  const drafts = [...box.querySelectorAll("form input")].filter((field) => field.value !== field.defaultValue)
+    .map((field) => [field.id, field.value]);
   box.innerHTML = locations.length ? "" : `<p class="hint">${t("Noch keine Standorte angelegt.")}</p>`;
 
   locations.forEach((location, locIndex) => {
@@ -119,7 +122,10 @@ async function load() {
     });
     box.appendChild(card);
   });
-
+  for (const [id, text] of drafts) {
+    const field = document.getElementById(id);
+    if (field) field.value = text;
+  }
 }
 
 
@@ -221,6 +227,7 @@ function setupDelegation(box) {
       body: { location_id: Number(form.dataset.floorForm), name: input.value.trim() || t("Stockwerk") },
     });
     clearStatus(status);
+    input.value = input.defaultValue;  // angelegt, kein Entwurf mehr
     await load();
     document.querySelector(`[data-floor-form="${form.dataset.floorForm}"] input`)?.focus();
   }, status));
@@ -233,6 +240,7 @@ function setupEditDialog() {
   form.addEventListener("submit", guard(async (event) => {
     event.preventDefault();
     const id = form.dataset.location;
+    const opened = editLocation;
     const values = {
       name: document.getElementById("location-edit-name").value.trim() || t("Standort"),
       address: document.getElementById("location-edit-address").value.trim(),
@@ -244,9 +252,9 @@ function setupEditDialog() {
     const body = Object.fromEntries(Object.entries(values).filter(([key]) => changed(key)
       || (["country", "region"].includes(key) && (changed("country") || changed("region")))));
     await api(`/api/admin/locations/${id}`, { method: "PUT", body });
-    dialog.close();
+    if (editLocation === opened) dialog.close();  // sonst ist inzwischen ein anderer Standort geöffnet
     await load();
-    refocus(`[data-loc-edit="${id}"]`);
+    if (!dialog.open) refocus(`[data-loc-edit="${id}"]`);
   }, () => document.getElementById("location-dialog-status")));
 }
 

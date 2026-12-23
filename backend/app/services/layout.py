@@ -6,6 +6,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from .. import clock, geometry, roomio, settings_service
@@ -57,7 +58,10 @@ def _validated(payload: LayoutPayload) -> tuple[dict, list[dict]]:
 def advance_revision(db: Session, room: Room, expected: int | None = None) -> None:
     """Vor jeder Änderung an layout/draft: sperrt den Bereich, prüft den erwarteten
     Stand und zählt ihn hoch. Tische immer VOR dem Bereich sperren (sonst Deadlock)."""
-    db.refresh(room, with_for_update=True)
+    try:
+        db.refresh(room, with_for_update=True)
+    except InvalidRequestError as exc:  # inzwischen gelöscht
+        raise HTTPException(status_code=404, detail=tr("Bereich nicht gefunden.")) from exc
     if expected is not None and expected != room.revision:
         raise HTTPException(
             status_code=409,

@@ -155,8 +155,15 @@ def test_editor_tastatur_auswahl(oeffne, admin, neuer_bereich):
     assert page.evaluate(AKTIV) == "prop-name"
     page.keyboard.press("Escape")
     assert page.evaluate(AKTIV) == "Schreibtisch A"
-    b.focus()  # B ist nur angesteuert: Tasten verschieben und löschen nichts
+    page.keyboard.press("Enter")
+    page.fill("#prop-x", "2.2")
+    page.keyboard.press("Tab")
+    page.fill("#prop-y", "2.01")
+    page.keyboard.press("Escape")  # übernimmt die Eingabe, zeichnet neu und führt trotzdem zum Objekt
+    assert lage(page)[0]["y"] == 201 and page.evaluate(AKTIV) == "Schreibtisch A"
+    b.focus()  # B ist nur angesteuert: Tasten verschieben, verdoppeln und löschen nichts
     page.keyboard.press("ArrowRight")
+    page.keyboard.press("Control+d")
     page.keyboard.press("Delete")
     assert [(t["name"], t["x"]) for t in lage(page)] == [("A", 220), ("B", 200)]
     page.keyboard.press("Control+Enter")
@@ -187,6 +194,7 @@ def test_editor_formen_ueber_felder(oeffne, admin, neuer_bereich):
     page.fill("#prop-corner-2-x", "8")
     page.keyboard.press("Tab")
     assert lage(page, "elemente")[0]["ecken"] == [[40, 40], [740, 40], [800, 740], [40, 740]]
+    assert page.evaluate(AKTIV) == "prop-corner-2-y" and page.locator("#prop-rectify").is_visible()
     assert page.evaluate("document.querySelector('#prop-corners').open")
     page.click("#prop-corner-0-insert")
     assert page.evaluate(AKTIV) == "prop-corner-1-x" and len(lage(page, "elemente")[0]["ecken"]) == 5
@@ -242,3 +250,67 @@ def test_featurewuensche_ausgeblendet(oeffne, neuer_benutzer):
         page.locator("#my-bugs tr").first.wait_for()
         assert page.locator("#feature-card").is_visible() == sichtbar
         assert page.locator("#bug-form").is_visible()
+
+
+def test_editor_grenzfaelle_der_felder(oeffne, admin, neuer_bereich):
+    """Beschriftung weicht Tischen aus, Zurücksetzen behält die Drehung, unmögliche Längen und Ecken abgelehnt."""
+    gang = {"id": "g", "type": "corridor", "x": 40, "y": 800, "w": 300, "h": 100, "rotation": 0, "text": "", "color": "#e5e7eb",
+            "corners": [{"x": 40, "y": 800}, {"x": 340, "y": 800}, {"x": 240, "y": 900}, {"x": 140, "y": 900}]}
+    raum = {**zimmer("a"), "label_rotation": 30}
+    page = oeffne_editor(oeffne, admin, neuer_bereich([raum, gang], [tisch("A", 320, 45)]))
+    page.locator('#editor-svg [aria-label="Zimmer Zimmer a"]').focus()
+    page.keyboard.press("Enter")
+    beschriftung = """async () => { const { state } = await import("/js/editor/state.js"); const e = state.layout.elements[0];
+      return [e.label_x ?? null, e.label_y ?? null, e.label_rotation]; }"""
+    y = page.input_value("#prop-label-y")
+    page.fill("#prop-label-x", "3")
+    page.keyboard.press("Tab")
+    assert page.evaluate(beschriftung) == [300, round(float(y) * 100), 30] and page.input_value("#prop-label-y") == y
+    page.click("#prop-label-reset")
+    assert page.evaluate(beschriftung) == [None, None, 30] and page.locator("#prop-label-reset").is_hidden()
+    # Eine Wand von 1 cm hat keine Mitte
+    page.locator("#prop-corners summary").click()
+    page.click("#prop-corner-0-insert")
+    page.fill("#prop-corner-1-x", "0.41")
+    page.keyboard.press("Tab")
+    page.click("#prop-corner-0-insert")
+    page.locator("#page-status", has_text="zu kurz").wait_for()
+    assert len(lage(page, "elemente")[0]["ecken"]) == 5
+    page.locator('#editor-svg [aria-label^="Gang"]').first.focus()
+    page.keyboard.press("Enter")
+    vorher = lage(page, "elemente")[1]["ecken"]
+    page.fill("#prop-length", "1")
+    page.keyboard.press("Tab")
+    page.locator("#page-status", has_text="überschneiden").wait_for()
+    assert lage(page, "elemente")[1]["ecken"] == vorher and page.input_value("#prop-length") == "3"
+
+
+def test_feldfehler_verschwinden_mit_ihrem_anlass(oeffne, admin, neuer_bereich):
+    bereich = neuer_bereich(None, [tisch("A", 100, 100), tisch("B", 100, 300)])
+    page = oeffne(admin, "/")
+    page.get_by_role("tab", name=bereich["room_number"]).click()
+    page.locator(f'#plan-svg[aria-label*="{bereich["room_number"]}"]').wait_for()
+    tische = page.locator("#plan-svg .desk-shape")
+    tische.nth(0).press("Enter")
+    page.check('input[name="for-whom"][value="user"]')
+    page.locator("#user-search").press("Enter")
+    assert page.get_attribute("#user-search", "aria-invalid") == "true"
+    rahmen = "(n) => getComputedStyle(n).borderColor"
+    assert page.locator("#user-search").evaluate(rahmen) == "rgb(185, 28, 28)"
+    page.check("#for-self")
+    assert page.get_attribute("#user-search", "aria-invalid") is None and page.inner_text("#dialog-status") == ""
+    page.check('input[name="for-whom"][value="user"]')
+    page.locator("#user-search").press("Enter")
+    page.click("#dialog-close")
+    tische.nth(1).press("Enter")
+    assert page.locator('[aria-invalid="true"]').count() == 0
+
+
+def test_angefangener_stockwerksname_bleibt(oeffne, admin, neuer_bereich):
+    neuer_bereich()
+    page = oeffne(admin, "/admin/standorte.html")
+    feld = page.locator('[id^="floor-name-"]').first
+    feld.fill("Angefangen")
+    page.evaluate("document.querySelector('[data-loc-down]').click()")
+    page.wait_for_load_state("networkidle")
+    assert "Angefangen" in page.locator('[id^="floor-name-"]').evaluate_all("(f) => f.map((e) => e.value)")

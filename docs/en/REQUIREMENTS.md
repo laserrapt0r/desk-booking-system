@@ -388,8 +388,9 @@ All functions can be managed in the administration, in particular:
 
 | No. | Requirement |
 |-----|-------------|
-| V27-01 | **Large requests without a session** are rejected before they are processed; more than 1 MB only for bug reports and in the administration area |
+| V27-01 | **Large requests** are rejected before they are processed: above 64 KB without a session, above 1 MB with one. Screenshots for bug reports and the administration area are exempt |
 | V28-01 | **Optional functions** such as feature requests are **switched off** after installation and updates and are enabled per role (see FB-02) |
+| V28-02 | A notice appears ten minutes before the **session ends** (12 h); after signing in again in another tab, work continues without any loss |
 
 ## 11. Out of scope (not required)
 

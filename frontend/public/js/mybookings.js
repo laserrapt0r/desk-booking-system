@@ -1,6 +1,6 @@
 /* "Meine Buchungen": Übersicht und Stornierung. */
 import { api } from "./api.js";
-import { initShell, showStatus, escapeHtml, fmtBookingLabel, guard, latestOnly, nameAction, refocus } from "./common.js";
+import { clearStatus, initShell, showStatus, escapeHtml, fmtBookingLabel, guard, latestOnly, nameAction, refocus } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -89,7 +89,10 @@ async function load() {
 
 async function init() {
   await initShell("meine");
-  document.getElementById("include-past").addEventListener("change", guard(load, status));
+  document.getElementById("include-past").addEventListener("change", guard(async () => {
+    clearStatus(status);
+    await load();
+  }, status));
   await load();
 }
 

@@ -163,7 +163,8 @@ def test_export_und_import(admin, standort, suffix):
     raum = _bereich(admin, standort, suffix)
     export = admin.get("/api/admin/export").json()
     export["rooms"] = [r for r in export["rooms"] if r["room_number"] == raum["room_number"]]
-    assert [o for o in export["locations"] if o["name"] == standort["name"]] == [{"name": standort["name"], **felder}]
+    exportiert = next(o for o in export["locations"] if o["name"] == standort["name"])
+    assert {k: exportiert[k] for k in felder} == felder
 
     def importiere(daten):
         return admin.post("/api/admin/import", files={"file": ("r.json", json.dumps(daten))})
@@ -220,3 +221,21 @@ def test_eigener_export_aendert_nichts(admin, suffix):
             admin.delete(f"/api/admin/rooms/{raum}")
             admin.delete(f"{ORT}/{ort}")
         admin.delete(f"{ORT}/{leer}")
+
+
+def test_import_behaelt_reihenfolge_und_leere_stockwerke(admin, standort, suffix):
+    for name in ("EG", "1. OG"):
+        assert admin.post("/api/admin/floors", json={"location_id": standort["id"], "name": name}).ok
+    def stockwerke(name):
+        return [f["name"] for f in next(o for o in admin.get(ORT).json() if o["name"] == name)["floors"]]
+    vorher = stockwerke(standort["name"])
+    export = admin.get("/api/admin/export").json()
+    export["rooms"] = []
+    export["locations"] = [{**o, "name": f"Neu {suffix}"} for o in export["locations"] if o["name"] == standort["name"]]
+    try:
+        assert admin.post("/api/admin/import", files={"file": ("r.json", json.dumps(export))}).ok
+        assert stockwerke(f"Neu {suffix}") == vorher and vorher.index("EG") < vorher.index("1. OG")
+    finally:
+        for o in admin.get(ORT).json():
+            if o["name"] == f"Neu {suffix}":
+                admin.delete(f"{ORT}/{o['id']}")

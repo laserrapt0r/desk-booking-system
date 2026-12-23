@@ -221,6 +221,16 @@ def test_delete_room_never_loses_a_confirmed_booking(admin, area):
         assert (booked.status_code, deleted.status_code) in {(201, 409), (404, 200)}, (booked.text, deleted.text)
 
 
+def test_saving_a_draft_while_the_room_is_deleted(admin, area):
+    for _ in range(8):
+        room = area()
+        saved, deleted = parallel(
+            lambda: clone(admin).put(f"/api/admin/rooms/{room['id']}/draft", json={"layout": {}, "desks": []}),
+            lambda: clone(admin).delete(f"/api/admin/rooms/{room['id']}"))
+        assert deleted.status_code == 200, deleted.text
+        assert saved.status_code in (200, 404), saved.text
+
+
 def test_delete_user_leaves_no_orphaned_booking(admin, area, suffix):
     for i in range(8):
         name, desk = f"weg-{suffix}-{i}", area()["desks"][0]["id"]

@@ -194,12 +194,23 @@ def list_features(db: Session = Depends(get_db), user: User = Depends(require_pe
     return [_feature_dict(f, user) for f in features]
 
 
+MAX_FEATURES_PER_DAY = 20
+
+
 @router.post("/features", status_code=201)
 def create_feature(
     payload: FeaturePayload,
     db: Session = Depends(get_db),
     user: User = Depends(require_perms("feedback.features")),
 ):
+    # Obergrenze wie bei den Fehlermeldungen, die Sperre ordnet parallele Anfragen derselben Person
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    recent = db.scalar(select(func.count(FeatureRequest.id)).where(
+        FeatureRequest.user_id == user.id, FeatureRequest.created_at >= datetime.now() - timedelta(days=1)
+    )) or 0
+    if recent >= MAX_FEATURES_PER_DAY:
+        raise HTTPException(status_code=429, detail=tr(
+            "Höchstens {max} Featurewünsche pro Tag. Bitte morgen erneut versuchen.", max=MAX_FEATURES_PER_DAY))
     feature = FeatureRequest(user_id=user.id, title=payload.title,
                              description=payload.description.strip())
     db.add(feature)

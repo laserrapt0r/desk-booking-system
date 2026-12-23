@@ -44,7 +44,9 @@ def test_login_logout_flow(admin):
     assert payload["user"]["username"] == "admin"
     assert payload["user"]["is_admin"] is True
     assert payload["csrf"]
-    assert client.get("/api/me").status_code == 200
+    me = client.get("/api/me")
+    assert me.status_code == 200
+    assert 12 * 3600 - 120 < me.json()["session_seconds"] <= 12 * 3600  # für den Hinweis auf das Sitzungsende
     assert client.post("/auth/logout").status_code == 200
     # Session ist serverseitig invalidiert
     assert client.get("/api/me").status_code == 401

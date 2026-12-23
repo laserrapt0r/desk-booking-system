@@ -204,6 +204,8 @@ Le système est conçu pour être accessible (BITV 2.0 / WCAG 2.1 AA) :
 - L’état d’occupation n’est pas indiqué uniquement par la couleur, mais toujours aussi sous forme
   de **texte** ; les messages sont lus automatiquement par les lecteurs d’écran.
 - En cas de saisie incorrecte, le curseur se place dans le champ concerné. Les champs obligatoires portent un **astérisque (*)**.
+- Une session dure **12 heures**. Un avis s’affiche dix minutes avant la fin : reconnectez-vous dans un nouvel onglet
+  pour continuer sans interruption dans l’onglet actuel.
 - Dans le profil, la langue ne change qu’avec **« Appliquer la langue »**, et non en parcourant la liste.
 
 ## 6. Questions fréquentes

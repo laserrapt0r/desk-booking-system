@@ -1,6 +1,6 @@
 /* Integrierter Markdown-Viewer: zeigt die vom Backend gerenderte Dokumentation an. */
 import { api } from "./api.js";
-import { initShell, showStatus, guard, latestOnly, setupTabs } from "./common.js";
+import { clearStatus, initShell, showStatus, guard, latestOnly, setupTabs } from "./common.js";
 import { t } from "./i18n.js";
 
 const status = document.getElementById("page-status");
@@ -23,6 +23,7 @@ function renderTabs() {
 const fetchDoc = latestOnly((key) => api(`/api/help/docs/${key}`));
 
 async function loadDoc(key) {
+  clearStatus(status);
   for (const tab of document.querySelectorAll("#doc-tabs button")) {
     tab.setAttribute("aria-selected", String(tab.dataset.key === key));
   }

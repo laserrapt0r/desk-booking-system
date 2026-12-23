@@ -179,16 +179,23 @@ export function removeCorner(item, index) {
   markDirty(); render(); renderProps();
 }
 
-/** Neue Ecke auf der Wand nach Ecke `index`, ohne Angabe in ihrer Mitte. */
+/** Neue Ecke auf der Wand nach Ecke `index`, ohne Angabe in ihrer Mitte. Rückgabe: false, wenn die Wand zu kurz ist. */
 export function insertCorner(item, index, vertex = null) {
   const corners = roomCorners(item);
-  const mid = midPt(corners[index], corners[(index + 1) % corners.length]);
+  const [a, b] = [corners[index], corners[(index + 1) % corners.length]];
+  const mid = midPt(a, b);
+  const corner = vertex || { x: snap(mid.x), y: snap(mid.y) };
+  if ([a, b].some((p) => p.x === corner.x && p.y === corner.y)) {  // sonst entstünde eine Wand mit 0 m
+    showStatus(status(), t("Diese Wand ist zu kurz für eine weitere Ecke."), "error");
+    return false;
+  }
   pushUndo();
   if (!roomPolygon(item)) item.points = corners;
-  item.points.splice(index + 1, 0, vertex || { x: snap(mid.x), y: snap(mid.y) });
+  item.points.splice(index + 1, 0, corner);
   shiftCornerAngles(item, { inserted: index + 1 });
   syncRoomBBox(item);
   markDirty();
+  return true;
 }
 
 /** Innenwinkel einer Ecke fest vorgeben. Rückgabe: false, wenn er nicht möglich ist (mit Meldung). */
@@ -204,7 +211,8 @@ export function fixCornerAngle(item, index, value) {
   if (!item.corner_angles) item.corner_angles = {};
   item.corner_angles[index] = value;
   applyCornerAngle(item, index, value);
-  markDirty(); render(); renderProps();  // Rechteck wird zur freien Form
+  markDirty(); render();
+  renderProps(false);  // nicht neu aufbauen: Das Feld wird gerade verlassen, Fokus oder Klick gingen verloren
   return true;
 }
 

@@ -16,6 +16,10 @@ Start automatisch von jeder älteren Version auf die aktuelle angehoben
 - **README** auf Englisch als Hauptfassung mit Funktionsübersicht, dazu Fassungen auf Deutsch, Französisch, Spanisch,
   Italienisch und Portugiesisch.
 
+### Neu
+- **Hinweis vor dem Ende der Anmeldung:** Zehn Minuten vor Ablauf der 12 Stunden erscheint eine Meldung. Wer sich in
+  einem neuen Tab anmeldet, arbeitet im bisherigen ohne Unterbrechung weiter.
+
 ### Barrierefreiheit
 Alle Seiten wurden gegen WCAG 2.1 AA (BITV 2.0) und die neuen Kriterien aus WCAG 2.2 AA geprüft, automatisch mit
 axe-core und von Hand am Code. Ein Test mit Screenreader-Nutzern steht aus.
@@ -30,6 +34,20 @@ axe-core und von Hand am Code. Ein Test mit Screenreader-Nutzern steht aus.
   Statuswechsel werden angesagt, Überschriften und Reiter sind richtig ausgezeichnet.
 - **Darstellung:** kräftigere Rahmen und Fokusmarkierungen, kein seitliches Scrollen bei starker Vergrößerung,
   Unterstützung für den Kontrastmodus des Betriebssystems. Breite Tabellen lassen sich per Tastatur scrollen.
+
+### Behoben
+- **Raumimport:** Er stellt die Ausstattung wieder so her wie in der Datei; nachträglich gesetzte Merkmale blieben bisher
+  stehen. Neu angelegte Standorte behalten die Reihenfolge ihrer Stockwerke, auch solche ohne Bereiche kommen mit.
+- **Standorte:** Ein angefangener Stockwerksname geht beim Verschieben oder Umbenennen anderer Stockwerke nicht verloren.
+- **Bearbeitungsfenster** für Benutzer und Standorte: Eine verspätete Antwort schließt kein inzwischen geöffnetes anderes.
+- **Hilfe und „Meine Buchungen“:** Eine Fehlermeldung verschwindet, sobald das erneute Laden gelingt.
+- **Gelöschte Bereiche:** Wer im selben Moment dort bucht oder einen Entwurf speichert, erhält eine verständliche Meldung
+  statt eines Serverfehlers.
+
+### Sicherheit
+- Große Anfragen lehnt der Server auch bei angemeldeten Personen ab, bevor er sie auswertet. Ausgenommen sind Importe in
+  der Administration und Screenshots zu Fehlermeldungen.
+- Höchstens 20 Featurewünsche je Person und Tag, wie bei den Fehlermeldungen.
 
 ## Version 0.27.0 (23.12.2026)
 

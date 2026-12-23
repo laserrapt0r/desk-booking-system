@@ -399,6 +399,8 @@ les couleurs non valides sont refusés avec un message d’erreur ; les bureaux
 l’import perdent leurs réservations à venir. Si une zone entière est désactivée dans le
 fichier, ses réservations à venir sont annulées et leur nombre est indiqué dans les remarques.
 
+- **Équipement :** les caractéristiques que le fichier connaît mais laisse sans valeur sont supprimées lors de
+  l’importation. Une sauvegarde rétablit ainsi l’état d’origine.
 - **Postes attitrés :** si le système ne connaît pas une personne à qui un poste est attribué (pas même dans
   l’AD) ou si son compte est désactivé, l’import entier est refusé avec l’indication du nom. Créez le
   compte ou supprimez `assigned_username` dans le fichier.

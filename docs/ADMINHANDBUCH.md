@@ -395,6 +395,8 @@ ungültige Farbangaben werden mit einer Fehlermeldung abgelehnt; Tische, die dur
 Import deaktiviert werden, verlieren ihre künftigen Buchungen. Ist ein ganzer Bereich in
 der Datei deaktiviert, werden seine künftigen Buchungen storniert und in den Hinweisen gezählt.
 
+- **Ausstattung:** Merkmale, die in der Datei ohne Wert vorkommen, werden beim Import entfernt. So stellt eine Sicherung
+  den damaligen Stand wieder her.
 - **Feste Arbeitsplätze:** Kennt das System eine zugewiesene Person nicht (auch nicht im
   AD) oder ist ihr Konto deaktiviert, wird der gesamte Import mit Nennung des Namens
   abgelehnt. Legen Sie das Konto an oder entfernen Sie `assigned_username` in der Datei.

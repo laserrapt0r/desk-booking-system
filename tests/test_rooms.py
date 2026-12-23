@@ -420,3 +420,29 @@ def test_import_rejects_invalid_files(admin):
                           files={"file": ("x.json", wrong_format, "application/json")})
     assert response.status_code == 422
     assert "Format" in response.json()["detail"]
+
+
+def test_import_stellt_ausstattung_wieder_her(admin, suffix):
+    """Ein nach dem Export gesetztes Merkmal entfällt beim Zurückspielen; Merkmale, die die Datei nicht kennt, bleiben."""
+    kennung = f"RUE-{suffix}"
+    daten = {"format": "shared-desk-buchung/rooms", "version": 2,
+             "parameters": [{"name": f"{n}-{suffix}", "applies_to": "both", "value_type": "bool"} for n in ("Alt", "Fremd")],
+             "rooms": [{"name": kennung, "room_number": kennung, "params": {f"Alt-{suffix}": "true"},
+                        "desks": [{"name": "T", "params": {f"Alt-{suffix}": "true", f"Fremd-{suffix}": "true"}}]}]}
+
+    def importiere(inhalt):
+        assert admin.post("/api/admin/import", files={"file": ("e.json", json.dumps(inhalt))}).ok
+
+    importiere(daten)
+    raum = next(r for r in admin.get("/api/admin/rooms").json() if r["room_number"] == kennung)
+    try:
+        daten["parameters"] = daten["parameters"][:1]
+        daten["rooms"][0]["params"] = daten["rooms"][0]["desks"][0]["params"] = {}
+        importiere(daten)
+        neu = admin.get(f"/api/admin/rooms/{raum['id']}").json()
+        assert neu["desks"][0]["params"] == {f"Fremd-{suffix}": "true"} and not neu["params"]
+    finally:
+        admin.delete(f"/api/admin/rooms/{raum['id']}")
+        for p in admin.get("/api/admin/parameters").json():
+            if p["name"].endswith(f"-{suffix}"):
+                admin.delete(f"/api/admin/parameters/{p['id']}")

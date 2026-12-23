@@ -311,7 +311,8 @@ def _sso_login(request: Request, db: Session) -> Response:
 
 @router.get("/api/me")
 def me(rec: SessionRecord = Depends(get_current_session), db: Session = Depends(get_db)):
-    return _user_payload(db, rec.user, rec.csrf_token)
+    left = (rec.expires_at - datetime.now()).total_seconds()
+    return {**_user_payload(db, rec.user, rec.csrf_token), "session_seconds": max(0, int(left))}
 
 
 class PasswordChangePayload(BaseModel):

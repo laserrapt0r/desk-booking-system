@@ -184,6 +184,8 @@ WCAG 2.1 AA):
 - Availability is never conveyed by colour alone, but always as **text** too; messages are
   announced to screen readers.
 - If an entry is invalid, the focus moves to the field concerned. Required fields are marked with an **asterisk (*)**.
+- A session lasts **12 hours**. A notice appears ten minutes before it ends: sign in again in a new tab and you can keep
+  working in the original one without interruption.
 - The language in your profile only changes when you select **"Apply language"**, not while you browse the options.
 
 ## 6. Frequently asked questions

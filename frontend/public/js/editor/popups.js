@@ -95,6 +95,9 @@ export function setupContextMenu(svg) {
   const hide = () => { menu.hidden = true; };
   // Tastatur: Pfeile, Pos1 und Ende wandern durch das Menü, Esc und Tab schließen es
   let returnTo = null;
+  menu.addEventListener("click", (event) => {
+    if (event.detail === 0) focusItem(state.selected?.ref ?? returnTo);  // per Tastatur ausgelöst, der Eintrag ist jetzt weg
+  });
   menu.addEventListener("keydown", (event) => {
     event.stopPropagation();  // sonst verschöben die Pfeiltasten das gewählte Objekt
     const items = [...menu.querySelectorAll('[role="menuitem"]:not([hidden])')];

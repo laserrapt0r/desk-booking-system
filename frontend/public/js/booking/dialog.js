@@ -1,6 +1,6 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fieldError, fmtBookingTime, fmtDate, latestOnly, setText, showStatus, zoneNote } from "../common.js";
+import { clearFieldError, clearStatus, el, escapeHtml, fieldError, fmtBookingTime, fmtDate, latestOnly, setText, showStatus, zoneNote } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
@@ -199,6 +199,7 @@ export function setupDialog() {
 
   document.querySelectorAll('input[name="for-whom"]').forEach((radio) => {
     radio.addEventListener("change", () => {
+      clearFieldError(el("dialog-status"));  // der Fehler betraf die bisherige Auswahl
       el("user-search-box").hidden = radio.value !== "user" || !radio.checked;
       el("extern-box").hidden = radio.value !== "extern" || !radio.checked;
       // Anwesenheitsanzeige gilt nur für die eigene Person
@@ -260,7 +261,9 @@ export function setupDialog() {
     const desk = state.selectedDesk;
     const problem = targetProblem() || (seriesActive() ? seriesProblem() : "");
     if (problem) {
-      const field = targetProblem() ? el(targetMode() === "user" ? "user-search" : "extern-name") : el("series-until");
+      const noDay = !document.querySelector("#series-days input:checked");
+      const field = targetProblem() ? el(targetMode() === "user" ? "user-search" : "extern-name")
+        : noDay ? document.querySelector("#series-days input") : el("series-until");
       fieldError(field, el("dialog-status"), problem);
       return;
     }
@@ -281,6 +284,7 @@ export function setupDialog() {
     }
   });
   setupSeries(targetProblem, () => ({ ...bookingPayload(), ...seriesFields() }));
+  el("series-days").addEventListener("change", () => clearFieldError(el("dialog-status")));
   el("booking-form").addEventListener("change", syncBookButton);
   el("extern-name").addEventListener("input", formChanged);
 }

@@ -202,6 +202,8 @@ Il sistema è progettato per essere accessibile (BITV 2.0 / WCAG 2.1 AA):
 - Lo stato di occupazione non è indicato solo dal colore, ma sempre anche come **testo**;
   i messaggi vengono letti attivamente dagli screen reader.
 - In caso di dati non validi il cursore passa al campo interessato. I campi obbligatori sono contrassegnati da un **asterisco (*)**.
+- Una sessione dura **12 ore**. Dieci minuti prima compare un avviso: accedendo di nuovo in una nuova scheda si continua
+  a lavorare in quella attuale senza interruzioni.
 - Nel profilo la lingua cambia solo con **«Applica lingua»**, non mentre si scorrono le opzioni.
 
 ## 6. Domande frequenti

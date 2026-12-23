@@ -8,9 +8,16 @@ l’amministrazione disegna le planimetrie in un editor grafico. Funziona sul pr
 Compose, con accesso tramite Active Directory (LDAP, SSO Kerberos) o account locali.
 Sintesi per la direzione: [panoramica delle funzionalità](docs/en/FEATURES.md) (in inglese).
 
-![Planimetria con scrivanie libere, prenotate in parte e prenotate tutto il giorno](docs/bilder/floor-plan.png)
+![Pagina di prenotazione con le prenotazioni di oggi, la presenza, la scelta della data e la planimetria di un corridoio](docs/bilder/en-buchen.png)
 
-![Editor grafico delle planimetrie con una stanza selezionata e le sue proprietà](docs/bilder/floor-plan-editor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/en-editor.png" alt="Editor grafico delle planimetrie con una stanza selezionata e le sue proprietà"></td>
+<td width="37%" valign="top"><img src="docs/bilder/en-meine-buchungen.png" alt="Le mie prenotazioni: elenco per annullare o aggiungere al calendario"><br><img src="docs/bilder/en-einstellungen.png" alt="Amministrazione: impostazioni di prenotazione e di sistema"></td>
+<td width="23%" valign="top"><img src="docs/bilder/en-handy.png" alt="Pagina di prenotazione su uno smartphone"></td>
+</tr>
+<tr><td align="center">Editor delle planimetrie</td><td align="center">Le mie prenotazioni e impostazioni</td><td align="center">Su smartphone</td></tr>
+</table>
 
 ## Funzionalità
 

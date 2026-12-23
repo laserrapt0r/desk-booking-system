@@ -395,6 +395,8 @@ colori non validi vengono rifiutati con un messaggio di errore; le scrivanie dis
 dall’importazione perdono le loro prenotazioni future. Se nel file un’intera area è
 disattivata, le sue prenotazioni future vengono annullate e il loro numero è riportato negli avvisi.
 
+- **Dotazione:** i parametri che il file conosce ma lascia senza valore vengono rimossi durante l’importazione. In questo
+  modo un backup ripristina lo stato di allora.
 - **Postazioni fisse:** se il sistema non conosce una persona assegnata (nemmeno in
   AD) o se il suo account è disattivato, l’intera importazione viene rifiutata con l’indicazione del
   nome. Creare l’account oppure rimuovere `assigned_username` dal file.

@@ -9,9 +9,16 @@ Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a volun
 list and reminder emails. The user interface is available in German, English, French, Spanish, Italian and Portuguese (Brazil). Management
 summary: [feature overview](docs/en/FEATURES.md).
 
-![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
+![Booking page with today’s reservations, presence, date selection and the floor plan of a corridor](docs/bilder/en-buchen.png)
 
-![Graphical floor plan editor with a selected room and its properties](docs/bilder/floor-plan-editor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/en-editor.png" alt="Graphical floor plan editor with a selected room and its properties"></td>
+<td width="37%" valign="top"><img src="docs/bilder/en-meine-buchungen.png" alt="My bookings: list with the options to cancel or add to the calendar"><br><img src="docs/bilder/en-einstellungen.png" alt="Administration: booking and system settings"></td>
+<td width="23%" valign="top"><img src="docs/bilder/en-handy.png" alt="Booking page on a phone"></td>
+</tr>
+<tr><td align="center">Floor plan editor</td><td align="center">My bookings and settings</td><td align="center">On a phone</td></tr>
+</table>
 
 ## Features
 

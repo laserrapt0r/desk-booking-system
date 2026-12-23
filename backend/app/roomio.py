@@ -56,7 +56,7 @@ Angle = Annotated[float, Field(ge=-36000, le=36000, allow_inf_nan=False)]
 FontSize = Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)]
 # Höchstzahlen je Plan bzw. Datei
 MAX_ELEMENTS = 5000
-MAX_POINTS = 1000
+MAX_POINTS = 100  # Ecken je Zimmer; die Prüfung auf Überschneidungen wächst quadratisch
 MAX_DESKS = 2000
 MAX_ROOMS = 1000
 MAX_PARAMS = 200
@@ -178,12 +178,19 @@ class ExportRoom(BaseModel):
     params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
 
 
+class ExportFloor(BaseModel):
+    name: ImportName
+    sort_order: SortOrder = 0
+
+
 class ExportLocation(BaseModel):
     name: ImportName
     address: str = Field(default="", max_length=1000)
     country: str = Field(default="", max_length=2)
     region: str = Field(default="", max_length=32)
     timezone: str = Field(default="", max_length=64)
+    sort_order: SortOrder = 0
+    floors: list[ExportFloor] = Field(default=[], max_length=MAX_ROOMS)  # auch solche ohne Bereiche
 
 
 class ExportFile(BaseModel):
@@ -210,7 +217,9 @@ def export_rooms(db: Session) -> dict:
     ]
     locations = [
         ExportLocation.model_construct(name=loc.name, address=loc.address, country=loc.country,
-                                       region=loc.region, timezone=loc.timezone).model_dump()
+                                       region=loc.region, timezone=loc.timezone, sort_order=loc.sort_order or 0,
+                                       floors=[ExportFloor.model_construct(name=f.name, sort_order=f.sort_order or 0)
+                                               for f in loc.floors]).model_dump()
         for loc in db.scalars(select(Location).order_by(Location.sort_order, Location.name))
     ]
     all_rooms = db.scalars(select(Room).order_by(Room.room_number)).all()
@@ -294,8 +303,10 @@ def _create_location(db: Session, known: ExportLocation) -> Location:
         clock.check_place(known.country, known.region, known.timezone)
     except ValueError as exc:
         raise ImportError_(tr("Standort '{location}': {error}", location=known.name, error=exc)) from exc
-    location = Location(**known.model_dump())
+    location = Location(**known.model_dump(exclude={"floors"}))
     db.add(location)
+    db.flush()
+    db.add_all(Floor(location_id=location.id, **f.model_dump()) for f in known.floors)
     db.flush()
     return location
 
@@ -319,7 +330,9 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
     if floor is None and not floor_name:
         floor = db.scalar(select(Floor).where(Floor.location_id == location.id, Floor.name == "Stockwerk"))
     if floor is None:
-        floor = Floor(location_id=location.id, name=wanted_floor)
+        known = details.get(location.name)
+        order = {f.name: f.sort_order for f in known.floors} if known else {}
+        floor = Floor(location_id=location.id, name=wanted_floor, sort_order=order.get(wanted_floor, 0))
         db.add(floor)
         db.flush()
     return floor
@@ -390,6 +403,8 @@ def import_rooms(db: Session, data: dict) -> dict:
              "desks_deactivated": 0, "parameters_created": 0}
 
     defs = definitions_by_name(db)
+    # Merkmale, die der Export kannte: Fehlt ein Wert in der Datei, war er dort nicht gesetzt
+    exported = {p.name for p in parsed.parameters}
     for p in parsed.parameters:
         if p.name not in defs:
             d = ParameterDefinition(name=p.name, applies_to=p.applies_to, value_type=p.value_type)
@@ -454,7 +469,7 @@ def import_rooms(db: Session, data: dict) -> dict:
                 cancellations.append(tr("Bereich '{area}': Schreibtisch '{desk}' ist jetzt fest vergeben; {n} künftige Buchung(en) wurden storniert.",
                                         area=r.room_number, desk=dd.name, n=cancelled))
             db.flush()
-            apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs)
+            apply_param_values(db, dd.params, desk_id=desk.id, delete_empty=False, defs=defs, replace=exported)
         # Nicht mehr enthaltene Tische deaktivieren (Buchungshistorie bleibt erhalten)
         for name, desk in existing.items():
             if name not in imported_names and desk.is_active:
@@ -465,7 +480,7 @@ def import_rooms(db: Session, data: dict) -> dict:
                 desk.is_active = False
                 stats["desks_deactivated"] += 1
 
-        apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs)
+        apply_param_values(db, r.params, room_id=room.id, delete_empty=False, defs=defs, replace=exported)
         # Erst nach den Stornierungen umhängen: Was „künftig“ ist, bestimmt die bisherige Ortszeit
         if r.location or r.floor:
             floor = room.floor

@@ -202,6 +202,8 @@ Das System ist auf Barrierefreiheit ausgelegt (BITV 2.0 / WCAG 2.1 AA):
 - Der Belegungsstatus wird nicht nur über Farbe, sondern immer auch als **Text** vermittelt;
   Meldungen werden Screenreadern aktiv vorgelesen.
 - Bei Eingabefehlern springt der Fokus in das betroffene Feld. Pflichtfelder tragen einen **Stern (*)**.
+- Eine Anmeldung gilt **12 Stunden**. Zehn Minuten vorher erscheint ein Hinweis: Melden Sie sich in einem neuen Tab
+  an, dann arbeiten Sie im bisherigen ohne Unterbrechung weiter.
 - Die Sprache im Profil wechselt erst mit **„Sprache übernehmen“**, nicht schon beim Blättern in der Auswahl.
 
 ## 6. Häufige Fragen

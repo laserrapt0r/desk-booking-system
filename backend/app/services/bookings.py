@@ -5,7 +5,7 @@ from typing import NamedTuple
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .. import clock, settings_service
 from ..fields import check_single_line
@@ -151,6 +151,9 @@ def _bookable_desk(db: Session, desk_id: int, lock: bool = False) -> Desk:
         # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
         # (z. B. gerade deaktiviert oder fest vergeben)
         query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    else:
+        # In EINER Abfrage: Sonst kann der Bereich zwischen Tisch und Bereich gelöscht werden
+        query = query.options(joinedload(Desk.room))
     desk = db.scalar(query)
     if lock and desk is not None:
         db.refresh(desk.room)  # war schon geladen; kann inzwischen deaktiviert sein

@@ -148,7 +148,8 @@ export async function init() {
   el("props-panel").addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !state.selected) return;
     event.stopPropagation();
-    focusItem(state.selected.ref);  // übernimmt dabei die Eingabe im Feld
+    document.activeElement.blur();  // übernimmt die Eingabe im Feld und zeichnet den Plan ggf. neu
+    focusItem(state.selected.ref);
   });
 
   // Ein Klick in den Plan beendet die Eingabe in einem Feld (und übernimmt sie) – sonst
@@ -206,7 +207,7 @@ export async function init() {
       // Markierten Text der Seite weiterhin normal kopieren lassen
       const action = { d: duplicateSelection, v: pasteClipboard,
         c: String(window.getSelection()) ? null : copySelection }[event.key.toLowerCase()];
-      if (!action || (event.key.toLowerCase() !== "v" && !state.selected)) return;
+      if (!action || (event.key.toLowerCase() !== "v" && (!state.selected || foreign))) return;
       event.preventDefault();
       if (!event.repeat) action();
     }

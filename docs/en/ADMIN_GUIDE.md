@@ -367,6 +367,8 @@ within an area and invalid colour values are rejected with an error message; des
 deactivated by the import lose their future bookings. If a whole area is deactivated in the
 file, its future bookings are cancelled and counted in the notes.
 
+- **Equipment:** parameters that the file lists without a value for a desk or area are removed during the import, so a
+  backup restores the state at that time.
 - **Assigned desks:** if the system does not know an assigned person (not even in AD) or their
   account is deactivated, the entire import is rejected and the name is stated. Create the
   account or remove `assigned_username` from the file.

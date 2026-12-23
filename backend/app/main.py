@@ -142,17 +142,29 @@ SECURITY_HEADERS = {
 # Größte Anfrage ohne gültige Sitzung (Anmeldung, Passwort vergessen). Ohne diese Grenze
 # könnte jeder unangemeldet große JSON-Daten einlesen lassen, was alle anderen aufhält.
 MAX_ANONYMOUS_BODY = 64 * 1024
+# Größte Anfrage angemeldeter Personen; Importe (Administration) und Screenshots dürfen größer sein (nginx.conf)
+MAX_USER_BODY = 1024 * 1024
 
 
-def _too_large_without_session(request: Request) -> bool:
-    if request.method not in MUTATING_METHODS:
-        return False
+def _too_large(request: Request) -> JSONResponse | None:
+    """Lehnt große Anfragen ab, bevor sie eingelesen werden: Das Zerlegen von JSON hält alle anderen auf."""
     length = request.headers.get("content-length")
+    if request.method not in MUTATING_METHODS or (length is None and "transfer-encoding" not in request.headers):
+        return None
     # Ohne Längenangabe (chunked) ist die Größe unbekannt; nginx gibt sie immer an
-    known_small = length is not None and length.isdigit() and int(length) <= MAX_ANONYMOUS_BODY
-    if known_small or (length is None and "transfer-encoding" not in request.headers):
-        return False
-    return security.get_session(request.state.db, request.cookies.get(config.SESSION_COOKIE)) is None
+    size = int(length) if length is not None and length.isdigit() else float("inf")
+    if size <= MAX_ANONYMOUS_BODY:
+        return None
+    rec = security.get_session(request.state.db, request.cookies.get(config.SESSION_COOKIE))
+    if rec is None:
+        return JSONResponse(status_code=401, content={"detail": tr("Nicht angemeldet")})
+    path = request.url.path
+    if size <= MAX_USER_BODY or (
+            path.startswith("/api/admin/") and rec.user.has_any_admin_perm()) or (
+            path == "/api/bugreports"
+            and request.headers.get("content-type", "").lower().startswith("multipart/")):
+        return None
+    return JSONResponse(status_code=413, content={"detail": tr("Die Anfrage ist zu groß.")})
 
 
 def _csrf_failed(request: Request) -> bool:
@@ -179,9 +191,7 @@ def _open_and_check(request: Request) -> JSONResponse | None:
             # code: Die Oberfläche erkennt den Fall daran, nicht am übersetzten Text
             return JSONResponse(status_code=403, content={
                 "detail": tr("CSRF-Prüfung fehlgeschlagen. Bitte Seite neu laden."), "code": "csrf"})
-        if _too_large_without_session(request):
-            return JSONResponse(status_code=401, content={"detail": tr("Nicht angemeldet")})
-        return None
+        return _too_large(request)
     finally:
         db.rollback()
 

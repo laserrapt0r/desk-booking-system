@@ -15,6 +15,10 @@ startup from any older version.
 - **README** in English as the main version with a list of features, plus versions in German, French, Spanish, Italian
   and Portuguese.
 
+### New
+- **Notice before the session ends:** a message appears ten minutes before the 12 hours are up. Sign in again in a new
+  tab to keep working in the original one without interruption.
+
 ### Accessibility
 All pages were checked against WCAG 2.1 AA (BITV 2.0) and the new criteria in WCAG 2.2 AA, automatically with axe-core
 and by reviewing the code. Testing with screen reader users has not been done yet.
@@ -29,6 +33,20 @@ and by reviewing the code. Testing with screen reader users has not been done ye
   counts and status changes are announced; headings and tabs are marked up correctly.
 - **Display:** stronger borders and focus indicators, no sideways scrolling at high zoom, support for the operating
   system's contrast mode. Wide tables can be scrolled by keyboard.
+
+### Fixed
+- **Room import:** it restores the equipment as stored in the file; parameters set afterwards used to remain. Newly
+  created sites keep the order of their floors, and floors without areas are included.
+- **Sites:** a floor name you have started typing is no longer lost when other floors are moved or renamed.
+- **Edit dialogs** for users and sites: a late response no longer closes a different dialog opened in the meantime.
+- **Help and "My bookings":** an error message disappears once loading succeeds again.
+- **Deleted areas:** booking a desk or saving a draft there at the same moment now gives a clear message instead of a
+  server error.
+
+### Security
+- The server also rejects large requests from signed-in users before processing them. Imports in the administration area
+  and screenshots attached to bug reports are exempt.
+- At most 20 feature requests per person and day, as with bug reports.
 
 ## Version 0.27.0 (23 December 2026)
 

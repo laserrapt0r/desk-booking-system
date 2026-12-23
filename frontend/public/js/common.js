@@ -1,6 +1,7 @@
 /* Gemeinsames Seitengerüst: Kopfzeile, Navigation, Statusmeldungen, Hilfsfunktionen. */
 import { api, requireSession, clearMe } from "./api.js";
 import { lang, locale, syncLanguage, t } from "./i18n.js";
+import { watchSession } from "./session.js";
 
 const NAV_ITEMS = [
   { href: "/", label: t("Buchen"), key: "buchen" },
@@ -62,6 +63,7 @@ export async function initShell(activeKey, { adminNav = false } = {}) {
   document.querySelectorAll(".table-wrap").forEach(makeScrollable);
   document.title = `${document.querySelector("h1")?.textContent || t("Seite")} – ${me.app_name}`;
   const footer = document.querySelector("footer.site");
+  watchSession(me);
   if (footer) footer.textContent = `${me.app_name} · ${t("Version")} ${me.app_version || ""}`;
   return me;
 }
@@ -73,12 +75,14 @@ document.addEventListener("submit", (event) => event.preventDefault());
 /** Statusmeldung in einer aria-live-Region anzeigen. */
 export function showStatus(element, message, type = "info") {
   if (!element) return;
+  releaseField(element);
   element.className = `alert ${type}`;
   element.textContent = message;
 }
 
 export function clearStatus(element) {
   if (!element) return;
+  releaseField(element);
   element.textContent = "";
   element.className = "alert";
 }
@@ -91,20 +95,35 @@ export function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+const invalidFields = new Map();  // Statuselement -> Aufheben der Kennzeichnung am Feld
+
+/** Kennzeichnung des fehlerhaften Felds aufheben: Mit der nächsten Meldung oder Eingabe ist sie überholt. */
+function releaseField(statusElement) {
+  const release = invalidFields.get(statusElement);
+  invalidFields.delete(statusElement);
+  release?.();
+}
+
 /** Eingabefehler: Meldung zeigen, mit dem Feld verknüpfen und das Feld ansteuern. */
 export function fieldError(input, statusElement, message) {
   showStatus(statusElement, message, "error");
   const before = input.getAttribute("aria-describedby");
-  if (input.getAttribute("aria-invalid") !== "true") {
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", [before, statusElement.id].filter(Boolean).join(" "));
-    input.addEventListener("input", () => {
-      input.removeAttribute("aria-invalid");
-      if (before) input.setAttribute("aria-describedby", before);
-      else input.removeAttribute("aria-describedby");
-    }, { once: true });
-  }
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", [before, statusElement.id].filter(Boolean).join(" "));
+  const edited = () => releaseField(statusElement);
+  input.addEventListener("input", edited);
+  invalidFields.set(statusElement, () => {
+    input.removeEventListener("input", edited);
+    input.removeAttribute("aria-invalid");
+    if (before) input.setAttribute("aria-describedby", before);
+    else input.removeAttribute("aria-describedby");
+  });
   input.focus();
+}
+
+/** Eingabefehler samt Meldung zurücknehmen, sofern noch einer besteht; andere Meldungen bleiben. */
+export function clearFieldError(statusElement) {
+  if (invalidFields.has(statusElement)) clearStatus(statusElement);
 }
 
 /** Gleichlautende Knöpfe einer Liste unterscheidbar benennen. Der sichtbare Text steht vorn,
@@ -167,7 +186,8 @@ export function setupTabs(list, panel) {
  *  die Überschrift – der bisher fokussierte Knopf existiert nicht mehr. */
 export function refocus(selector = null) {
   const active = document.activeElement;
-  if (active && active !== document.body && !active.closest("dialog:not([open])")) return;
+  // Firefox meldet ein gerade ausgeblendetes Element noch als fokussiert
+  if (active && active !== document.body && active.checkVisibility()) return;
   let target = selector && document.querySelector(selector);
   if (!target || target.disabled) {
     target = document.querySelector("h1");

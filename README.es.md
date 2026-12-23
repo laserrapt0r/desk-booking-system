@@ -8,9 +8,16 @@ administración dibuja los planos en un editor gráfico. Funciona en su propio s
 Compose, con inicio de sesión mediante Active Directory (LDAP, SSO con Kerberos) o cuentas locales.
 Resumen para la dirección: [visión general de las funciones](docs/en/FEATURES.md) (en inglés).
 
-![Plano con escritorios libres, reservados en parte y reservados todo el día](docs/bilder/floor-plan.png)
+![Página de reservas con las reservas de hoy, la presencia, la selección de fecha y el plano de un pasillo](docs/bilder/en-buchen.png)
 
-![Editor gráfico de planos con una sala seleccionada y sus propiedades](docs/bilder/floor-plan-editor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/en-editor.png" alt="Editor gráfico de planos con una sala seleccionada y sus propiedades"></td>
+<td width="37%" valign="top"><img src="docs/bilder/en-meine-buchungen.png" alt="Mis reservas: lista para cancelar o añadir al calendario"><br><img src="docs/bilder/en-einstellungen.png" alt="Administración: ajustes de reservas y del sistema"></td>
+<td width="23%" valign="top"><img src="docs/bilder/en-handy.png" alt="Página de reservas en un móvil"></td>
+</tr>
+<tr><td align="center">Editor de planos</td><td align="center">Mis reservas y ajustes</td><td align="center">En el móvil</td></tr>
+</table>
 
 ## Funciones
 

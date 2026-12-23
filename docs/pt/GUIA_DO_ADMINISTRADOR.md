@@ -395,6 +395,8 @@ cores inválidas são recusados com uma mensagem de erro; mesas desativadas pela
 importação perdem suas reservas futuras. Se uma área inteira estiver desativada
 no arquivo, suas reservas futuras são canceladas e contadas nos avisos.
 
+- **Equipamentos:** os parâmetros que o arquivo conhece, mas deixa sem valor, são removidos na importação. Assim, um
+  backup restaura o estado daquele momento.
 - **Mesas fixas:** se o sistema não conhecer uma pessoa atribuída (nem no
   AD) ou se a conta dela estiver desativada, toda a importação é recusada, com indicação
   do nome. Crie a conta ou remova `assigned_username` do arquivo.

@@ -343,6 +343,8 @@ de escritorio duplicados dentro de una zona y los colores no válidos se rechaza
 que se desactivan con la importación pierden sus reservas futuras. Si una zona entera está desactivada en el archivo, sus
 reservas futuras se anulan y se contabilizan en los avisos.
 
+- **Equipamiento:** los parámetros que el archivo conoce pero deja sin valor se eliminan al importar. Así, una copia de
+  seguridad restablece el estado de entonces.
 - **Puestos fijos:** si el sistema no conoce a una persona asignada (tampoco en AD) o su cuenta está desactivada, se
   rechaza toda la importación y se indica el nombre. Cree la cuenta o quite `assigned_username` del archivo.
 - **Colocación:** los escritorios situados fuera de las salas y las superposiciones se importan, pero se notifican como

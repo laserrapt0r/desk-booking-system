@@ -390,8 +390,9 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 
 | Nr. | Anforderung |
 |-----|-------------|
-| V27-01 | **Große Anfragen ohne Anmeldung** werden vor der Auswertung abgewiesen; über 1 MB nur bei Fehlermeldungen und in der Administration |
+| V27-01 | **Große Anfragen** werden vor der Auswertung abgewiesen: ohne Anmeldung ab 64 KB, mit Anmeldung ab 1 MB. Ausgenommen sind Screenshots zu Fehlermeldungen und die Administration |
 | V28-01 | **Optionale Funktionen** wie Featurewünsche sind nach Installation und Update **ausgeschaltet** und werden je Rolle freigeschaltet (siehe FB-02) |
+| V28-02 | Zehn Minuten vor dem **Ende der Sitzung** (12 h) erscheint ein Hinweis; nach einer Neuanmeldung in einem anderen Tab geht die Arbeit ohne Verlust weiter |
 
 ## 11. Abgrenzung (nicht gefordert)
 

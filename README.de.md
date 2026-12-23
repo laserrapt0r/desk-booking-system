@@ -9,9 +9,16 @@ eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder l
 Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche gibt
 es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch (Brasilien). Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 
-![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
+![Buchungsseite mit den heutigen Reservierungen, Anwesenheit, Datumsauswahl und dem Raumplan eines Gangs](docs/bilder/de-buchen.png)
 
-![Grafischer Raumeditor mit ausgewähltem Zimmer und Eigenschaften](docs/bilder/raumeditor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/de-editor.png" alt="Grafischer Raumeditor mit ausgewähltem Zimmer und Eigenschaften"></td>
+<td width="37%" valign="top"><img src="docs/bilder/de-meine-buchungen.png" alt="Meine Buchungen: Liste zum Stornieren und Übernehmen in den Kalender"><br><img src="docs/bilder/de-einstellungen.png" alt="Administration: Einstellungen für Buchung und System"></td>
+<td width="23%" valign="top"><img src="docs/bilder/de-handy.png" alt="Buchungsseite auf dem Handy"></td>
+</tr>
+<tr><td align="center">Raumeditor</td><td align="center">Meine Buchungen und Einstellungen</td><td align="center">Auf dem Handy</td></tr>
+</table>
 
 ## Funktionen
 

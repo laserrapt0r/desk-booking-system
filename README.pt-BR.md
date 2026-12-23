@@ -10,9 +10,16 @@ permissões, lista de presença voluntária e e-mails de lembrete. A interface e
 alemão, inglês, francês, espanhol, italiano e português (Brasil). Resumo para gestores:
 [visão geral dos recursos](docs/en/FEATURES.md) (em inglês).
 
-![Planta com mesas livres, parcialmente ocupadas e ocupadas o dia inteiro](docs/bilder/floor-plan.png)
+![Página de reservas com as reservas de hoje, a presença, a escolha da data e a planta de um corredor](docs/bilder/en-buchen.png)
 
-![Editor gráfico de plantas com uma sala selecionada e suas propriedades](docs/bilder/floor-plan-editor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/en-editor.png" alt="Editor gráfico de plantas com uma sala selecionada e suas propriedades"></td>
+<td width="37%" valign="top"><img src="docs/bilder/en-meine-buchungen.png" alt="Minhas reservas: lista para cancelar ou adicionar ao calendário"><br><img src="docs/bilder/en-einstellungen.png" alt="Administração: configurações de reservas e do sistema"></td>
+<td width="23%" valign="top"><img src="docs/bilder/en-handy.png" alt="Página de reservas no celular"></td>
+</tr>
+<tr><td align="center">Editor de plantas</td><td align="center">Minhas reservas e configurações</td><td align="center">No celular</td></tr>
+</table>
 
 ## Recursos
 

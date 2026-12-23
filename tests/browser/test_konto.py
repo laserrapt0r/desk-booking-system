@@ -57,3 +57,45 @@ def test_anmeldung(oeffne, neuer_benutzer):
     page.wait_for_url("**/login.html")
     page.goto("/meine-buchungen.html")
     page.wait_for_url("**/login.html?next=*")
+
+
+def test_hinweis_auf_sitzungsende(oeffne, neuer_benutzer):
+    """Zehn Minuten vorher erscheint der Hinweis; nach einer Neuanmeldung in einem anderen Tab verschwindet er."""
+    benutzer, passwort = neuer_benutzer(rechte=["booking.create"])
+    client = Client()
+    client.login(benutzer["username"], passwort)
+    page = oeffne(client, pfad=None)
+    rest = {"sekunden": 3600}
+
+    def antwort(route):
+        original = route.fetch()
+        route.fulfill(response=original, json={**original.json(), "session_seconds": rest["sekunden"]})
+
+    page.route("**/api/me", antwort)
+    page.goto("/meine-buchungen.html", wait_until="networkidle")
+    hinweis = page.locator(".session-note")
+    assert hinweis.inner_text() == ""
+    rest["sekunden"] = 300
+    page.reload(wait_until="networkidle")
+    hinweis.get_by_text("Ihre Anmeldung endet um").wait_for()
+    assert hinweis.get_attribute("role") == "alert"
+    kasten = hinweis.bounding_box()
+    assert kasten["y"] + kasten["height"] <= 951
+    pruefe_seite(page)
+
+    # Andere Anmeldung desselben Kontos: Zurück im Tab gilt deren Ende
+    rest["sekunden"] = 12 * 3600
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    hinweis.get_by_text("Ihre Anmeldung endet um").wait_for(state="detached")
+
+    rest["sekunden"] = 300
+    page.reload(wait_until="networkidle")
+    hinweis.get_by_role("button", name="Ausblenden").click()
+    assert hinweis.inner_text() == "" and page.evaluate("document.activeElement.id") == "main"
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_load_state("networkidle")
+    assert hinweis.inner_text() == ""
+    # Abgelaufen: erscheint trotz Ausblenden wieder
+    rest["sekunden"] = 0
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    hinweis.get_by_text("Ihre Sitzung ist abgelaufen").wait_for()

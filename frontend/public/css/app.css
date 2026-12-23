@@ -48,7 +48,6 @@ body {
 html { scroll-padding-top: 5rem; }
 /* Pflichtfelder; der zweite Wert lässt Screenreader den Stern übergehen (sie melden „erforderlich“) */
 .field:has(> :required) > label::after { content: " *"; content: " *" / ""; }
-[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Barrierefreiheit: sichtbarer Fokus überall */
 :focus-visible {
@@ -179,6 +178,7 @@ input[type="color"] {
   border-radius: 8px;
   background: #fff;
 }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); outline-color: var(--danger); }
 input:disabled, select:disabled { background: var(--bg); color: var(--text-muted); }
 
 fieldset {
@@ -272,6 +272,14 @@ tr:hover td { background: #f8fafc; }
 .alert.warning { background: var(--warning-bg); color: var(--warning); border-color: #fcd34d; }
 /* Leer nicht display:none – sonst sagen Screenreader die erste Meldung nicht an */
 .alert:empty { padding: 0; margin: 0; border: 0; }
+/* Hinweis auf das Sitzungsende: bleibt beim Scrollen am unteren Rand, verdeckt am Seitenende nichts */
+.session-note { position: sticky; bottom: 0; z-index: 50; }
+.session-note:not(:empty) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem;
+  padding: 0.7rem 1rem; background: var(--warning-bg); color: var(--warning); border-top: 1px solid currentColor;
+}
+.session-note p { margin: 0; }
+html:has(.session-note:not(:empty)) { scroll-padding-bottom: 6rem; }
 /* Meldungen bleiben auch weit unten in langen Listen sichtbar (nicht über den Plänen) */
 main:not(:has(.plan-wrap, #editor-svg)) > #page-status { position: sticky; top: 0.5rem; z-index: 20; }
 
@@ -594,7 +602,7 @@ dialog h2 { margin-top: 0; }
 .stat-value { font-size: 2rem; font-weight: 700; }
 .loc-title { font-size: 1.05rem; }
 .bug-shot { max-width: 180px; max-height: 120px; border: 1px solid var(--border); border-radius: 6px; margin: 0.2rem; }
-button.vote-active { background: var(--primary-light); border-color: var(--primary); }
+button.vote-active { color: var(--primary-dark); background: var(--primary-light); border-color: var(--primary); }
 
 /* Editor */
 .editor-layout {

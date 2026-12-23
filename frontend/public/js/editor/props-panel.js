@@ -1,10 +1,10 @@
 /* Eigenschaften-Panel (rechts) und Bereichs-Parameter. */
 import { api } from "../api.js";
 import { el, escapeHtml, latestOnly, setText, showStatus } from "../common.js";
-import { cornerInteriorAngle, movePt, roomCorners, roomPolygon, unitVec } from "../geometry.js";
+import { cornerInteriorAngle, movePt, polygonSelfIntersects, roomCorners, roomPolygon, unitVec } from "../geometry.js";
 import { t, tName } from "../i18n.js";
 import { ELEMENT_COLORS, FIXED_COLOR_TYPES, FREE_LABEL_TYPES, TYPE_LABELS } from "../object-types.js";
-import { elementLabelAnchor, roomLabelAnchor, roomTextStyle } from "../plan-render.js";
+import { elementLabelAnchor, roomLabelAnchor, roomLabelShift, roomTextStyle } from "../plan-render.js";
 import { addCorridorSegment, branchCorridorAt, corridorQuad, corridorWidth, coupleCorridor, decoupleCorridor, dragCorridorCorner, setCorridorWidth, syncCorridorBBox } from "./corridors.js";
 import { applyCarry, carriedContents, resizeKeepingAnchor } from "./drag.js";
 import { updateAlignActions } from "./align.js";
@@ -63,7 +63,25 @@ function shapeValues(item) {
 }
 
 const hasLabelPosition = (item) => item.type === "room" || (FREE_LABEL_TYPES.has(item.type) && Boolean(item.text));
-const labelAnchor = (item) => (item.type === "room" ? roomLabelAnchor(item) : elementLabelAnchor(item));
+/** Lage der Beschriftung, wie sie im Plan steht: In Zimmern weicht sie Tischen aus. */
+function labelAnchor(item) {
+  if (item.type !== "room") return elementLabelAnchor(item);
+  const anchor = roomLabelAnchor(item);
+  return { x: anchor.x, y: anchor.y + roomLabelShift(item) };
+}
+
+/** Teile des Panels, die je nach Zustand erscheinen, ein- und ausblenden. Umschalten statt neu aufbauen –
+ *  sonst verlöre das gerade angesteuerte Feld den Fokus und ein begonnener Klick sein Ziel. */
+function showOptionalParts(item) {
+  const parts = [["prop-label-place", hasLabelPosition(item)], ["prop-label-reset", item.label_x != null]];
+  if (item.type === "room") {
+    parts.push(["prop-rectify", Boolean(roomPolygon(item))]);
+    roomCorners(item).forEach((_, i) => parts.push([`prop-corner-${i}-auto`, fixedCornerAngle(item, i) != null]));
+  }
+  for (const [id, visible] of parts) if (el(id)) el(id).hidden = !visible;
+}
+
+const angleMode = (item, i) => `(${fixedCornerAngle(item, i) != null ? t("fest") : t("automatisch")})`;
 
 /** Felder je Ecke, bei Zimmern auch Winkel, Entfernen und Einfügen. */
 function cornersHtml(item) {
@@ -76,8 +94,8 @@ function cornersHtml(item) {
     return `<fieldset><legend>${name}</legend>
       ${numField(`${id}-x`, t("X-Position (m)"), value[`${id}-x`])}
       ${numField(`${id}-y`, t("Y-Position (m)"), value[`${id}-y`])}
-      ${isRoom ? `${numField(`${id}-angle`, `${t("Winkel (°)")} <span class="hint">(${fixedCornerAngle(item, i) != null ? t("fest") : t("automatisch")})</span>`, value[`${id}-angle`])}
-      ${fixedCornerAngle(item, i) != null ? `<button type="button" class="secondary small" id="${id}-auto" aria-label="${t("Automatisch")}: ${name}">${t("Automatisch")}</button>` : ""}
+      ${isRoom ? `${numField(`${id}-angle`, `${t("Winkel (°)")} <span class="hint" id="${id}-mode">${angleMode(item, i)}</span>`, value[`${id}-angle`])}
+      <button type="button" class="secondary small" id="${id}-auto" aria-label="${t("Automatisch")}: ${name}">${t("Automatisch")}</button>
       <button type="button" class="secondary small" id="${id}-insert" aria-label="${t("Ecke danach einfügen")}: ${name}">${t("Ecke danach einfügen")}</button>
       <button type="button" class="secondary small" id="${id}-remove" aria-label="${t("Ecke entfernen")}: ${name}">${t("Ecke entfernen")}</button>` : ""}
     </fieldset>`;
@@ -121,9 +139,11 @@ export function renderProps(rebuild = true) {
     if (rotInput) rotInput.value = item.rotation || 0;
     if (el("prop-active")) el("prop-active").checked = item.is_active !== false;
     for (const [id, value] of shapeValues(item)) if (el(id)) el(id).value = value;
+    if (!isDesk) showOptionalParts(item);
     showMisplaced(item);
     if (item.type === "room") {
       const corners = roomCorners(item);
+      corners.forEach((_, i) => setText(el(`prop-corner-${i}-mode`), angleMode(item, i)));
       corners.forEach((a, i) => {
         const b = corners[(i + 1) % corners.length];
         const wallInput = el(`prop-wall-${i}`);
@@ -154,7 +174,6 @@ export function renderProps(rebuild = true) {
       <input type="text" id="prop-text" value="${escapeHtml(item.text || "")}" maxlength="5000"></div>`;
   }
 
-  const isPolygonRoom = isRoom && Boolean(roomPolygon(item));
   if (isCorridor) {
     html += numField("prop-h", t("Gangbreite (m)"), toM(corridorWidth(item)));
     html += numField("prop-length", t("Länge (m)"), Object.fromEntries(shapeValues(item))["prop-length"] ?? "");
@@ -182,9 +201,7 @@ export function renderProps(rebuild = true) {
       html += numField(`prop-wall-${i}`, t("Wand {n} (m)", { n: i + 1 }), len);
     }
     html += cornersHtml(item);
-    if (isPolygonRoom) {
-      html += `<button type="button" class="secondary small" id="prop-rectify">${t("In Rechteckform umwandeln")}</button>`;
-    }
+    html += `<button type="button" class="secondary small" id="prop-rectify">${t("In Rechteckform umwandeln")}</button>`;
   } else {
     html += numField("prop-x", t("X-Position (m)"), toM(item.x));
     html += numField("prop-y", t("Y-Position (m)"), toM(item.y));
@@ -192,13 +209,13 @@ export function renderProps(rebuild = true) {
     html += numField("prop-h", t("Tiefe (m)"), toM(item.h));
     html += numField("prop-rotation", t("Drehung (Grad)"), item.rotation || 0, 1);
   }
-  if (!isDesk && hasLabelPosition(item)) {
+  if (isRoom || (!isDesk && FREE_LABEL_TYPES.has(item.type))) {
     const anchor = labelAnchor(item);
-    html += `<fieldset><legend>${t("Lage der Beschriftung")}</legend>
+    html += `<fieldset id="prop-label-place"><legend>${t("Lage der Beschriftung")}</legend>
       ${numField("prop-label-x", t("X-Position (m)"), toM(anchor.x))}
       ${numField("prop-label-y", t("Y-Position (m)"), toM(anchor.y))}
       ${isRoom ? "" : numField("prop-label-rotation", t("Drehung (Grad)"), item.label_rotation || 0, 1)}
-      ${item.label_x != null ? `<button type="button" class="secondary small" id="prop-label-reset" aria-label="${t("Zurücksetzen")}: ${t("Lage der Beschriftung")}">${t("Zurücksetzen")}</button>` : ""}
+      <button type="button" class="secondary small" id="prop-label-reset" aria-label="${t("Zurücksetzen")}: ${t("Lage der Beschriftung")}">${t("Zurücksetzen")}</button>
     </fieldset>`;
   }
   // Genormte Schilder (Rettungszeichen, Fluchtwege, WC) haben feste Farben –
@@ -316,6 +333,7 @@ export function renderProps(rebuild = true) {
     html = `<p class="hint" id="multi-hint">${t("<strong>{n} Objekte ausgewählt</strong> (Strg/Umschalt+Klick wählt an und ab). Gemeinsames Verschieben mit Maus oder Pfeiltasten; <strong>Duplizieren</strong> und <strong>Drehen</strong> über die Schaltflächen über dem Plan; Entf löscht alle. Eigenschaften sind bei Mehrfachauswahl nicht bearbeitbar.", { n: state.multiSelection.length })}</p>` + html;
   }
   form.innerHTML = html;
+  if (!isDesk) showOptionalParts(item);
   showMisplaced(item);
   // Der Neuaufbau hat das bediente Feld ersetzt; gibt es keines mehr dafür, weiter beim Objekt
   if (focusId) {
@@ -360,7 +378,10 @@ export function renderProps(rebuild = true) {
       }
       const candidate = { ...item };
       pendingCarry = null;
-      apply(candidate, event.target);
+      if (apply(candidate, event.target) === false) {  // abgelehnt, mit Meldung
+        renderProps(false);
+        return;
+      }
       if (!applyChecked(candidate, state.selected.kind)) return;
       if (!once || !sessionUndo) {
         pushUndo();
@@ -374,8 +395,7 @@ export function renderProps(rebuild = true) {
       markDirty(); render();
       if (event.type === "change") {  // begrenzte, abgelehnte und mitgeänderte Werte zeigen
         if (id === "prop-name") input.value = item.name;
-        // Mit der Beschriftung kommen oder gehen die Felder für ihre Lage
-        renderProps(!isDesk && hasLabelPosition(item) !== Boolean(el("prop-label-x")));
+        renderProps(false);
       }
     };
     input.addEventListener("change", (event) => run(event, live));
@@ -510,7 +530,7 @@ export function renderProps(rebuild = true) {
       el(`${id}-angle`)?.focus();  // der Knopf ist jetzt weg
     });
     el(`${id}-insert`)?.addEventListener("click", () => {
-      insertCorner(item, i);
+      if (!insertCorner(item, i)) return;
       render(); renderProps();
       el(`prop-corner-${i + 1}-x`)?.focus();
     });
@@ -520,8 +540,14 @@ export function renderProps(rebuild = true) {
     const quad = corridorQuad(c);
     const along = unitVec(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
     const distance = Math.max(GRID, toPx(Number(input.value))) - Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y);
-    c.corners = quad.map((p, i) => (i === 1 || i === 2 ? movePt(p, along, distance) : { ...p }));
+    const corners = quad.map((p, i) => (i === 1 || i === 2 ? movePt(p, along, distance) : { ...p }));
+    if (polygonSelfIntersects(corners)) {  // Trapez: die kürzere Gegenseite klappte um
+      showStatus(status(), t("Mit dieser Länge würden sich die Seiten des Gangabschnitts überschneiden."), "error");
+      return false;
+    }
+    c.corners = corners;
     syncCorridorBBox(c);
+    return true;
   });
   const moveLabel = (c) => {
     c.label_x = toPx(Number(el("prop-label-x").value));
@@ -534,7 +560,7 @@ export function renderProps(rebuild = true) {
     pushUndo();
     delete item.label_x;
     delete item.label_y;
-    delete item.label_rotation;
+    if (!isRoom) delete item.label_rotation;  // bei Zimmern gehört sie zur Lage des Zimmers
     markDirty(); render(); renderProps();
     el("prop-label-x").focus();
   });

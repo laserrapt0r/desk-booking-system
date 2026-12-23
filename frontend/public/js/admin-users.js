@@ -141,37 +141,39 @@ async function init() {
 
   document.getElementById("edit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const user = editUser;  // während des Speicherns kann schon ein anderes Konto geöffnet werden
+    const dialog = document.getElementById("edit-dialog");
     // Nur Geändertes senden: Hat inzwischen jemand anderes das Konto deaktiviert oder eine
     // Rolle entzogen, machte das veraltete Formular das sonst rückgängig
     const body = {};
     const change = (key, value, before) => { if (value !== before) body[key] = value; };
-    change("display_name", document.getElementById("edit-display").value.trim(), editUser.display_name);
-    change("email", document.getElementById("edit-email").value.trim(), editUser.email);
-    change("is_active", document.getElementById("edit-active").checked, editUser.is_active);
+    change("display_name", document.getElementById("edit-display").value.trim(), user.display_name);
+    change("email", document.getElementById("edit-email").value.trim(), user.email);
+    change("is_active", document.getElementById("edit-active").checked, user.is_active);
     const roleIds = selectedRoleIds(document.getElementById("edit-roles"));
     const sorted = (ids) => [...ids].sort((a, b) => a - b).join();
-    if (sorted(roleIds) !== sorted(editUser.roles.map((r) => r.id))) body.role_ids = roleIds;
+    if (sorted(roleIds) !== sorted(user.roles.map((r) => r.id))) body.role_ids = roleIds;
     const password = document.getElementById("edit-password").value;
     if (password) body.password = password;
-    if (editUser.auth_source === "local") {
+    if (user.auth_source === "local") {
       const mustChange = document.getElementById("edit-must-change").checked;
-      change("must_change_password", mustChange, password ? null : editUser.must_change_password);
+      change("must_change_password", mustChange, password ? null : user.must_change_password);
     }
     try {
-      await api(`/api/admin/users/${editUser.id}`, { method: "PUT", body });
-      document.getElementById("edit-dialog").close();
+      await api(`/api/admin/users/${user.id}`, { method: "PUT", body });
+      if (editUser === user) dialog.close();
     } catch (err) {
-      showStatus(document.getElementById("edit-status"), err.message, "error");
+      showStatus(editUser === user && dialog.open ? document.getElementById("edit-status") : status, err.message, "error");
       return;
     }
-    if (editUser.id === ownId && body.role_ids) {
+    if (user.id === ownId && body.role_ids) {
       location.reload();  // eigene Rechte geändert: Menü und Seite danach aufbauen
       return;
     }
     try {
       await loadUsers();
       showStatus(status, t("Änderungen gespeichert."), "success");
-      refocus(`[data-edit="${editUser.id}"]`);
+      if (!dialog.open) refocus(`[data-edit="${user.id}"]`);
     } catch (err) {
       showStatus(status, err.message, "error");
     }

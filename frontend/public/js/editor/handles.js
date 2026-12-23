@@ -86,7 +86,8 @@ export function moveRoomCorner(item, index, pos) {
   shape.check();
   const { reverted } = shape.finish();
   if (reverted) showStatus(status(), t("So würden sich die Wände des Zimmers überschneiden."), "error");
-  markDirty(); render(); renderProps();
+  markDirty(); render();
+  renderProps(false);  // nicht neu aufbauen: Das Feld wird gerade verlassen, Fokus oder Klick gingen verloren
 }
 
 export function renderHandles(svg) {

@@ -8,9 +8,16 @@ l’administration dessine les plans dans un éditeur graphique. Il fonctionne s
 avec Docker Compose, avec connexion par Active Directory (LDAP, SSO Kerberos) ou comptes locaux.
 Présentation pour la direction : [vue d’ensemble des fonctionnalités](docs/en/FEATURES.md) (en anglais).
 
-![Plan avec des bureaux libres, partiellement réservés et réservés toute la journée](docs/bilder/floor-plan.png)
+![Page de réservation avec les réservations du jour, la présence, le choix de la date et le plan d’un couloir](docs/bilder/en-buchen.png)
 
-![Éditeur graphique de plans avec une salle sélectionnée et ses propriétés](docs/bilder/floor-plan-editor.png)
+<table>
+<tr>
+<td width="40%" valign="top"><img src="docs/bilder/en-editor.png" alt="Éditeur graphique de plans avec une salle sélectionnée et ses propriétés"></td>
+<td width="37%" valign="top"><img src="docs/bilder/en-meine-buchungen.png" alt="Mes réservations : liste permettant d’annuler ou d’ajouter au calendrier"><br><img src="docs/bilder/en-einstellungen.png" alt="Administration : paramètres de réservation et du système"></td>
+<td width="23%" valign="top"><img src="docs/bilder/en-handy.png" alt="Page de réservation sur un téléphone"></td>
+</tr>
+<tr><td align="center">Éditeur de plans</td><td align="center">Mes réservations et paramètres</td><td align="center">Sur un téléphone</td></tr>
+</table>
 
 ## Fonctionnalités
 
