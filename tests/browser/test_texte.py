@@ -124,7 +124,7 @@ def test_fehlermeldung_mit_screenshot(oeffne, admin, neuer_benutzer):
     titel = f"Meldung {uuid.uuid4().hex[:8]}"
     page = oeffne(anmelden(*neuer_benutzer(rechte=[])), "/feedback.html")
     page.fill("#bug-title", titel)
-    page.fill("#bug-desc", "Beschreibung")
+    page.fill("#bug-desc", f"Text zu {titel}")
     page.set_input_files("#bug-files", {"name": "bild.png", "mimeType": "image/png", "buffer": PNG})
     page.click("#bug-form button[type=submit]")
     page.get_by_text("die Fehlermeldung wurde übermittelt").wait_for()

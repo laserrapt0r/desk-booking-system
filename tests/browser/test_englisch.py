@@ -63,7 +63,7 @@ def test_seite_uebersetzt(englisch, admin, seite, sprache):
 
 def test_buchen_englisch(englisch, neuer_benutzer):
     page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create", "booking.others"])), "/")
-    page.locator('#plan-svg [role=button][aria-label^="Desk "]').first.click()
+    page.locator('#plan-svg [role=button][aria-label^="Desk "]', has_text="G1.02-C").click()  # eigener Tisch, siehe unten
     page.locator("#desk-dialog[open]").wait_for()
     nur_uebersetzt(page)
     page.click("#dialog-book")
@@ -77,17 +77,19 @@ def test_buchen_englisch(englisch, neuer_benutzer):
     nur_uebersetzt(page)
 
 
-@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y"), ("it", "%d/%m/%Y"), ("pt", "%d/%m/%Y")])
-def test_buchen_weitere_sprachen(englisch, neuer_benutzer, sprache, datum):
+# Je Sprache ein anderer Tisch: Die Tests laufen gleichzeitig und nähmen einander sonst den Platz weg
+@pytest.mark.parametrize("sprache, tisch", [
+    ("fr", "G1.02-D"), ("es", "G1.03-A"), ("it", "G1.03-B"), ("pt", "G1.04-A")])
+def test_buchen_weitere_sprachen(englisch, neuer_benutzer, sprache, tisch):
     page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create"])), "/", sprache)
     tag = date.fromisoformat(page.input_value("#booking-date"))
-    page.locator("#plan-svg .desk-shape[role=button]").first.click()
+    page.locator("#plan-svg .desk-shape[role=button]", has_text=tisch).click()
     page.locator("#desk-dialog[open]").wait_for()
     nur_uebersetzt(page, sprache)
     page.click("#dialog-book")
     page.locator("#page-status.success").wait_for()
     page.goto("/meine-buchungen.html", wait_until="networkidle")
-    assert f"{tag:{datum}}" in page.inner_text("#bookings-body")
+    assert f"{tag:%d/%m/%Y}" in page.inner_text("#bookings-body")
     nur_uebersetzt(page, sprache)
     page.locator("#bookings-body button").first.click()
     page.locator("#page-status.success").wait_for()
