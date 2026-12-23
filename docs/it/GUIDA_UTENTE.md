@@ -15,7 +15,7 @@ Aprire la pagina di accesso ed effettuare l’accesso:
   password (solo dalle postazioni Windows nel dominio aziendale).
 
 Nella pagina di accesso è possibile scegliere anche la **lingua** (tedesco, inglese, francese,
-spagnolo o italiano).
+spagnolo, italiano o portoghese).
 
 Dopo l’accesso, in alto a destra compare il proprio nome. Con **Esci** si termina
 la sessione.
@@ -156,7 +156,7 @@ Facendo clic sul proprio nome (in alto a destra) si apre **Il mio profilo**:
 
 - Una panoramica dei dati dell’account e delle autorizzazioni.
 - **Lingua**: scegliere se visualizzare l’applicazione in tedesco, inglese, francese,
-  spagnolo o italiano. La
+  spagnolo, italiano o portoghese. La
   lingua può essere scelta anche nella pagina di accesso. Se l’amministrazione ha imposto una lingua per il
   proprio ruolo, la scelta è bloccata.
 - **Abbonamento al calendario**: **Crea link** fornisce un indirizzo a cui abbonarsi come calendario in Outlook, in Thunderbird

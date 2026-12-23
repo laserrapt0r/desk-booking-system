@@ -27,6 +27,7 @@ def test_sprache_nach_browser():
     assert sprache(headers={"Accept-Language": "fr-FR,fr;q=0.9"}) == "fr"
     assert sprache(headers={"Accept-Language": "es-MX"}) == "es"
     assert sprache(headers={"Accept-Language": "it-IT,it;q=0.9"}) == "it"
+    assert sprache(headers={"Accept-Language": "pt-BR,pt;q=0.9"}) == "pt"
     assert sprache(headers={"Accept-Language": "nl-NL,nl;q=0.9"}) == "en"
 
 
@@ -113,8 +114,9 @@ def test_raumimport_nach_sprachwechsel(admin, test_room):
 ENGLISCH = {"BENUTZERHANDBUCH": "USER_GUIDE", "ADMINHANDBUCH": "ADMIN_GUIDE", "BETRIEB": "OPERATIONS",
             "FEATUREUEBERSICHT": "FEATURES", "ANFORDERUNGEN": "REQUIREMENTS", "USER_STORIES": "USER_STORIES",
             "LIZENZEN": "LICENCES", "QUELLCODE_REFERENZ": "SOURCE_REFERENCE"}
-HANDBUECHER = {"BENUTZERHANDBUCH": ("fr/GUIDE_UTILISATEUR", "es/GUIA_USUARIO", "it/GUIDA_UTENTE"),
-               "ADMINHANDBUCH": ("fr/GUIDE_ADMINISTRATEUR", "es/GUIA_ADMINISTRADOR", "it/GUIDA_AMMINISTRATORE")}
+HANDBUECHER = {"BENUTZERHANDBUCH": ("fr/GUIDE_UTILISATEUR", "es/GUIA_USUARIO", "it/GUIDA_UTENTE", "pt/GUIA_DO_USUARIO"),
+               "ADMINHANDBUCH": ("fr/GUIDE_ADMINISTRATEUR", "es/GUIA_ADMINISTRADOR", "it/GUIDA_AMMINISTRATORE",
+                                  "pt/GUIA_DO_ADMINISTRADOR")}
 
 
 def test_dokumente_in_allen_sprachen():
@@ -156,10 +158,10 @@ def test_hilfe_in_allen_sprachen(admin):
     assert len(schluessel) == 7
     for key in schluessel:
         html = {sp: admin.get(f"/api/help/docs/{key}", headers={"Accept-Language": sp}).json()["html"]
-                for sp in ("de", "en", "fr", "es", "it")}
+                for sp in ("de", "en", "fr", "es", "it", "pt")}
         assert html["en"] != html["de"], key
         # Handbücher in jeder Sprache, die übrigen Dokumente englisch mit Hinweis
-        for sp in ("fr", "es", "it"):
+        for sp in ("fr", "es", "it", "pt"):
             texte = json.loads((REPO_ROOT / f"backend/app/lang/{sp}.json").read_text("utf-8"))
             hinweis = texte["Dieses Dokument gibt es nur auf Deutsch und Englisch."]
             eigen = key in ("benutzerhandbuch", "adminhandbuch")
@@ -168,7 +170,8 @@ def test_hilfe_in_allen_sprachen(admin):
 
 def test_status_ist_passend_gebeugt():
     """"aktiv" gilt für Benutzer (männlich), Bereiche und Buchungen (weiblich) – je Bezug ein eigener Schlüssel."""
-    formen = {"fr": ("actif", "active"), "es": ("activo", "activa"), "it": ("attivo", "attiva")}
+    formen = {"fr": ("actif", "active"), "es": ("activo", "activa"), "it": ("attivo", "attiva"),
+              "pt": ("ativo", "ativa")}
     for sprache, (maennlich, weiblich) in formen.items():
         texte = json.loads((REPO_ROOT / f"frontend/public/lang/{sprache}.json").read_text(encoding="utf-8"))
         assert texte["aktiv"] == maennlich
@@ -178,7 +181,7 @@ def test_status_ist_passend_gebeugt():
 def test_hilfe_zeigt_listen_als_listen(admin):
     """Kein Aufzählungszeichen bleibt als Text stehen – weder bei Unterlisten noch direkt nach einem Absatz."""
     for dokument in admin.get("/api/help/docs").json():
-        for sp in ("de", "en", "fr", "es", "it"):
+        for sp in ("de", "en", "fr", "es", "it", "pt"):
             html = admin.get(f"/api/help/docs/{dokument['key']}", headers={"Accept-Language": sp}).json()["html"]
             html = re.sub(r"<pre>.*?</pre>", "", html, flags=re.S)
             assert re.findall(r"\n\s*(?:[-*]|\d+\.) \S.{0,40}", html) == [], (dokument["key"], sp)

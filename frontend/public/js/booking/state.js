@@ -48,7 +48,7 @@ export function zimmerContaining(cx, cy) {
 export function deskState(desk) {
   // Deaktivierte Tische werden angezeigt, sind aber nicht buchbar
   if (desk.is_active === false) return "inactive";
-  if (desk.assigned_to) return "assigned";
+  if (desk.is_assigned) return "assigned";
   if (!state.availability.bookings) return "unknown";  // Laden gescheitert: nie als frei zeigen
   const bookings = state.availability.bookings[desk.id] || [];
   if (!bookings.length) return "free";

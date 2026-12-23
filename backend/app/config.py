@@ -2,7 +2,7 @@ import os
 from zoneinfo import available_timezones
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.26.0"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.27.0"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 # Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
 # die Admin-Übersicht kann höchstens so weit zurückblicken.

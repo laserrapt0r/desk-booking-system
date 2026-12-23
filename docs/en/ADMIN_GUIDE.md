@@ -440,7 +440,7 @@ and "Height-adjustable".
   for example company holidays. They apply to all sites; mention the place in the name if only one is
   meant.
 - **Language** ("General" card): *Use browser language*, *Deutsch*, *English*, *Français*,
-  *Español* or *Italiano*. Applies to
+  *Español*, *Italiano* or *Português (Brasil)*. Applies to
   everyone who has not chosen a language in their profile and whose role does not enforce one (section 3), and to emails sent to them (with
   *Use browser language*, emails are in German). Browsers that other people already have open
   pick up a change after they sign out or the next time the browser is started. Built-in roles
@@ -527,7 +527,7 @@ Under *LDAP & SSO* you configure the AD connection entirely in the interface:
 - The installed **version** is shown in the footer of every page; full administrators can open
   the **changelog** under *Help*. Database upgrades run automatically on startup – from any
   older version.
-- The user and administrator guides are available in all five languages, the other documents in German and English.
+- The user and administrator guides are available in all six languages, the other documents in German and English.
 - Visibility of the help documents: **User guide** for everyone;
   **Administrator guide, Feature overview** for all administrators (including those with only
   some of the administration permissions);

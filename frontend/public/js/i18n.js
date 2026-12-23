@@ -8,7 +8,7 @@
    Das Modul lädt sein Wörterbuch vor allen Modulen, die es importieren – t() darf also auch
    auf Modulebene stehen. Texte der HTML-Seiten übersetzt translateTree() beim Laden. */
 
-export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano" };
+export const LANGUAGES = { de: "Deutsch", en: "English", fr: "Français", es: "Español", it: "Italiano", pt: "Português (Brasil)" };
 const COOKIE = "sdb_lang";
 
 function cookieLanguage() {
@@ -37,7 +37,7 @@ async function loadDictionary(code) {
 }
 
 export const lang = cookieLanguage() ?? await resolveLanguage();
-export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", es: "es-ES", it: "it-IT" }[lang];
+export const locale = { de: "de-DE", en: "en-GB", fr: "fr-FR", es: "es-ES", it: "it-IT", pt: "pt-BR" }[lang];
 const dictionary = await loadDictionary(lang);
 
 /** Texte ohne Übersetzung (für die Browser-Tests: globalThis.i18nMissing). */

@@ -190,12 +190,14 @@ def test_fixed_desk_name_hidden_without_show_booker(admin, normal_user, test_roo
 
     def assigned(client):
         room = next(r for r in client.get("/api/rooms").json() if r["id"] == test_room["id"])
-        return next(d for d in room["desks"] if d["id"] == desks[0]["id"])["assigned_to"]
+        desk = next(d for d in room["desks"] if d["id"] == desks[0]["id"])
+        assert desk["is_assigned"] is True
+        return desk["assigned_to"]
     name = normal_user["user"]["display_name"]
     try:
         assert assigned(normal_user["client"]) == name
         assert admin.put("/api/admin/settings", json={"booking.show_booker": False}).status_code == 200
-        assert assigned(normal_user["client"]) == "fest vergeben"
+        assert assigned(normal_user["client"]) is None
         assert assigned(admin) == name
     finally:
         admin.put("/api/admin/settings", json={"booking.show_booker": True})

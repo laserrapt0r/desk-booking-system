@@ -33,7 +33,7 @@ raumbuchungssystem/
 ├── docker-compose.yml        # Orchestrierung der drei Container
 ├── .env / .env.example       # Secrets (DB-Passwort, Secret-Key, Admin-Startpasswort)
 ├── README.md / README.de.md  # Projektseite auf Englisch / Deutsch
-├── docs/                     # Anforderungen, User Stories, Handbücher, diese Referenz; Fassungen in docs/en/, fr/, es/, it/
+├── docs/                     # Anforderungen, User Stories, Handbücher, diese Referenz; Fassungen in docs/en/, fr/, es/, it/, pt/
 ├── .github/
 │   ├── workflows/tests.yml        # CI: API-, Browser-, Upgrade- und LDAP-/Kerberos-Tests
 │   ├── workflows/supply-chain.yml # CI: pip-audit (OSV) + Trivy-Image-Scans, wöchentlich + je Push
@@ -504,7 +504,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 ## 7b. Mehrsprachigkeit
 
 Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen in
-`frontend/public/lang/<sprache>.json` und `backend/app/lang/<sprache>.json` (en, fr, es, it); ohne Eintrag erscheint Deutsch.
+`frontend/public/lang/<sprache>.json` und `backend/app/lang/<sprache>.json` (en, fr, es, it, pt); ohne Eintrag erscheint Deutsch.
 
 - **Oberfläche** (`js/i18n.js`): `t("Text {name}", { name })`; Werte für `innerHTML` vorher
   maskieren. `translateTree()` übersetzt die Texte der HTML-Seiten beim Laden. Enthält ein Satz

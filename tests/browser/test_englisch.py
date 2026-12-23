@@ -1,4 +1,4 @@
-"""Übersetzte Oberfläche (en, fr, es, it): keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
+"""Übersetzte Oberfläche (en, fr, es, it, pt): keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
 import json
 from datetime import date
 
@@ -7,7 +7,7 @@ import pytest
 from hilfen import BASE, FRONTEND, anmelden, pruefe_seite
 from test_seiten import OHNE_ANMELDUNG, SEITEN, adresse
 
-SPRACHEN = ("en", "fr", "es", "it")
+SPRACHEN = ("en", "fr", "es", "it", "pt")
 
 
 def _deutsch(sprache):
@@ -77,7 +77,7 @@ def test_buchen_englisch(englisch, neuer_benutzer):
     nur_uebersetzt(page)
 
 
-@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y"), ("it", "%d/%m/%Y")])
+@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y"), ("it", "%d/%m/%Y"), ("pt", "%d/%m/%Y")])
 def test_buchen_weitere_sprachen(englisch, neuer_benutzer, sprache, datum):
     page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create"])), "/", sprache)
     tag = date.fromisoformat(page.input_value("#booking-date"))

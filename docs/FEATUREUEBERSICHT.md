@@ -1,6 +1,6 @@
 # Featureübersicht – Shared-Desk-Buchung
 
-*Management-Überblick über den Funktionsumfang. Stand: Version 0.26.0 (Dezember 2026).*
+*Management-Überblick über den Funktionsumfang. Stand: Version 0.27.0 (Dezember 2026).*
 
 ## Was ist die Anwendung?
 
@@ -26,7 +26,7 @@ interaktiven Gebäudeplan – am PC oder Smartphone. Die Verwaltung erfolgt voll
 |---|---|
 | **Buchen** | Interaktiver, zoombarer Gebäudeplan mit Tageszustand je Schreibtisch (frei / teilweise / ganztägig belegt / fester Platz / nicht buchbar – grau, wird angezeigt, aber nicht anwählbar) und Buchungs-Tooltip beim Überfahren (Objekte wie Feuerlöscher, Defi, Erste-Hilfe, Kopierer, Server oder Spinde zeigen ihren Namen als konfigurierbares Mouseover); Zeitraumwahl (ganzer Tag oder Zeitspanne) im Buchungsdialog nach der Tischwahl; Schreibtisch-Liste **nach Raum gruppiert** (aufsteigend nach Raumnummer) mit Suche (Schreibtisch/Raum) und Ausstattungsfiltern (mind. zwei Bildschirme, Dockingstation, höhenverstellbar, Einzelbüro, Beamer im Raum, Webcam); Buchung für Kolleginnen/Kollegen oder externe Gäste (mit Berechtigung); **Serienbuchungen** mit Vorschau, je Rolle abschaltbar |
 | **Kalender** | Vorauswahl des nächsten Arbeitstags; gesetzliche Feiertage von über 200 Ländern samt Regionen (je Standort; für Deutschland auch einzeln wählbar), eigene freie Tage ergänzbar, Buchung bleibt an jedem Tag möglich; Standard-Buchungshorizont 4 Wochen (konfigurierbar) |
-| **Sprachen** | Deutsch, Englisch, Französisch, Spanisch und Italienisch, einschließlich Benutzer- und Adminhandbuch; je Person wählbar oder je Rolle vorgegeben, Voreinstellung in der Administration |
+| **Sprachen** | Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch (Brasilien), einschließlich Benutzer- und Adminhandbuch; je Person wählbar oder je Rolle vorgegeben, Voreinstellung in der Administration |
 | **Zeitzonen** | Je Standort einstellbar; Buchungen, Erinnerungen und Anwesenheitsliste folgen der Ortszeit des Standorts |
 | **Startseite** | Heutige Reservierungen mit Freigabe-Möglichkeit; An-/Abwesend-Buchung mit optionaler Raumnummer; Anwesenheitsliste aller eingebuchten Personen |
 | **Ausstattung sichtbar** | Monitore werden auf den Tischen dargestellt; Symbole für höhenverstellbare Tische und Webcams; Besprechungstische, Beamer-Kennzeichnung je Zimmer; dynamische Legende (zeigt nur, was im Plan vorkommt) |

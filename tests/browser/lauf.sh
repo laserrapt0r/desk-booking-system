@@ -26,7 +26,7 @@ wait "$bau"
 # Im Netz des Stacks (kein Port nach außen); keine Tonausgabe, harte Speichergrenze ohne Swap
 im_container() {
     "${DOCKER[@]}" run --rm --init --network "${TEST_PROJECT}_default" \
-        --memory 3g --memory-swap 3g --shm-size 512m --user "$(id -u):$(id -g)" \
+        --memory 4g --memory-swap 4g --shm-size 512m --user "$(id -u):$(id -g)" \
         -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e TEST_BASE_URL=http://frontend \
         -e TEST_ADMIN_PASSWORD="$TEST_ADMIN_PASSWORD" -v "$PWD":/w:ro -w /w "$IMAGE" \
         python3 -m pytest -p no:cacheprovider -q "$@"

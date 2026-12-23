@@ -409,7 +409,7 @@ la página de reservas.
   manualmente. Los festivos aparecen como aviso al reservar y no bloquean ninguna reserva. En **Días festivos y libres propios** se pueden
   introducir otros días o períodos con nombre propio, con repetición anual si se desea, por ejemplo, las vacaciones de
   empresa. Se aplican en todas las sedes; si solo afectan a una, indique el lugar en el nombre.
-- **Idioma** (tarjeta «General»): *Según el navegador*, *Deutsch*, *English*, *Français*, *Español* o *Italiano*. Se aplica a
+- **Idioma** (tarjeta «General»): *Según el navegador*, *Deutsch*, *English*, *Français*, *Español*, *Italiano* o *Português (Brasil)*. Se aplica a
   todas las personas que no hayan elegido un idioma en su perfil y cuyo rol no fije ninguno (sección 3), y a los correos que
   reciben (con *Según el navegador*, los correos se envían en alemán). Los navegadores de otras personas que ya estén abiertos
   adoptan el cambio después de cerrar sesión o la próxima vez que se inicie el navegador. Los roles y las características
@@ -484,7 +484,7 @@ En *LDAP y SSO* se configura por completo la conexión con AD desde la interfaz:
 - La **versión** instalada figura en el pie de todas las páginas; el **registro de cambios** está disponible en *Ayuda* para los
   administradores con acceso total. Las actualizaciones de la base de datos se ejecutan automáticamente al iniciar, desde cualquier versión
   anterior.
-- Los manuales del usuario y del administrador están disponibles en los cinco idiomas; los demás documentos, en alemán e inglés.
+- Los manuales del usuario y del administrador están disponibles en los seis idiomas; los demás documentos, en alemán e inglés.
 - Visibilidad de los documentos de ayuda: **Manual del usuario**, para todos; **Manual del administrador, Resumen de funciones**, para todos
   los administradores (también los que solo tienen algunos permisos de administración); **Registro de cambios, Requisitos, Historias de
   usuario, Referencia del código fuente**, solo para **administradores con acceso total** (los tres permisos de administración).

@@ -14,7 +14,7 @@ Open the sign-in page and sign in:
 - **Windows sign-in (SSO)**: if this button is shown, you are signed in without entering a
   password (only on Windows workstations in the company domain).
 
-You can also choose the **language** (German, English, French, Spanish or Italian) on the sign-in page.
+You can also choose the **language** (German, English, French, Spanish, Italian or Portuguese) on the sign-in page.
 
 Once you are signed in, your name appears at the top right. Use **Sign out** to end your
 session.
@@ -139,7 +139,7 @@ know about it – use the calendar subscription in your profile for that.
 Click your name (top right) to open **My profile**:
 
 - An overview of your account details and permissions.
-- **Language**: choose whether the application is shown in German, English, French, Spanish or Italian.
+- **Language**: choose whether the application is shown in German, English, French, Spanish, Italian or Portuguese.
   You can also
   choose the language on the sign-in page. If your administrators have set the language for your role, you
   cannot change it.

@@ -4,6 +4,17 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.27.0 (23 December 2026)
+
+### New
+- **Portuguese (Brazil):** interface, messages, emails, user guide, administrator guide and README. Browsers set to
+  Portuguese get it automatically. Translated and checked with AI, not by native speakers; please report any wording
+  that seems wrong.
+
+### Fixed
+- **Assigned desk:** with names hidden, the booking dialog said "Assigned desk of assigned". It now only says
+  "Assigned desk – not available for booking".
+
 ## Version 0.26.0 (23 December 2026)
 
 ### New

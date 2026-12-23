@@ -15,7 +15,7 @@ unter **Hilfe** abrufbar.
   Passworteingabe angemeldet (nur an Windows-Arbeitsplätzen in der Firmendomäne).
 
 Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch, Englisch, Französisch,
-Spanisch oder Italienisch) wählen.
+Spanisch, Italienisch oder Portugiesisch) wählen.
 
 Oben rechts sehen Sie nach der Anmeldung Ihren Namen. Über **Abmelden** beenden Sie
 die Sitzung.
@@ -156,7 +156,7 @@ dafür gibt es das Kalender-Abo in Ihrem Profil.
 
 - Ihre Kontodaten und Berechtigungen im Überblick.
 - **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch, Englisch, Französisch,
-  Spanisch oder Italienisch angezeigt wird. Die
+  Spanisch, Italienisch oder Portugiesisch angezeigt wird. Die
   Sprache lässt sich auch auf der Anmeldeseite wählen. Hat Ihre Administration die Sprache für Ihre
   Rolle vorgegeben, ist die Auswahl gesperrt.
 - **Kalender-Abo**: **Link erzeugen** liefert eine Adresse, die Sie in Outlook, Thunderbird oder auf dem Smartphone

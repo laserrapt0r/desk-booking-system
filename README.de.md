@@ -1,13 +1,13 @@
 # Shared-Desk-Buchung – Arbeitsplatzbuchung für Desk Sharing, selbst gehostet
 
-[English](README.md) · **Deutsch**
+[English](README.md) · **Deutsch** · [Português (Brasil)](README.pt-BR.md)
 
 **Open-Source-Buchungssystem für Schreibtische in Büros mit geteilten Arbeitsplätzen**
 (Desk Sharing, Hot Desking): Beschäftigte buchen ihren Platz im interaktiven Raumplan, die
 Verwaltung zeichnet Grundrisse im grafischen Editor. Läuft per Docker Compose auf dem
 eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder lokale Konten,
 Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche gibt
-es auf Deutsch, Englisch, Französisch, Spanisch und Italienisch. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Portugiesisch (Brasilien). Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 
 ![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
 
@@ -48,7 +48,7 @@ im grafischen Editor der Administration.
 - [Adminhandbuch](docs/ADMINHANDBUCH.md) – Administration in der Anwendung (im System nur für Admins)
 - [Betriebshandbuch](docs/BETRIEB.md) – technischer Betrieb (bewusst **nicht** in der Anwendung abrufbar)
 - Englische Fassungen: [docs/en/](docs/en/); Benutzer- und Adminhandbuch auch auf [Französisch](docs/fr/),
-  [Spanisch](docs/es/) und [Italienisch](docs/it/)
+  [Spanisch](docs/es/), [Italienisch](docs/it/) und [Portugiesisch](docs/pt/)
 - [Anforderungen](docs/ANFORDERUNGEN.md) · [User Stories](docs/USER_STORIES.md) · [Quellcode-Referenz](docs/QUELLCODE_REFERENZ.md)
 - [Changelog](docs/CHANGELOG.md) · [Lizenzen der Fremdbestandteile](docs/LIZENZEN.md)
 - [Tests](tests/README.md) – über 300 automatische Tests (API, Anmeldung per LDAP/Kerberos, Browser)

@@ -472,7 +472,7 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   etwa Betriebsferien. Sie gelten an allen Standorten; nennen Sie im Namen den Ort, wenn nur einer
   gemeint ist.
 - **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch*, *English*,
-  *Français*, *Español* oder *Italiano*. Gilt für alle, die
+  *Français*, *Español*, *Italiano* oder *Português (Brasil)*. Gilt für alle, die
   in ihrem Profil keine eigene Sprache gewählt haben und deren Rolle keine vorgibt (Abschnitt 3), und für E-Mails an sie (bei *Nach dem
   Browser* sind E-Mails deutsch). Bereits geöffnete Browser anderer Personen übernehmen eine
   Änderung nach dem Abmelden oder dem nächsten Browserstart. Mitgelieferte Rollen und Merkmale erscheinen übersetzt; selbst
@@ -561,7 +561,7 @@ Unter *LDAP & SSO* konfigurieren Sie die AD-Anbindung vollständig in der Oberfl
 - Die installierte **Version** sehen Sie in der Fußzeile jeder Seite; das **Changelog**
   ist für Volladministratoren unter *Hilfe* abrufbar. Datenbank-Upgrades laufen beim Start
   automatisch – von jeder älteren Version.
-- Benutzer- und Adminhandbuch gibt es in allen fünf Sprachen, die übrigen Dokumente auf Deutsch und Englisch.
+- Benutzer- und Adminhandbuch gibt es in allen sechs Sprachen, die übrigen Dokumente auf Deutsch und Englisch.
 - Sichtbarkeit der Hilfe-Dokumente: **Benutzerhandbuch** für alle;
   **Adminhandbuch, Featureübersicht** für alle Admins (auch Fachadmins);
   **Changelog, Anforderungen, User Stories, Quellcode-Referenz** nur für **Volladministratoren**

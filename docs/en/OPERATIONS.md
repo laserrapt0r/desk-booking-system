@@ -29,7 +29,7 @@ The application is then available at **http://localhost:8080**.
 | `POSTGRES_PASSWORD` | PostgreSQL database password (e.g. `openssl rand -hex 24`) – **required**. The database only picks it up on its very first start; to change it later, see below |
 | `SECRET_KEY` | Secret application key (e.g. `openssl rand -hex 32`); expected by `docker-compose.yml`, but not currently used by the backend (reserved) |
 | `INITIAL_ADMIN_PASSWORD` | Initial password of the `admin` account – **required on first start** (empty database); without it, the backend does not start. Has no effect afterwards |
-| `APP_LANGUAGE` | Optional: `de`, `en`, `fr`, `es` or `it` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
+| `APP_LANGUAGE` | Optional: `de`, `en`, `fr`, `es`, `it` or `pt` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
 | `TIMEZONE` | Optional: time zone of the installation, e.g. `Europe/Paris`; empty = `Europe/Berlin` |
 | `PUBLIC_BASE_URL` | Optional: public address of the application, e.g. `https://booking.example.com` – fallback if no **Base URL** (`app.base_url`) is set under *Administration*. Needed for links in emails (forgotten password) |
 | `TRUSTED_PROXY` | Optional: address of an upstream HTTPS proxy (see [3.2](#32-https--production)); empty = none |

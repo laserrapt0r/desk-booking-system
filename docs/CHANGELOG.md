@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.27.0 (23.12.2026)
+
+### Neu
+- **Portugiesisch (Brasilien):** Oberfläche, Meldungen, E-Mails, Benutzer- und Adminhandbuch sowie die README. Browser
+  mit Portugiesisch als Sprache erhalten es automatisch. Übersetzt und geprüft mit KI, nicht durch Muttersprachler;
+  Hinweise auf unpassende Formulierungen sind willkommen.
+
+### Behoben
+- **Fester Arbeitsplatz:** Sind Namen ausgeblendet, hieß es „Fester Arbeitsplatz von fest vergeben“. Jetzt steht dort
+  nur „Fester Arbeitsplatz – nicht frei buchbar“.
+
 ## Version 0.26.0 (23.12.2026)
 
 ### Neu

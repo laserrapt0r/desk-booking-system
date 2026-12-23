@@ -472,7 +472,7 @@ nell’**elenco delle scrivanie** della pagina di prenotazione.
   ad esempio la chiusura aziendale. Valgono per tutte le sedi; se ne riguardano una sola, indicare il luogo
   nel nome.
 - **Lingua** (riquadro «Generale»): *Secondo il browser*, *Deutsch*, *English*,
-  *Français*, *Español* o *Italiano*. Vale per tutti coloro che
+  *Français*, *Español*, *Italiano* o *Português (Brasil)*. Vale per tutti coloro che
   non hanno scelto una lingua nel proprio profilo e il cui ruolo non ne impone una (sezione 3), nonché per le e-mail a loro indirizzate (con *Secondo il
   browser* le e-mail sono in tedesco). I browser già aperti di altre persone applicano una
   modifica dopo la disconnessione o al successivo avvio del browser. I ruoli e le caratteristiche forniti con il sistema compaiono tradotti; i nomi
@@ -561,7 +561,7 @@ In *LDAP e SSO* si configura l’intero collegamento ad AD dall’interfaccia:
 - La **versione** installata è indicata nel piè di pagina di ogni pagina; il **registro delle modifiche**
   è consultabile dagli amministratori completi in *Guida*. Gli aggiornamenti del database vengono eseguiti automaticamente
   all’avvio, a partire da qualsiasi versione precedente.
-- Il manuale utente e il manuale dell’amministratore sono disponibili in tutte e cinque le lingue, gli altri documenti in tedesco e inglese.
+- Il manuale utente e il manuale dell’amministratore sono disponibili in tutte e sei le lingue, gli altri documenti in tedesco e inglese.
 - Visibilità dei documenti della guida: **Manuale utente** per tutti;
   **Manuale dell’amministratore, Panoramica delle funzionalità** per tutti gli amministratori (anche quelli con autorizzazioni parziali);
   **Registro delle modifiche, Requisiti, User story, Riferimento del codice sorgente** solo per gli **amministratori completi**

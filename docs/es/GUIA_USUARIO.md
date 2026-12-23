@@ -15,7 +15,7 @@ Abra la página de inicio de sesión y acceda de una de estas formas:
   contraseña (solo en equipos Windows del dominio de la empresa).
 
 En la página de inicio de sesión también puede elegir el **idioma** (alemán, inglés, francés,
-español o italiano).
+español, italiano o portugués).
 
 Una vez iniciada la sesión, verá su nombre en la parte superior derecha. Con **Cerrar sesión**
 finaliza la sesión.
@@ -149,7 +149,7 @@ el cambio no llegará al calendario; para eso existe la suscripción al calendar
 Haga clic en su nombre (arriba a la derecha) para abrir **Mi perfil**:
 
 - Un resumen de los datos de su cuenta y de sus permisos.
-- **Idioma**: elija si la aplicación se muestra en alemán, inglés, francés, español o italiano. El
+- **Idioma**: elija si la aplicación se muestra en alemán, inglés, francés, español, italiano o portugués. El
   idioma también se puede elegir en la página de inicio de sesión. Si la administración ha fijado el
   idioma para su rol, no podrá cambiarlo.
 - **Suscripción al calendario**: **Crear enlace** genera una dirección a la que puede suscribirse como

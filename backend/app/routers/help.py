@@ -41,6 +41,7 @@ TRANSLATIONS = {
     "fr": {"benutzerhandbuch": "fr/GUIDE_UTILISATEUR.md", "adminhandbuch": "fr/GUIDE_ADMINISTRATEUR.md"},
     "es": {"benutzerhandbuch": "es/GUIA_USUARIO.md", "adminhandbuch": "es/GUIA_ADMINISTRADOR.md"},
     "it": {"benutzerhandbuch": "it/GUIDA_UTENTE.md", "adminhandbuch": "it/GUIDA_AMMINISTRATORE.md"},
+    "pt": {"benutzerhandbuch": "pt/GUIA_DO_USUARIO.md", "adminhandbuch": "pt/GUIA_DO_ADMINISTRADOR.md"},
     "en": {
         "benutzerhandbuch": "en/USER_GUIDE.md",
         "adminhandbuch": "en/ADMIN_GUIDE.md",

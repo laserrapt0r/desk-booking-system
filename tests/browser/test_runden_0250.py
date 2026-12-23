@@ -469,3 +469,27 @@ def test_alle_sprachen_als_voreinstellung(oeffne, admin):
     page.goto("/admin/rollen.html", wait_until="networkidle")
     rollen = page.locator("#role-language option").evaluate_all("(n) => n.map((o) => o.value).filter(Boolean)")
     assert set(werte) - {"auto"} == set(rollen)
+
+
+def test_fester_arbeitsplatz_ohne_namen(oeffne, neuer_benutzer, neuer_bereich, suffix):
+    """Bei ausgeblendeten Namen liefert der Server nur, dass der Tisch vergeben ist (hier nachgestellt, weil die
+    Einstellung für alle gleichzeitig laufenden Tests gilt)."""
+    bereich = neuer_bereich(None, [tisch(f"F{suffix}", 300, 300)])
+    page = oeffne(anmelden(*neuer_benutzer(rechte=["booking.create"])), None)
+
+    def ohne_namen(route):
+        antwort = route.fetch()
+        bereiche = antwort.json()
+        for b in bereiche:
+            if b["id"] == bereich["id"]:
+                b["desks"][0].update(is_assigned=True, assigned_to=None)
+        route.fulfill(response=antwort, json=bereiche)
+    page.route("**/api/rooms", ohne_namen)
+    page.goto("/", wait_until="networkidle")
+    page.get_by_role("tab", name=re.compile(bereich["room_number"])).click()
+    page.locator("#plan-svg [role=img]", has_text=f"F{suffix}").filter(has_text="fester Arbeitsplatz").wait_for()
+    page.click("#view-list")
+    zeile = page.locator("tr", has_text=f"F{suffix}")
+    assert "fester Arbeitsplatz" in zeile.inner_text()
+    zeile.get_by_role("button", name="Details / Buchen").click()
+    page.locator("#dialog-status", has_text="Fester Arbeitsplatz – nicht frei buchbar.").wait_for()

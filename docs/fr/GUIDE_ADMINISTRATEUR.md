@@ -478,7 +478,7 @@ réservation propose aussi des filtres selon les caractéristiques « Nombre d�
   par exemple les congés d’entreprise. Ils s’appliquent à tous les sites ; indiquez le lieu dans le nom s’ils n’en
   concernent qu’un seul.
 - **Langue** (carte « Général ») : *Selon le navigateur*, *Deutsch*, *English*,
-  *Français*, *Español* ou *Italiano*. S’applique à toutes les personnes qui n’ont pas choisi de langue
+  *Français*, *Español*, *Italiano* ou *Português (Brasil)*. S’applique à toutes les personnes qui n’ont pas choisi de langue
   dans leur profil et dont le rôle n’en impose aucune (section 3), ainsi qu’aux e-mails qui leur sont adressés (avec
   *Selon le navigateur*, les e-mails sont en allemand). Les navigateurs déjà ouverts d’autres personnes appliquent
   une modification après la déconnexion ou au prochain démarrage du navigateur. Les rôles et caractéristiques fournis
@@ -568,7 +568,7 @@ Sous *LDAP et SSO*, vous configurez entièrement la liaison avec l’AD dans l�
 - La **version** installée figure dans le pied de page de chaque page ; le **journal des modifications**
   est accessible aux administrateurs complets sous *Aide*. Les mises à niveau de la base de données
   s’exécutent automatiquement au démarrage – à partir de n’importe quelle version antérieure.
-- Le guide d’utilisation et le guide d’administration existent dans les cinq langues, les autres documents en allemand et en anglais.
+- Le guide d’utilisation et le guide d’administration existent dans les six langues, les autres documents en allemand et en anglais.
 - Visibilité des documents d’aide : **Guide d’utilisation** pour tout le monde ;
   **Guide d’administration, Aperçu des fonctionnalités** pour tous les administrateurs (y compris ceux aux autorisations partielles) ;
   **Journal des modifications, Exigences, User stories, Référence du code source** uniquement pour les

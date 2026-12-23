@@ -18,12 +18,7 @@ router = APIRouter(prefix="/api")
 
 
 def _desk_public(d: Desk, params: dict[str, str], show_booker: bool, is_admin: bool) -> dict:
-    assigned = None
-    if d.assigned_user_id:
-        if show_booker or is_admin:
-            assigned = d.assigned_user.display_name if d.assigned_user else tr("fest vergeben")
-        else:
-            assigned = tr("fest vergeben")
+    name_visible = (show_booker or is_admin) and d.assigned_user
     return {
         "id": d.id,
         "name": d.name,
@@ -31,7 +26,8 @@ def _desk_public(d: Desk, params: dict[str, str], show_booker: bool, is_admin: b
         "desk_type": d.desk_type or "desk",
         **geometry.desk_box(d),
         "color": d.color,
-        "assigned_to": assigned,
+        "is_assigned": d.assigned_user_id is not None,
+        "assigned_to": d.assigned_user.display_name if name_visible else None,
         "params": params,
     }
 

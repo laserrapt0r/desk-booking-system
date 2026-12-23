@@ -15,7 +15,7 @@ Ouvrez la page de connexion et connectez-vous :
   mot de passe (uniquement sur les postes Windows du domaine de l’entreprise).
 
 Sur la page de connexion, vous pouvez aussi choisir la **langue** (allemand, anglais, français,
-espagnol ou italien).
+espagnol, italien ou portugais).
 
 Une fois connecté, vous voyez votre nom en haut à droite. Cliquez sur **Se déconnecter** pour
 mettre fin à la session.
@@ -158,7 +158,7 @@ Cliquez sur votre nom (en haut à droite) pour ouvrir **Mon profil** :
 
 - Un aperçu des données de votre compte et de vos autorisations.
 - **Langue** : choisissez si l’application s’affiche en allemand, en anglais, en français,
-  en espagnol ou en italien. La langue peut aussi être choisie sur la page de connexion. Si votre
+  en espagnol, en italien ou en portugais. La langue peut aussi être choisie sur la page de connexion. Si votre
   administration a imposé la langue pour votre rôle, ce choix est verrouillé.
 - **Abonnement au calendrier** : **Créer un lien** fournit une adresse à laquelle vous pouvez vous abonner dans
   Outlook, dans Thunderbird ou sur votre smartphone. Ce calendrier affiche les places réservées pour vous et
