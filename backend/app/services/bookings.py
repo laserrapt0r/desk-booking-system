@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import settings_service
+from .. import clock, settings_service
 from ..fields import check_single_line
 from ..i18n import tr
 from ..models import Booking, Desk, User
@@ -136,10 +136,7 @@ def _check_daily_limit(db: Session, cfg: dict, actor: User, day: date, for_self:
 def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking:
     """Legt eine Buchung an (HTTPException bei Regelverstößen)."""
     cfg = settings_service.get_all(db)
-    validate_date_in_range(db, payload.date, for_booking=True, cfg=cfg)
     start_at, end_at = _time_window(payload, cfg)
-    if end_at <= datetime.now():
-        raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
 
     # Schreibtisch sperren (verhindert Doppelbuchung bei parallelen Anfragen)
     # populate_existing: nach dem Warten auf die Sperre den AKTUELLEN Stand lesen
@@ -151,6 +148,9 @@ def create_booking(db: Session, payload: BookingPayload, actor: User) -> Booking
     ).scalar_one_or_none()
     if desk is None or not desk.is_active or not desk.room.is_active:
         raise HTTPException(status_code=404, detail=tr("Schreibtisch nicht gefunden oder nicht buchbar."))
+    validate_date_in_range(db, payload.date, for_booking=True, room=desk.room, cfg=cfg)
+    if end_at <= clock.room_now(desk.room):
+        raise HTTPException(status_code=422, detail=tr("Der Buchungszeitraum liegt vollständig in der Vergangenheit."))
     if desk.assigned_user_id is not None:
         raise HTTPException(status_code=409, detail=tr("Dieser Schreibtisch ist als fester Arbeitsplatz dauerhaft vergeben."))
 

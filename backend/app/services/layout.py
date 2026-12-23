@@ -1,14 +1,13 @@
 """Editor-Logik: Layout veröffentlichen, Entwürfe, Standard-Schriftbild der Zimmer."""
 import copy
 import uuid
-from datetime import datetime
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import geometry, roomio, settings_service
+from .. import clock, geometry, roomio, settings_service
 from ..fields import Name
 from ..i18n import tr
 from ..models import Booking, Desk, Room
@@ -77,7 +76,7 @@ def save_draft(db: Session, room: Room, payload: LayoutPayload) -> None:
 def _remove_desks(db: Session, room: Room, sent_ids: set[int], confirmed: bool) -> list[str]:
     """Löscht nicht mehr enthaltene Tische (inkl. Buchungen per CASCADE). Bei
     heutigen/zukünftigen Buchungen ist eine ausdrückliche Bestätigung nötig."""
-    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = clock.midnight(clock.room_now(room))
     removed = [desk for desk in room.desks if desk.id not in sent_ids]
     if not confirmed:
         warnings = []

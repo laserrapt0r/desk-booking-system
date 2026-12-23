@@ -154,10 +154,11 @@ All functions can be managed in the administration, in particular:
 | No. | Requirement |
 |-----|-------------|
 | KA-01 | Default booking horizon: **a maximum of 4 weeks** in advance; configurable |
-| KA-02 | **Public holidays** of all German federal states are shown in the booking calendar; which ones can be chosen in the administration **by federal state and individually** (default: nationwide holidays); your own days off and periods can be added; **booking remains possible on every day** |
+| KA-02 | **Public holidays** of all German federal states are shown in the booking calendar; which ones can be chosen in the administration **by federal state and individually** (default: nationwide holidays); sites in other countries show the holidays of **their country and region**; your own days off and periods can be added; **booking remains possible on every day** |
 | KA-03 | By default, the **next working day (Mon–Fri)** is preselected in the calendar (even if it is a public holiday) |
 | KA-04 | The home page shows **today's reservations** (none, or room number and from–to) with the option to **release** them |
-| KA-05 | The user interface, messages and emails are available in **German and English**; each person can choose, with the default set in the administration |
+| KA-05 | The user interface, messages and emails are available in **German and English**, and as beta versions in French and Spanish; each person can choose, with the default set in the administration |
+| KA-06 | Each site can have its **own time zone**. Bookings use the site's local time and are not converted; "today", the booking horizon, cancellation, reminders and the clearing of the presence list follow it |
 
 ### 10.6 Feedback & operations
 

@@ -20,7 +20,7 @@ def test_buchungsuebersicht_nennt_alle_angaben(admin, normal_user, test_room):
     assert zeile["desk_name"] == tisch["name"] and zeile["area_number"] == test_room["room_number"]
     assert zeile["start"] == f"{tag}T09:00:00" and zeile["is_full_day"] is False
     assert set(zeile) == {"id", "start", "end", "is_full_day", "status", "desk_name", "area_name",
-                          "area_number", "zimmer", "booked_for", "booked_by"}
+                          "area_number", "zimmer", "booked_for", "booked_by", "timezone", "can_cancel"}
 
 
 def test_ueberschnittene_waende_und_aufzug(admin, test_room):

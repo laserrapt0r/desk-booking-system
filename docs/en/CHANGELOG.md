@@ -4,6 +4,24 @@ Notable changes since the application became available in English. Earlier versi
 in the [German changelog](../CHANGELOG.md). The database schema is upgraded automatically at
 startup from any older version.
 
+## Version 0.24.0 (23 December 2026)
+
+### New
+- **Time zone per site:** bookings use the site's local time and are never converted. "Today", the booking
+  horizon, cancellation, reminders and the clearing of the presence list follow the clock on site. If it
+  differs from the browser's, the booking page shows a note.
+- **Country and region per site** with the public holidays that apply there (more than 200 countries). Sites
+  without these settings behave as before; for Germany you can still select individual holidays.
+- **French and Spanish** for the interface, messages and emails as beta versions, not yet checked by native
+  speakers. The help page shows the English guides there.
+- `TIMEZONE` in `.env` sets the time zone of the installation (previously fixed to `Europe/Berlin`).
+- The room export contains the address, country, region and time zone of the sites; the import applies them to
+  newly created sites.
+
+### Changed
+- Sites are edited in a form instead of two consecutive prompts.
+- The presence list is cleared at midnight instead of 23:59.
+
 ## Version 0.23.2 (23 December 2026)
 
 ### New

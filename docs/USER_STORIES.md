@@ -209,6 +209,10 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1306 (M)** – Als *Betreiber* möchte ich, dass Buchungen standardmäßig **höchstens 4 Wochen** im Voraus möglich sind (konfigurierbar).
 
+**US-1307 (M)** – Als *Administrator* möchte ich je Standort **Land, Region und Zeitzone** festlegen, damit Feiertage, „heute“ und Uhrzeiten vor Ort stimmen.
+- AK1: Buchungen gelten in der Ortszeit des Standorts; ein Hinweis nennt sie, wenn die Uhr des Browsers anders geht.
+- AK2: Beim Ändern der Zeitzone behalten vorhandene Buchungen ihre Uhrzeit.
+
 ## Epic 14: Feedback & Betrieb
 
 **US-1401 (M)** – Als *Benutzer* möchte ich **Fehler melden** (Beschreibung, Schritte zum Nachvollziehen, **Screenshots als Anhang**) und den Status meiner Meldungen sehen.

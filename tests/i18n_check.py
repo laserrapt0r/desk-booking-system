@@ -2,7 +2,7 @@
 jeder deutsche Text aus t("…"), tr("…") und den HTML-Seiten braucht eine Übersetzung mit
 denselben Platzhaltern, und keine Übersetzung darf ungenutzt sein.
 
-    python3 tests/i18n_check.py [Fragment.json …]   # Fragmente zusätzlich zu lang/en.json
+    python3 tests/i18n_check.py
 """
 import json
 import re
@@ -151,18 +151,19 @@ def compare(name: str, keys: dict[str, str], known: dict[str, str], optional: se
 
 
 def main() -> int:
-    extra = {}
-    for path in sys.argv[1:]:
-        extra |= json.loads(Path(path).read_text("utf-8"))
-    front = json.loads((PUBLIC / "lang/en.json").read_text("utf-8")) | extra
-    back = json.loads((APP / "lang/en.json").read_text("utf-8")) | extra
     # Vorgegebene Namen aus der Datenbank (tName in i18n.js) stehen in seed.py
     seed = (APP / "seed.py").read_text("utf-8")
-    names = {key for key in front if key.startswith("name:") and f'"{key[5:]}"' in seed}
-    problems = compare("Oberfläche", frontend_keys(front), front, names)
+    problems, names = 0, set()
+    for path in sorted((PUBLIC / "lang").glob("*.json")):
+        code = path.stem
+        front = json.loads(path.read_text("utf-8"))
+        back = json.loads((APP / "lang" / path.name).read_text("utf-8"))
+        names = {key for key in front if key.startswith("name:") and f'"{key[5:]}"' in seed}
+        problems += compare(f"Oberfläche {code}", frontend_keys(front), front, names)
+        problems += compare(f"Server {code}", backend_keys(), back, set())
     rest = untranslated({key[5:] for key in names})
     print("\n".join(rest), end="\n" if rest else "")
-    problems += len(rest) + compare("Server", backend_keys(), back, set())
+    problems += len(rest)
     return int(problems > 0)
 
 

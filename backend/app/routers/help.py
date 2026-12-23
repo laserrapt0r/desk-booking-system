@@ -34,14 +34,14 @@ DOCUMENTS = {
     "userstories": ("User Stories", "USER_STORIES.md", "fulladmin"),  # tr
     "quellcode": ("Quellcode-Referenz", "QUELLCODE_REFERENZ.md", "fulladmin"),  # tr
 }
-# Übersetzte Fassungen; alle übrigen Dokumente gibt es nur auf Deutsch
+# Englische Fassungen, auch für alle weiteren Sprachen; die übrigen Dokumente gibt es nur auf Deutsch
 TRANSLATIONS = {
-    ("en", "benutzerhandbuch"): "en/USER_GUIDE.md",
-    ("en", "adminhandbuch"): "en/ADMIN_GUIDE.md",
-    ("en", "features"): "en/FEATURES.md",
-    ("en", "changelog"): "en/CHANGELOG.md",
-    ("en", "anforderungen"): "en/REQUIREMENTS.md",
-    ("en", "userstories"): "en/USER_STORIES.md",
+    "benutzerhandbuch": "en/USER_GUIDE.md",
+    "adminhandbuch": "en/ADMIN_GUIDE.md",
+    "features": "en/FEATURES.md",
+    "changelog": "en/CHANGELOG.md",
+    "anforderungen": "en/REQUIREMENTS.md",
+    "userstories": "en/USER_STORIES.md",
 }
 
 
@@ -69,15 +69,20 @@ def get_doc(key: str, user: User = Depends(get_current_user)):
     title, filename, level = DOCUMENTS[key]
     if not _allowed(user, level):
         raise HTTPException(status_code=404, detail=tr("Dokument nicht gefunden."))
-    translated = os.path.join(config.DOCS_DIR, TRANSLATIONS.get((current_language(), key), ""))
-    german_only = current_language() != SOURCE and not os.path.isfile(translated)
-    path = translated if os.path.isfile(translated) else os.path.join(config.DOCS_DIR, filename)
+    language = current_language()
+    path, hint = os.path.join(config.DOCS_DIR, filename), ""
+    if language != SOURCE:
+        translated = os.path.join(config.DOCS_DIR, TRANSLATIONS.get(key, ""))
+        if os.path.isfile(translated):
+            path = translated
+            hint = "" if language == "en" else tr("Dieses Dokument gibt es nur auf Deutsch und Englisch.")
+        else:
+            hint = tr("Dieses Dokument gibt es nur auf Deutsch.")
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail=tr("Dokument nicht vorhanden."))
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
-    hint = tr("Dieses Dokument gibt es nur auf Deutsch.")
-    note = f"<p><strong>{hint}</strong></p>\n" if german_only else ""
+    note = f"<p><strong>{hint}</strong></p>\n" if hint else ""
     return {"key": key, "title": tr(title), "html": note + render_markdown(text)}
 
 

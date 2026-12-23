@@ -60,7 +60,7 @@ for (const [code, name] of Object.entries(LANGUAGES)) {
   button.type = "button";
   button.className = "link-button";
   button.lang = code;
-  button.textContent = name;
+  button.textContent = name.replace(/ \(.*/, "");  // ohne "(Beta)": dafür ist hier kein Platz
   if (code === lang) button.setAttribute("aria-current", "true");
   button.addEventListener("click", () => chooseLanguage(code));
   document.getElementById("language-choice").appendChild(button);

@@ -1,20 +1,28 @@
-"""Englische Oberfläche: keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
+"""Übersetzte Oberfläche (en, fr, es): keine Seite zeigt einen Text ohne Übersetzung oder einen deutschen Rest."""
 import json
+from datetime import date
 
 import pytest
 
 from hilfen import BASE, FRONTEND, anmelden, pruefe_seite
 from test_seiten import OHNE_ANMELDUNG, SEITEN, adresse
 
-WOERTER = json.loads((FRONTEND / "lang/en.json").read_text("utf-8"))
-# Deutsche Texte, die auf einer englischen Seite nirgends allein stehen dürfen
-# (außer den Namen der deutsch angelegten Beispieldaten)
-DEUTSCH = sorted(k for k, v in WOERTER.items() if k != v and k not in WOERTER.values() and "{" not in k and "<" not in k
-                 and k not in ("Standort", "Stockwerk"))
+SPRACHEN = ("en", "fr", "es")
 
 
-def nur_englisch(page):
-    assert page.evaluate("document.documentElement.lang") == "en"
+def _deutsch(sprache):
+    """Deutsche Texte, die auf einer übersetzten Seite nirgends allein stehen dürfen
+    (außer den Namen der deutsch angelegten Beispieldaten)."""
+    woerter = json.loads((FRONTEND / f"lang/{sprache}.json").read_text("utf-8"))
+    return sorted(k for k, v in woerter.items() if k != v and k not in woerter.values() and "{" not in k and "<" not in k
+                  and k not in ("Standort", "Stockwerk"))
+
+
+DEUTSCH = {sprache: _deutsch(sprache) for sprache in SPRACHEN}
+
+
+def nur_uebersetzt(page, sprache="en"):
+    assert page.evaluate("document.documentElement.lang") == sprache
     assert page.evaluate("[...i18nMissing]") == []
     reste = page.evaluate("""(deutsch) => {
       const bekannt = new Set(deutsch), texte = [];
@@ -25,24 +33,25 @@ def nur_englisch(page):
         if (n.nodeType === 1) texte.push(...["title", "placeholder", "aria-label", "alt"].map((a) => n.getAttribute(a) ?? ""));
       }
       return texte.map((x) => x.replace(/\\s+/g, " ").trim()).filter((x) => bekannt.has(x));
-    }""", DEUTSCH)
+    }""", DEUTSCH[sprache])
     assert reste == []
 
 
 @pytest.fixture()
 def englisch(oeffne):
-    def _oeffne(client, pfad):
+    def _oeffne(client, pfad, sprache="en"):
         page = oeffne(client, pfad=None)
-        page.context.add_cookies([{"name": "sdb_lang", "value": "en", "url": BASE}])
+        page.context.add_cookies([{"name": "sdb_lang", "value": sprache, "url": BASE}])
         page.goto(pfad, wait_until="networkidle")
         return page
     return _oeffne
 
 
+@pytest.mark.parametrize("sprache", SPRACHEN)
 @pytest.mark.parametrize("seite", SEITEN)
-def test_seite_englisch(englisch, admin, seite):
-    page = englisch(None if seite in OHNE_ANMELDUNG else admin, adresse(seite))
-    nur_englisch(page)
+def test_seite_uebersetzt(englisch, admin, seite, sprache):
+    page = englisch(None if seite in OHNE_ANMELDUNG else admin, adresse(seite), sprache)
+    nur_uebersetzt(page, sprache)
     pruefe_seite(page)
 
 
@@ -50,16 +59,32 @@ def test_buchen_englisch(englisch, neuer_benutzer):
     page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create", "booking.others"])), "/")
     page.locator('#plan-svg [role=button][aria-label^="Desk "]').first.click()
     page.locator("#desk-dialog[open]").wait_for()
-    nur_englisch(page)
+    nur_uebersetzt(page)
     page.click("#dialog-book")
     page.locator("#page-status", has_text="has been booked").wait_for()
     page.click("#view-list")
-    nur_englisch(page)
+    nur_uebersetzt(page)
     page.locator("#today-bookings, #desk-table").first.wait_for()
     page.goto("/meine-buchungen.html", wait_until="networkidle")
     page.get_by_role("button", name="Cancel booking").first.click()
     page.locator("#page-status", has_text="has been cancelled").wait_for()
-    nur_englisch(page)
+    nur_uebersetzt(page)
+
+
+@pytest.mark.parametrize("sprache, datum", [("fr", "%d/%m/%Y"), ("es", "%d/%m/%Y")])
+def test_buchen_weitere_sprachen(englisch, neuer_benutzer, sprache, datum):
+    page = englisch(anmelden(*neuer_benutzer(rechte=["booking.create"])), "/", sprache)
+    tag = date.fromisoformat(page.input_value("#booking-date"))
+    page.locator("#plan-svg .desk-shape[role=button]").first.click()
+    page.locator("#desk-dialog[open]").wait_for()
+    nur_uebersetzt(page, sprache)
+    page.click("#dialog-book")
+    page.locator("#page-status.success").wait_for()
+    page.goto("/meine-buchungen.html", wait_until="networkidle")
+    assert f"{tag:{datum}}" in page.inner_text("#bookings-body")
+    nur_uebersetzt(page, sprache)
+    page.locator("#bookings-body button").first.click()
+    page.locator("#page-status.success").wait_for()
 
 
 def test_editor_englisch(englisch, admin):
@@ -74,7 +99,7 @@ def test_editor_englisch(englisch, admin):
         gesehen.add(art)
         formen.nth(i).focus()
         formen.nth(i).press("Enter")
-        nur_englisch(page)
+        nur_uebersetzt(page)
     assert "Desk" in gesehen and "Room" in gesehen, gesehen
 
 
@@ -89,7 +114,7 @@ def test_sprachwahl(oeffne, neuer_benutzer):
     page.get_by_role("button", name="Sign in", exact=True).click()
     page.get_by_role("heading", name="Book a desk").wait_for()
     page.goto("/profil.html", wait_until="networkidle")
-    nur_englisch(page)
+    nur_uebersetzt(page)
     page.select_option("#language", "de")
     page.get_by_role("heading", name="Mein Profil").wait_for()
     page.select_option("#language", "en")

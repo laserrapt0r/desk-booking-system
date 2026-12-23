@@ -231,14 +231,13 @@ Erstbefüllung bei leerer Datenbank:
 - `send_test_mail(db, to)`.
 
 ### 3.11 `scheduler.py`
-- `start()` / `shutdown()` – APScheduler (Europe/Berlin), Jobs im 60-s-Intervall bzw. per Cron.
+- `start()` / `shutdown()` – APScheduler (`config.TIMEZONE`), Jobs im 60-s-Intervall bzw. per Cron.
 - `process_reminders()` – (endgültig abgelehnte Mails werden nicht wiederholt, bei gestörtem Mailserver 5 Minuten Pause) wenn `reminder.enabled` und `mail.enabled`: aktive Buchungen
   mit `start_at` im Vorlauffenster, `reminder_sent = false` → deutsche Erinnerungsmail
   an die E-Mail des Buchungsempfängers, danach `reminder_sent = true` – je Buchung
   sofort committet (max. 1 Mail je Buchung, auch wenn eine spätere Mail scheitert).
-- `process_auto_presence()` / `cleanup_presence()` – automatische Anwesenheit bzw.
-  tägliche Leerung der Anwesenheitsliste (23:59, kein Verlauf) samt Zurücksetzen der
-  `auto_presence*`-Felder; Reste früherer Tage räumt jeder Lauf auf (auch beim Start).
+- `process_auto_presence()` – automatische Anwesenheit; löscht zuvor Einträge vergangener Tage (je Standort
+  gleich nach dessen Mitternacht, kein Verlauf) und setzt die `auto_presence*`-Felder beendeter Buchungen zurück.
 - `reminder_text(booking, app_name)` – Betreff und Text der Erinnerungsmail.
 - `cleanup_old_bookings()` – löscht Buchungen endgültig, deren Ende länger als
   `config.BOOKING_RETENTION_DAYS` (30 Tage) zurückliegt; läuft nachts (02:30) und
@@ -500,7 +499,21 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
   `tests/i18n_check.py` liest ihn aus dem Quelltext und meldet fehlende und ungenutzte Einträge.
 - **Weitere Sprache:** beide `lang/<code>.json`, `LANGUAGES` in `i18n.js` und `i18n.py`, die
   Schreibweise von Datum und Zahlen (`locale`, `fmt_date`), `LanguagePayload` in `routers/auth.py`
-  und das Auswahlfeld in `einstellungen.html`.
+  und das Auswahlfeld in `einstellungen.html` sowie der Name neuer Zimmer beim Kopieren (`editor/group.js`).
+  Dokumente erscheinen in weiteren Sprachen auf Englisch (`routers/help.py`).
+
+## 7c. Ortszeit und Feiertage je Standort
+
+- `bookings.start_at`/`end_at` sind Uhrzeiten **ohne Zeitzone in der Ortszeit des Standorts**. Sie werden nie
+  umgerechnet; dadurch ändern weder Sommerzeit noch eine neue Zeitzone eine Buchung.
+- Nur „jetzt“ und „heute“ brauchen die Zeitzone (`locations.timezone`, leer = `config.TIMEZONE`): `clock.room_now(room)`
+  in Python, `clock.booking_now(db, …)` in Abfragen. Für Buchungen nie `datetime.now()` verwenden; das ist die
+  Systemzeit für Sitzungen, Sperren und Anlagedaten.
+- Die Anwesenheit merkt sich, welche Mitternacht sie löscht (`presence.timezone`).
+- Oberfläche: `parseServerDate()` und die `fmt…`-Funktionen zeigen Uhrzeiten unverändert, `todayIso(zone)` liefert den
+  Tag am Standort, `zoneNote(zone)` den Hinweis bei abweichender Uhr. `timezone` und `can_cancel` liefert der Server.
+- `holidays.py`: Deutschland aus dem eigenen Katalog, übrige Länder aus dem Paket `holidays`; Auswahl für die
+  Formulare: `GET /api/admin/places` und `/places/{land}` (`js/places.js`).
 
 ## 8. Einstellungsschlüssel (`settings_service.DEFAULTS`)
 
@@ -515,9 +528,10 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
 | `booking.limit_self_per_day` | 1 | Tageslimit eigene Buchungen je Person (0 = unbegrenzt) |
 | `booking.limit_others_per_day` | 6 | Tageslimit Buchungen für andere (intern+extern) je buchender Person (0 = unbegrenzt) |
 | `booking.history_enabled` | false | Vergangenheitsansicht |
-| `holidays.active` | bundesweite | angezeigte Feiertage (`{schlüssel: bool}`); Katalog für die Auswahl: `GET /api/admin/holidays` |
+| `holidays.country` / `holidays.region` | "DE" / "" | Land und Region für Standorte ohne eigene Angabe |
+| `holidays.active` | bundesweite | nur bei Deutschland: angezeigte Feiertage (`{schlüssel: bool}`); Katalog für die Auswahl: `GET /api/admin/holidays` |
 | `holidays.custom` | [] | eigene Feiertage und Zeiträume: `[{name, start, end, yearly}]`, höchstens 200 |
-| `app.language` | "auto" | Sprache ohne eigene Wahl (`auto`, `de`, `en`); `users.language` geht vor |
+| `app.language` | "auto" | Sprache ohne eigene Wahl (`auto`, `de`, `en`, `fr`, `es`); `users.language` geht vor |
 | `presence.visibility` | "all" | Anwesenheitsliste: `all`, `permission` (Recht `presence.view`) oder `off`; Ausschalten und Erweitern leeren die Liste (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
 | `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |
@@ -562,9 +576,8 @@ Der deutsche Text im Code ist zugleich der Schlüssel, die Übersetzungen stehen
 
 **Neue Module/Jobs**: `holidays.py` (Gauß-Osterformel; Katalog
 `HOLIDAYS` aller gesetzlichen Feiertage mit Ländern, Auswahl per `holidays.active`); Scheduler-Jobs
-`process_auto_presence` (minütlich, setzt Anwesenheit ab konfigurierter Uhrzeit des
-Buchungstags, max. 1× je Buchung) und `cleanup_presence` (täglich 23:59 – leert die
-Liste vollständig, kein Verlauf).
+`process_auto_presence` (minütlich; setzt Anwesenheit ab konfigurierter Uhrzeit des
+Buchungstags, max. 1× je Buchung, und leert die Liste nach Mitternacht vor Ort).
 
 **Neue Endpunkte** (`routers/extras.py`, Session): `GET /api/holidays`,
 `GET|POST /api/presence` (POST validiert eine angegebene Raumnummer gegen die

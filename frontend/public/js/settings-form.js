@@ -3,7 +3,7 @@
    und beim Absenden als PUT /api/admin/settings gespeichert – nur die geänderten, damit
    ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat.
    Kontrollkästchen mit zusätzlichem data-option bilden zusammen ein Objekt {option: bool}.
-   Versteckte Felder mit data-json enthalten Listen; nach dem Füllen melden sie "filled". */
+   Versteckte Felder mit data-json enthalten Listen. Nach dem Füllen meldet jedes Feld "filled". */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 import { t } from "./i18n.js";
@@ -56,11 +56,9 @@ export function fillSettings(form, settings, only = null) {
     const { key, option } = input.dataset;
     const value = option ? settings[key]?.[option] : settings[key];
     if (input.type === "checkbox") input.checked = Boolean(value);
-    else if ("json" in input.dataset) {
-      input.value = JSON.stringify(value ?? []);
-      input.dispatchEvent(new Event("filled"));
-    }
+    else if ("json" in input.dataset) input.value = JSON.stringify(value ?? []);
     else if (value !== undefined) input.value = value;
+    input.dispatchEvent(new Event("filled"));
   }
   const after = collectSettings(form);
   if (only) {
@@ -90,6 +88,8 @@ export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}
       const values = collectSettings(form);
       const body = Object.fromEntries(Object.entries(values)
         .filter(([key, value]) => !same(value, loaded.get(form)[key])));
+      // Gehören zusammen: Die Region eines anderen Landes würde abgelehnt
+      if ("holidays.country" in body) body["holidays.region"] = values["holidays.region"];
       await api("/api/admin/settings", { method: "PUT", body });
       showStatus(statusElement, t("Einstellungen gespeichert."), "success");
       // Aktuellen Stand zeigen, auch inzwischen von anderen Geändertes; Passwortfelder

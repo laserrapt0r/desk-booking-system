@@ -66,7 +66,8 @@ def _holidays(client, year):
 def test_holidays_selectable(admin, normal_user):
     """Voreingestellt sind die neun bundesweiten Feiertage; jeder weitere ist einzeln wählbar."""
     catalog = admin.get("/api/admin/holidays").json()
-    assert normal_user["client"].get("/api/admin/holidays").status_code == 403
+    for path in ("holidays", "places", "places/FR"):
+        assert normal_user["client"].get(f"/api/admin/{path}").status_code == 403
     before = admin.get("/api/admin/settings").json()["holidays.active"]
     nationwide = {h["name"] for h in catalog["holidays"] if h["nationwide"]}
     assert len(catalog["states"]) == 16 and len(nationwide) == 9
@@ -303,9 +304,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.23.2"
+    assert health["version"] == "0.24.0"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.23.2"
+    assert me["app_version"] == "0.24.0"
 
 
 def test_no_room_scoped_beamer_parameter(admin):

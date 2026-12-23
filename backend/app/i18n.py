@@ -17,7 +17,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 SOURCE = "de"
-LANGUAGES = {"de": "Deutsch", "en": "English"}
+LANGUAGES = {"de": "Deutsch", "en": "English", "fr": "Français (bêta)", "es": "Español (beta)"}
 COOKIE = "sdb_lang"
 
 _CATALOGS: dict[str, dict[str, str]] = {code: json.loads((Path(__file__).parent / "lang" / f"{code}.json").read_text("utf-8"))
@@ -76,6 +76,8 @@ def mail_language(db: Session, user_language: str) -> str:
 def fmt_date(value: date) -> str:
     if _current.get() == "de":
         return value.strftime("%d.%m.%Y")
+    if _current.get() != "en":
+        return value.strftime("%d/%m/%Y")
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     return f"{value.day} {months[value.month - 1]} {value.year}"
 

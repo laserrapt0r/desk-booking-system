@@ -274,6 +274,16 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             "INSERT INTO settings (key, value) VALUES ('app.language', '\"de\"') ON CONFLICT (key) DO NOTHING",
         ],
     ),
+    (
+        "0.24.0",
+        [
+            # Land, Region und Zeitzone je Standort; leer = wie bisher
+            "ALTER TABLE locations ADD COLUMN IF NOT EXISTS country VARCHAR(2) NOT NULL DEFAULT ''",
+            "ALTER TABLE locations ADD COLUMN IF NOT EXISTS region VARCHAR(32) NOT NULL DEFAULT ''",
+            "ALTER TABLE locations ADD COLUMN IF NOT EXISTS timezone VARCHAR(64) NOT NULL DEFAULT ''",
+            "ALTER TABLE presence ADD COLUMN IF NOT EXISTS timezone VARCHAR(64) NOT NULL DEFAULT ''",
+        ],
+    ),
 ]
 
 

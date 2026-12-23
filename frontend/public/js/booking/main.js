@@ -6,50 +6,69 @@
    Module: state (Zustand), plan (Raumplan & Tooltips), list (Liste),
    dialog (Buchungsdialog), presence (heutige Reservierungen, Anwesenheit). */
 import { api } from "../api.js";
-import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso } from "../common.js";
+import { addDaysIso, clearStatus, el, initShell, latestOnly, showStatus, todayIso, weekdayIso, zoneNote } from "../common.js";
 import { t } from "../i18n.js";
 import { setupDialog } from "./dialog.js";
 import { applyDeskSearch, renderList, setView } from "./list.js";
 import { fillLegendSigns, fitPlanView, planSvgPoint, renderPlan, startPlanPan, updateSymbolLegend, zoomPlanAt } from "./plan.js";
 import { loadPresence, loadRoomNumbers, loadTodayBookings, setupPresence, setupRoomAutocomplete } from "./presence.js";
-import { settings, state, status } from "./state.js";
+import { roomZone, settings, state, status } from "./state.js";
 
-// Feiertage jahresweise nachladen – so gilt die Anzeige auch für beliebig weit
+// Feiertage je Standort und Jahr nachladen – so gilt die Anzeige auch für beliebig weit
 // zurückliegende Tage der Vergangenheitsansicht
-const holidayYears = new Map();  // Jahr -> laufende/erledigte Anfrage
+const holidayYears = new Map();  // Standort und Jahr -> laufende/erledigte Anfrage
 
-export function loadHolidays(year) {
-  if (!holidayYears.has(year)) {
-    const request = api(`/api/holidays?start=${year}-01-01&end=${year}-12-31`)
+export function loadHolidays(year, location) {
+  const key = `${location}/${year}`;
+  if (!holidayYears.has(key)) {
+    const request = api(`/api/holidays?start=${year}-01-01&end=${year}-12-31${location ? `&location_id=${location}` : ""}`)
       .then((entries) => {
         for (const { date, name } of entries) {
-          state.holidayMap[date] = state.holidayMap[date] ? `${state.holidayMap[date]}, ${name}` : name;
+          const day = `${location}/${date}`;
+          state.holidayMap[day] = state.holidayMap[day] ? `${state.holidayMap[day]}, ${name}` : name;
         }
       })
-      .catch(() => { holidayYears.delete(year); });  // Hinweis optional; beim nächsten Mal erneut versuchen
-    holidayYears.set(year, request);
+      .catch(() => { holidayYears.delete(key); });  // Hinweis optional; beim nächsten Mal erneut versuchen
+    holidayYears.set(key, request);
   }
-  return holidayYears.get(year);
+  return holidayYears.get(key);
 }
 
-export async function updateHolidayHint() {
+/** Hinweise unter dem Datum: abweichende Ortszeit und Feiertag. */
+export async function updateDateHints() {
   const hint = el("holiday-hint");
   const date = el("booking-date").value;
   hint.textContent = "";
+  el("zone-hint").textContent = zoneNote(roomZone(), date);
   if (!date) return;
-  await loadHolidays(date.slice(0, 4));
-  if (el("booking-date").value !== date) return;  // inzwischen anderes Datum gewählt
-  const name = state.holidayMap[date];
+  const location = state.currentRoom?.location_id ?? 0;
+  await loadHolidays(date.slice(0, 4), location);
+  // inzwischen anderes Datum oder anderer Standort gewählt
+  if (el("booking-date").value !== date || (state.currentRoom?.location_id ?? 0) !== location) return;
+  const name = state.holidayMap[`${location}/${date}`];
   if (!name) return;
-  hint.textContent = date >= todayIso()
+  hint.textContent = date >= todayIso(roomZone())
     ? t("Feiertag: {name} (Buchung trotzdem möglich)", { name }) : t("Feiertag: {name}", { name });
 }
 
 /** Nächster Arbeitstag (Mo–Fr; heute zählt, Feiertage zählen als Arbeitstag). */
 export function nextWorkingDayIso() {
-  let iso = todayIso();
+  let iso = todayIso(roomZone());
   while ([0, 6].includes(weekdayIso(iso))) iso = addDaysIso(iso, 1);
   return iso;
+}
+
+/** Wählbare Tage und Hinweise nach dem Standort des angezeigten Bereichs: Dort kann schon
+ *  morgen oder noch gestern sein. */
+export function applyLocation() {
+  const cfg = settings();
+  const today = todayIso(roomZone());
+  const dateInput = el("booking-date");
+  dateInput.max = addDaysIso(today, cfg.horizon_days);
+  if (!cfg.history_enabled) dateInput.min = today;
+  if (dateInput.value && dateInput.value < dateInput.min) dateInput.value = dateInput.min;
+  if (dateInput.value > dateInput.max) dateInput.value = dateInput.max;
+  updateDateHints();
 }
 
 export function renderAll() {
@@ -125,6 +144,7 @@ export async function reloadRooms() {
   if (!same) state.planView = null;
   state.rooms = rooms;
   state.currentRoom = same || rooms[0];
+  applyLocation();
   renderRoomTabs();
 }
 
@@ -144,6 +164,7 @@ export function renderRoomTabs() {
     button.addEventListener("click", () => {
       state.currentRoom = room;
       state.planView = null;  // Kamera an den neuen Bereich anpassen
+      applyLocation();
       marks.forEach((mark) => mark());  // nicht neu aufbauen: der Fokus bliebe nicht erhalten
       loadAvailability();
     });
@@ -152,14 +173,9 @@ export function renderRoomTabs() {
 }
 
 export function setupControls() {
-  const cfg = settings();
   const dateInput = el("booking-date");
-  // Standard: nächster Arbeitstag (Mo–Fr; Feiertage zählen als Arbeitstag)
-  dateInput.value = nextWorkingDayIso();
-  dateInput.max = addDaysIso(todayIso(), cfg.horizon_days);
-  if (!cfg.history_enabled) dateInput.min = todayIso();
   dateInput.addEventListener("change", () => {
-    updateHolidayHint();
+    updateDateHints();
     loadAvailability();
   });
 
@@ -210,7 +226,10 @@ export async function init() {
   setupPresence();
   setupRoomAutocomplete();
   state.rooms = await api("/api/rooms");
-  updateHolidayHint();
+  state.currentRoom = state.rooms[0] ?? null;
+  // Standard: nächster Arbeitstag (Mo–Fr; Feiertage zählen als Arbeitstag)
+  el("booking-date").value = nextWorkingDayIso();
+  applyLocation();
   loadTodayBookings();
   loadPresence();
   loadRoomNumbers();
@@ -218,7 +237,6 @@ export async function init() {
     showStatus(status(), t("Es sind noch keine Räume angelegt."), "info");
     return;
   }
-  state.currentRoom = state.rooms[0];
   renderRoomTabs();
   await loadAvailability();
 }

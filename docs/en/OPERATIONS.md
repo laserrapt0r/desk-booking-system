@@ -29,7 +29,8 @@ The application is then available at **http://localhost:8080**.
 | `POSTGRES_PASSWORD` | PostgreSQL database password (e.g. `openssl rand -hex 24`) – **required**. The database only picks it up on its very first start; to change it later, see below |
 | `SECRET_KEY` | Secret application key (e.g. `openssl rand -hex 32`); expected by `docker-compose.yml`, but not currently used by the backend (reserved) |
 | `INITIAL_ADMIN_PASSWORD` | Initial password of the `admin` account – **required on first start** (empty database); without it, the backend does not start. Has no effect afterwards |
-| `APP_LANGUAGE` | Optional: `de` or `en` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
+| `APP_LANGUAGE` | Optional: `de`, `en`, `fr` or `es` – language of the sample data and default language for a new installation; empty = German sample data, interface language according to the browser |
+| `TIMEZONE` | Optional: time zone of the installation, e.g. `Europe/Paris`; empty = `Europe/Berlin` |
 | `PUBLIC_BASE_URL` | Optional: public address of the application, e.g. `https://booking.example.com` – fallback if no **Base URL** (`app.base_url`) is set under *Administration*. Needed for links in emails (forgotten password) |
 | `TRUSTED_PROXY` | Optional: address of an upstream HTTPS proxy (see [3.2](#32-https--production)); empty = none |
 | `HTTP_BIND` | Optional: port, or address and port, on the server, e.g. `127.0.0.1:8080`; empty = `8080` |
@@ -37,8 +38,9 @@ The application is then available at **http://localhost:8080**.
 Put values containing `$` or `#` in single quotes (`'a$b#c'`), otherwise Docker Compose alters
 them.
 
-**Time zone:** currently fixed to `Europe/Berlin`. "Today", booking times and the daily reset of
-the presence list all follow this time zone.
+**Time zone:** `TIMEZONE` applies to all sites without a time zone of their own, and to logs and technical
+timestamps. The backend does not start if the name is unknown. After changing it later, run
+`docker compose up -d`; existing bookings keep their clock times.
 
 **Changing the database password later:** enter the new value in `.env`, then run
 

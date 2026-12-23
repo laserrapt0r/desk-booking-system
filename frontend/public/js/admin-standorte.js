@@ -1,11 +1,79 @@
 /* Admin: Standorte (optional mit Adresse) und Stockwerke inkl. Sortierung. */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { showStatus, escapeHtml, guard, refocus } from "./common.js";
+import { clearStatus, showStatus, escapeHtml, fmtTime, guard, refocus } from "./common.js";
 import { t } from "./i18n.js";
+import { countryName, fillCountries, fillRegions, loadPlaces } from "./places.js";
 
 const status = document.getElementById("page-status");
 let locations = [];
+
+/** Felder für Land, Region und Zeitzone in ein Formular einsetzen. Leer heißt: wie in den
+ *  Einstellungen bzw. Zeitzone der Installation. */
+async function buildPlaceFields(form, prefix, statusElement) {
+  const { zones, timezones, default_timezone: standard } = await loadPlaces();
+  form.querySelector("[data-place]").innerHTML = `
+    <div class="field">
+      <label for="${prefix}-country">${t("Land")}</label>
+      <select id="${prefix}-country" name="country" aria-describedby="${prefix}-country-hint">
+        <option value="">${t("– wie in den Einstellungen –")}</option></select>
+      <p class="hint" id="${prefix}-country-hint">${t("Bestimmt, welche gesetzlichen Feiertage beim Buchen erscheinen.")}</p>
+    </div>
+    <div class="field" hidden>
+      <label for="${prefix}-region">${t("Region")}</label>
+      <select id="${prefix}-region" name="region"></select>
+    </div>
+    <div class="field">
+      <label for="${prefix}-timezone">${t("Zeitzone")}</label>
+      <select id="${prefix}-timezone" name="timezone" aria-describedby="${prefix}-timezone-hint">
+        <option value="">${t("– wie die Installation ({zone}) –", { zone: escapeHtml(standard) })}</option></select>
+      <p class="hint" id="${prefix}-timezone-hint">${t("Buchungen gelten immer in der Ortszeit des Standorts. Beim Ändern der Zeitzone behalten vorhandene Buchungen ihre Uhrzeit.")}</p>
+    </div>`;
+  const { country, region, timezone } = form.elements;
+  await fillCountries(country);
+  const showRegions = (value = "") =>
+    fillRegions(region, region.closest(".field"), country.value, value, t("– nur landesweite Feiertage –"));
+  /** Zeitzonen des Landes stehen oben. */
+  const showZones = (value) => {
+    const local = zones[country.value] || [];
+    const group = (label, list) => {
+      const element = document.createElement("optgroup");
+      element.label = label;
+      element.append(...list.map((zone) => new Option(zone.replaceAll("_", " "), zone)));
+      return element;
+    };
+    timezone.querySelectorAll("optgroup").forEach((g) => g.remove());
+    if (local.length) timezone.append(group(countryName(country.value), local));
+    const others = timezones.filter((zone) => !local.includes(zone));
+    if (value && !timezones.includes(value)) others.unshift(value);  // veralteter Name aus einem Import
+    timezone.append(group(local.length ? t("Weitere Zeitzonen") : t("Alle Zeitzonen"), others));
+    timezone.value = value;
+  };
+  country.addEventListener("change", guard(async () => {
+    // Passende Zeitzone vorschlagen; eine bereits passende oder ein Zurücksetzen des Landes ändert nichts
+    const local = zones[country.value] || [];
+    const fits = !local.length || local.includes(timezone.value || standard);
+    showZones(fits ? timezone.value : local.includes(standard) ? "" : local[0]);
+    await showRegions();
+  }, statusElement));
+  form.setPlace = async (location) => {
+    country.value = location.country;
+    showZones(location.timezone);
+    await showRegions(location.region);
+  };
+  await form.setPlace({ country: "", region: "", timezone: "" });
+}
+
+const placeValues = (form) => Object.fromEntries(
+  ["country", "region", "timezone"].map((name) => [name, form.elements[name].value]));
+
+/** "Frankreich, Moselle · Ortszeit 14:05 (Europe/Paris)" */
+function placeText(location) {
+  const parts = [];
+  if (location.country) parts.push([countryName(location.country), location.region_name].filter(Boolean).join(", "));
+  if (location.timezone) parts.push(t("Ortszeit {time} ({zone})", { time: fmtTime(location.local_time), zone: location.timezone }));
+  return parts.join(" · ");
+}
 
 async function load() {
   locations = await api("/api/admin/locations");
@@ -19,6 +87,7 @@ async function load() {
       <div class="flex-row">
         <strong class="loc-title">${escapeHtml(location.name)}</strong>
         <span class="hint">${escapeHtml(location.address || t("ohne Adresse"))}</span>
+        <span class="hint">${escapeHtml(placeText(location))}</span>
         <span class="flex-spacer"></span>
         <button type="button" class="small secondary" data-loc-up="${locIndex}" aria-label="${t("Standort nach oben")}">▲</button>
         <button type="button" class="small secondary" data-loc-down="${locIndex}" aria-label="${t("Standort nach unten")}">▼</button>
@@ -81,15 +150,15 @@ const actions = {
   async locDown(button) { await moveLocation(Number(button.dataset.locDown), 1); },
   async locEdit(button) {
     const location = locations.find((l) => l.id === Number(button.dataset.locEdit));
-    const name = prompt(t("Name des Standorts:"), location.name);
-    if (name === null) return;
-    const address = prompt(t("Adresse (optional):"), location.address || "");
-    if (address === null) return;
-    await api(`/api/admin/locations/${location.id}`, {
-      method: "PUT",
-      body: { name: name.trim() || t("Standort"), address: address.trim() },
-    });
-    await load();
+    const form = document.getElementById("location-edit-form");
+    const dialog = document.getElementById("location-dialog");
+    form.dataset.location = location.id;
+    document.getElementById("location-edit-name").value = location.name;
+    document.getElementById("location-edit-address").value = location.address || "";
+    clearStatus(document.getElementById("location-dialog-status"));
+    await form.setPlace(location);
+    // Inzwischen „Bearbeiten“ eines anderen Standorts gewählt: dessen Aufruf öffnet den Dialog
+    if (form.dataset.location === String(location.id) && !dialog.open) dialog.showModal();
   },
   async locDel(button) {
     if (!confirm(t("Standort inklusive Stockwerke wirklich löschen?"))) return;
@@ -152,21 +221,49 @@ function setupDelegation(box) {
   }, status));
 }
 
+function setupEditDialog() {
+  const dialog = document.getElementById("location-dialog");
+  const form = document.getElementById("location-edit-form");
+  document.getElementById("location-dialog-close").addEventListener("click", () => dialog.close());
+  form.addEventListener("submit", guard(async (event) => {
+    event.preventDefault();
+    const id = form.dataset.location;
+    await api(`/api/admin/locations/${id}`, {
+      method: "PUT",
+      body: {
+        name: document.getElementById("location-edit-name").value.trim() || t("Standort"),
+        address: document.getElementById("location-edit-address").value.trim(),
+        ...placeValues(form),
+      },
+    });
+    dialog.close();
+    await load();
+    refocus(`[data-loc-edit="${id}"]`);
+  }, () => document.getElementById("location-dialog-status")));
+}
+
 async function init() {
   await initAdmin("standorte", "admin.rooms");
+  const createForm = document.getElementById("location-form");
+  await Promise.all([buildPlaceFields(createForm, "location", status),
+    buildPlaceFields(document.getElementById("location-edit-form"), "location-edit",
+      document.getElementById("location-dialog-status"))]);
+  setupEditDialog();
   setupDelegation(document.getElementById("locations"));
   await load();
   document.getElementById("location-name").value = t("Standort");
-  document.getElementById("location-form").addEventListener("submit", guard(async (event) => {
+  createForm.addEventListener("submit", guard(async (event) => {
     event.preventDefault();
     await api("/api/admin/locations", {
       method: "POST",
       body: {
         name: document.getElementById("location-name").value.trim() || t("Standort"),
         address: document.getElementById("location-address").value.trim(),
+        ...placeValues(createForm),
       },
     });
-    event.target.reset();
+    createForm.reset();
+    await createForm.setPlace({ country: "", region: "", timezone: "" });
     document.getElementById("location-name").value = t("Standort");
     showStatus(status, t("Standort angelegt."), "success");
     await load();

@@ -1,7 +1,7 @@
 /* Startseite: heutige Reservierungen, Anwesenheit und
    Raumnummern-Autovervollständigung. */
 import { api } from "../api.js";
-import { canCancel, clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, showStatus, todayIso } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { loadAvailability } from "./main.js";
 import { state, status } from "./state.js";
@@ -16,8 +16,7 @@ export async function loadTodayBookings() {
   const box = el("today-bookings");
   try {
     const data = await api("/api/bookings/mine");
-    const today = todayIso();
-    const todays = data.bookings.filter((b) => b.start.slice(0, 10) === today);
+    const todays = data.bookings.filter((b) => b.start.slice(0, 10) === todayIso(b.timezone));
     if (!todays.length) {
       box.innerHTML = `<p class="hint">${t("Keine Reservierungen für heute.")}</p>`;
       return;
@@ -33,7 +32,7 @@ export async function loadTodayBookings() {
         : t("Bereich {area}", { area: escapeHtml(b.room_number) });
       item.innerHTML = `${place}, ${escapeHtml(b.desk_name)} (${time})${forWhom} `;
       list.appendChild(item);
-      if (!canCancel(b)) continue;
+      if (!b.can_cancel) continue;
       const release = document.createElement("button");
       release.type = "button";
       release.className = "small danger";
@@ -178,7 +177,10 @@ export function setupPresence() {
     try {
       await api("/api/presence", {
         method: "POST",
-        body: { present: true, room_number: el("presence-room").value.trim(), shown: state.presenceShown },
+        body: {
+          present: true, room_number: el("presence-room").value.trim(), shown: state.presenceShown,
+          location_id: state.currentRoom?.location_id ?? null,
+        },
       });
       el("presence-room").value = "";
       await loadPresence();

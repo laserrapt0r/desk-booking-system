@@ -1,7 +1,8 @@
 import os
+from zoneinfo import available_timezones
 
 APP_NAME = "Shared-Desk-Buchung"  # Fallback; konfigurierbar über Einstellung "app.name"
-APP_VERSION = "0.23.2"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
+APP_VERSION = "0.24.0"  # Bei Änderungen: docs/CHANGELOG.md und docs/en/CHANGELOG.md pflegen, ggf. Migration ergänzen
 
 # Buchungen werden so viele Tage nach ihrem Ende endgültig gelöscht;
 # die Admin-Übersicht kann höchstens so weit zurückblicken.
@@ -16,8 +17,12 @@ DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
 INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD", "")
 # Fallback für die Einstellung app.base_url (Links in E-Mails, z. B. Passwort-Reset)
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
-# Sprache der Erstbefüllung und Voreinstellung (de | en); leer = nach dem Browser
+# Sprache der Erstbefüllung und Voreinstellung (de | en | fr | es); leer = nach dem Browser
 APP_LANGUAGE = os.environ.get("APP_LANGUAGE", "").strip().lower()
+# Zeitzone der Installation (im Compose-Aufbau: TIMEZONE in der .env); Standorte können abweichen
+TIMEZONE = os.environ.get("TZ", "").strip() or "Europe/Berlin"
+if TIMEZONE not in available_timezones():
+    raise RuntimeError(f"Unbekannte Zeitzone TIMEZONE='{TIMEZONE}' - erwartet wird z. B. Europe/Berlin.")
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DOCS_DIR = os.environ.get("DOCS_DIR", "/docs")
 

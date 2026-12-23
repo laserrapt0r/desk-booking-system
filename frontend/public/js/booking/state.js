@@ -22,12 +22,15 @@ export const state = {
   planView: null,       // Kamera des Buchungsplans (viewBox {x,y,w,h})
   presenceShown: null,  // angezeigter Personenkreis der Anwesenheitsliste
   roomNumbers: [],      // Autocomplete-Quelle (Anwesenheit)
-  holidayMap: {},       // Feiertage: Datum -> Name
+  holidayMap: {},       // Feiertage: Standort und Datum -> Name
 };
 
 export const status = () => el("page-status");
 
 export function settings() { return state.me.settings; }
+
+/** Zeitzone des angezeigten Bereichs. */
+export const roomZone = () => state.currentRoom?.timezone ?? settings().timezone;
 
 export function zimmerElements() {
   return (state.currentRoom?.layout?.elements || []).filter((e) => e.type === "room");
@@ -40,7 +43,7 @@ export function zimmerContaining(cx, cy) {
 
 /** Tagesbasierter Zustand eines Schreibtischs für den gewählten Tag:
  *  grün = frei, gelb = teilweise belegt, rot = ganztägig belegt,
- *  lila = fester Arbeitsplatz. Zeiten gelten in Berliner Zeit. */
+ *  lila = fester Arbeitsplatz. Zeiten gelten in Ortszeit. */
 export function deskState(desk) {
   // Deaktivierte Tische werden angezeigt, sind aber nicht buchbar
   if (desk.is_active === false) return "inactive";

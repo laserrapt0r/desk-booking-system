@@ -89,6 +89,18 @@ name "Site") contain **floors** (named as you like; default name "Floor"). Use t
 buttons to change the order. You assign a corridor to a floor, and set its position in the
 order, under *Areas*; the booking page sorts the areas accordingly (site · floor – corridor).
 
+Each site also has these settings:
+- **Country** and **region**: they determine which public holidays are shown when booking. If left empty,
+  the selection under *Booking & system* applies. Municipal holidays and those that only apply in parts of
+  a region may be missing; add them as custom holidays if you need them.
+- **Time zone**: a suitable one is suggested for the country; please check the suggestion for countries with
+  several time zones. If left empty, the time zone of the installation applies (`TIMEZONE`, see the operations manual).
+
+Bookings always use the **local time of the site** and are not converted for anyone. "Today", the booking
+horizon, reminder emails and the daily clearing of the presence list follow it as well. If you change the time
+zone or assign an area to a different site, existing bookings keep their clock times: 8:00 stays 8:00. The
+bookable hours (e.g. 6:00 to 20:00) are the same for all sites.
+
 ## 4. Corridors/areas & graphical editor
 
 Under **Areas** you manage the bookable areas (typically a **corridor** with rooms):
@@ -380,14 +392,17 @@ and "Height-adjustable".
   entries and the setting to appear automatically when booking. If only managers can see the
   list, it can easily come across as monitoring – if in doubt, consult your data protection
   officer and staff representatives first.
-- **Public holidays:** all statutory public holidays in Germany; the nationwide ones are
-  preselected. Choosing a **German state** ticks the matching boxes, after which you can change
-  each holiday individually (for example if you have sites in several states). The page lists
+- **Public holidays:** the **country** here applies to all sites without one of their own. For Germany, you
+  can choose from all statutory public holidays, with the nationwide ones preselected; for other countries you
+  only choose the region. Choosing a **German state** ticks the matching boxes, after which you can change
+  each holiday individually. The page lists
   holidays that only apply in parts of a state, for you to tick yourself. Holidays appear as a
   note when booking and do not block any bookings. Under **Custom holidays and days off** you
   can enter further days or periods with a name of your own, recurring every year if you wish –
-  for example company holidays or the public holidays of a site abroad.
-- **Language** ("General" card): *Use browser language*, *Deutsch* or *English*. Applies to
+  for example company holidays. They apply to all sites; mention the place in the name if only one is
+  meant.
+- **Language** ("General" card): *Use browser language*, *Deutsch*, *English*, *Français* or
+  *Español*. French and Spanish have not yet been checked by native speakers (beta). Applies to
   everyone who has not chosen a language in their profile, and to emails sent to them (with
   *Use browser language*, emails are in German). Browsers that other people already have open
   pick up a change after they sign out or the next time the browser is started. Built-in roles

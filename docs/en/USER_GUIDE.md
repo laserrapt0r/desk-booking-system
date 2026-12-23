@@ -14,7 +14,7 @@ Open the sign-in page and sign in:
 - **Windows sign-in (SSO)**: if this button is shown, you are signed in without entering a
   password (only on Windows workstations in the company domain).
 
-You can also choose the **language** (German or English) on the sign-in page.
+You can also choose the **language** (German, English, French or Spanish) on the sign-in page.
 
 Once you are signed in, your name appears at the top right. Use **Sign out** to end your
 session.
@@ -102,8 +102,10 @@ privacy reasons, this option is **off by default**.
 ## 2b. Calendar & public holidays
 
 - **Today** is preselected; at weekends, it is the following Monday.
-- **Public holidays** are shown below the date field (your administrators decide which ones) –
-  you can still book on any day.
+- **Public holidays** are shown below the date field – which ones depends on the area's
+  site. You can still book on any day.
+- **Sites in other time zones:** times always refer to the place where the desk is. If the clocks there
+  differ from yours, a note below the date shows the local time.
 - By default, you can book up to **4 weeks** ahead (your administrators can change this).
 - Desks with a purple background are **assigned desks** – they cannot be selected on the floor
   plan. Desks that are booked all day can only be selected if you booked them yourself or they
@@ -122,7 +124,9 @@ automatically 30 days after they end** – there is no history beyond that.
 Click your name (top right) to open **My profile**:
 
 - An overview of your account details and permissions.
-- **Language**: choose whether the application is shown in German or English. You can also
+- **Language**: choose whether the application is shown in German, English, French or Spanish.
+  French and Spanish have not yet been checked by native speakers (beta); the guides are shown in
+  English there. You can also
   choose the language on the sign-in page.
 - **Change password** (local accounts only): enter your current password, then the new one
   twice (at least 10 characters, different from the current one). AD passwords are managed by

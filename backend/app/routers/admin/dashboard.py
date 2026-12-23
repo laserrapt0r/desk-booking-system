@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased, joinedload
 
-from ... import config, geometry, security
+from ... import clock, config, geometry, security
 from ...db import get_db
 from ...deps import require_any_admin_perm, require_perms
 from ...i18n import tr
@@ -19,7 +19,6 @@ router = APIRouter()
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), _: User = Depends(require_any_admin_perm)):
-    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     return {
         "users": db.scalar(select(func.count(User.id))),
         "rooms": db.scalar(select(func.count(Room.id)).where(Room.is_active.is_(True))),
@@ -27,8 +26,8 @@ def stats(db: Session = Depends(get_db), _: User = Depends(require_any_admin_per
         "bookings_today": db.scalar(
             select(func.count(Booking.id)).where(
                 Booking.status == STATUS_ACTIVE,
-                Booking.start_at < today.replace(hour=23, minute=59),
-                Booking.end_at > today,
+                Booking.start_at < clock.booking_now(db, lambda now: clock.midnight(now) + timedelta(days=1)),
+                Booking.end_at > clock.booking_now(db, clock.midnight),
             )
         ),
         "permissions_catalog": security.permissions_catalog(),
@@ -67,9 +66,11 @@ def all_bookings(
         .where(Booking.start_at < window_end, Booking.end_at > window_start)
         .order_by(Booking.start_at, Booking.id)
     ).all()
-    desks = {}
+    desks, now = {}, {}
     for desk in db.scalars(select(Desk).options(joinedload(Desk.room))):
+        now[desk.id] = clock.room_now(desk.room)
         desks[desk.id] = {
+            "timezone": clock.zone_name(desk.room),
             "desk_name": desk.name,
             "area_name": desk.room.name,
             "area_number": desk.room.room_number,
@@ -83,6 +84,7 @@ def all_bookings(
             "end": b.end_at.isoformat(),
             "is_full_day": b.is_full_day,
             "status": b.status,
+            "can_cancel": b.status == STATUS_ACTIVE and b.end_at > now[b.desk_id],
             **desks[b.desk_id],
             "booked_for": b.external_name or b.user_name or tr("Unbekannt"),
             "booked_by": b.booker_name or "–",

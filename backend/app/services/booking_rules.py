@@ -1,32 +1,35 @@
 """Buchungsregeln: Statuswerte, Datumsfenster, Stornierung betroffener Buchungen
 und die daran hängende automatische Anwesenheit."""
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .. import settings_service
+from .. import clock, settings_service
 from ..i18n import fmt_date, tr
-from ..models import Booking, Desk, Presence, Role, RolePermission
+from ..models import Booking, Desk, Presence, Role, RolePermission, Room
 
 STATUS_ACTIVE = "active"
 STATUS_CANCELLED = "cancelled"
 
 
-def validate_date_in_range(db: Session, day: date, *, for_booking: bool, cfg: dict | None = None) -> None:
+def validate_date_in_range(db: Session, day: date, *, for_booking: bool, room: Room | None = None,
+                           cfg: dict | None = None) -> None:
     """Prüft, ob ein Tag im buchbaren bzw. sichtbaren Fenster liegt (422 sonst).
+    Maßgeblich ist der heutige Tag am Standort des Bereichs; ohne Bereich genügt es, wenn der
+    Tag an irgendeinem Standort passt.
     cfg: bereits geladene Einstellungen (vermeidet erneutes Laden)."""
     cfg = cfg if cfg is not None else settings_service.get_all(db)
-    today = date.today()
-    horizon = today + timedelta(days=int(cfg["booking.horizon_days"]))
+    todays = [clock.room_now(room).date()] if room else [clock.now_in(zone).date() for zone in clock.zones(db)]
+    horizon = max(todays) + timedelta(days=int(cfg["booking.horizon_days"]))
     if day > horizon:
         raise HTTPException(
             status_code=422,
             detail=tr("Buchungen sind nur bis {date} im Voraus möglich.", date=fmt_date(horizon)),
         )
-    if day < today:
+    if day < min(todays):
         if for_booking:
             raise HTTPException(status_code=422, detail=tr("Buchungen in der Vergangenheit sind nicht möglich."))
         if not cfg["booking.history_enabled"]:
@@ -41,8 +44,7 @@ def cancel_future_bookings(
     an einem Tisch (desk_id; optional außer denen von except_user_id) oder in einem
     Bereich (room_id).
     Rückgabe: Anzahl stornierter Buchungen."""
-    now = datetime.now()
-    conditions = [Booking.status == STATUS_ACTIVE, Booking.end_at > now]
+    conditions = [Booking.status == STATUS_ACTIVE, Booking.end_at > clock.booking_now(db)]
     if user_id is not None:
         conditions.append(Booking.user_id == user_id)
     if desk_id is not None:
@@ -53,7 +55,7 @@ def cancel_future_bookings(
         conditions.append(or_(Booking.user_id.is_(None), Booking.user_id != except_user_id))
     # RETURNING statt vorherigem SELECT: der Anwesenheitsjob kann dazwischen gelaufen sein
     cancelled = db.execute(
-        update(Booking).where(*conditions).values(status=STATUS_CANCELLED, cancelled_at=now)
+        update(Booking).where(*conditions).values(status=STATUS_CANCELLED, cancelled_at=datetime.now())
         .returning(Booking.user_id, Booking.auto_presence_done)
         .execution_options(synchronize_session="fetch")
     ).all()
@@ -66,7 +68,7 @@ def count_future_bookings(db: Session, room_id: int) -> int:
     (lock_desks_of_rooms), sonst fehlt eine gerade entstehende Buchung."""
     return db.scalar(
         select(func.count(Booking.id)).join(Desk, Booking.desk_id == Desk.id)
-        .where(Desk.room_id == room_id, Booking.status == STATUS_ACTIVE, Booking.end_at > datetime.now())
+        .where(Desk.room_id == room_id, Booking.status == STATUS_ACTIVE, Booking.end_at > clock.booking_now(db))
     ) or 0
 
 
@@ -87,14 +89,16 @@ def clear_auto_presence(db: Session, user_ids: set[int]) -> None:
         return
     still_shown = select(Booking.user_id).where(
         Booking.status == STATUS_ACTIVE, Booking.auto_presence_done.is_(True),
-        Booking.end_at > datetime.now(), Booking.user_id.is_not(None))
+        Booking.end_at > clock.booking_now(db), Booking.user_id.is_not(None))
     db.execute(delete(Presence).where(
         Presence.user_id.in_(user_ids), Presence.auto.is_(True), Presence.user_id.not_in(still_shown)))
 
 
 def purge_stale_presence(db: Session) -> None:
-    """Löscht Anwesenheits-Einträge vergangener Tage."""
-    db.execute(delete(Presence).where(Presence.since < datetime.combine(date.today(), time.min)))
+    """Löscht Anwesenheits-Einträge vergangener Tage (Mitternacht am jeweiligen Standort)."""
+    for zone in db.scalars(select(Presence.timezone).distinct()).all():
+        db.execute(delete(Presence).where(Presence.timezone == zone,
+                                          Presence.since < clock.midnight(clock.now_in(zone))))
 
 
 def clear_all_presence(db: Session) -> None:
@@ -136,16 +140,16 @@ def ensure_presence_consent(db: Session, shown: PresenceShown | None) -> None:
         raise HTTPException(status_code=409, detail=tr("Wer die Anwesenheitsliste sieht, wurde inzwischen geändert. Bitte prüfen Sie die Angabe auf der Startseite und bestätigen Sie erneut."))
 
 
-def reset_auto_presence(db: Session, until: datetime) -> None:
-    """Setzt die Angaben zur automatischen Anwesenheit an allen bis `until`
-    beendeten sowie an stornierten Buchungen zurück: Sonst bliebe bis zur Löschung der
+def reset_auto_presence(db: Session) -> None:
+    """Setzt die Angaben zur automatischen Anwesenheit an allen vor
+    heute beendeten sowie an stornierten Buchungen zurück: Sonst bliebe bis zur Löschung der
     Buchung nachlesbar, wer ab wann als anwesend angezeigt wurde (AW-03)."""
     db.execute(
         update(Booking)
         .where(
             or_(Booking.auto_presence.is_(True), Booking.auto_presence_done.is_(True),
                 Booking.auto_presence_hour != 8),
-            or_(Booking.end_at <= until, Booking.status == STATUS_CANCELLED),
+            or_(Booking.end_at <= clock.booking_now(db, clock.midnight), Booking.status == STATUS_CANCELLED),
         )
         .values(auto_presence=False, auto_presence_done=False, auto_presence_hour=8)
         .execution_options(synchronize_session=False)

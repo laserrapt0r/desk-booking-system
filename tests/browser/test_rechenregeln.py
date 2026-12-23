@@ -1,9 +1,9 @@
 """Regeln, die es doppelt gibt (Browser und Server), müssen dasselbe Ergebnis liefern;
-Datumsrechnung gilt in Berliner Zeit, egal wo der Browser steht."""
+Uhrzeiten gelten in Ortszeit des Standorts, egal wo der Browser steht."""
 import importlib.util
 import random
 import sys
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from zoneinfo import ZoneInfo
@@ -54,25 +54,42 @@ def test_geometrie_wie_im_server(oeffne):
 
 
 @pytest.mark.parametrize("zone", ["Europe/Berlin", "America/Los_Angeles", "Pacific/Auckland"])
-def test_berliner_zeit_ueberall(oeffne, zone):
-    """Zwei Jahre stündlich, inklusive Zeitumstellung, Schalttag und Jahreswechsel."""
-    berlin, utc = ZoneInfo("Europe/Berlin"), ZoneInfo("UTC")
-    beginn, zeiten = datetime(2027, 12, 1), []
-    for n in range(24 * 730):
-        wand = beginn + timedelta(hours=n)
-        zeitpunkt = wand.replace(tzinfo=berlin).astimezone(utc)
-        if zeitpunkt.astimezone(berlin).replace(tzinfo=None) == wand:  # gibt es die Stunde?
-            zeiten.append((wand, zeitpunkt.timestamp()))
+def test_ortszeit_ueberall(oeffne, zone):
+    """Zwei Jahre stündlich, inklusive Zeitumstellung, Schalttag und Jahreswechsel: Uhrzeiten
+    erscheinen unverändert, egal wo der Browser steht."""
+    beginn = datetime(2027, 12, 1)
+    zeiten = [beginn + timedelta(hours=n) for n in range(24 * 730)]
     page = oeffne(pfad="/login.html", timezone_id=zone)
     ist = page.evaluate("""async (zeiten) => {
       const c = await import("/js/common.js");
-      return zeiten.map((t) => [c.parseServerDate(t).getTime() / 1000, c.fmtDate(t), c.fmtTime(t),
+      return zeiten.map((t) => [c.parseServerDate(t).getTime() / 1000, c.fmtDate(t), c.fmtTime(t), c.fmtDate(t.slice(0, 10)),
                                 c.addDaysIso(t.slice(0, 10), 28), c.weekdayIso(t.slice(0, 10))]);
-    }""", [w.isoformat() for w, _ in zeiten])
-    doppelt = [w for w, _ in zeiten if w.replace(tzinfo=berlin).utcoffset() != w.replace(tzinfo=berlin, fold=1).utcoffset()]
-    assert len(doppelt) == 2
-    for (wand, sekunden), (js_sekunden, datum, uhr, spaeter, wochentag) in zip(zeiten, ist):
-        assert js_sekunden == sekunden or (wand in doppelt and js_sekunden == sekunden + 3600), wand
-        assert (datum, uhr) == (f"{wand:%d.%m.%Y}", f"{wand:%H:%M}")
+    }""", [w.isoformat() for w in zeiten])
+    for wand, (sekunden, datum, uhr, tag, spaeter, wochentag) in zip(zeiten, ist):
+        assert sekunden == wand.replace(tzinfo=UTC).timestamp()
+        assert (datum, uhr, tag) == (f"{wand:%d.%m.%Y}", f"{wand:%H:%M}", f"{wand:%d.%m.%Y}")
         assert spaeter == (wand + timedelta(days=28)).date().isoformat()
         assert wochentag == wand.isoweekday() % 7
+
+
+@pytest.mark.parametrize("zone", ["Europe/Berlin", "America/Los_Angeles", "Pacific/Auckland"])
+def test_heute_am_standort(oeffne, zone):
+    page = oeffne(pfad="/login.html", timezone_id=zone)
+    for ort in ("Europe/Berlin", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"):
+        vorher = datetime.now(ZoneInfo(ort)).date().isoformat()
+        heute, hinweis = page.evaluate("""async (ort) => {
+          const c = await import("/js/common.js");
+          return [c.todayIso(ort), c.zoneNote(ort, c.todayIso(ort))];
+        }""", ort)
+        assert heute in (vorher, datetime.now(ZoneInfo(ort)).date().isoformat())
+        assert (hinweis == "") == (ort == zone), hinweis
+    assert page.evaluate("""async () => (await import("/js/common.js")).zoneNote("Mars/Olympus", "2026-12-24")""") == ""
+
+
+def test_hinweis_nach_sommerzeit(oeffne):
+    """Lagos und Berlin gehen im Winter gleich, im Sommer nicht: Der gewählte Tag entscheidet."""
+    page = oeffne(pfad="/login.html", timezone_id="Europe/Berlin")
+    assert page.evaluate("""async () => {
+      const c = await import("/js/common.js");
+      return ["2027-01-15", "2027-07-15"].map((tag) => c.zoneNote("Africa/Lagos", tag));
+    }""") == ["", "Uhrzeiten in Ortszeit Lagos"]

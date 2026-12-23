@@ -1,14 +1,15 @@
 /* Admin: Buchungs- und Systemeinstellungen (generischer data-key-Mechanismus). */
 import { api } from "./api.js";
 import { initAdmin } from "./admin-common.js";
-import { escapeHtml, showStatus, appendUpload } from "./common.js";
+import { escapeHtml, guard, showStatus, appendUpload } from "./common.js";
 import { lang, locale, resetLanguage, t } from "./i18n.js";
+import { fillCountries, fillRegions } from "./places.js";
 import { bindSettingsForm, fillSettings, lockSecurityFields, FULL_ADMIN_HINT } from "./settings-form.js";
 
 const status = document.getElementById("page-status");
 
 /** Tag und Monat: "1.5." bzw. "1 May". */
-const dayMonth = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: lang === "de" ? "numeric" : "short" });
+const dayMonth = new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: lang === "en" ? "short" : "numeric" });
 
 /** Feiertage als Kontrollkästchen; das Bundesland setzt sie nur vor. */
 async function buildHolidays() {
@@ -39,6 +40,27 @@ async function buildHolidays() {
       ? t("Häkchen für {state} gesetzt, noch nicht gespeichert. Bei Bedarf selbst anhaken: {holidays}.", { state: names[state], holidays: partial.join(", ") })
       : t("Häkchen für {state} gesetzt, noch nicht gespeichert.", { state: names[state] });
   });
+}
+
+/** Land der Installation: Deutschland mit einzeln wählbaren Feiertagen, sonst nach Region. */
+async function setupHolidayCountry() {
+  const country = document.getElementById("holiday-country");
+  const region = document.getElementById("holiday-region");
+  const store = document.getElementById("holiday-region-value");
+  const update = guard(async () => {
+    const germany = country.value === "DE";
+    document.getElementById("holidays-germany").hidden = !germany;
+    if (germany) document.getElementById("holiday-region-field").hidden = true;
+    await fillRegions(region, document.getElementById("holiday-region-field"), germany ? "" : country.value,
+      store.value, t("– nur landesweite Feiertage –"));
+  }, status);
+  await fillCountries(country);
+  country.addEventListener("change", () => {
+    store.value = "";
+    update();
+  });
+  region.addEventListener("change", () => { store.value = region.value; });
+  store.addEventListener("filled", update);
 }
 
 /** Eigene Feiertage: Zeilen bearbeiten, das versteckte Feld trägt die Liste. */
@@ -93,7 +115,7 @@ function setupCustomHolidays() {
 
 async function init() {
   const me = await initAdmin("einstellungen", "admin.settings");
-  const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays()]);
+  const [settings] = await Promise.all([api("/api/admin/settings"), buildHolidays(), setupHolidayCountry()]);
   setupCustomHolidays();
   bindSettingsForm(document.getElementById("settings-form"), settings, status, {
     onSaved: (fresh) => { if (fresh["app.language"] !== settings["app.language"]) resetLanguage(); },

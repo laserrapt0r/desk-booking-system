@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.24.0 (23.12.2026)
+
+### Neu
+- **Zeitzone je Standort:** Buchungen gelten in der Ortszeit des Standorts und werden nie umgerechnet.
+  „Heute“, Buchungshorizont, Stornierung, Erinnerungen und das Leeren der Anwesenheitsliste richten sich
+  nach der Uhr vor Ort. Geht sie anders als die des Browsers, zeigt die Buchungsseite einen Hinweis.
+- **Land und Region je Standort** mit den dortigen gesetzlichen Feiertagen (über 200 Länder). Standorte
+  ohne Angabe verhalten sich wie bisher; für Deutschland bleibt die Auswahl einzelner Feiertage.
+- **Französisch und Spanisch** für Oberfläche, Meldungen und E-Mails als Beta: noch nicht von
+  Muttersprachlern geprüft. Die Hilfe zeigt dort die englischen Handbücher.
+- `TIMEZONE` in der `.env` legt die Zeitzone der Installation fest (bisher fest `Europe/Berlin`).
+- Der Raumexport enthält Adresse, Land, Region und Zeitzone der Standorte; der Import übernimmt sie für neu
+  angelegte Standorte.
+
+### Geändert
+- Standorte werden in einem Formular bearbeitet statt in zwei aufeinanderfolgenden Eingabefenstern.
+- Die Anwesenheitsliste leert sich um Mitternacht statt um 23:59 Uhr.
+
 ## Version 0.23.2 (23.12.2026)
 
 ### Neu

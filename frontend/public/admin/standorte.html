@@ -35,10 +35,29 @@
           <label for="location-address">Adresse <span class="hint">(optional)</span></label>
           <input type="text" id="location-address" maxlength="1000">
         </div>
+        <div data-place></div>
         <button type="submit">Standort anlegen</button>
       </form>
     </div>
   </main>
+
+  <dialog id="location-dialog" aria-labelledby="location-dialog-title">
+    <form id="location-edit-form">
+      <h2 id="location-dialog-title">Standort bearbeiten</h2>
+      <div class="field">
+        <label for="location-edit-name">Name</label>
+        <input type="text" id="location-edit-name" required maxlength="255">
+      </div>
+      <div class="field">
+        <label for="location-edit-address">Adresse <span class="hint">(optional)</span></label>
+        <input type="text" id="location-edit-address" maxlength="1000">
+      </div>
+      <div data-place></div>
+      <p id="location-dialog-status" class="alert" role="status" aria-live="polite"></p>
+      <button type="submit">Speichern</button>
+      <button type="button" id="location-dialog-close" class="secondary">Abbrechen</button>
+    </form>
+  </dialog>
 
   <footer class="site">Shared-Desk-Buchung</footer>
   <script type="module" src="/js/admin-standorte.js"></script>

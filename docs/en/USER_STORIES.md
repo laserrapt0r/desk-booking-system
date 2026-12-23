@@ -209,6 +209,10 @@ Every story has acceptance criteria (AC). Priority: M = must, S = should.
 
 **US-1306 (M)** – As an *operator*, I want bookings to be possible **no more than 4 weeks** in advance by default (configurable).
 
+**US-1307 (M)** – As an *administrator*, I want to set the **country, region and time zone** for each site so that public holidays, "today" and times are right on site.
+- AC1: Bookings use the site's local time; a note shows it if the browser's clock differs.
+- AC2: When the time zone changes, existing bookings keep their clock times.
+
 ## Epic 14: Feedback & operation
 
 **US-1401 (M)** – As a *user*, I want to **report bugs** (description, steps to reproduce, **screenshots as attachments**) and see the status of my reports.

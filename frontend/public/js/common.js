@@ -123,66 +123,58 @@ export function latestOnly(fn) {
   return wrapper;
 }
 
-/* ---------- Datum & Zeit (immer Berliner Zeit) ----------
-   Das Backend liefert "naive" Zeitstempel ohne Zeitzone, gemeint ist stets
-   Europe/Berlin. Damit Browser in anderen Zeitzonen dieselben Uhrzeiten
-   zeigen, werden solche Werte ausdrücklich als Berliner Wandzeit gelesen und
-   mit timeZone "Europe/Berlin" formatiert. */
+/* ---------- Datum & Zeit (Ortszeit des Standorts) ----------
+   Das Backend liefert Uhrzeiten ohne Zeitzone, gemeint ist die Ortszeit am Standort des
+   Tisches. Sie werden überall unverändert angezeigt, egal wo der Browser steht: intern
+   gelten sie als UTC, damit keine Umrechnung und keine Zeitumstellung dazwischenkommt.
+   Nur „heute“ und „jetzt“ hängen von der Zeitzone ab (todayIso, zoneNote). */
 
-export const TIME_ZONE = "Europe/Berlin";
-
-const berlinParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE, hourCycle: "h23", year: "numeric", month: "2-digit",
-  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-});
-
-/** Wandzeit-Bestandteile eines Zeitpunkts in Berlin. */
-function berlinFields(date) {
-  const out = {};
-  for (const part of berlinParts.formatToParts(date)) out[part.type] = Number(part.value);
-  return out;
-}
-
-/** Abstand Berliner Wandzeit − UTC (ms) zu einem Zeitpunkt. */
-function berlinOffsetMs(utcMs) {
-  const f = berlinFields(new Date(utcMs));
-  return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second) - Math.floor(utcMs / 1000) * 1000;
-}
-
-/** Server-Zeitstempel einlesen: mit Zonenangabe unverändert, ohne Zone als
- *  Berliner Wandzeit (auch "YYYY-MM-DD" = Mitternacht in Berlin). */
+/** Uhrzeit des Servers ("2026-12-22T08:00:00") oder Datum ("2026-12-22") einlesen. */
 export function parseServerDate(iso) {
-  const text = String(iso ?? "");
-  const timePart = text.split(/[T ]/)[1] || "";
-  if (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(timePart)) return new Date(text);
-  const m = text.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?$/);
-  if (!m) return new Date(text);
-  const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
-    Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
-  // Zweimal ansetzen: der Versatz hängt (Sommerzeit) vom Zielzeitpunkt ab
-  let utc = wall - berlinOffsetMs(wall);
-  utc = wall - berlinOffsetMs(utc);
-  return new Date(utc);
+  const text = String(iso ?? "").replace(" ", "T");
+  return new Date(text.includes("T") ? `${text}Z` : text);
 }
 
+const numeric = lang !== "en";
 const dateFmt = new Intl.DateTimeFormat(locale, {
-  timeZone: TIME_ZONE, day: lang === "de" ? "2-digit" : "numeric", month: lang === "de" ? "2-digit" : "short", year: "numeric",
+  timeZone: "UTC", day: numeric ? "2-digit" : "numeric", month: numeric ? "2-digit" : "short", year: "numeric",
 });
-const timeFmt = new Intl.DateTimeFormat(locale, {
-  timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit",
-});
+const timeFmt = new Intl.DateTimeFormat(locale, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 
-/** "22.12.2026" bzw. "22 Dec 2026"; reine Datumsangaben gelten als Berliner Tag. */
+/** "22.12.2026", "22 Dec 2026" bzw. "22/12/2026". */
 export function fmtDate(iso) {
   return dateFmt.format(parseServerDate(iso));
 }
 
-/** "HH:MM" in Berliner Zeit. */
+/** "HH:MM". */
 export function fmtTime(iso) {
   return timeFmt.format(parseServerDate(iso));
 }
 
-/** Datum und Uhrzeit in Berliner Zeit. */
+/** Jetzige Ortszeit einer Zeitzone als "YYYY-MM-DDTHH:MM". */
+function localNow(zone, moment = new Date()) {
+  const options = { hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" };
+  let format;
+  try {
+    format = new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone });
+  } catch {
+    format = new Intl.DateTimeFormat("en-US", options);  // Zeitzone, die der Browser nicht kennt
+  }
+  const f = Object.fromEntries(format.formatToParts(moment).map((part) => [part.type, part.value]));
+  return `${f.year}-${f.month}-${f.day}T${f.hour}:${f.minute}`;
+}
+
+/** Hinweis auf die Ortszeit, wenn die Uhr des Browsers an diesem Tag anders geht als die am
+ *  Standort (Sommerzeit beginnt nicht überall gleichzeitig); sonst "". */
+export function zoneNote(zone, day) {
+  const noon = new Date(`${day}T12:00Z`);
+  if (!zone || !day || localNow(zone, noon) === localNow(undefined, noon)) return "";
+  return t("Uhrzeiten in Ortszeit {place}", { place: placeOfZone(zone) });
+}
+
+const placeOfZone = (zone) => zone.split("/").pop().replaceAll("_", " ");
+
+/** Datum und Uhrzeit. */
 export function fmtDateTime(iso) {
   return t("{date}, {time} Uhr", { date: fmtDate(iso), time: fmtTime(iso) });
 }
@@ -190,7 +182,9 @@ export function fmtDateTime(iso) {
 /** Zeitspanne einer Buchung: "Ganzer Tag" bzw. "08:00–12:00 Uhr". */
 export function fmtBookingTime(booking, fullDayLabel = t("Ganzer Tag")) {
   if (booking.is_full_day) return fullDayLabel;
-  return t("{from}–{to} Uhr", { from: fmtTime(booking.start), to: fmtTime(booking.end) });
+  const time = t("{from}–{to} Uhr", { from: fmtTime(booking.start), to: fmtTime(booking.end) });
+  return booking.timezone && zoneNote(booking.timezone, booking.start.slice(0, 10))
+    ? t("{time}, Ortszeit {place}", { time, place: placeOfZone(booking.timezone) }) : time;
 }
 
 /** Datum + Zeitspanne einer Buchung für Listen: "22.12.2026 (ganzer Tag)"
@@ -201,28 +195,14 @@ export function fmtBookingLabel(booking) {
   return `${date}, ${fmtBookingTime(booking)}`;
 }
 
-/** Liegt der (Server-)Zeitpunkt in der Zukunft? */
-export function isFuture(iso) {
-  return parseServerDate(iso).getTime() > Date.now();
-}
-
-/** Darf die Buchung storniert werden? Maßgeblich ist can_cancel des Servers;
- *  liefert er das Feld nicht, gelten eigene, noch nicht beendete Buchungen. */
-export function canCancel(booking) {
-  return booking.can_cancel ?? isFuture(booking.end);
-}
-
 /** Zahl in der Schreibweise der Sprache ("12,5" bzw. "12.5"). */
 export const fmtNumber = (value, digits = 2) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
 
 /** Namen vergleichen wie im Wörterbuch, Zahlen darin nach ihrem Wert. */
 export const compareNames = (a, b) => a.localeCompare(b, lang, { numeric: true });
 
-/** Heutiges Datum (YYYY-MM-DD) in Berliner Zeit. */
-export function todayIso() {
-  const f = berlinFields(new Date());
-  return `${f.year}-${String(f.month).padStart(2, "0")}-${String(f.day).padStart(2, "0")}`;
-}
+/** Heutiges Datum (YYYY-MM-DD) in einer Zeitzone. */
+export const todayIso = (zone) => localNow(zone).slice(0, 10);
 
 /** Kalendertage addieren (reine Datumsrechnung, zeitzonenunabhängig). */
 export function addDaysIso(isoDate, days) {

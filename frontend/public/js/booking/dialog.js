@@ -1,10 +1,10 @@
 /** Zeitraum aus dem Buchungsdialog (dort wird er erst nach Tischwahl festgelegt). */
 import { api } from "../api.js";
-import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus } from "../common.js";
+import { clearStatus, el, escapeHtml, fmtBookingTime, fmtDate, latestOnly, showStatus, zoneNote } from "../common.js";
 import { t, tName } from "../i18n.js";
 import { reloadRooms } from "./main.js";
 import { reloadBookings } from "./presence.js";
-import { deskState, settings, state, status } from "./state.js";
+import { deskState, roomZone, settings, state, status } from "./state.js";
 
 export function dialogInterval() {
   if (el("booking-mode").value === "day") return { fullDay: true };
@@ -89,6 +89,7 @@ export function openDialog(desk) {
   el("dialog-body").innerHTML = `
     ${params ? `<h3>${t("Ausstattung")}</h3><ul>${params}</ul>` : ""}
     <h3>${t("Buchungen am {date}", { date: fmtDate(el("booking-date").value) })}</h3>
+    ${zoneNote(roomZone(), el("booking-date").value) ? `<p class="hint">${escapeHtml(zoneNote(roomZone(), el("booking-date").value))}</p>` : ""}
     <div id="dialog-bookings"></div>`;
   renderDialogBookings(desk);
 

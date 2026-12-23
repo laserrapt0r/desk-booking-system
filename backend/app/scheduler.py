@@ -1,13 +1,13 @@
 """Hintergrundjobs (APScheduler): Erinnerungsmails, automatische Anwesenheit,
 tägliche Anwesenheits-Bereinigung (Privacy by default: kein Verlauf)."""
 import logging
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from . import config, geometry, mailer, settings_service
+from . import clock, config, geometry, mailer, settings_service
 from .db import SessionLocal
 from .i18n import fmt_date, fmt_datetime, mail_language, tr, use_language
 from .models import Booking, Presence
@@ -20,25 +20,24 @@ _scheduler: BackgroundScheduler | None = None
 
 def process_auto_presence() -> None:
     """Setzt Nutzer mit aktivierter Auto-Anwesenheit ab der gewählten Uhrzeit
-    des Buchungstags auf 'anwesend' (höchstens einmal je Buchung). Reste früherer
-    Tage (Server lief am Tagesende nicht) werden vorher entfernt."""
+    des Buchungstags auf 'anwesend' (höchstens einmal je Buchung). Vorher löscht er
+    die Einträge vergangener Tage – je Standort also gleich nach dessen Mitternacht."""
     with SessionLocal() as db:
         try:
-            now = datetime.now()
-            today_start = datetime.combine(date.today(), time.min)
             if settings_service.get(db, "presence.visibility") == "off":
                 clear_all_presence(db)
                 db.commit()
                 return
+            # Erst Buchungen, dann die Liste: dieselbe Sperrreihenfolge wie clear_all_presence
+            reset_auto_presence(db)
             purge_stale_presence(db)
-            reset_auto_presence(db, until=today_start)
             bookings = db.scalars(
                 select(Booking).where(
                     Booking.status == STATUS_ACTIVE,
                     Booking.auto_presence.is_(True),
                     Booking.auto_presence_done.is_(False),
-                    Booking.start_at < today_start + timedelta(days=1),
-                    Booking.end_at > now,
+                    Booking.start_at < clock.booking_now(db, lambda now: clock.midnight(now) + timedelta(days=1)),
+                    Booking.end_at > clock.booking_now(db),
                 )
                 # Gerade in Stornierung (gesperrt): überspringen, sonst erschiene die Person
                 # trotz Freigabe als anwesend. Nicht warten (Deadlock mit Sammelstornos)
@@ -47,15 +46,14 @@ def process_auto_presence() -> None:
             for booking in bookings:
                 if booking.user is None or not booking.user.is_active:
                     continue
-                trigger = max(
-                    datetime.combine(date.today(), time(hour=int(booking.auto_presence_hour))),
-                    booking.start_at if booking.start_at > today_start else today_start,
-                )
+                now = clock.room_now(booking.desk.room)
+                trigger = max(datetime.combine(now.date(), time(hour=int(booking.auto_presence_hour))), booking.start_at)
                 if now < trigger:
                     continue
                 # Eine vorhandene (selbst eingetragene) Anwesenheit bleibt
                 db.execute(
-                    pg_insert(Presence).values(user_id=booking.user_id, auto=True,
+                    pg_insert(Presence).values(user_id=booking.user_id, auto=True, since=clock.midnight(now),
+                                               timezone=clock.zone_name(booking.desk.room),
                                                room_number=geometry.zimmer_number_for_desk(booking.desk))
                     .on_conflict_do_nothing(index_elements=["user_id"])
                 )
@@ -82,21 +80,6 @@ def cleanup_old_bookings() -> None:
             db.rollback()
 
 
-def cleanup_presence() -> None:
-    """Löscht am Tagesende sämtliche Anwesenheits-Einträge und die Angaben zur
-    automatischen Anwesenheit an den Buchungen des Tages (kein Verlauf)."""
-    with SessionLocal() as db:
-        try:
-            # Reihenfolge wie clear_all_presence und Storno: erst Buchungen, dann die Liste
-            reset_auto_presence(db, until=datetime.combine(date.today(), time.min) + timedelta(days=1))
-            db.execute(delete(Presence))
-            db.commit()
-            log.info("Anwesenheitsliste zum Tagesende geleert.")
-        except Exception:  # noqa: BLE001
-            log.exception("Fehler beim Leeren der Anwesenheitsliste")
-            db.rollback()
-
-
 def reminder_text(booking: Booking, app_name: str) -> tuple[str, str]:
     """(Betreff, Text) der Erinnerungsmail."""
     desk = booking.desk
@@ -107,6 +90,9 @@ def reminder_text(booking: Booking, app_name: str) -> tuple[str, str]:
         if booking.is_full_day
         else tr("{start}–{end} Uhr", start=fmt_datetime(booking.start_at), end=booking.end_at.strftime("%H:%M"))
     )
+    zone = clock.zone_name(room)
+    if zone != config.TIMEZONE and not booking.is_full_day:
+        when += " " + tr("(Ortszeit {place})", place=zone.split("/")[-1].replace("_", " "))
     return tr("Erinnerung: Buchung {desk}", desk=desk.name), "\n".join([
         tr("Guten Tag {name},", name=booking.user.display_name),
         "",
@@ -145,9 +131,10 @@ def process_reminders() -> None:
             if not (cfg["reminder.enabled"] and cfg["mail.enabled"]):
                 return
             lead = timedelta(hours=int(cfg["reminder.lead_hours"]))
-            now = datetime.now()
+            now = clock.booking_now(db)
             due = (Booking.status == STATUS_ACTIVE, Booking.reminder_sent.is_(False),
-                   Booking.start_at > now, Booking.start_at <= now + lead)
+                   Booking.start_at > now,
+                   Booking.start_at <= clock.booking_now(db, lambda now: now + lead))
             for booking_id in db.scalars(select(Booking.id).where(*due)).all():
                 # Jede Mail kann Sekunden dauern: die Buchung unmittelbar vorher neu
                 # lesen – sie kann inzwischen storniert, der Bereich gelöscht sein
@@ -190,10 +177,9 @@ def process_reminders() -> None:
 
 def start() -> BackgroundScheduler:
     global _scheduler
-    _scheduler = BackgroundScheduler(timezone="Europe/Berlin")
+    _scheduler = BackgroundScheduler(timezone=config.TIMEZONE)
     _scheduler.add_job(process_reminders, "interval", seconds=60, id="reminders")
     _scheduler.add_job(process_auto_presence, "interval", seconds=60, id="auto_presence")
-    _scheduler.add_job(cleanup_presence, "cron", hour=23, minute=59, id="presence_cleanup")
     _scheduler.add_job(cleanup_old_bookings, "cron", hour=2, minute=30, id="booking_cleanup")
     _scheduler.start()
     # Einmal sofort aufräumen, damit die Fristen auch greifen, wenn der Server

@@ -2,7 +2,7 @@
    Datumsspanne einstellbar; Rückblick höchstens 30 Tage (ältere Buchungen
    werden automatisch endgültig gelöscht). */
 import { api } from "./api.js";
-import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate, canCancel } from "./common.js";
+import { clearStatus, latestOnly, refocus, showStatus, escapeHtml, todayIso, addDaysIso, fmtBookingLabel, fmtDate } from "./common.js";
 import { initAdmin } from "./admin-common.js";
 import { t } from "./i18n.js";
 
@@ -68,7 +68,7 @@ function showMore(count = PAGE_SIZE) {
       <td>${escapeHtml(b.booked_by)}</td>
       <td><span class="badge ${badge}">${statusLabel}</span></td>
       <td></td>`;
-    if (b.status === "active" && canCancel(b)) {
+    if (b.can_cancel) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "small danger";
@@ -93,12 +93,13 @@ function showMore(count = PAGE_SIZE) {
 }
 
 async function init() {
-  await initAdmin("buchungen", "admin.rooms");
+  const me = await initAdmin("buchungen", "admin.rooms");
+  const today = todayIso(me.settings.timezone);
   const startInput = document.getElementById("range-start");
   const endInput = document.getElementById("range-end");
-  startInput.value = addDaysIso(todayIso(), -30);
-  endInput.value = addDaysIso(todayIso(), 30);
-  startInput.min = addDaysIso(todayIso(), -30);
+  startInput.value = addDaysIso(today, -30);
+  endInput.value = addDaysIso(today, 30);
+  startInput.min = addDaysIso(today, -30);
   document.getElementById("range-apply").addEventListener("click", reload);
   startInput.addEventListener("change", reload);
   endInput.addEventListener("change", reload);

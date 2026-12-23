@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .. import geometry, ldap_auth, settings_service
+from .. import clock, geometry, ldap_auth, settings_service
 from ..db import get_db
 from ..deps import get_current_user, require_perms
 from ..i18n import tr
@@ -46,6 +46,8 @@ def _booking_dict(b: Booking, viewer: User) -> dict:
         "booked_for": b.booked_for_label(),
         "booked_by": b.booked_by.display_name if b.booked_by else "–",
         "for_me": b.user_id == viewer.id,
+        "timezone": clock.zone_name(room),
+        "can_cancel": b.status == STATUS_ACTIVE and b.end_at > clock.room_now(room),
     }
 
 
@@ -63,7 +65,7 @@ def my_bookings(
     if include_past and cfg["booking.history_enabled"]:
         q = q.where(Booking.end_at >= datetime.now() - timedelta(days=365))
     else:
-        q = q.where(Booking.end_at >= datetime.now())
+        q = q.where(Booking.end_at > clock.booking_now(db))
     q = q.order_by(Booking.start_at)
     return {
         "history_enabled": bool(cfg["booking.history_enabled"]),
@@ -84,7 +86,7 @@ def cancel_booking(
     allowed = user.id in (booking.user_id, booking.booked_by_id) or user.has_perm("admin.rooms")
     if not allowed:
         raise HTTPException(status_code=403, detail=tr("Keine Berechtigung, diese Buchung zu stornieren."))
-    if booking.end_at <= datetime.now():
+    if booking.end_at <= clock.room_now(booking.desk.room):
         raise HTTPException(status_code=409, detail=tr("Beendete Buchungen können nicht mehr storniert werden."))
     cancel(db, booking)
     return {"ok": True}

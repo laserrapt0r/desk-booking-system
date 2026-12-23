@@ -1,6 +1,6 @@
 # Licences of third-party components
 
-As of version 0.23.2. The licence texts of the respective projects are authoritative. This
+As of version 0.24.0. The licence texts of the respective projects are authoritative. This
 overview is not legal advice. The project's own source code is licensed under the
 [MIT License](../../LICENSE).
 
@@ -23,6 +23,7 @@ Read from the package metadata of the versions pinned in `backend/requirements.l
 | fastapi | MIT |
 | gssapi | ISC |
 | h11, httptools | MIT |
+| holidays | MIT |
 | idna | BSD-3-Clause |
 | **ldap3** | **LGPL-3.0** |
 | Markdown | BSD-3-Clause |
@@ -31,6 +32,7 @@ Read from the package metadata of the versions pinned in `backend/requirements.l
 | pyasn1 | BSD-2-Clause |
 | pycparser | BSD-3-Clause |
 | pydantic, pydantic_core | MIT |
+| python-dateutil | BSD-3-Clause |
 | python-dotenv | BSD-3-Clause |
 | python-multipart | Apache-2.0 |
 | PyYAML | MIT |
@@ -38,6 +40,7 @@ Read from the package metadata of the versions pinned in `backend/requirements.l
 | starlette | BSD-3-Clause |
 | typing-inspection | MIT |
 | typing_extensions | PSF-2.0 |
+| tzdata | Apache-2.0 |
 | tzlocal | MIT |
 | uvicorn | BSD-3-Clause |
 | uvloop | Apache-2.0 / MIT |

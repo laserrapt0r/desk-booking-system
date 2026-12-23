@@ -1,6 +1,6 @@
 # Lizenzen der Fremdbestandteile
 
-Stand: Version 0.23.2. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
+Stand: Version 0.24.0. Maßgeblich sind die Lizenztexte der jeweiligen Projekte. Diese
 Übersicht ist keine Rechtsberatung. Der eigene Quellcode steht unter der
 [MIT-Lizenz](../LICENSE).
 
@@ -23,6 +23,7 @@ Ausgelesen aus den Paketangaben der in `backend/requirements.lock` festgelegten 
 | fastapi | MIT |
 | gssapi | ISC |
 | h11, httptools | MIT |
+| holidays | MIT |
 | idna | BSD-3-Clause |
 | **ldap3** | **LGPL-3.0** |
 | Markdown | BSD-3-Clause |
@@ -31,6 +32,7 @@ Ausgelesen aus den Paketangaben der in `backend/requirements.lock` festgelegten 
 | pyasn1 | BSD-2-Clause |
 | pycparser | BSD-3-Clause |
 | pydantic, pydantic_core | MIT |
+| python-dateutil | BSD-3-Clause |
 | python-dotenv | BSD-3-Clause |
 | python-multipart | Apache-2.0 |
 | PyYAML | MIT |
@@ -38,6 +40,7 @@ Ausgelesen aus den Paketangaben der in `backend/requirements.lock` festgelegten 
 | starlette | BSD-3-Clause |
 | typing-inspection | MIT |
 | typing_extensions | PSF-2.0 |
+| tzdata | Apache-2.0 |
 | tzlocal | MIT |
 | uvicorn | BSD-3-Clause |
 | uvloop | Apache-2.0 / MIT |

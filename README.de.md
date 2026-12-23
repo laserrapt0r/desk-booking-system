@@ -7,7 +7,8 @@
 Verwaltung zeichnet Grundrisse im grafischen Editor. Läuft per Docker Compose auf dem
 eigenen Server, mit Anmeldung über Active Directory (LDAP, Kerberos-SSO) oder lokale Konten,
 Rollen und Rechten, freiwilliger Anwesenheitsliste und Erinnerungsmails. Die Oberfläche gibt
-es auf Deutsch und Englisch. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
+es auf Deutsch und Englisch, dazu
+Französisch und Spanisch als Beta. Management-Überblick: [Featureübersicht](docs/FEATUREUEBERSICHT.md).
 
 ![Buchungsplan mit freien, teilweise und ganztägig belegten Schreibtischen](docs/bilder/buchungsplan.png)
 
@@ -34,7 +35,8 @@ Anwendung: **http://localhost:8080** – Erstanmeldung und Betrieb:
 siehe [docs/BETRIEB.md](docs/BETRIEB.md) (Startpasswort, Backup, HTTPS, Kerberos).
 
 Mit `APP_LANGUAGE=de` in der `.env` vor dem ersten Start ist Deutsch die Voreinstellung, sonst
-richtet sich die Sprache nach dem Browser.
+richtet sich die Sprache nach dem Browser. `TIMEZONE` legt die Zeitzone fest (Standard
+`Europe/Berlin`); jeder Standort kann eine eigene haben.
 
 Bei Erstinbetriebnahme werden zwei Beispiel-Gänge („Gang 1", „Gang 2") angelegt –
 je 14 Zimmer entlang des Flurs (7 gegenüber 7) mit 2 oder 4 links/rechts
@@ -73,7 +75,10 @@ im grafischen Editor der Administration.
   An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
   (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
 - **Kalender**: heute vorausgewählt (am Wochenende der Montag); gesetzliche Feiertage
-  sichtbar, je Bundesland oder einzeln wählbar, eigene freie Tage ergänzbar; Horizont standardmäßig 4 Wochen
+  von über 200 Ländern samt Regionen, je Standort einstellbar, für Deutschland auch einzeln wählbar;
+  eigene freie Tage ergänzbar; Horizont standardmäßig 4 Wochen
+- **Mehrere Standorte in verschiedenen Ländern**: je Standort Land, Region und Zeitzone; Buchungen
+  gelten immer in der Ortszeit des Standorts
 - **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
   Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**
   (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie

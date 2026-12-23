@@ -14,7 +14,8 @@ unter **Hilfe** abrufbar.
 - **Windows-Anmeldung (SSO)**: Falls die Schaltfläche angezeigt wird, werden Sie ohne
   Passworteingabe angemeldet (nur an Windows-Arbeitsplätzen in der Firmendomäne).
 
-Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch oder Englisch) wählen.
+Auf der Anmeldeseite können Sie auch die **Sprache** (Deutsch, Englisch, Französisch
+oder Spanisch) wählen.
 
 Oben rechts sehen Sie nach der Anmeldung Ihren Namen. Über **Abmelden** beenden Sie
 die Sitzung.
@@ -112,8 +113,10 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 ## 2b. Kalender & Feiertage
 
 - Vorausgewählt ist **heute**, am Wochenende der folgende Montag.
-- **Feiertage** werden unter dem Datumsfeld angezeigt (welche, legt Ihre Administration
-  fest) – gebucht werden kann trotzdem an jedem Tag.
+- **Feiertage** werden unter dem Datumsfeld angezeigt – welche, hängt vom Standort
+  des Bereichs ab. Gebucht werden kann trotzdem an jedem Tag.
+- **Standorte in anderen Zeitzonen:** Uhrzeiten gelten immer dort, wo der Schreibtisch steht. Geht die
+  Uhr dort anders als bei Ihnen, steht unter dem Datum ein Hinweis mit der Ortszeit.
 - Buchungen sind standardmäßig bis zu **4 Wochen** im Voraus möglich (Ihre
   Administration kann das ändern).
 - Tische mit violettem Hintergrund sind **feste Arbeitsplätze** – sie sind im Raumplan
@@ -136,7 +139,9 @@ gelöscht** – weiter zurück reicht kein Verlauf.
 Über Ihren Namen (oben rechts) erreichen Sie **Mein Profil**:
 
 - Ihre Kontodaten und Berechtigungen im Überblick.
-- **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch oder Englisch angezeigt wird. Die
+- **Sprache**: Wählen Sie, ob die Anwendung auf Deutsch, Englisch, Französisch oder
+  Spanisch angezeigt wird. Französisch und Spanisch sind noch nicht von Muttersprachlern geprüft (Beta);
+  Handbücher erscheinen dort auf Englisch. Die
   Sprache lässt sich auch auf der Anmeldeseite wählen.
 - **Passwort ändern** (nur lokale Konten): aktuelles Passwort eingeben, neues Passwort
   zweimal eingeben (mindestens 10 Zeichen, anders als das bisherige). AD-Passwörter verwaltet Ihre Windows-Anmeldung.

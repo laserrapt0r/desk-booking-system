@@ -7,7 +7,7 @@ services:
       POSTGRES_DB: deskbooking
       POSTGRES_USER: deskbooking
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?bitte in der Datei .env setzen (Vorlage .env.example)}
-      TZ: Europe/Berlin
+      TZ: ${TIMEZONE:-Europe/Berlin}
     volumes:
       # Persistenz: Datenbank liegt außerhalb des Containers unter ./data/db
       - ./data/db:/var/lib/postgresql/data
@@ -32,12 +32,13 @@ services:
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
       # Öffentliche Adresse für Links in E-Mails (Alternative: Einstellung app.base_url)
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-      # Sprache der Beispieldaten und Voreinstellung beim ersten Start (de | en); leer = Beispieldaten
+      # Sprache der Beispieldaten und Voreinstellung beim ersten Start (de | en | fr | es); leer = Beispieldaten
       # deutsch, Oberfläche nach dem Browser
       APP_LANGUAGE: ${APP_LANGUAGE:-}
       DATA_DIR: /data
       DOCS_DIR: /docs
-      TZ: Europe/Berlin
+      # Zeitzone der Installation; je Standort in der Administration abweichend einstellbar
+      TZ: ${TIMEZONE:-Europe/Berlin}
     volumes:
       # Persistenz: Uploads (Keytab, Zertifikate, Screenshots) und Anwendungs-Logs
       # liegen außerhalb des Containers unter ./data/app (inkl. ./data/app/logs)

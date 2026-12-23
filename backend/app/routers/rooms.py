@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import geometry, settings_service
+from .. import clock, geometry, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..i18n import tr
@@ -54,6 +54,8 @@ def list_rooms(db: Session = Depends(get_db), user: User = Depends(get_current_u
             "description": r.description,
             "location": location,
             "floor": floor,
+            "location_id": r.floor.location_id if r.floor else None,
+            "timezone": clock.zone_name(r),
             "layout": layout_or_default(r),
             "params": area_params[r.id],
             # Auch deaktivierte ("nicht buchbare") Tische mitliefern: Sie werden
@@ -75,7 +77,7 @@ def availability(
 ):
     """Buchungen aller Schreibtische für einen Tag (für Plan- und Listenansicht)."""
     cfg = settings_service.get_all(db)
-    validate_date_in_range(db, day, for_booking=False, cfg=cfg)
+    validate_date_in_range(db, day, for_booking=False, room=db.get(Room, room_id) if room_id else None, cfg=cfg)
     show_booker = bool(cfg["booking.show_booker"])
     is_admin = user.has_perm("admin.rooms")  # Buchungsverwaltung
 
@@ -93,11 +95,10 @@ def availability(
     if room_id is not None:
         q = q.where(Desk.room_id == room_id)
 
-    now = datetime.now()
     result: dict[int, list[dict]] = {}
     for b in db.scalars(q):
         mine = user.id in (b.user_id, b.booked_by_id)
-        can_cancel = (mine or is_admin) and b.end_at > now  # Beendetes bleibt, wie es war
+        can_cancel = (mine or is_admin) and b.end_at > clock.room_now(b.desk.room)  # Beendetes bleibt, wie es war
         label = None
         if show_booker or mine or is_admin:
             label = b.booked_for_label()
@@ -174,7 +175,8 @@ def free_rooms(
     """Liste freier Zimmer für einen Tag (optional Stundenfenster), filterbar nach
     Ausstattungsparametern von Schreibtischen und Bereichen (z. B. "Höhenverstellbar",
     "Anzahl Bildschirme=2")."""
-    validate_date_in_range(db, day, for_booking=False)
+    cfg = settings_service.get_all(db)
+    validate_date_in_range(db, day, for_booking=False, cfg=cfg)
     desk_filters, area_filters = _parse_filters(db, filters)
 
     if start_hour is not None and end_hour is not None and end_hour > start_hour:
@@ -200,6 +202,10 @@ def free_rooms(
 
     results = []
     for area in areas:
+        today = clock.room_now(area).date()  # Standorte haben nicht immer denselben Tag
+        if day > today + timedelta(days=cfg["booking.horizon_days"]) or (
+                day < today and not cfg["booking.history_enabled"]):
+            continue
         if area_filters and not _matches(area_params[area.id], area_filters):
             continue
         active_desks = [d for d in area.desks if d.is_active]

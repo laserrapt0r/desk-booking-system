@@ -11,13 +11,13 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from .. import config, geometry, holidays as holidays_mod, settings_service
+from .. import clock, config, geometry, holidays as holidays_mod, settings_service
 from ..db import get_db
 from ..deps import get_current_user
 from ..fields import Title
 from ..i18n import fmt_date, fmt_datetime, tr
-from ..models import BugReport, BugReportImage, FeatureRequest, FeatureVote, Presence, Room, User
-from ..services.booking_rules import PresenceShown, ensure_presence_consent, presence_audience, purge_stale_presence
+from ..models import Booking, BugReport, BugReportImage, FeatureRequest, FeatureVote, Location, Presence, Room, User
+from ..services.booking_rules import STATUS_ACTIVE, PresenceShown, ensure_presence_consent, presence_audience, purge_stale_presence
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -29,6 +29,7 @@ router = APIRouter(prefix="/api")
 def holidays(
     start: date = Query(default=None),
     end: date = Query(default=None),
+    location_id: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -37,8 +38,9 @@ def holidays(
     end = end or today.replace(month=12, day=31)
     if (end - start).days > 800:
         raise HTTPException(status_code=422, detail=tr("Zeitraum zu groß (max. 2 Jahre)."))
-    return holidays_mod.holidays_between(start, end, settings_service.get(db, "holidays.active"),
-                                         settings_service.get(db, "holidays.custom"))
+    location = db.get(Location, location_id) if location_id else None
+    return holidays_mod.holidays_between(start, end, settings_service.get_all(db),
+                                         location.country if location else "", location.region if location else "")
 
 
 # --- Anwesenheitsliste ---------------------------------------------------------
@@ -83,15 +85,35 @@ def presence_list(db: Session = Depends(get_db), user: User = Depends(get_curren
     }
 
 
-def _existing_room_numbers(db: Session) -> set[str]:
-    """Alle vergebenen Zimmer-Raumnummern der aktiven Bereiche."""
-    numbers: set[str] = set()
+def _existing_room_numbers(db: Session) -> dict[str, list[Room]]:
+    """Alle vergebenen Zimmer-Raumnummern der aktiven Bereiche mit ihren Bereichen."""
+    numbers: dict[str, list[Room]] = {}
     for area in db.scalars(select(Room).where(Room.is_active.is_(True))):
         for zimmer in geometry.room_rects(area.layout):
             number = (zimmer.get("room_number") or "").strip()
             if number:
-                numbers.add(number)
+                numbers.setdefault(number, []).append(area)
     return numbers
+
+
+def _presence_zone(db: Session, user: User, areas: list[Room], location_id: int | None) -> str:
+    """Zeitzone, deren Mitternacht den Eintrag beendet: die des angegebenen Raums, sonst der
+    heutigen Buchung, sonst des in der Oberfläche angezeigten Standorts."""
+    today = db.scalars(select(Booking).where(
+        Booking.user_id == user.id, Booking.status == STATUS_ACTIVE,
+        Booking.end_at > clock.booking_now(db, clock.midnight),
+        Booking.start_at < clock.booking_now(db, lambda now: clock.midnight(now) + timedelta(days=1)),
+    ).order_by(Booking.start_at))
+    likely = [clock.zone_name(booking.desk.room) for booking in today]
+    location = db.get(Location, location_id) if location_id else None
+    if location is not None:
+        likely.append(location.timezone or config.TIMEZONE)
+    if not areas:
+        used = {clock.zone_name(room) for room in db.scalars(select(Room).where(Room.is_active.is_(True)))}
+        return likely[0] if likely else used.pop() if len(used) == 1 else config.TIMEZONE
+    # Dieselbe Raumnummer in mehreren Zeitzonen: im Zweifel die, in der der Tag zuerst endet
+    zones = {clock.zone_name(area) for area in areas}
+    return next((zone for zone in likely if zone in zones), max(zones, key=lambda zone: clock.now_in(zone).time()))
 
 
 @router.get("/room-numbers")
@@ -103,6 +125,7 @@ def room_numbers(db: Session = Depends(get_db), user: User = Depends(get_current
 class PresencePayload(BaseModel):
     present: bool
     room_number: str = Field(default="", max_length=64)
+    location_id: int | None = None  # Standort des angezeigten Bereichs
     shown: PresenceShown | None = None  # Personenkreis, den die Seite angezeigt hat
 
 
@@ -119,15 +142,19 @@ def set_presence(
         ensure_presence_consent(db, payload.shown)
         room_number = payload.room_number.strip()
         # Nur existierende Raumnummern zulassen (leer = ohne Raumangabe)
-        if room_number and room_number not in _existing_room_numbers(db):
+        areas = _existing_room_numbers(db).get(room_number, []) if room_number else []
+        if room_number and not areas:
             raise HTTPException(
                 status_code=422,
                 detail=tr("Die Raumnummer '{number}' existiert nicht. Bitte wählen Sie eine vorhandene Raumnummer oder lassen Sie das Feld leer.", number=room_number),
             )
         # Atomar: parallele Klicks dürfen nicht an der Eindeutigkeit scheitern
+        zone = _presence_zone(db, user, areas, payload.location_id)
+        entry = {"room_number": room_number, "auto": False, "timezone": zone,
+                 "since": clock.midnight(clock.now_in(zone))}
         db.execute(
-            pg_insert(Presence).values(user_id=user.id, room_number=room_number, auto=False)
-            .on_conflict_do_update(index_elements=["user_id"], set_={"room_number": room_number, "auto": False})
+            pg_insert(Presence).values(user_id=user.id, **entry)
+            .on_conflict_do_update(index_elements=["user_id"], set_=entry)
         )
     else:
         db.execute(delete(Presence).where(Presence.user_id == user.id))

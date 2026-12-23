@@ -3,8 +3,6 @@ import io
 import json
 from datetime import date, timedelta
 
-from conftest import BASE
-
 
 def in_days(days: int) -> str:
     return (date.today() + timedelta(days=days)).isoformat()

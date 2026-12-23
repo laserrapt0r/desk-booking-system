@@ -1,13 +1,19 @@
-"""Gesetzliche Feiertage in Deutschland. Welche davon gelten, wählt die Administration
-aus (Einstellung `holidays.active`). Nur zur Anzeige im Buchungskalender – Buchungen
-sind an jedem Tag möglich."""
+"""Gesetzliche Feiertage. Nur zur Anzeige im Buchungskalender – Buchungen sind an jedem
+Tag möglich.
+
+Deutschland steht mit seinen Bundesländern in diesem Modul: Ist es das Land der Installation,
+wählt die Administration jeden Feiertag einzeln (Einstellung `holidays.active`). Alle anderen
+Länder liefert die Bibliothek `holidays` nach Land und Region."""
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
+import holidays as library
+
 from .fields import check_single_line
-from .i18n import tr
+from .i18n import current_language, tr
 
 STATES = {
     "BW": "Baden-Württemberg",  # tr
@@ -173,8 +179,65 @@ def _in_year(day: date, year: int, no_leap_day: date) -> date:
         return no_leap_day
 
 
-def holidays_between(start: date, end: date, active: dict[str, bool], custom: list[dict]) -> list[dict]:
-    days = [(h.day(year), tr(h.name)) for year in range(start.year, end.year + 1)
-            for key, h in HOLIDAYS.items() if active.get(key)]
+GERMANY = "DE"
+COUNTRIES = tuple(sorted(library.list_supported_countries(include_aliases=False)))
+# Einträge der Bibliothek, die nur Schulferien unterscheiden
+_SCHOOL_ZONES = {("FR", "Zone A"), ("FR", "Zone B"), ("FR", "Zone C")}
+LIBRARY_YEARS = range(1950, 2101)
+
+
+def regions(country: str) -> dict[str, str]:
+    """Regionen eines Landes mit eigenen Feiertagen: Kürzel -> Name."""
+    if country == GERMANY:
+        return {key: tr(name) for key, name in STATES.items()}
+    if country not in COUNTRIES:
+        return {}
+    calendar = getattr(library, country)
+    names = calendar.get_subdivision_aliases()
+    # Aliase sind Namen und Kurzformen gemischt: der erste längere, sonst der längste („Uri“)
+    return {code: next((name for name in names.get(code, []) if len(name) > 3), max(names.get(code, []), key=len, default=code))
+            for code in calendar.subdivisions if (country, code) not in _SCHOOL_ZONES}
+
+
+def check_region(country: str, region: str) -> None:
+    """ValueError, wenn es Land oder Region nicht gibt (leer = keine Angabe)."""
+    if country and country not in COUNTRIES:
+        raise ValueError(tr("Unbekanntes Land: {country}", country=country))
+    if region and region not in regions(country):
+        raise ValueError(tr("Unbekannte Region: {region}", region=region))
+
+
+@lru_cache(maxsize=512)
+def _library_days(country: str, region: str, year: int, language: str) -> tuple[tuple[date, str], ...]:
+    """Feiertage eines Jahres; Namen in der Sprache der Oberfläche, sonst englisch, sonst landesüblich."""
+    if year not in LIBRARY_YEARS or country not in COUNTRIES:
+        return ()
+    calendar = getattr(library, country)
+    offered = calendar.supported_languages
+    chosen = next((o for wanted in (language, "en") for o in offered if o.split("_")[0] == wanted), None)
+    found = calendar(subdiv=region if region in calendar.subdivisions else None, years=year, expand=False, language=chosen)
+    return tuple((day, name) for day in found if day.year == year for name in found.get_list(day))
+
+
+def _public_days(country: str, region: str, year: int) -> list[tuple[date, str]]:
+    if country == GERMANY:
+        return [(h.day(year), tr(h.name)) for h in HOLIDAYS.values() if h.nationwide or region in h.states]
+    return list(_library_days(country, region, year, current_language()))
+
+
+def holidays_between(start: date, end: date, cfg: dict[str, Any], country: str = "", region: str = "") -> list[dict]:
+    """Feiertage eines Standorts; ohne eigenes Land gilt die Auswahl der Einstellungen."""
+    if not country:
+        country, region = cfg["holidays.country"], cfg["holidays.region"]
+        chosen = cfg["holidays.active"] if country == GERMANY else None
+    else:
+        chosen = None
+    days = []
+    for year in range(start.year, end.year + 1):
+        if chosen is not None:
+            days += [(h.day(year), tr(h.name)) for key, h in HOLIDAYS.items() if chosen.get(key)]
+        else:
+            days += _public_days(country, region, year)
+    custom = cfg["holidays.custom"]
     days += [(day, entry["name"]) for entry in custom for day in _custom_days(entry, start, end)]
     return [{"date": day.isoformat(), "name": name} for day, name in sorted(set(days)) if start <= day <= end]

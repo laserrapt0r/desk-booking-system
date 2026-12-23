@@ -96,6 +96,19 @@ Adresse, Standardname „Standort") enthalten **Stockwerke** (frei benennbar, St
 Gangs zu einem Stockwerk und seine Reihenfolge legen Sie unter *Bereiche* fest; die
 Buchungsseite sortiert die Bereiche entsprechend (Standort · Stockwerk – Gang).
 
+Je Standort lassen sich außerdem einstellen:
+- **Land** und **Region**: Sie bestimmen, welche gesetzlichen Feiertage beim Buchen erscheinen. Ohne
+  Angabe gilt die Auswahl unter *Buchung & System*. Kommunale Feiertage und solche, die nur in Teilen
+  einer Region gelten, können fehlen; tragen Sie sie bei Bedarf als eigene Feiertage ein.
+- **Zeitzone**: Sie wird passend zum Land vorgeschlagen; bei Ländern mit mehreren Zeitzonen prüfen Sie
+  den Vorschlag bitte. Ohne Angabe gilt die Zeitzone der Installation (`TIMEZONE`, siehe Betriebshandbuch).
+
+Buchungen gelten immer in der **Ortszeit des Standorts** und werden für niemanden umgerechnet. Auch
+„heute“, der Buchungshorizont, Erinnerungsmails und das tägliche Leeren der Anwesenheitsliste richten
+sich danach. Ändern Sie die Zeitzone oder ordnen Sie einen Bereich einem anderen Standort zu, behalten
+vorhandene Buchungen ihre Uhrzeit: 8:00 Uhr bleibt 8:00 Uhr. Das buchbare Zeitfenster (z. B. 6 bis
+20 Uhr) ist für alle Standorte gleich.
+
 ## 4. Gänge/Bereiche & grafischer Editor
 
 Unter **Bereiche** verwalten Sie die buchbaren Bereiche (typisch: ein **Gang** mit Zimmern):
@@ -410,14 +423,17 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   Einträge und die automatische Anzeige bei Buchungen gelöscht. Sehen nur Vorgesetzte die
   Liste, wirkt sie leicht wie eine Kontrolle – im Zweifel vorher mit Datenschutz und
   Personalvertretung abstimmen.
-- **Feiertage:** Alle gesetzlichen Feiertage in Deutschland, voreingestellt sind die
-  bundesweiten. Die Auswahl eines **Bundeslands** setzt die passenden Häkchen, danach lässt sich
-  jeder Feiertag einzeln ändern (etwa bei Standorten in mehreren Ländern). Feiertage, die nur in
+- **Feiertage:** Das **Land** hier gilt für alle Standorte ohne eigene Angabe. Bei Deutschland stehen alle
+  gesetzlichen Feiertage zur Wahl, voreingestellt sind die bundesweiten; bei anderen Ländern
+  wählen Sie nur die Region. Die Auswahl eines **Bundeslands** setzt die passenden Häkchen, danach lässt sich
+  jeder Feiertag einzeln ändern. Feiertage, die nur in
   Teilen eines Landes gelten, nennt die Seite zum Selbstanhaken. Sie erscheinen beim Buchen als
   Hinweis und sperren keine Buchung. Unter **Eigene Feiertage und freie Tage** lassen sich
   weitere Tage oder Zeiträume mit eigenem Namen eintragen, auf Wunsch jährlich wiederkehrend –
-  etwa Betriebsferien oder Feiertage eines Standorts im Ausland.
-- **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch* oder *English*. Gilt für alle, die
+  etwa Betriebsferien. Sie gelten an allen Standorten; nennen Sie im Namen den Ort, wenn nur einer
+  gemeint ist.
+- **Sprache** (Karte „Allgemein"): *Nach dem Browser*, *Deutsch*, *English*,
+  *Français* oder *Español*. Französisch und Spanisch sind noch nicht von Muttersprachlern geprüft (Beta). Gilt für alle, die
   in ihrem Profil keine eigene Sprache gewählt haben, und für E-Mails an sie (bei *Nach dem
   Browser* sind E-Mails deutsch). Bereits geöffnete Browser anderer Personen übernehmen eine
   Änderung nach dem Abmelden oder dem nächsten Browserstart. Mitgelieferte Rollen und Merkmale erscheinen übersetzt; selbst

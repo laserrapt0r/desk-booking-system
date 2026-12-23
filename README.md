@@ -6,7 +6,7 @@
 staff book their desk on an interactive floor plan, and administrators draw the floor plans in a
 graphical editor. It runs on your own server with Docker Compose and offers sign-in via Active
 Directory (LDAP, Kerberos SSO) or local accounts, roles and permissions, a voluntary presence
-list and reminder emails. The user interface is available in German and English. Management
+list and reminder emails. The user interface is available in German and English, with French and Spanish as beta versions. Management
 summary: [feature overview](docs/en/FEATURES.md).
 
 ![Floor plan with desks that are available, partly booked and booked all day](docs/bilder/floor-plan.png)
@@ -34,8 +34,8 @@ Application: **http://localhost:8080** – for the first sign-in and day-to-day 
 [docs/en/OPERATIONS.md](docs/en/OPERATIONS.md) (initial password, backup, HTTPS, Kerberos).
 
 Set `APP_LANGUAGE=en` in `.env` before the first start to get English sample data and English as
-the default language; without it, the sample data is in German. The time zone is currently fixed
-to `Europe/Berlin`.
+the default language; without it, the sample data is in German. `TIMEZONE` sets the time zone
+(default `Europe/Berlin`); each site can have its own.
 
 On first start, two sample corridors are created – each with 14 rooms along the corridor
 (7 facing 7) and 2 or 4 desks per room facing each other on the left and right (without lockers
@@ -71,8 +71,11 @@ by default). You can change them in the graphical editor under *Administration*.
 - **Home page**: today's reservations with a release option; **presence list** for marking
   yourself as in the office or not (optionally with room number); optional automatic presence
   per booking (off by default, time selectable, reset at the end of the day – no history)
-- **Calendar**: today is preselected (Monday at weekends); German public holidays are shown,
-  selectable by federal state or individually, and you can add your own days off; booking horizon of 4 weeks by default
+- **Calendar**: today is preselected (Monday at weekends); public holidays for more than
+  200 countries and their regions, set per site; for Germany also selectable individually; you can
+  add your own days off; booking horizon of 4 weeks by default
+- **Several sites in different countries**: each site has its own country, region and time zone;
+  bookings always use the site's local time
 - **Building structure**: sites (with address) → sortable floors → sortable corridors; meeting
   tables (bookable or not), projectors per room, **assigned desks** (permanently allocated to
   local/AD users), servers/copiers/stationery cupboards and fire extinguisher/defibrillator/

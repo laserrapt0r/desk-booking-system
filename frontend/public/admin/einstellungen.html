@@ -30,6 +30,8 @@
               <option value="auto">Nach dem Browser</option>
               <option value="de" data-no-i18n>Deutsch</option>
               <option value="en" data-no-i18n>English</option>
+              <option value="fr" data-no-i18n>Français (bêta)</option>
+              <option value="es" data-no-i18n>Español (beta)</option>
             </select>
             <p class="hint" id="app-language-hint">Voreinstellung für alle, die in ihrem Profil keine eigene Sprache
               gewählt haben; gilt auch für E-Mails (bei „Nach dem Browser“ sind diese deutsch).</p>
@@ -108,7 +110,18 @@
       <div class="card">
         <h2>Feiertage</h2>
         <p class="hint">Ausgewählte Feiertage erscheinen beim Buchen als Hinweis unter dem Datum. Gebucht werden
-          kann trotzdem an jedem Tag.</p>
+          kann trotzdem an jedem Tag. Standorte mit eigenem Land (Administration, Standorte) zeigen
+          stattdessen dessen gesetzliche Feiertage.</p>
+        <div class="field">
+          <label for="holiday-country">Land</label>
+          <select id="holiday-country" data-key="holidays.country"></select>
+        </div>
+        <div class="field" id="holiday-region-field" hidden>
+          <label for="holiday-region">Region</label>
+          <select id="holiday-region"></select>
+          <input type="hidden" id="holiday-region-value" data-key="holidays.region">
+        </div>
+        <div id="holidays-germany">
         <div class="field">
           <label for="holiday-state">Auswahl für ein Bundesland übernehmen</label>
           <select id="holiday-state" aria-describedby="holiday-state-hint">
@@ -125,10 +138,11 @@
           <legend>Nur in einzelnen Ländern oder Orten</legend>
           <div class="grid cols-3" id="holidays-regional"></div>
         </fieldset>
+        </div>
         <fieldset>
           <legend>Eigene Feiertage und freie Tage</legend>
           <p class="hint">Zum Beispiel Heiligabend, Brückentage oder Betriebsferien. „Bis“ nur bei mehreren Tagen
-            ausfüllen; Jährliches wiederholt sich ab dem eingetragenen Jahr am selben Datum.</p>
+            ausfüllen; Jährliches wiederholt sich ab dem eingetragenen Jahr am selben Datum. Gilt an allen Standorten.</p>
           <input type="hidden" id="holidays-custom" data-key="holidays.custom" data-json>
           <div id="holidays-custom-rows"></div>
           <button type="button" id="holiday-add" class="secondary small">Feiertag hinzufügen</button>

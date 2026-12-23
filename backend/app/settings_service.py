@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
-from .holidays import DEFAULT_ACTIVE, check_custom
+from .holidays import DEFAULT_ACTIVE, GERMANY, check_custom, check_region
 from .i18n import LANGUAGES, tr
 from .locks import SETTINGS, advisory_lock
 from .models import Setting
@@ -21,7 +21,7 @@ LDAP_ACTIVE_PERSON = ("(!(objectClass=computer))"
 DEFAULTS: dict[str, Any] = {
     # Allgemein
     "app.name": "Shared-Desk-Buchung",   # Anzeigename der Anwendung
-    "app.language": "auto",              # auto (nach dem Browser) | de | en
+    "app.language": "auto",              # auto (nach dem Browser) | de | en | fr | es
     # Öffentliche Basis-URL (z. B. https://buchung.firma.de) für Links in E-Mails
     # (Passwort-Reset). Leer = Umgebungsvariable PUBLIC_BASE_URL als Fallback.
     "app.base_url": "",
@@ -35,7 +35,10 @@ DEFAULTS: dict[str, Any] = {
     "booking.limit_self_per_day": 1,     # Tageslimit eigene Buchungen (0 = unbegrenzt)
     "booking.limit_others_per_day": 6,   # Tageslimit Buchungen für andere, intern+extern (0 = unbegrenzt)
     "booking.history_enabled": False,    # Blick in die Vergangenheit
-    # Im Kalender angezeigte Feiertage ({"schlüssel": bool}, Katalog: holidays.py)
+    # Land und Region der Feiertage für Standorte ohne eigene Angabe
+    "holidays.country": GERMANY,
+    "holidays.region": "",
+    # Deutschland: einzeln gewählte Feiertage ({"schlüssel": bool}, Katalog: holidays.py)
     "holidays.active": DEFAULT_ACTIVE,
     # Eigene Feiertage und freie Tage: [{"name", "start", "end", "yearly"}]
     "holidays.custom": [],
@@ -415,6 +418,11 @@ def check_consistency(values: dict[str, Any], changed: set[str] | None = None) -
     keys = {"booking.day_start", "booking.day_end"}
     if (changed is None or changed & keys) and values["booking.day_start"] >= values["booking.day_end"]:
         raise ValueError(tr("Der Buchungsbeginn (booking.day_start) muss vor dem Ende (booking.day_end) liegen"))
+    keys = {"holidays.country", "holidays.region"}
+    if changed is None or changed & keys:
+        if not values["holidays.country"]:
+            raise ValueError(tr("Unbekanntes Land: {country}", country="–"))
+        check_region(values["holidays.country"], values["holidays.region"])
     keys = {"booking.allow_daily", "booking.allow_hourly"}
     if (changed is None or changed & keys) and not any(values[k] for k in keys):
         raise ValueError(tr("Tages- und Stundenbuchung können nicht beide abgeschaltet sein – sonst ist keine Buchung mehr möglich"))

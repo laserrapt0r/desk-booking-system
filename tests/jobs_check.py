@@ -5,7 +5,8 @@ import json
 import os
 import smtplib
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, "/srv")
 
@@ -13,11 +14,11 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import create_engine, delete, inspect, select, text  # noqa: E402
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError  # noqa: E402
 
-from app import config, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
+from app import clock, config, mailer, main as app_main, migrations, notzugang, scheduler, security, settings_service  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
-from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Presence, Role, Room, Setting, User  # noqa: E402
-from app.routers import bookings as bookings_router, rooms as rooms_router  # noqa: E402
-from app.routers.admin import users as users_router  # noqa: E402
+from app.models import AdGroupMapping, Booking, BugReport, BugReportImage, Desk, Location, Presence, Role, Room, Setting, User  # noqa: E402
+from app.routers import bookings as bookings_router, extras as extras_router, rooms as rooms_router  # noqa: E402
+from app.routers.admin import dashboard, users as users_router  # noqa: E402
 from app.routers.admin.feedback import delete_bugreport  # noqa: E402
 from app.routers.admin.users import _rename_ad_role  # noqa: E402
 from app.services import authz, layout, users as user_service  # noqa: E402
@@ -26,7 +27,7 @@ from app.services.booking_rules import cancel_booking, cancel_future_bookings  #
 
 DAY = timedelta(days=1)
 TODAY = datetime.combine(date.today(), time.min)
-RealDatetime, RealDate = datetime, date
+RealDatetime = datetime
 
 
 def set_clock(moment: datetime) -> None:
@@ -35,15 +36,8 @@ def set_clock(moment: datetime) -> None:
         def now(cls, tz=None):
             return moment
 
-    class FakeDate(RealDate):
-        @classmethod
-        def today(cls):
-            return moment.date()
-
-    from app import models
-    from app.services import booking_rules
-    for module in (scheduler, booking_rules, models):
-        module.datetime, module.date = FakeDatetime, FakeDate
+    scheduler.datetime = FakeDatetime
+    clock.utcnow = lambda: moment.astimezone(UTC)
 
 
 def book(db, desk, user, start, end, **kw) -> Booking:
@@ -177,7 +171,7 @@ def check_presence_only_for_self(db, desk, user) -> None:
     reset(db)
     for days, name in ((1, user.username), (2, None)):
         booking = create_booking(db, BookingPayload(
-            desk_id=desk.id, date=RealDate.today() + days * DAY, for_username=name, auto_presence=True), admin)
+            desk_id=desk.id, date=date.today() + days * DAY, for_username=name, auto_presence=True), admin)
         assert booking.auto_presence is (name is None), name
     db.rollback()
 
@@ -317,6 +311,112 @@ def check_presence_during_cancel(db, desk, user, day) -> None:
     set_clock(day - timedelta(hours=2))
 
 
+def check_time_zones(db, area, desk, user, day) -> None:
+    """Maßgeblich ist die Uhr am Standort: heute, vorbei, Anwesenheit, Erinnerung, Kennzahlen."""
+    def at(zone: str, moment: datetime) -> None:
+        set_clock(moment.replace(tzinfo=ZoneInfo(zone)).astimezone().replace(tzinfo=None))
+
+    def refused(action) -> str:
+        try:
+            action()
+        except HTTPException as exc:
+            db.rollback()
+            return str(exc.detail)
+        raise AssertionError("nicht abgelehnt")
+
+    def booking(moment: datetime, **kw) -> BookingPayload:
+        return BookingPayload(desk_id=desk.id, date=moment.date(), **kw)
+
+    location = area.floor.location
+    other = Location(name="Nebenan", timezone="America/New_York")
+    db.add(other)
+    db.commit()
+    # Tag mit Zeitumstellung in Berlin, aber nicht in Auckland oder Los Angeles
+    summer = datetime(day.year + 1, 3, 31)
+    summer -= timedelta(days=(summer.weekday() + 1) % 7)
+    for zone in ("Pacific/Auckland", "America/Los_Angeles", "Europe/Berlin", "Asia/Kolkata"):
+        for local in (day, summer):
+            reset(db)
+            location.timezone = zone
+            db.commit()
+            # 0:30 Uhr vor Ort: gestern ist vorbei, heute noch buchbar
+            at(zone, local + timedelta(minutes=30))
+            assert refused(lambda: create_booking(db, booking(local - DAY), user)), zone
+            today = create_booking(db, booking(local, auto_presence=True, auto_presence_hour=9), user)
+            db.commit()
+            assert dashboard.stats(db, user)["bookings_today"] == 1, zone
+            assert [b["can_cancel"] for b in bookings_router.my_bookings(False, db, user)["bookings"]] == [True]
+            # Anwesenheit ab 9 Uhr Ortszeit bis Mitternacht vor Ort
+            for hours, expected in ((8.99, {}), (9, {user.id: "G1.02"}), (23.99, {user.id: "G1.02"}), (24, {})):
+                at(zone, local + timedelta(hours=hours))
+                scheduler.process_auto_presence()
+                assert shown(db) == expected, (zone, local, hours, shown(db))
+            db.expire_all()
+            assert today.auto_presence is False
+            assert bookings_router.my_bookings(False, db, user)["bookings"] == []
+            assert refused(lambda: bookings_router.cancel_booking(today.id, db, user))
+            assert cancel_future_bookings(db, desk_id=desk.id) == 0
+            assert dashboard.stats(db, user)["bookings_today"] == 0
+            # Selbst eingetragen: Raum bzw. heutige Buchung bestimmen die Zeitzone
+            for number in ("G1.02", ""):
+                reset(db)
+                book(db, desk, user, local, local + DAY)
+                at(zone, local + timedelta(hours=1))
+                extras_router.set_presence(extras_router.PresencePayload(present=True, room_number=number), db, user)
+                db.commit()
+                at(zone, local + timedelta(hours=23.9))
+                assert extras_router.presence_list(db, user)["me"]["present"], (zone, number)
+                at(zone, local + DAY)
+                assert not extras_router.presence_list(db, user)["me"]["present"], (zone, number)
+                db.commit()
+            # Stundenbuchung und Erinnerung 24 Stunden vor 8 Uhr Ortszeit
+            reset(db)
+            start = local + 2 * DAY + timedelta(hours=8)
+            hourly = book(db, desk, user, start, start + timedelta(hours=1))
+            sent = []
+            mailer.send_mail = lambda _db, _to, _subject, body, **_kw: sent.append(body)
+            for before, count in ((24.1, 0), (23.9, 1)):
+                at(zone, start - timedelta(hours=before))
+                scheduler.process_reminders()
+                assert len(sent) == count, (zone, before)
+            assert ("(Ortszeit " in sent[0]) == (zone != config.TIMEZONE), sent
+            at(zone, start + timedelta(minutes=59))
+            db.expire_all()
+            with SessionLocal() as second:
+                bookings_router.cancel_booking(hourly.id, second, second.get(User, user.id))
+            at(zone, start + timedelta(hours=1))
+            assert refused(lambda: bookings_router.cancel_booking(hourly.id, db, user))
+            assert refused(lambda: create_booking(db, booking(start, full_day=False, start_hour=8, end_hour=9), user))
+    # Nur eine Zeitzone: einfacher Wert statt Unterabfrage je Buchung
+    location.timezone = config.TIMEZONE
+    db.delete(db.get(Location, other.id))
+    db.commit()
+    assert isinstance(clock.booking_now(db), datetime)
+    # Anwesenheit ohne Raum und Buchung: der angezeigte Standort zählt; eine beendete Buchung geht vor
+    reset(db)
+    far = Location(name="Fern", timezone="Pacific/Auckland")
+    db.add(far)
+    db.commit()
+    far_id = far.id
+    at("Pacific/Auckland", day + timedelta(hours=15))
+    present = extras_router.PresencePayload(present=True, location_id=far_id)
+    extras_router.set_presence(present, db, user)
+    assert db.scalar(select(Presence.timezone)) == "Pacific/Auckland"
+    at(config.TIMEZONE, day + timedelta(hours=15))
+    book(db, desk, user, day + timedelta(hours=8), day + timedelta(hours=9))
+    extras_router.set_presence(present, db, user)
+    assert db.scalar(select(Presence.timezone)) == config.TIMEZONE
+    reset(db)
+    db.delete(db.get(Location, far_id))
+    # Unbekannte Zeitzone im Bestand: die der Installation statt eines Fehlers
+    location.timezone = "Mars/Olympus"
+    db.commit()
+    assert clock.zone_name(area) == "Mars/Olympus" and clock.room_now(area) == clock.now_in(config.TIMEZONE)
+    location.timezone = ""
+    db.commit()
+    set_clock(day - timedelta(hours=2))
+
+
 def check_bugreport_folder(db, user) -> None:
     report = BugReport(user_id=user.id, title="Ordner")
     db.add(report)
@@ -421,8 +521,7 @@ def main() -> None:
 
         # Tagesende: Liste leer, keine Spur an der Buchung; künftige bleiben unberührt
         future = book(db, desk, user, day + DAY, day + 2 * DAY, auto_presence=True, auto_presence_hour=7)
-        set_clock(day + timedelta(hours=23, minutes=59))
-        scheduler.cleanup_presence()
+        set_clock(day + DAY)
         scheduler.process_auto_presence()
         assert shown(db) == {}
         flags = {b.id: (b.auto_presence, b.auto_presence_hour, b.auto_presence_done)
@@ -470,6 +569,9 @@ def main() -> None:
         check_reminder_reload(db, desk, other_desk, user, day)
         check_reminder_failures(db, desk, other_desk, user, day)
         check_presence_during_cancel(db, desk, user, day)
+
+        check_time_zones(db, area, desk, user, day)
+        set_clock(RealDatetime.now())
 
         # Beendete Buchungen: nicht stornierbar
         reset(db)

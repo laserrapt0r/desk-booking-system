@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import geometry
+from . import clock, geometry
 from .fields import ImportName, SingleLine, SortOrder
 from .i18n import SOURCE, default_language, tr, use_language
 from .locks import ROOM_IMPORT, advisory_lock
@@ -177,10 +177,19 @@ class ExportRoom(BaseModel):
     params: dict[str, str] = Field(default={}, max_length=MAX_PARAMS)
 
 
+class ExportLocation(BaseModel):
+    name: ImportName
+    address: str = Field(default="", max_length=1000)
+    country: str = Field(default="", max_length=2)
+    region: str = Field(default="", max_length=32)
+    timezone: str = Field(default="", max_length=64)
+
+
 class ExportFile(BaseModel):
     format: str
     version: int
     parameters: list[ExportParameter] = Field(default=[], max_length=MAX_PARAMS)
+    locations: list[ExportLocation] = Field(default=[], max_length=MAX_ROOMS)
     rooms: list[ExportRoom] = Field(default=[], max_length=MAX_ROOMS)
 
 
@@ -197,6 +206,11 @@ def export_rooms(db: Session) -> dict:
     parameters = [
         ExportParameter(name=d.name, applies_to=d.applies_to, value_type=d.value_type).model_dump()
         for d in db.scalars(select(ParameterDefinition).order_by(ParameterDefinition.name))
+    ]
+    locations = [
+        ExportLocation.model_construct(name=loc.name, address=loc.address, country=loc.country,
+                                       region=loc.region, timezone=loc.timezone).model_dump()
+        for loc in db.scalars(select(Location).order_by(Location.sort_order, Location.name))
     ]
     all_rooms = db.scalars(select(Room).order_by(Room.room_number)).all()
     desk_values = params_for_desks(db, [d.id for r in all_rooms for d in r.desks])
@@ -227,7 +241,8 @@ def export_rooms(db: Session) -> dict:
             "desks": desks,
             "params": room_values[room.id],
         })
-    return {"format": FORMAT_ID, "version": FORMAT_VERSION, "parameters": parameters, "rooms": rooms}
+    return {"format": FORMAT_ID, "version": FORMAT_VERSION, "parameters": parameters,
+            "locations": locations, "rooms": rooms}
 
 
 class ImportError_(Exception):
@@ -273,8 +288,10 @@ def _find_assignees(db: Session, rooms: list[ExportRoom]) -> dict[str, User]:
     return found
 
 
-def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Floor:
-    """Leerer Name: Vorgabe in der Sprache der Installation – vorhandene deutsch benannte
+def _get_or_create_floor(db: Session, location_name: str, floor_name: str,
+                         details: dict[str, ExportLocation]) -> Floor:
+    """Neue Standorte erhalten Adresse, Land und Zeitzone aus `details`; vorhandene bleiben,
+    wie sie sind. Leerer Name: Vorgabe in der Sprache der Installation – vorhandene deutsch benannte
     (vor einem Sprachwechsel angelegt) werden weiterverwendet."""
     with use_language(default_language(db) or SOURCE):
         default_location, default_floor = tr("Standort"), tr("Stockwerk")
@@ -283,7 +300,13 @@ def _get_or_create_floor(db: Session, location_name: str, floor_name: str) -> Fl
         location = db.scalar(select(Location).where(Location.name == "Standort"))
     location_name, wanted_floor = location_name or default_location, floor_name or default_floor
     if location is None:
-        location = Location(name=location_name)
+        known = details.get(location_name)
+        if known:
+            try:
+                clock.check_place(known.country, known.region, known.timezone)
+            except ValueError as exc:
+                raise ImportError_(tr("Standort '{location}': {error}", location=location_name, error=exc)) from exc
+        location = Location(**known.model_dump()) if known else Location(name=location_name)
         db.add(location)
         db.flush()
     floor = db.scalar(
@@ -349,6 +372,7 @@ def import_rooms(db: Session, data: dict) -> dict:
     # Parallele Importe nacheinander: Standorte und Stockwerke werden per Name
     # gesucht und sonst angelegt – ohne Eindeutigkeit in der Datenbank
     advisory_lock(db, ROOM_IMPORT)
+    locations = {loc.name: loc for loc in parsed.locations}
     warnings = _placement_warnings(parsed.rooms)
     # Vor dem Sperren der Tische: das Nachschlagen im AD kann dauern
     assignees = _find_assignees(db, parsed.rooms)
@@ -396,7 +420,7 @@ def import_rooms(db: Session, data: dict) -> dict:
         room.revision = (room.revision or 0) + 1  # offene Editoren erkennen den neuen Stand
         room.draft = None  # Import ersetzt den Stand – ein alter Entwurf passt nicht mehr
         if r.location or r.floor:
-            room.floor_id = _get_or_create_floor(db, r.location or "", r.floor or "").id
+            room.floor_id = _get_or_create_floor(db, r.location or "", r.floor or "", locations).id
         db.flush()
 
         imported_names = {d.name for d in r.desks}

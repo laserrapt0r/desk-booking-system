@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
@@ -110,6 +110,11 @@ class Location(Base):
     name: Mapped[str] = mapped_column(String(255), default="Standort")
     address: Mapped[str] = mapped_column(Text, default="")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    # Land und Region bestimmen die angezeigten Feiertage, die Zeitzone „jetzt“ und „heute“;
+    # leer = wie in den Einstellungen bzw. Zeitzone der Installation
+    country: Mapped[str] = mapped_column(String(2), default="", server_default="")
+    region: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    timezone: Mapped[str] = mapped_column(String(64), default="", server_default="")
 
     floors: Mapped[list["Floor"]] = relationship(
         back_populates="location", cascade="all, delete-orphan", lazy="selectin",
@@ -276,10 +281,6 @@ class LoginFailure(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
 
 
-def _today_midnight() -> datetime:
-    return datetime.combine(date.today(), time.min)
-
-
 class Presence(Base):
     """Anwesenheitsliste – bewusst OHNE Verlauf: je Benutzer existiert höchstens
     eine Zeile mit dem aktuellen Zustand; beim Ausbuchen bzw. am Tagesende wird
@@ -292,7 +293,9 @@ class Presence(Base):
     room_number: Mapped[str] = mapped_column(String(64), default="")
     # Nur der TAG (0:00 Uhr) für die tägliche Leerung – der Zeitpunkt der
     # Anwesenheit wird bewusst nicht erfasst (Anforderung V3-01)
-    since: Mapped[datetime] = mapped_column(DateTime, default=_today_midnight)
+    since: Mapped[datetime] = mapped_column(DateTime)
+    # Zeitzone, deren Mitternacht den Eintrag löscht (leer = die der Installation)
+    timezone: Mapped[str] = mapped_column(String(64), default="", server_default="")
     auto: Mapped[bool] = mapped_column(Boolean, default=False)
 
     user: Mapped["User"] = relationship(lazy="joined")

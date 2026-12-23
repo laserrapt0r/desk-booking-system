@@ -81,7 +81,7 @@ def language(request: Request, response: Response, db: Session = Depends(get_db)
 
 
 class LanguagePayload(BaseModel):
-    language: Literal["", "de", "en"]
+    language: Literal["", "de", "en", "fr", "es"]
 
 
 @router.put("/api/me/language")
@@ -120,6 +120,7 @@ def _user_payload(db: Session, user: User, csrf: str) -> dict:
             "day_end": cfg["booking.day_end"],
             "show_booker": cfg["booking.show_booker"],
             "history_enabled": cfg["booking.history_enabled"],
+            "timezone": config.TIMEZONE,
             "presence_visibility": cfg["presence.visibility"],
             # Mouseover-Defaults je Objekttyp für den Buchungsplan
             "object_hover": cfg["editor.object_hover"],
