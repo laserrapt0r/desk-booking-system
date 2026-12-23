@@ -110,9 +110,8 @@ Option ist aus Datenschutzgründen **standardmäßig ausgeschaltet**.
 ## 2b. Kalender & Feiertage
 
 - Vorausgewählt ist **heute**, am Wochenende der folgende Montag.
-- **Feiertage** (bundesweit und Bayern, inkl. Mariä Himmelfahrt und Augsburger
-  Friedensfest) werden unter dem Datumsfeld angezeigt – gebucht werden kann trotzdem
-  an jedem Tag.
+- **Feiertage** werden unter dem Datumsfeld angezeigt (welche, legt Ihre Administration
+  fest) – gebucht werden kann trotzdem an jedem Tag.
 - Buchungen sind standardmäßig bis zu **4 Wochen** im Voraus möglich (Ihre
   Administration kann das ändern).
 - Tische mit violettem Hintergrund sind **feste Arbeitsplätze** – sie sind im Raumplan

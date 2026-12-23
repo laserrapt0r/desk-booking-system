@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ... import config, kerberos_auth, ldap_auth, mailer, settings_service
+from ... import config, holidays, kerberos_auth, ldap_auth, mailer, settings_service
 from ...db import get_db
 from ...deps import require_full_admin, require_perms
 from ...fields import Name, parse_json_file
@@ -118,6 +118,12 @@ def _store_settings(db: Session, actor: User, updates: dict[str, Any]) -> None:
     if (ldap_auth.is_configured(before) and not ldap_auth.is_configured(after)) or (
             directory_login_possible(before) and not directory_login_possible(after)):
         ensure_local_full_admin(db)
+
+
+@router.get("/holidays")
+def holiday_catalog(_: User = Depends(require_perms("admin.settings"))):
+    """Auswahl für die Einstellung holidays.active."""
+    return holidays.catalog()
 
 
 @router.put("/settings")

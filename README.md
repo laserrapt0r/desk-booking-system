@@ -71,8 +71,8 @@ im grafischen Editor der Administration.
 - **Startseite**: heutige Reservierungen mit Freigabe; **Anwesenheitsliste** mit
   An-/Abwesend-Buchung (optional Raumnummer); optionale Auto-Anwesenheit je Buchung
   (Default aus, Uhrzeit wählbar, Reset am Tagesende – kein Verlauf)
-- **Kalender**: heute vorausgewählt (am Wochenende der Montag); Feiertage (bundesweit + Bayern inkl.
-  Mariä Himmelfahrt, Augsburger Friedensfest) sichtbar; Horizont standardmäßig 4 Wochen
+- **Kalender**: heute vorausgewählt (am Wochenende der Montag); gesetzliche Feiertage
+  sichtbar, je Bundesland oder einzeln wählbar; Horizont standardmäßig 4 Wochen
 - **Gebäudestruktur**: Standorte (mit Adresse) → sortierbare Stockwerke → sortierbare Gänge;
   Besprechungstische (buchbar ein/aus), Beamer je Zimmer, **feste Arbeitsplätze**
   (dauerhafte Zuweisung an lokale/AD-Nutzer), Server/Kopierer/Büromittelschrank sowie

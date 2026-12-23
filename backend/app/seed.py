@@ -128,7 +128,8 @@ def _seed_rooms(db: Session, param_defs: dict[str, ParameterDefinition]) -> None
         for z_idx, zimmer in enumerate(zimmer_rects, start=1):
             four_desks = z_idx % 2 == 0
             if four_desks:
-                centers = [(75, 110, 90), (75, 290, 90), (225, 110, 270), (225, 290, 270)]
+                # Oben bleibt Platz für die Zimmerbeschriftung
+                centers = [(75, 140, 90), (75, 305, 90), (225, 140, 270), (225, 305, 270)]
             else:
                 centers = [(75, 200, 90), (225, 200, 270)]
             for pos, (cx, cy, rotation) in enumerate(centers):

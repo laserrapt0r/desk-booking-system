@@ -1,7 +1,8 @@
 /* Generische Bindung von Einstellungs-Formularen:
    Eingabefelder tragen data-key="<einstellungs-schlüssel>"; Werte werden geladen
    und beim Absenden als PUT /api/admin/settings gespeichert – nur die geänderten, damit
-   ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat. */
+   ein länger offenes Formular nichts zurückschreibt, was jemand anderes geändert hat.
+   Kontrollkästchen mit zusätzlichem data-option bilden zusammen ein Objekt {option: bool}. */
 import { api } from "./api.js";
 import { showStatus } from "./common.js";
 
@@ -38,19 +39,26 @@ export function lockSecurityFields(form, me, extraElements = []) {
 
 const loaded = new WeakMap();  // Formular -> zuletzt geladene bzw. gespeicherte Werte
 
+/** Gleicher Wert; bei Objekten unabhängig von der Reihenfolge der Schlüssel. */
+function same(a, b) {
+  const plain = (v) => JSON.stringify(v && typeof v === "object" ? Object.entries(v).sort() : v);
+  return plain(a) === plain(b);
+}
+
 /** Formular füllen. `only`: nur Felder, die noch diesen Wert haben (inzwischen
  *  weiter bearbeitete bleiben stehen). */
 export function fillSettings(form, settings, only = null) {
   const before = collectSettings(form);
   for (const input of form.querySelectorAll("[data-key]")) {
-    if (only && before[input.dataset.key] !== only[input.dataset.key]) continue;
-    const value = settings[input.dataset.key];
+    if (only && !same(before[input.dataset.key], only[input.dataset.key])) continue;
+    const { key, option } = input.dataset;
+    const value = option ? settings[key]?.[option] : settings[key];
     if (input.type === "checkbox") input.checked = Boolean(value);
     else if (value !== undefined) input.value = value;
   }
   const after = collectSettings(form);
   if (only) {
-    for (const key of Object.keys(after)) if (before[key] !== only[key]) after[key] = settings[key];
+    for (const key of Object.keys(after)) if (!same(before[key], only[key])) after[key] = settings[key];
   }
   loaded.set(form, after);
 }
@@ -58,7 +66,9 @@ export function fillSettings(form, settings, only = null) {
 export function collectSettings(form) {
   const payload = {};
   for (const input of form.querySelectorAll("[data-key]")) {
-    if (input.type === "checkbox") payload[input.dataset.key] = input.checked;
+    const { key, option } = input.dataset;
+    if (option) (payload[key] ??= {})[option] = input.checked;
+    else if (input.type === "checkbox") payload[key] = input.checked;
     else if (input.type === "number") payload[input.dataset.key] = Number(input.value);
     else payload[input.dataset.key] = input.value;
   }
@@ -72,7 +82,7 @@ export function bindSettingsForm(form, settings, statusElement, { onSaved } = {}
     try {
       const values = collectSettings(form);
       const body = Object.fromEntries(Object.entries(values)
-        .filter(([key, value]) => value !== loaded.get(form)[key]));
+        .filter(([key, value]) => !same(value, loaded.get(form)[key])));
       await api("/api/admin/settings", { method: "PUT", body });
       showStatus(statusElement, "Einstellungen gespeichert.", "success");
       // Aktuellen Stand zeigen, auch inzwischen von anderen Geändertes; Passwortfelder

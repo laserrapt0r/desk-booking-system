@@ -159,7 +159,7 @@ export function renderPlan() {
   const order = { corridor: 0, room: 1 };
   const sorted = [...(layout.elements || [])].sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sorted) {
-    const shape = elementShape(element);
+    const shape = elementShape(element, state.currentRoom.desks);
     if (elementHoverEnabled(element)) attachElementTooltip(shape, element);
     svg.appendChild(shape);
   }

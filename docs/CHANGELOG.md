@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen der Anwendung. Das Schema der Datenbank wird beim
 Start automatisch von jeder älteren Version auf die aktuelle angehoben
 (versionierter Upgradepfad, siehe `backend/app/migrations.py`).
 
+## Version 0.22.0 (23.12.2026)
+
+### Neu
+- **Feiertage wählbar** (Administration → Buchung & System): alle gesetzlichen Feiertage in
+  Deutschland, vorbelegt je Bundesland und einzeln an- und abwählbar. Voreingestellt sind die
+  bundesweiten; bestehende Installationen behalten ihre bisherige Auswahl (bundesweit, Bayern,
+  Augsburger Friedensfest).
+
+### Behoben
+- **Zimmerbeschriftung** weicht Tischen aus, statt von ihnen verdeckt zu werden, solange sie
+  nicht von Hand verschoben wurde. In neu angelegten Beispielgängen bleibt oben Platz dafür.
+- Das Feld **Basis-URL** in den Einstellungen sieht aus wie die übrigen Eingabefelder.
+
+### Geändert
+- Mindestversionen der Python-Pakete an die ausgelieferten Versionen angeglichen
+  (Dependabot-Vorschläge); die installierten Versionen ändern sich nicht.
+
 ## Version 0.21.0 (22.12.2026)
 
 ### Neu

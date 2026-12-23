@@ -2,15 +2,15 @@
 # EINGABE fuer pip-compile. Installiert wird im Image ausschliesslich das daraus
 # erzeugte, gehashte requirements.lock (siehe Dockerfile und docs/BETRIEB.md):
 #   pip-compile --generate-hashes --strip-extras -o requirements.lock requirements.txt
-fastapi~=0.115
-uvicorn[standard]~=0.57
-sqlalchemy~=2.0
-psycopg[binary]~=3.2
+fastapi~=0.168
+uvicorn[standard]~=0.58
+sqlalchemy~=2.1
+psycopg[binary]~=3.3
 pydantic~=2.14
 email-validator~=2.4
-python-multipart~=0.0.34
+python-multipart~=0.0.37
 argon2-cffi~=25.1
 ldap3~=2.9
-Markdown~=3.8
+Markdown~=3.11
 APScheduler~=3.11
-gssapi~=1.9
+gssapi~=1.12

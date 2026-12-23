@@ -53,7 +53,7 @@ export function render() {
   const sortedElements = [...state.layout.elements]
     .sort((a, b) => (order[a.type] ?? 2) - (order[b.type] ?? 2));
   for (const element of sortedElements) {
-    const shape = elementShape(element);
+    const shape = elementShape(element, state.desks);
     keepTextReadable(shape, viewAngle);
     makeInteractive(shape, element, "element");
     world.appendChild(shape);

@@ -94,6 +94,27 @@
         </div>
 
       </div>
+      <div class="card">
+        <h2>Feiertage</h2>
+        <p class="hint">Ausgewählte Feiertage erscheinen beim Buchen als Hinweis unter dem Datum. Gebucht werden
+          kann trotzdem an jedem Tag.</p>
+        <div class="field">
+          <label for="holiday-state">Auswahl für ein Bundesland übernehmen</label>
+          <select id="holiday-state" aria-describedby="holiday-state-hint">
+            <option value="">– bitte wählen –</option>
+          </select>
+          <p class="hint" id="holiday-state-hint" aria-live="polite">Setzt die Häkchen unten; danach lassen sie sich
+            einzeln ändern, zum Beispiel bei Standorten in mehreren Ländern.</p>
+        </div>
+        <fieldset>
+          <legend>Bundesweit</legend>
+          <div class="grid cols-3" id="holidays-nationwide"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Nur in einzelnen Ländern oder Orten</legend>
+          <div class="grid cols-3" id="holidays-regional"></div>
+        </fieldset>
+      </div>
       <button type="submit">Einstellungen speichern</button>
       <p class="hint">Die voreingestellten Maße der Editor-Objekte finden Sie unter
         <a href="/admin/objektmasse.html">Objekte</a>.</p>

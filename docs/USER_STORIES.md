@@ -205,7 +205,7 @@ Jede Story hat Akzeptanzkriterien (AK). Priorität: M = Muss, S = Soll.
 
 **US-1304 (M)** – Als *Administrator* möchte ich beim **Löschen eines Schreibtischs** gewarnt werden, wenn heutige/zukünftige Buchungen existieren, und muss **zustimmen**; mit dem Tisch werden **alle verbundenen Buchungen gelöscht**.
 
-**US-1305 (M)** – Als *Benutzer* möchte ich im Buchungskalender **Feiertage (bundesweit + Bayern, inkl. Mariä Himmelfahrt und Augsburger Friedensfest)** angezeigt bekommen, aber an jedem Tag buchen können; vorausgewählt ist der **nächste Arbeitstag (Mo–Fr)**.
+**US-1305 (M)** – Als *Benutzer* möchte ich im Buchungskalender die von der Administration ausgewählten **gesetzlichen Feiertage** angezeigt bekommen, aber an jedem Tag buchen können; vorausgewählt ist der **nächste Arbeitstag (Mo–Fr)**.
 
 **US-1306 (M)** – Als *Betreiber* möchte ich, dass Buchungen standardmäßig **höchstens 4 Wochen** im Voraus möglich sind (konfigurierbar).
 

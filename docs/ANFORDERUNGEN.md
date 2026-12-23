@@ -156,7 +156,7 @@ Alle Funktionen sind in der Administration verwaltbar, insbesondere:
 | Nr. | Anforderung |
 |-----|-------------|
 | KA-01 | Standard-Buchungshorizont: **maximal 4 Wochen** im Voraus; konfigurierbar |
-| KA-02 | **Bundesweite und bayerische Feiertage** (inkl. **Mariä Himmelfahrt** und **Augsburger Friedensfest**) werden im Buchungskalender angezeigt; **Buchung bleibt an jedem Tag möglich** |
+| KA-02 | **Gesetzliche Feiertage** aller Bundesländer werden im Buchungskalender angezeigt; welche, ist in der Administration **je Bundesland und einzeln wählbar** (Voreinstellung: bundesweite); **Buchung bleibt an jedem Tag möglich** |
 | KA-03 | Im Kalender ist standardmäßig der **nächste Arbeitstag (Mo–Fr)** vorausgewählt (auch wenn er ein Feiertag ist) |
 | KA-04 | Startseite zeigt die **Reservierungen des heutigen Tages** (keine bzw. Raumnummer und von–bis) mit Möglichkeit zur **Freigabe** |
 

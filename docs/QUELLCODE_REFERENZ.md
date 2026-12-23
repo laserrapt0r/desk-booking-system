@@ -427,7 +427,7 @@ Adminpasswort) ist bewusst **nicht** über die Anwendung abrufbar.
 | `admin-roles.js` | Rollen-CRUD mit Berechtigungskatalog; AD-Gruppen-Mappings |
 | `admin-rooms.js` | Raum-CRUD, Link zum Editor, JSON-Export (Download) und -Import (Upload) |
 
-| `settings-form.js` | generischer Mechanismus: Felder mit `data-key` ↔ `/api/admin/settings` (`fillSettings`, `collectSettings`, `bindSettingsForm`) |
+| `settings-form.js` | generischer Mechanismus: Felder mit `data-key` (Kontrollkästchen mit `data-option` bilden ein Objekt) ↔ `/api/admin/settings` (`fillSettings`, `collectSettings`, `bindSettingsForm`) |
 | `admin-settings.js` | Buchungs-/Anzeige-/Sicherheitseinstellungen + **Default-Maße** neuer Editor-Objekte |
 | `admin-ldap.js` | LDAP-Formular, „Verbindung testen" (mit ungespeicherten Werten), Keytab-Upload/-Löschung |
 | `admin-mail.js` | SMTP-Formular, Client-Zertifikat-Upload, Erinnerungen, Testmail |
@@ -496,6 +496,7 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 | `booking.limit_self_per_day` | 1 | Tageslimit eigene Buchungen je Person (0 = unbegrenzt) |
 | `booking.limit_others_per_day` | 6 | Tageslimit Buchungen für andere (intern+extern) je buchender Person (0 = unbegrenzt) |
 | `booking.history_enabled` | false | Vergangenheitsansicht |
+| `holidays.active` | bundesweite | angezeigte Feiertage (`{schlüssel: bool}`); Katalog für die Auswahl: `GET /api/admin/holidays` |
 | `presence.visibility` | "all" | Anwesenheitsliste: `all`, `permission` (Recht `presence.view`) oder `off`; Ausschalten und Erweitern leeren die Liste (`clear_all_presence()`) |
 | `security.cookie_secure` | false | Secure-Flag des Session-Cookies (HTTPS) |
 | `ldap.enabled`, `ldap.host`, `ldap.port`, `ldap.use_ssl`, `ldap.use_starttls`, `ldap.verify_cert`, `ldap.bind_dn`, `ldap.bind_password`*, `ldap.base_dn`, `ldap.user_filter`, `ldap.attr_uuid`, `ldap.attr_upn`, `ldap.attr_display_name`, `ldap.attr_first_name`, `ldap.attr_last_name`, `ldap.attr_email`, `ldap.attr_groups`, `ldap.default_role` | – | AD-Anbindung (* = maskiert); `user_filter`-Default akzeptiert **UPN oder sAMAccountName** |
@@ -538,8 +539,8 @@ In `rooms.layout` (und im Export, Formatversion 2) gespeichert:
 `auto_presence_done`). Bestands-DBs werden per `main.run_migrations()`
 (`ADD COLUMN IF NOT EXISTS`) nachgezogen.
 
-**Neue Module/Jobs**: `holidays.py` (Gauß-Osterformel; bundesweite + bayerische
-Feiertage inkl. Mariä Himmelfahrt und Augsburger Friedensfest); Scheduler-Jobs
+**Neue Module/Jobs**: `holidays.py` (Gauß-Osterformel; Katalog
+`HOLIDAYS` aller gesetzlichen Feiertage mit Ländern, Auswahl per `holidays.active`); Scheduler-Jobs
 `process_auto_presence` (minütlich, setzt Anwesenheit ab konfigurierter Uhrzeit des
 Buchungstags, max. 1× je Buchung) und `cleanup_presence` (täglich 23:59 – leert die
 Liste vollständig, kein Verlauf).

@@ -410,6 +410,11 @@ Bildschirme", „Dockingstation" und „Höhenverstellbar" filtert auch die
   Einträge und die automatische Anzeige bei Buchungen gelöscht. Sehen nur Vorgesetzte die
   Liste, wirkt sie leicht wie eine Kontrolle – im Zweifel vorher mit Datenschutz und
   Personalvertretung abstimmen.
+- **Feiertage:** Alle gesetzlichen Feiertage in Deutschland, voreingestellt sind die
+  bundesweiten. Die Auswahl eines **Bundeslands** setzt die passenden Häkchen, danach lässt sich
+  jeder Feiertag einzeln ändern (etwa bei Standorten in mehreren Ländern). Feiertage, die nur in
+  Teilen eines Landes gelten, nennt die Seite zum Selbstanhaken. Sie erscheinen beim Buchen als
+  Hinweis und sperren keine Buchung.
 - **Cookie-Sicherheit** (Secure-Flag) für den Betrieb hinter HTTPS.
 - **Einstellungen exportieren/importieren**: Alle Einstellungen als JSON-Datei sichern
   und wieder einspielen (Passwörter werden aus Sicherheitsgründen nicht exportiert).

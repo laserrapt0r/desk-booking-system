@@ -58,15 +58,45 @@ def test_seed_room_has_location_and_floor(admin):
 
 # --- Feiertage --------------------------------------------------------------------
 
-def test_holidays_bavaria(admin):
-    year = date.today().year
-    holidays = admin.get(f"/api/holidays?start={year}-01-01&end={year}-12-31").json()
-    names = {h["name"] for h in holidays}
-    assert {"Neujahr", "Heilige Drei Könige", "Karfreitag", "Ostermontag",
-            "Christi Himmelfahrt", "Fronleichnam", "Augsburger Friedensfest",
-            "Mariä Himmelfahrt", "Allerheiligen", "Tag der Deutschen Einheit"} <= names
-    assert any(h["date"] == f"{year}-08-08" for h in holidays)   # Friedensfest
-    assert any(h["date"] == f"{year}-08-15" for h in holidays)   # Mariä Himmelfahrt
+def _holidays(client, year):
+    return {h["name"]: h["date"][5:] for h in
+            client.get(f"/api/holidays?start={year}-01-01&end={year}-12-31").json()}
+
+
+def test_holidays_selectable(admin, normal_user):
+    """Voreingestellt sind die neun bundesweiten Feiertage; jeder weitere ist einzeln wählbar."""
+    catalog = admin.get("/api/admin/holidays").json()
+    assert normal_user["client"].get("/api/admin/holidays").status_code == 403
+    before = admin.get("/api/admin/settings").json()["holidays.active"]
+    nationwide = {h["name"] for h in catalog["holidays"] if h["nationwide"]}
+    assert len(catalog["states"]) == 16 and len(nationwide) == 9
+    assert set(_holidays(admin, 2026)) == nationwide
+    try:
+        for value in ("x", ["neujahr"], None):
+            assert admin.put("/api/admin/settings", json={"holidays.active": value}).status_code == 422
+        everything = {h["key"]: True for h in catalog["holidays"]}
+        assert admin.put("/api/admin/settings", json={"holidays.active": {**everything, "neujahr": False, "x": True}}).ok
+        assert _holidays(normal_user["client"], 2026) == {
+            "Heilige Drei Könige": "01-06", "Internationaler Frauentag": "03-08", "Karfreitag": "04-03",
+            "Ostersonntag": "04-05", "Ostermontag": "04-06", "Tag der Arbeit": "05-01",
+            "Christi Himmelfahrt": "05-14", "Pfingstsonntag": "05-24", "Pfingstmontag": "05-25",
+            "Fronleichnam": "06-04", "Augsburger Friedensfest": "08-08", "Mariä Himmelfahrt": "08-15",
+            "Weltkindertag": "09-20", "Tag der Deutschen Einheit": "10-03", "Reformationstag": "10-31",
+            "Allerheiligen": "11-01", "Buß- und Bettag": "11-18", "1. Weihnachtsfeiertag": "12-25",
+            "2. Weihnachtsfeiertag": "12-26"}
+        # Buß- und Bettag an den Rändern: 16. bis 22. November
+        assert [_holidays(admin, y)["Buß- und Bettag"] for y in (2022, 2023, 2028)] == ["11-16", "11-22", "11-22"]
+    finally:
+        assert admin.put("/api/admin/settings", json={"holidays.active": before}).ok
+
+
+def test_holidays_per_state(admin):
+    """Anzahl gesetzlicher Feiertage, die im ganzen Land gelten."""
+    catalog = admin.get("/api/admin/holidays").json()["holidays"]
+    count = {s: sum(h["nationwide"] or s in h["states"] for h in catalog)
+             for s in "BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH".split()}
+    assert count == {"BW": 12, "BY": 12, "BE": 10, "BB": 12, "HB": 10, "HH": 10, "HE": 10, "MV": 11,
+                     "NI": 10, "NW": 11, "RP": 11, "SL": 12, "SN": 11, "ST": 11, "SH": 10, "TH": 11}
 
 
 def test_booking_on_holiday_possible(admin, test_room):
@@ -233,9 +263,9 @@ def test_room_area_display_toggle(admin, test_room):
 def test_app_version_and_schema(admin):
     """Versionierung: aktuelle Version sichtbar in Health und /api/me."""
     health = requests.get(f"{BASE}/api/health", timeout=10).json()
-    assert health["version"] == "0.21.0"
+    assert health["version"] == "0.22.0"
     me = admin.get("/api/me").json()
-    assert me["app_version"] == "0.21.0"
+    assert me["app_version"] == "0.22.0"
 
 
 def test_no_room_scoped_beamer_parameter(admin):

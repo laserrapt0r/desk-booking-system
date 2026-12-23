@@ -65,6 +65,9 @@ def pruefen() -> None:
     settings = admin.call("GET", "/api/admin/settings")
     assert settings["app.name"] == "Altbestand" and settings["booking.horizon_days"] == 365
     assert "presence.view" in admin.call("GET", "/api/me")["user"]["permissions"]  # 0.21.0
+    # 0.22.0: bisherige Feiertage bleiben, neu hinzugekommene sind aus
+    names = {h["name"] for h in user.call("GET", "/api/holidays?start=2026-01-01&end=2026-12-31")}
+    assert len(names) == 16 and "Augsburger Friedensfest" in names and "Reformationstag" not in names, names
     form = {k: v for k, v in settings.items() if k.startswith(("app.", "booking."))}
     admin.call("PUT", "/api/admin/settings", form)
     # Seed-Plan der alten Version erfüllt die Regeln und lässt sich unverändert veröffentlichen

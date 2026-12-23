@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from .fields import check_single_line, ensure_safe_text, replace_unsafe, to_single_line
+from .holidays import DEFAULT_ACTIVE
 from .locks import SETTINGS, advisory_lock
 from .models import Setting
 
@@ -32,6 +33,8 @@ DEFAULTS: dict[str, Any] = {
     "booking.limit_self_per_day": 1,     # Tageslimit eigene Buchungen (0 = unbegrenzt)
     "booking.limit_others_per_day": 6,   # Tageslimit Buchungen für andere, intern+extern (0 = unbegrenzt)
     "booking.history_enabled": False,    # Blick in die Vergangenheit
+    # Im Kalender angezeigte Feiertage ({"schlüssel": bool}, Katalog: holidays.py)
+    "holidays.active": DEFAULT_ACTIVE,
     # Wer die Anwesenheitsliste sieht: all | permission (Recht presence.view) | off
     "presence.visibility": "all",
     # Sicherheit
@@ -222,19 +225,24 @@ def _sanitize_object_sizes(value: dict) -> dict:
     return result
 
 
-def _sanitize_object_hover(value: dict) -> dict:
-    """Validiert die Mouseover-Defaults: nur bekannte Typen, Werte als Bool."""
-    allowed = set(DEFAULTS["editor.object_hover"].keys())
-    result = {}
+def _sanitize_flags(value: dict, defaults: dict[str, bool]) -> dict:
+    """Nur bekannte Schlüssel, Werte als Bool; Fehlendes und Ungültiges aus dem Default."""
+    result = dict(defaults)
     for key, val in value.items():
-        if key in allowed:
+        if key in defaults:
             try:
                 result[key] = parse_bool(val)
             except ValueError:
                 continue
-    for key, default in DEFAULTS["editor.object_hover"].items():
-        result.setdefault(key, default)
     return result
+
+
+def _sanitize_object_hover(value: dict) -> dict:
+    return _sanitize_flags(value, DEFAULTS["editor.object_hover"])
+
+
+def _sanitize_holidays(value: dict) -> dict:
+    return _sanitize_flags(value, DEFAULT_ACTIVE)
 
 
 def sanitize_text_style(raw: Any, default: dict) -> dict:
@@ -274,6 +282,7 @@ _DICT_SANITIZERS = {
     "editor.object_sizes": _sanitize_object_sizes,
     "editor.object_hover": _sanitize_object_hover,
     "editor.label_style": _sanitize_label_style,
+    "holidays.active": _sanitize_holidays,
     "editor.room_text_styles": _sanitize_room_text_styles,
 }
 

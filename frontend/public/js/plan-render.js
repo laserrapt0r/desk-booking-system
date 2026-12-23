@@ -3,7 +3,7 @@
    Beschriftungen sowie Schreibtische mit Monitoren und Höhenverstellbar-Icon. */
 
 import { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS } from "./object-types.js";
-import { distanceToOutline, roomCorners, pointInPolygon, polygonInnerPoint, roomPolygon } from "./geometry.js";
+import { distanceToOutline, roomCorners, pointInPolygon, polygonInnerPoint, roomPolygon, rotatedAabb } from "./geometry.js";
 
 // Katalogwerte zentral in object-types.js; hier für bestehende Importe weitergereicht
 export { ELEMENT_COLORS, TYPE_LABELS, ROOM_TEXT_DEFAULTS, roomPolygon };
@@ -271,8 +271,9 @@ function elementTextLabel(element, fontSize = 11) {
   return label;
 }
 
-/** Visuelle Darstellung eines Layout-Elements (ohne Interaktion). */
-export function elementShape(element) {
+/** Visuelle Darstellung eines Layout-Elements (ohne Interaktion). `desks`: Tische
+ *  des Plans, denen automatisch platzierte Zimmer-Beschriftungen ausweichen. */
+export function elementShape(element, desks = []) {
   const group = svgEl("g");
   const color = element.color || ELEMENT_COLORS[element.type] || "#e5e7eb";
   const cx = element.x + element.w / 2;
@@ -366,7 +367,7 @@ export function elementShape(element) {
       areaText.textContent = `${String(area).replace(".", ",")} m²`;
       labels.appendChild(areaText);
     }
-    fitRoomLabel(element, labels);
+    fitRoomLabel(element, labels, desks);
     const icons = element.viko || element.beamer
       ? roomIconOrigin(element, Number(Boolean(element.viko)) + Number(Boolean(element.beamer))) : null;
     if (element.viko) {
@@ -844,15 +845,48 @@ function roomSpan(corners, c, axis) {
   return Number.isFinite(before) && Number.isFinite(after) ? 2 * Math.min(before, after) - 14 : null;
 }
 
-// Zuletzt gezeichnete Zimmer, deren hochkant gestellte Beschriftung zur Mitte gerückt ist
+// Zuletzt gezeichnete Zimmer, deren Beschriftung verschoben gezeichnet ist (hochkant oder wegen Tischen)
 const labelShifts = new WeakMap();
 
 /** Wie weit die Beschriftung unter ihrem Ankerpunkt gezeichnet wurde (für den Griff). */
 export const roomLabelShift = (element) => labelShifts.get(element) || 0;
 
-/** Beschriftungsblock in schmale Zimmer einpassen: hochkant stellen, wenn das
- *  mehr Platz bietet, sonst verkleinern (höchstens auf 40 %). */
-function fitRoomLabel(element, block) {
+const LABEL_GAP = 4;          // Abstand der Beschriftung zu Tischen und Wänden
+const LABEL_MIN_SCALE = 0.6;  // kleiner wird sie beim Ausweichen nicht
+
+/** Ausweichlage {y, scale} (y = Mitte des Blocks) für eine mittige Beschriftung, die
+ *  Tische verdecken würden: der oberste freie Streifen in voller Größe, sonst der mit
+ *  dem meisten Platz. null, wenn nichts im Weg steht oder nirgends genug Platz ist. */
+function labelBesideDesks(element, desks, center, width, height) {
+  const near = desks.filter((d) => {
+    const reach = Math.max(d.w, d.h);
+    return Math.abs(d.x + d.w / 2 - center.x) < (width + reach) / 2 + LABEL_GAP
+      && d.y + d.h / 2 > element.y - reach && d.y + d.h / 2 < element.y + element.h + reach;
+  });
+  const blocked = near.map(rotatedAabb)
+    .filter(([x0, , x1]) => x0 < center.x + width / 2 && x1 > center.x - width / 2)
+    .map(([, y0, , y1]) => [y0 - LABEL_GAP, y1 + LABEL_GAP])
+    .sort((a, b) => a[0] - b[0]);
+  if (!blocked.some(([top, bottom]) => top < center.y + height / 2 && bottom > center.y - height / 2)) return null;
+  const wall = ROOM_WALL_STROKE / 2 + LABEL_GAP;
+  const end = element.y + element.h - wall;
+  let from = element.y + wall;
+  let best = null;
+  for (const [top, bottom] of [...blocked, [end, end]]) {
+    const to = Math.min(top, end);
+    const scale = Math.min(1, (to - from) / height);
+    if (scale >= LABEL_MIN_SCALE && scale > (best?.scale ?? 0)) {
+      const half = (height * scale) / 2;
+      best = { y: Math.max(from + half, Math.min(to - half, center.y)), scale };
+    }
+    from = Math.max(from, bottom);
+  }
+  return best;
+}
+
+/** Beschriftungsblock einpassen: Tischen ausweichen; in schmalen Zimmern hochkant
+ *  stellen, wenn das mehr Platz bietet, sonst verkleinern (höchstens auf 40 %). */
+function fitRoomLabel(element, block, desks) {
   labelShifts.delete(element);
   const texts = [...block.children];
   if (!texts.length || element.label_rotation) return;
@@ -862,8 +896,17 @@ function fitRoomLabel(element, block) {
   const corners = roomCorners(element);
   const from = { x: Number(texts[0].getAttribute("x")), y: (top + bottom) / 2 };
   const across = roomSpan(corners, from, "x");
-  if (across === null || across >= width) return;
   const free = element.label_x == null && !roomPolygon(element);
+  if (across === null) return;
+  if (across >= width) {
+    const spot = free ? labelBesideDesks(element, desks, from, width, bottom - top) : null;
+    if (!spot) return;
+    const anchorY = roomLabelAnchor(element).y;
+    labelShifts.set(element, spot.y + (anchorY - from.y) * spot.scale - anchorY);
+    block.setAttribute("transform",
+      `translate(${from.x} ${spot.y}) scale(${spot.scale}) translate(${-from.x} ${-from.y})`);
+    return;
+  }
   const to = free ? { x: from.x, y: element.y + element.h / 2 } : from;
   const flat = across / width;
   const upright = Math.min(1, (roomSpan(corners, to, "y") ?? 0) / width, (roomSpan(corners, to, "x") ?? 0) / (bottom - top));

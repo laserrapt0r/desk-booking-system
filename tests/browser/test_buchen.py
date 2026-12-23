@@ -139,6 +139,31 @@ def test_plan_mausrad_und_screenreader(oeffne, admin, neuer_bereich, suffix):
     assert page.evaluate("scrollY") == oben
 
 
+def test_feiertage_auswaehlen(oeffne, admin):
+    """Bundesland setzt die Häkchen, einzelne lassen sich ändern; gespeichert wird nur Geändertes."""
+    vorher = admin.get("/api/admin/settings").json()["holidays.active"]
+    page = oeffne(admin, "/admin/einstellungen.html")
+    an = lambda: set(page.locator("[data-option]:checked").evaluate_all("(n) => n.map((e) => e.dataset.option)"))  # noqa: E731
+    try:
+        assert an() == {k for k, v in vorher.items() if v} and page.locator("[data-option]").count() == 20
+        page.select_option("#holiday-state", "SN")
+        assert len(an()) == 11 and {"buss_und_bettag", "reformationstag"} <= an()
+        assert "Fronleichnam (einzelne Gemeinden)" in page.inner_text("#holiday-state-hint")
+        page.check("#holiday-fronleichnam")
+        for erwartet in (["holidays.active"], []):
+            with page.expect_request(lambda r: r.method == "PUT") as anfrage:
+                page.click("#settings-form button[type=submit]")
+            page.get_by_text("Einstellungen gespeichert.").wait_for()
+            page.wait_for_load_state("networkidle")
+            assert list(anfrage.value.post_data_json) == erwartet
+        page.reload(wait_until="networkidle")
+        assert len(an()) == 12 and "fronleichnam" in an()
+        page.goto("/", wait_until="networkidle")
+        assert {"Buß- und Bettag", "Fronleichnam"} <= {h["name"] for h in admin.get("/api/holidays").json()}
+    finally:
+        assert admin.put("/api/admin/settings", json={"holidays.active": vorher}).ok
+
+
 def test_feiertage_auch_vergangen(oeffne, admin):
     page = oeffne(admin, pfad=None)
 

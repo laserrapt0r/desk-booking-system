@@ -253,6 +253,18 @@ MIGRATIONS: list[tuple[str, list[str]]] = [
             _add_missing_foreign_keys,
         ],
     ),
+    (
+        "0.22.0",
+        [
+            # Feiertage sind jetzt wählbar, voreingestellt nur bundesweite: Bestehende
+            # Installationen behalten die bisher fest eingebaute Auswahl
+            "INSERT INTO settings (key, value) VALUES ('holidays.active', '{"
+            + ", ".join(f'"{key}": true' for key in (
+                "heilige_drei_koenige", "ostersonntag", "pfingstsonntag", "fronleichnam",
+                "friedensfest", "mariae_himmelfahrt", "allerheiligen"))
+            + "}') ON CONFLICT (key) DO NOTHING",
+        ],
+    ),
 ]
 
 

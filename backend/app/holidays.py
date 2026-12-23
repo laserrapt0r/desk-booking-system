@@ -1,7 +1,17 @@
-"""Feiertage: bundesweite und bayerische Feiertage inkl. Mariä Himmelfahrt und
-Augsburger Friedensfest. Nur zur Anzeige im Buchungskalender – Buchungen sind an
-jedem Tag möglich."""
+"""Gesetzliche Feiertage in Deutschland. Welche davon gelten, wählt die Administration
+aus (Einstellung `holidays.active`). Nur zur Anzeige im Buchungskalender – Buchungen
+sind an jedem Tag möglich."""
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date, timedelta
+
+STATES = {
+    "BW": "Baden-Württemberg", "BY": "Bayern", "BE": "Berlin", "BB": "Brandenburg",
+    "HB": "Bremen", "HH": "Hamburg", "HE": "Hessen", "MV": "Mecklenburg-Vorpommern",
+    "NI": "Niedersachsen", "NW": "Nordrhein-Westfalen", "RP": "Rheinland-Pfalz",
+    "SL": "Saarland", "SN": "Sachsen", "ST": "Sachsen-Anhalt", "SH": "Schleswig-Holstein",
+    "TH": "Thüringen",
+}
 
 
 def easter_sunday(year: int) -> date:
@@ -23,33 +33,74 @@ def easter_sunday(year: int) -> date:
     return date(year, month, day)
 
 
-def holidays_for_year(year: int) -> list[dict]:
-    easter = easter_sunday(year)
-    entries = [
-        (date(year, 1, 1), "Neujahr"),
-        (date(year, 1, 6), "Heilige Drei Könige"),
-        (easter - timedelta(days=2), "Karfreitag"),
-        (easter, "Ostersonntag"),
-        (easter + timedelta(days=1), "Ostermontag"),
-        (date(year, 5, 1), "Tag der Arbeit"),
-        (easter + timedelta(days=39), "Christi Himmelfahrt"),
-        (easter + timedelta(days=49), "Pfingstsonntag"),
-        (easter + timedelta(days=50), "Pfingstmontag"),
-        (easter + timedelta(days=60), "Fronleichnam"),
-        (date(year, 8, 8), "Augsburger Friedensfest"),
-        (date(year, 8, 15), "Mariä Himmelfahrt"),
-        (date(year, 10, 3), "Tag der Deutschen Einheit"),
-        (date(year, 11, 1), "Allerheiligen"),
-        (date(year, 12, 25), "1. Weihnachtsfeiertag"),
-        (date(year, 12, 26), "2. Weihnachtsfeiertag"),
-    ]
-    return [{"date": d.isoformat(), "name": name} for d, name in sorted(entries)]
+def _fixed(month: int, day: int) -> Callable[[int], date]:
+    return lambda year: date(year, month, day)
 
 
-def holidays_between(start: date, end: date) -> list[dict]:
-    result = []
-    for year in range(start.year, end.year + 1):
-        for entry in holidays_for_year(year):
-            if start.isoformat() <= entry["date"] <= end.isoformat():
-                result.append(entry)
-    return result
+def _easter(days: int) -> Callable[[int], date]:
+    return lambda year: easter_sunday(year) + timedelta(days=days)
+
+
+def _repentance_day(year: int) -> date:
+    """Buß- und Bettag: Mittwoch vor dem 23. November."""
+    before = date(year, 11, 22)
+    return before - timedelta(days=(before.weekday() - 2) % 7)
+
+
+@dataclass(frozen=True)
+class Holiday:
+    name: str
+    day: Callable[[int], date]
+    states: tuple[str, ...] = ()        # gilt im ganzen Land; leer und kein partial = bundesweit
+    partial: dict[str, str] = field(default_factory=dict)  # Land -> wo dort (nur in Teilen)
+
+    @property
+    def nationwide(self) -> bool:
+        return not self.states and not self.partial
+
+
+# Reihenfolge = Reihenfolge im Kalenderjahr (Anzeige in der Administration)
+HOLIDAYS: dict[str, Holiday] = {
+    "neujahr": Holiday("Neujahr", _fixed(1, 1)),
+    "heilige_drei_koenige": Holiday("Heilige Drei Könige", _fixed(1, 6), ("BW", "BY", "ST")),
+    "frauentag": Holiday("Internationaler Frauentag", _fixed(3, 8), ("BE", "MV")),
+    "karfreitag": Holiday("Karfreitag", _easter(-2)),
+    "ostersonntag": Holiday("Ostersonntag", _easter(0), ("BB",)),
+    "ostermontag": Holiday("Ostermontag", _easter(1)),
+    "tag_der_arbeit": Holiday("Tag der Arbeit", _fixed(5, 1)),
+    "christi_himmelfahrt": Holiday("Christi Himmelfahrt", _easter(39)),
+    "pfingstsonntag": Holiday("Pfingstsonntag", _easter(49), ("BB",)),
+    "pfingstmontag": Holiday("Pfingstmontag", _easter(50)),
+    "fronleichnam": Holiday("Fronleichnam", _easter(60), ("BW", "BY", "HE", "NW", "RP", "SL"),
+                            {"SN": "einzelne Gemeinden", "TH": "einzelne Gemeinden"}),
+    "friedensfest": Holiday("Augsburger Friedensfest", _fixed(8, 8), (), {"BY": "nur Stadt Augsburg"}),
+    "mariae_himmelfahrt": Holiday("Mariä Himmelfahrt", _fixed(8, 15), ("SL",),
+                                  {"BY": "Gemeinden mit überwiegend katholischer Bevölkerung"}),
+    "weltkindertag": Holiday("Weltkindertag", _fixed(9, 20), ("TH",)),
+    "deutsche_einheit": Holiday("Tag der Deutschen Einheit", _fixed(10, 3)),
+    "reformationstag": Holiday("Reformationstag", _fixed(10, 31),
+                               ("BB", "HB", "HH", "MV", "NI", "SN", "ST", "SH", "TH")),
+    "allerheiligen": Holiday("Allerheiligen", _fixed(11, 1), ("BW", "BY", "NW", "RP", "SL")),
+    "buss_und_bettag": Holiday("Buß- und Bettag", _repentance_day, ("SN",)),
+    "weihnachten_1": Holiday("1. Weihnachtsfeiertag", _fixed(12, 25)),
+    "weihnachten_2": Holiday("2. Weihnachtsfeiertag", _fixed(12, 26)),
+}
+
+# Voreinstellung neuer Installationen: nur bundesweite Feiertage
+DEFAULT_ACTIVE = {key: holiday.nationwide for key, holiday in HOLIDAYS.items()}
+
+
+def catalog() -> dict:
+    """Alle Feiertage mit Geltungsbereich für die Auswahl in der Administration."""
+    return {
+        "states": [{"key": key, "name": name} for key, name in STATES.items()],
+        "holidays": [{"key": key, "name": h.name, "date": h.day(date.today().year).isoformat(),
+                      "nationwide": h.nationwide, "states": list(h.states), "partial": h.partial}
+                     for key, h in HOLIDAYS.items()],
+    }
+
+
+def holidays_between(start: date, end: date, active: dict[str, bool]) -> list[dict]:
+    days = sorted((h.day(year), h.name) for year in range(start.year, end.year + 1)
+                  for key, h in HOLIDAYS.items() if active.get(key))
+    return [{"date": day.isoformat(), "name": name} for day, name in days if start <= day <= end]

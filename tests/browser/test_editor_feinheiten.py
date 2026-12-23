@@ -91,6 +91,25 @@ def test_schmales_zimmer_beschriftung_passt(oeffne, admin, neuer_bereich):
     assert page.locator('#editor-svg .text-block[transform*="rotate(-90)"]').count() == 1
 
 
+def test_beschriftung_weicht_tischen_aus(oeffne, admin, neuer_bereich):
+    """Vier Tische dicht unter der oberen Wand (Beispielpläne bis 0.21.0): Text und Tische überdecken sich nicht."""
+    def vier(x, y, name):
+        return [tisch(f"{name}{i}", x + cx - 70, y + cy - 40, rotation=r)
+                for i, (cx, cy, r) in enumerate([(75, 110, 90), (75, 290, 90), (225, 110, 270), (225, 290, 270)])]
+    bereich = neuer_bereich([
+        zimmer("a", 40, 40, 300, 400), zimmer("b", 400, 40, 300, 400),
+        zimmer("c", 760, 40, 300, 400, label_x=910, label_y=64)], [*vier(40, 40, "A"), *vier(760, 40, "C")])
+    messen = """(svg) => { const kasten = (n) => { const b = n.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+      const tische = [...document.querySelectorAll(svg + " .desk-rect")].map(kasten);
+      return [...document.querySelectorAll(svg + " .text-block")].map((t) => { const a = kasten(t);
+        return [t.getAttribute("transform"), tische.some((b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])]; }); }"""
+    page = editor_im_bild(oeffne, admin, bereich)
+    a, b, c = page.evaluate(messen, "#editor-svg")
+    assert a[0] and not a[1]
+    assert b == [None, False]
+    assert c == [None, True]  # von Hand gesetzte Beschriftungen bleiben, wo sie sind
+
+
 def test_eckpunkt_im_raster_und_nichts_gestapelt(oeffne, admin, neuer_bereich):
     page = editor_im_bild(oeffne, admin, neuer_bereich([zimmer("a", 40, 40, 600, 400)]))
     page.mouse.click(*schirm(page, 333, 41), button="right")

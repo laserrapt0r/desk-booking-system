@@ -36,7 +36,7 @@ def holidays(
     end = end or today.replace(month=12, day=31)
     if (end - start).days > 800:
         raise HTTPException(status_code=422, detail="Zeitraum zu groß (max. 2 Jahre).")
-    return holidays_mod.holidays_between(start, end)
+    return holidays_mod.holidays_between(start, end, settings_service.get(db, "holidays.active"))
 
 
 # --- Anwesenheitsliste ---------------------------------------------------------
