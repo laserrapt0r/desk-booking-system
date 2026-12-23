@@ -31,9 +31,11 @@ jobs:
         # --disable-pip: keine Installation/Builds noetig, das vollstaendig
         # gepinnte und gehashte Lockfile wird direkt geprueft.
         # --strict: schlaegt fehl, wenn ein Paket nicht geprueft werden konnte.
+        # CVE-2026-137940 (Pillow): noch ohne Korrektur; betrifft nur
+        # ImageMath, das hier nicht verwendet wird. Entfernen, sobald behoben.
         run: |
           python -m pip install --quiet pip-audit
-          pip-audit -r backend/requirements.lock --disable-pip --strict
+          pip-audit -r backend/requirements.lock --disable-pip --strict --ignore-vuln CVE-2026-137940
 
   trivy-images:
     name: Eigene Images (Trivy)

@@ -25,7 +25,7 @@ def _png(image: Image.Image) -> bytes:
     if colors:
         index = {color: i for i, color in enumerate(sorted(color for _, color in colors))}
         indexed = Image.new("P", image.size)
-        indexed.putdata([index[pixel] for pixel in image.getdata()])
+        indexed.putdata([index[pixel] for pixel in image.get_flattened_data()])
         indexed.putpalette(bytes(value for color in index for value in color), "RGBA")
         image = indexed
     out = BytesIO()
