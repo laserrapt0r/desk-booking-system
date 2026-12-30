@@ -4,7 +4,7 @@
 # (z.B. busybox). apk upgrade zieht diese Korrekturen beim Bauen nach.
 # Bestehende Datenbestaende unter ./data/db bleiben unveraendert nutzbar
 # (gleiche PostgreSQL-Hauptversion 16).
-FROM postgres:16-alpine
+FROM postgres:19-alpine
 RUN apk upgrade --no-cache
 # Passwort aus der .env nachträglich in eine bestehende Datenbank übernehmen (docs/BETRIEB.md)
 COPY --chmod=755 passwort-uebernehmen /usr/local/bin/
