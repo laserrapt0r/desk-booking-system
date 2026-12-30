@@ -34,6 +34,11 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    # Keine PostgreSQL-Hauptversionen: Ein neuer Server liest den vorhandenen
+    # Datenbestand (./data/db) nicht, der Wechsel braucht eine Umstellung der Daten.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
     labels: ["abhaengigkeiten", "docker"]
 
   - package-ecosystem: "github-actions"
